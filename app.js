@@ -3811,7 +3811,7 @@ const T = {
   adv_valued_as: { en: "valued as {rel} \u00b7 {src}" },
   adv_valued_builtin: { en: "valued from the built-in price list" },
   adv_valued_none: { en: "no price known (counted as $0)" },
-  adv_rel_same: { en: "same as {item}" },
+  adv_rel_same: { en: "{item}" },
   adv_src_builtin: { en: "the built-in price list" },
   adv_src_none: { en: "no known price" },
   adv_rel_mul: { en: "{n} {item}" },
