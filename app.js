@@ -3899,9 +3899,6 @@ const T = {
   cda_same_best: { en: "Same setting as" },
   cda_same_best_l: { en: "Best upgrades" },
   adv_see_all: { en: "See all" },
-  adv_path_title: { en: "Your path · {n} steps" },
-  adv_path_title1: { en: "Your path · 1 step" },
-  adv_path_to_tg: { en: "to your targets" },
   adv_path_here: { en: "you are here" },
   adv_path_cov_item: { en: "{v} {item} cover steps 1–{n}" },
   adv_path_cov_item1: { en: "{v} {item} cover step 1" },
@@ -3910,11 +3907,24 @@ const T = {
   adv_path_all: { en: "Show all {n} steps · {m} more" },
   adv_path_less: { en: "Show fewer steps" },
   adv_path_short: { en: "In short" },
-  adv_path_first: { en: "{x} first" },
-  adv_path_turns: { en: "then take turns between {list}" },
-  adv_path_then: { en: "then {x}" },
-  adv_path_later: { en: "{list} later" },
-  adv_path_last: { en: "{x} last" },
+  adv_path_btn: { en: "Your path · {n} steps to your targets" },
+  adv_path_btn1: { en: "Your path · 1 step to your target" },
+  adv_path_on: { en: "Your path on {page}" },
+  adv_path_who: { en: "Your path · {name}" },
+  adv_path_sub: { en: "{n} steps to your targets" },
+  adv_path_sub1: { en: "1 step to your target" },
+  adv_path_prio: { en: "Troop unlocks and march capacity first." },
+  adv_path_tier_lo: { en: "Lower tiers first, they cost less per 1%: {list} to {tier}." },
+  adv_path_tier_lo2: { en: "Lower tiers first, they cost less per 1%: {list}." },
+  adv_path_tier_hi: { en: "Then {tier} one star at a time, taking turns between the pieces; {last} last ({v} per 1%)." },
+  adv_path_star: { en: "Cheaper stars first, one star at a time, taking turns between the pieces; {last} last ({v} per 1%)." },
+  adv_path_steps_of: { en: "the {r} steps" },
+  adv_path_lv_lo: { en: "Lower levels first, they cost less per 1%: {list}, a few levels at a time, taking turns." },
+  adv_path_lv_one: { en: "{x} first, a few levels at a time (cheaper per 1%)." },
+  adv_path_cheap: { en: "{x} first, it costs the least per 1%." },
+  adv_path_dear: { en: "{x} last, it costs the most per 1% ({v})." },
+  adv_path_last2: { en: "{x} last ({v} per 1%)." },
+  adv_path_nogain: { en: "{x} last: it adds no stat by itself." },
   adv_path_only: { en: "Only {x} is left to your targets." },
   adv_path_and: { en: " and " },
   adv_path_more: { en: "{n} more" },
@@ -9229,39 +9239,68 @@ function advPathRowHtml(r, i, d) {
   const pill = r.prio ? advPrioPill(r.prio) : Number.isFinite(r.per) ? advPillHtml(r.per) : `<span class="trd-sc">—</span>`;
   return `<div class="adv-pth-r${i === 0 ? " here" : ""}"><span class="adv-pth-n">${i + 1}</span>${advPic(img, page)}<span class="pca-mid"><span class="pca-nm">${esc(advRunBase(r, d))}${advRunRange(r) ? ` <span class="adv-pth-lv">${esc(advRunRange(r))}</span>` : ""}${advSetTag(r)}</span><span class="pca-sb">${esc(sub)}</span></span><span class="adv-pth-p">${pill}</span></div>`;
 }
-// "In short": first run, the tracks taking turns in the middle, ones met once later, the last run.
+// "In short": what is cheaper first and why, then what comes last (1–2 lines, from the order).
+// Pieces with tiers / stars (Chief Gear): lower tiers first, then the top tier star by star.
+// Levels (experts, research …): the tracks taking turns, then the last run.
 function advPathShort(d) {
-  const runs = d.runs, nm = (r) => advRunName(r, d), base = (r) => advRunBase(r, d);
+  const nm = (r) => advRunName(r, d), base = (r) => advRunBase(r, d);
   const list = (xs0) => { const xs = xs0.length > 3 ? [...xs0.slice(0, 3), t("adv_path_more").replace("{n}", xs0.length - 3)] : xs0; return xs.length > 1 ? `${xs.slice(0, -1).join(", ")}${t("adv_path_and")}${xs[xs.length - 1]}` : xs[0] || ""; };
-  if (runs.length === 1) return t("adv_path_only").replace("{x}", nm(runs[0]));
-  const parts = [t("adv_path_first").replace("{x}", nm(runs[0]))];
-  if (runs.length === 2) { parts.push(t("adv_path_then").replace("{x}", nm(runs[1]))); }
-  else {
-    const mid = runs.slice(1, -1), cnt = new Map();
-    mid.forEach((r) => { const b = base(r); cnt.set(b, (cnt.get(b) || 0) + 1); });
-    const rep = [...cnt.keys()].filter((b) => cnt.get(b) > 1), once = [...cnt.keys()].filter((b) => cnt.get(b) === 1);
-    if (rep.length > 1) parts.push(t("adv_path_turns").replace("{list}", list(rep)));
-    else if (rep.length === 1) parts.push(t("adv_path_then").replace("{x}", rep[0]));
-    if (once.length) parts.push((rep.length ? t("adv_path_later") : t("adv_path_then").replace("{x}", "{list}")).replace("{list}", list(once)));
-    parts.push(t("adv_path_last").replace("{x}", nm(runs[runs.length - 1])));
+  const uniq = (xs) => [...new Set(xs)];
+  const money = (v) => `$${v.toFixed(2)}`;
+  const out = [];
+  let rs = d.runs;
+  if (rs[0] && rs[0].prio) { out.push(t("adv_path_prio")); rs = rs.filter((r) => !r.prio); }
+  if (!rs.length) return out.join(" ");
+  if (rs.length === 1) { out.push(t("adv_path_only").replace("{x}", nm(rs[0]))); return out.join(" "); }
+  const last = rs[rs.length - 1], rg = (r) => advRunRange(r);
+  let k = rs.length - 1;
+  while (k > 0 && rg(last) && rg(rs[k - 1]) === rg(last)) k--;
+  const tail = rs.slice(k), lastPer = Math.max(...tail.map((r) => r.per));
+  const tierOf = (lab) => (lab && lab.includes("★") ? lab.split("★")[0].trim() : "");
+  const fromOf = (r) => r.steps[0].la || "", toOf = (r) => r.steps[r.steps.length - 1].lb || "";
+  const star = rs.every((r) => !r.steps[0].single && tierOf(fromOf(r)) && tierOf(toOf(r)));
+  if (star) {
+    const shortR = (r) => { const tf = tierOf(fromOf(r)), tl = tierOf(toOf(r)); return tf && tf === tl ? `${fromOf(r)} → ${toOf(r).slice(tl.length).trim()}` : `${fromOf(r)} → ${toOf(r)}`; };
+    const lastTxt = tail.length > 1 ? t("adv_path_steps_of").replace("{r}", shortR(last)) : nm(last);
+    const hi = tierOf(fromOf(last)), early = rs.filter((r) => tierOf(fromOf(r)) !== hi);
+    const firstHi = rs.findIndex((r) => tierOf(fromOf(r)) === hi);
+    const v = Number.isFinite(lastPer) ? money(lastPer) : "—";
+    if (early.length && rs.slice(firstHi).every((r) => tierOf(fromOf(r)) === hi)) {
+      const bases = uniq(early.map(base)), ends = uniq(bases.map((b) => toOf(early.filter((r) => base(r) === b).pop())));
+      out.push(ends.length === 1 ? t("adv_path_tier_lo").replace("{list}", list(bases)).replace("{tier}", ends[0]) : t("adv_path_tier_lo2").replace("{list}", list(bases)));
+      out.push(t("adv_path_tier_hi").replace("{tier}", hi).replace("{last}", lastTxt).replace("{v}", v));
+    } else out.push(t("adv_path_star").replace("{last}", lastTxt).replace("{v}", v));
+    return out.join(" ");
   }
-  const s = parts.join("; ");
-  return `${s.charAt(0).toUpperCase()}${s.slice(1)}.`;
+  const cnt = new Map();
+  rs.slice(0, k).forEach((r) => { const b = base(r); cnt.set(b, (cnt.get(b) || 0) + 1); });
+  const rep = [...cnt.keys()].filter((b) => cnt.get(b) > 1);
+  if (rep.length > 1) out.push(t("adv_path_lv_lo").replace("{list}", list(rep)));
+  else if (rep.length === 1) out.push(t("adv_path_lv_one").replace("{x}", rep[0]));
+  else out.push(t("adv_path_cheap").replace("{x}", nm(rs[0])));
+  const lastTxt = tail.length > 1 ? list(uniq(tail.map(nm))) : nm(last);
+  const fin = rs.filter((r) => Number.isFinite(r.per)).map((r) => r.per);
+  if (!Number.isFinite(lastPer)) out.push(t("adv_path_nogain").replace("{x}", lastTxt));
+  else if (lastPer >= Math.max(...fin) - 1e-9) out.push(t("adv_path_dear").replace("{x}", lastTxt).replace("{v}", money(lastPer)));
+  else out.push(t("adv_path_last2").replace("{x}", lastTxt).replace("{v}", money(lastPer)));
+  return out.join(" ");
 }
+// The path inside its pop-up (all rows; over 12 rows the middle folds).
 function advPathHtml(pageKey, d, top) {
   if (!d || !d.runs.length) return "";
   // The best next step is past its target here: say so (the path follows the targets).
   const out = top && top.track && !d.runs.some((r) => r.tr && r.tr.track === top.track) ? t("adv_path_out").replace("{x}", advRunBase({ steps: [top] }, d)).replace("{lv}", top.la || "") : "";
-  const runs = d.runs, N = runs.length, all = !!ADV_PATH_ALL[pageKey], fold = !all && N > 7;
-  const shown = fold ? [...runs.slice(0, 4).map((r, i) => [r, i]), null, ...runs.slice(-2).map((r, i) => [r, N - 2 + i])] : runs.map((r, i) => [r, i]);
+  const runs = d.runs, N = runs.length, all = !!ADV_PATH_ALL[pageKey], fold = !all && N > 12;
+  const shown = fold ? [...runs.slice(0, 8).map((r, i) => [r, i]), null, ...runs.slice(-2).map((r, i) => [r, N - 2 + i])] : runs.map((r, i) => [r, i]);
   const c = d.cover;
   const covTxt = c ? (c.main ? t(c.n === 1 ? "adv_path_cov_item1" : "adv_path_cov_item").replace("{v}", shortAmount(c.have)).replace("{item}", materialDisplayName(c.main)) : t(c.n === 1 ? "adv_path_cov1" : "adv_path_cov")).replace("{n}", c.n) : "";
   const covHtml = covTxt ? `<div class="adv-pth-cov"><span>&#127890; ${esc(covTxt)}</span></div>` : "";
+  const covMid = c && fold && c.n > 8 && c.n <= N - 2;
   let covDone = !c;
   const body = shown.map((x) => {
     if (!x) {
-      const html = `${!covDone && c.n > 4 && c.n <= N - 2 ? covHtml : ""}<button type="button" class="adv-pth-more" data-advpathall="${pageKey}">${esc(t("adv_path_all").replace("{n}", N).replace("{m}", N - 6))} &#9662;</button>`;
-      if (!covDone && c.n > 4 && c.n <= N - 2) covDone = true;
+      const html = `${covMid ? covHtml : ""}<button type="button" class="adv-pth-more" data-advpathall="${pageKey}">${esc(t("adv_path_all").replace("{n}", N).replace("{m}", N - 10))} &#9662;</button>`;
+      if (covMid) covDone = true;
       return html;
     }
     const [r, i] = x;
@@ -9269,25 +9308,57 @@ function advPathHtml(pageKey, d, top) {
     if (!covDone && i === c.n - 1) { h += covHtml; covDone = true; }
     return h;
   }).join("");
-  const less = all && N > 7 ? `<button type="button" class="adv-pth-more" data-advpathall="${pageKey}">${esc(t("adv_path_less"))} &#9652;</button>` : "";
+  const less = all && N > 12 ? `<button type="button" class="adv-pth-more" data-advpathall="${pageKey}">${esc(t("adv_path_less"))} &#9652;</button>` : "";
   return `<div class="adv-pth">
-    <div class="adv-pth-h"><span class="pca-h" style="margin:0;">${esc(t(N === 1 ? "adv_path_title1" : "adv_path_title").replace("{n}", N))}</span><span class="pca-sb">${esc(t("adv_path_to_tg"))}</span></div>
-    ${out ? `<p class="pca-sb" style="margin:4px 0 0;">${esc(out)}</p>` : ""}
+    ${out ? `<p class="pca-sb" style="margin:0 0 4px;">${esc(out)}</p>` : ""}
     <div class="adv-pth-here"><span>${esc(t("adv_path_here"))}</span></div>
     ${body}${less}
     <div class="adv-pth-tip"><div class="pca-h" style="margin:0 0 2px;">${esc(t("adv_path_short"))}</div>${esc(advPathShort(d))}</div>
     <p class="pca-sb" style="margin:8px 0 0;">${esc(d.whoName ? t("adv_path_foot_x").replace("{name}", d.whoName) : t("adv_path_foot"))}</p>
   </div>`;
 }
+function advCardTop(pageKey) {
+  const R = ADV_LAST && ADV_LAST.R, who = advPathWho(pageKey);
+  return R && (R.buy.find((r) => r.page === pageKey && advPathInScope(pageKey, r.track, who)) || R.buy.find((r) => r.page === pageKey));
+}
+// "Your path" pop-up: the same sheet as See all.
+function advOpenPathSheet(pageKey) {
+  const d = ADV_PATH_LAST[pageKey];
+  if (!d || !d.runs.length) return;
+  const m = gearSheetEl(), pg = advPageOf(pageKey), N = d.runs.length;
+  const title = d.whoName ? t("adv_path_who").replace("{name}", d.whoName) : t("adv_path_on").replace("{page}", navLabel(pg.tab));
+  const draw = () => {
+    m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+    <div class="cgw-top" data-cgwgrab><div class="cgw-grab"></div>
+    <div class="gs-head">${advPic(QUICK_ICONS[pg.tab])}<div style="flex:1; min-width:0;"><b>${esc(title)}</b><div class="meta">${esc(t(N === 1 ? "adv_path_sub1" : "adv_path_sub").replace("{n}", N))}</div></div>${closeXHtml("data-advclose")}</div></div>
+    ${advPathHtml(pageKey, d, advCardTop(pageKey))}
+    <div style="display:flex; gap:8px; margin-top:14px;"><button type="button" class="btn ghost" style="flex:1;" data-advclose>${esc(t("close_button"))}</button></div>
+  </div>`;
+  };
+  draw();
+  advWireSheet(m);
+  const base = m.onclick;
+  m.onclick = (ev) => {
+    if (ev.target.closest("[data-advpathall]")) {
+      ADV_PATH_ALL[pageKey] = !ADV_PATH_ALL[pageKey];
+      const box = m.querySelector(".gs-box"), y = box ? box.scrollTop : 0;
+      draw();
+      const nb = m.querySelector(".gs-box"); if (nb) nb.scrollTop = y;
+      return;
+    }
+    base(ev);
+  };
+}
+// The card itself: as before, plus one line that opens the path.
 function advCardHtml(pageKey, d) {
-  const R = ADV_LAST && ADV_LAST.R;
-  const who = advPathWho(pageKey);
-  const top = R && (R.buy.find((r) => r.page === pageKey && advPathInScope(pageKey, r.track, who)) || R.buy.find((r) => r.page === pageKey));
+  const top = advCardTop(pageKey);
   if (!top) return "";
+  const N = d && d.runs ? d.runs.length : 0;
+  const path = N ? `<button type="button" class="pca-n adv-pth-btn" data-advpath="${pageKey}"><span>${esc(t(N === 1 ? "adv_path_btn1" : "adv_path_btn").replace("{n}", N))}</span><span aria-hidden="true">&#8250;</span></button>` : "";
   return `<div class="panel" data-advcard="${pageKey}">
     <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;"><div class="pca-h" style="margin:0;">${esc(t("adv_best_here"))}</div><button type="button" class="pca-n" data-advseeall="${pageKey}">${esc(t("adv_see_all"))} &#8250;</button></div>
     ${advRowHtml(top, { rank: true })}
-    ${advPathHtml(pageKey, d, top)}
+    ${path}
   </div>`;
 }
 let ADV_CARD_SEQ = 0;
@@ -9337,13 +9408,8 @@ document.addEventListener("click", (ev) => {
   if (ev.target.closest("[data-advfree]")) { ev.preventDefault(); goToTab("budgets"); BUDGET_SHEET = "cando"; return; }
   const row = ev.target.closest("[data-advrow]");
   if (row) { ev.preventDefault(); const r = advFind(row.dataset.advrow); if (r) advOpenSheet(r); return; }
-  const pa = ev.target.closest("[data-advpathall]");
-  if (pa) {
-    const k = pa.dataset.advpathall, el = pa.closest("[data-advcard]");
-    ADV_PATH_ALL[k] = !ADV_PATH_ALL[k];
-    if (el) { const tmp = document.createElement("div"); tmp.innerHTML = advCardHtml(k, ADV_PATH_LAST[k]); if (tmp.firstElementChild) keepPlace(() => el.replaceWith(tmp.firstElementChild)); }
-    return;
-  }
+  const pa = ev.target.closest("[data-advpath]");
+  if (pa) { advOpenPathSheet(pa.dataset.advpath); return; }
   const sa = ev.target.closest("[data-advseeall]");
   if (sa) { if (ADV_LAST) advOpenPageSheet(sa.dataset.advseeall); return; }
   const op = ev.target.closest("[data-advopen]");

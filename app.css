@@ -2754,7 +2754,9 @@ input,select,textarea{
   .adv-cc em.a{ background:rgba(224,178,90,.18); color:#e0b25a; }
   .adv-cc em.r{ background:rgba(255,107,107,.1); color:var(--danger); }
   .adv-en{ opacity:.85; }
-  .adv-pth{ margin-top:12px; }
+  .adv-pth{ margin-top:4px; }
+  .adv-pth-btn{ display:flex; width:100%; justify-content:space-between; gap:8px; margin-top:10px; color:var(--frost); cursor:pointer; }
+  .adv-pth-btn span:first-child{ overflow:hidden; text-overflow:ellipsis; }
   .adv-pth-lv{ white-space:nowrap; }
   .adv-pth-h{ display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
   .adv-pth-here{ display:flex; align-items:center; gap:8px; margin:6px 0 0; font-size:11px; font-weight:700; color:var(--ice); }
