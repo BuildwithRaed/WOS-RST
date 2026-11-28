@@ -2847,6 +2847,8 @@ input,select,textarea{
   .adv-wt .adv-wt-sum{ display:none; }
   .adv-wt.g1-folded .adv-wt-sum{ display:flex; }
   .adv-wt.g1-folded .adv-wt-hd, .adv-wt.g1-folded .adv-wt-body{ display:none; }
+  .adv-ty.g1-folded .adv-wt-hd{ display:flex; }
+  .adv-ty .adv-wt-body{ margin-top:6px; }
   .adv-wbs{ display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; margin-top:8px; }
   .adv-wb{ border:1px solid var(--line); border-radius:10px; background:var(--panel-2); padding:5px 4px; text-align:center; }
   .adv-wb small{ display:block; font-size:11px; color:var(--muted); }
