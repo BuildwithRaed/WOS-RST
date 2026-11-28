@@ -5,7 +5,7 @@
 // code and the Budgets state other pages read (My Purchases, the Menu, the Dashboard,
 // recordBudgetNeeds / budgetInvalidate, admin.js / scan.js / the planner worker) stay
 // in app.js. The site loads the packed copy budgets.min.js (tools/stamp.js).
-window.BUDGETS_BUILD = "95889bd4a6";
+window.BUDGETS_BUILD = "2fdab929e5";
 
 // Order of the Budgets page tiles (owner picked A, 22 Nov 2026): per person in
 // calc_state budget_page_order = { order: [calcKeys] }; display only. Pages
@@ -21,7 +21,7 @@ function b3PageOrdered(list) {
 }
 async function cdaEnsure() {
   if (!visitorCan("cando")) return;
-  await Promise.all([ensureUpgradeOrder(), cdaLoadSettings(), advDashTotals()]);
+  await Promise.all([ensureUpgradeOrder(), cdaLoadSettings(), advDashTotals(), advOwnValues().catch(() => null)]);
   if (CDA_BUILD_P) return CDA_BUILD_P;
   CDA_BUILT = {}; CDA_LOADED = 0; CDA_PLAN_MEMO = null; CDA_NOTE = null;
   let p = null;
