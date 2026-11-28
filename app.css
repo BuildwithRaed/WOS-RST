@@ -2757,7 +2757,8 @@ input,select,textarea{
   .adv-pth{ margin-top:4px; }
   .adv-pth-btn{ display:flex; width:100%; justify-content:space-between; gap:8px; margin-top:10px; color:var(--frost); cursor:pointer; }
   .adv-pth-btn span:first-child{ overflow:hidden; text-overflow:ellipsis; }
-  .adv-ty-btn{ margin:0 0 10px; }
+  .adv-ty-btn{ margin:0 0 10px; height:48px; padding:0 14px; font-size:15px; border-radius:12px; }
+  .adv-ty-btn .adv-ty-ic{ margin-inline-end:8px; font-size:17px; }
   .adv-pth-lv{ white-space:nowrap; }
   .adv-pth-h{ display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
   .adv-pth-here{ display:flex; align-items:center; gap:8px; margin:6px 0 0; font-size:11px; font-weight:700; color:var(--ice); }

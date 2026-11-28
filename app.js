@@ -3825,6 +3825,7 @@ const T = {
   adv_t_light: { en: "Lighthouses" },
   adv_t_shining: { en: "Shining City skins" },
   adv_types: { en: "Price by upgrade type \u00b7 reference" },
+  adv_types_desc: { en: "What 1% typically costs for each kind of upgrade: a reference for events and offers." },
   adv_types_sub: { en: "Every step of each table, not only yours" },
   adv_path_all_pages: { en: "Your path · all pages" },
   adv_open: { en: "Open" },
@@ -8841,7 +8842,7 @@ function advTypesRowsHtml(list) {
   return list.map((x) => `<details class="pca-pk"><summary>${advPic(x.img)}<span class="pca-mid"><span class="pca-nm">${esc(x.name)}</span><span class="pca-sb">${esc(`${x.n > 1 && x.hi - x.lo > 0.005 ? t("adv_r_range").replace("{a}", f(x.lo)).replace("{b}", f(x.hi)) : t("adv_r_one").replace("{a}", f(x.lo))} · ${x.note}`)}</span></span><b class="pca-pr">${advPillHtml(x.mid)}</b></summary></details>`).join("");
 }
 function advTypesBtnHtml() {
-  return `<button type="button" class="pca-n adv-pth-btn adv-ty-btn" data-advtypesmore><span>${esc(t("adv_types"))}</span><span aria-hidden="true">&#8250;</span></button>`;
+  return `<button type="button" class="pca-n adv-pth-btn adv-ty-btn" data-advtypesmore><span><span class="adv-ty-ic" aria-hidden="true">&#128202;</span>${esc(t("adv_types"))}</span><span aria-hidden="true">&#8250;</span></button>`;
 }
 // "Your path · all pages": each page's own path (every expert), merged into one list: unlocks /
 // march capacity (and what they wait for) first, then (Goals first) your goals, then the runs by
@@ -9357,6 +9358,7 @@ async function advOpenTypesSheet() {
   m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw" role="dialog" aria-modal="true" aria-label="${esc(t("adv_types"))}">
     <div class="cgw-top" data-cgwgrab><div class="cgw-grab"></div>
     <div class="gs-head"><span class="pca-pic" style="font-size:22px;">${QUICK_EMOJI.bestupgrades}</span><div style="flex:1; min-width:0;"><b>${esc(t("adv_types"))}</b><div class="meta">${esc(t("adv_types_sub"))}</div></div>${closeXHtml("data-advclose")}</div></div>
+    <p class="pca-sb" style="margin:0 0 8px;">${esc(t("adv_types_desc"))}</p>
     ${advTypesRowsHtml(list)}
     <p class="pca-sb" style="margin:10px 0 0;">${esc(t("adv_ts_note"))}</p>
     <div style="display:flex; gap:8px; margin-top:14px;"><button type="button" class="btn ghost" style="flex:1;" data-advclose>${esc(t("close_button"))}</button></div>
