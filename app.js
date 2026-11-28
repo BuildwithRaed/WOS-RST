@@ -3583,7 +3583,10 @@ const T = {
   rfc_lab_open: { en: "Lab open in my state" },
   rfc_lab_closed: { en: "Off: the lab's Refined FC isn't counted on T12 and Budgets." },
   charm_to_go: { en: "{n} to go" },
-  charm_tiles_hint: { en: "Green bar = now, blue = what the target adds. Tap a charm to change it." },
+  charm_tiles_hint: { en: "One row of 6 charms per troop. Ring: green = now, green stripes = what Free now adds, blue = the rest of the target, grey = past the target. Badge beside the number = Free now (✓ reaches the target, ◑ part way). Dim = at target. Tap a charm to change it." },
+  charm_all_troops: { en: "Charms · all troops" },
+  charm_free_now: { en: "Free now {p}" },
+  charm_at_target: { en: "at target" },
   charm_lv: { en: "Lv" },
   gs_nothing: { en: "Nothing needed" },
   gs_done: { en: "Done" },
@@ -10875,10 +10878,11 @@ const mkE = (v) => window.CSS.escape(String(v));
 const MK_SLOTS = {
   chiefgear: (tr) => ({ in: mkQ(`.cg-pc[data-cgslot="${mkE(tr.raw)}"] .cg-nm`) }),
   charmscalc: (tr) => {
-    const [, slot] = String(tr.raw).split("|"), nm = tr.name.replace(/\s+\d+$/, "");
-    const pc = [...document.querySelectorAll("#content .ch-piece")].find((p) => (p.querySelector(".ch-p-h b") || {}).textContent === nm);
-    const tile = pc && pc.querySelectorAll("[data-chtile]")[Number(slot)];
-    return { in: tile && tile.querySelector(".ch-t-v") };
+    const [key, slot] = String(tr.raw).split("|"), p = CHARM_PIECES.find((x) => x.key === key);
+    if (!p) return {};
+    const n = charmFlat(p.troop).findIndex((c) => c.piece === p && c.slot === Number(slot));
+    const tile = mkQ(`[data-chtile="${mkE(`${p.troop}|${n}`)}"]`);
+    return { in: tile && tile.querySelector(".chx-t") };
   },
   herogearcalc: (tr) => {
     const [troop, piece, tb] = String(tr.raw).split("|");
@@ -10949,6 +10953,7 @@ function mkApply() {
     if (!m) return;
     if (s.before && s.before.parentElement === s.in) s.in.insertBefore(m, s.before); else s.in.appendChild(m);
   });
+  if (TAB === "charmscalc" && CHARM_FREE_FILL) CHARM_FREE_FILL();
 }
 // Free now's Best value note: which stats count more for you (your Dashboard).
 function cdaBestNoteHtml(best) {
@@ -13503,9 +13508,9 @@ function openSetAllSheet(o) {
     m.querySelectorAll("[data-salrow]").forEach((x) => { keep[x.dataset.salrow] = x.scrollLeft; });
     const box0 = m.querySelector(".modal-box"), top = box0 && !first ? box0.scrollTop : 0;
     const n = o.ids.length, tk = ticked();
-    const pcs = `<div class="sal-pcs" style="--n:${n};">${o.ids.map((id) => {
+    const pcs = `<div class="sal-pcs" style="--n:${o.cols || n};">${o.ids.map((id) => {
       const on = S.tick.has(id), chg = on && line(id, "from", (x, tr) => tr.cur(x)) !== line(id, "from", res);
-      return `<button type="button" class="sal-pc${on ? "" : " off"}" data-saltick="${esc(id)}" aria-pressed="${on}" aria-label="${esc(o.name(id))}"><i class="sal-tk${on ? " on" : ""}">${on ? "&#10003;" : ""}</i>${o.pic(id)}<b>${esc(o.name(id))}</b><small${chg ? ' class="chg"' : ""}>${esc(line(id, "from", res))}</small><em>&rarr; ${esc(line(id, "to", res))}</em></button>`;
+      return `<button type="button" class="sal-pc${on ? "" : " off"}" data-saltick="${esc(id)}" aria-pressed="${on}" aria-label="${esc(o.name(id))}"><i class="sal-tk${on ? " on" : ""}">${on ? "&#10003;" : ""}</i>${o.pic(id)}<b>${esc(o.short ? o.short(id) : o.name(id))}</b><small${chg ? ' class="chg"' : ""}>${esc(line(id, "from", res))}</small><em>&rarr; ${esc(line(id, "to", res))}</em></button>`;
     }).join("")}</div>`;
     const multi = o.tracks.length > 1;
     const sec = (role) => {
@@ -21982,6 +21987,7 @@ function charmStageBarHtml(ci, ti, pick, groups) {
     return `<button type="button" class="${seg(k)}${k === at ? " on" : ""}" data-chseg="${pick}|${k}" ${pick === "target" && k < ci ? "disabled" : ""}><em>${esc(lab)}</em></button>`;
   }).join("")}</span>`;
 }
+let CHARM_FREE_FILL = null; // the Chief Charm page: rings + rows after the marks come in
 const pctShort = (v) => bidiNum(`+${Number((Number(v) || 0).toFixed(1))}%`);
 async function renderCharmsCalc() {
   const seq = RENDER_SEQ, fresh = pageEntered("charm");
@@ -22003,50 +22009,98 @@ async function renderCharmsCalc() {
     mainHtml: `<div id="charmRows"></div>`,
   });
 
-  const TROOP_COLORS = { Lancer: "var(--ice)", Infantry: "#7ee6a8", Marksman: "#f0a3c4" };
   const rowsEl = document.getElementById("charmRows");
+  // What the page (i) says about the tiles (was a line under the charms).
+  const head0 = content.querySelector(".plx-head");
+  if (head0) head0.insertAdjacentHTML("afterend", `<p class="desc">${esc(t("charm_tiles_hint"))}</p>`);
 
-  // Design B: one card per gear piece with its 3 charms
-  // in a row; each shows its picture, level, target chip and stage bar.
+  // One card "Charms · all troops": a row of 6 tiles per troop (troops with work
+  // first). Row header: the troop's charm total now → at targets (+gain) · Free now
+  // gain; each tile: number + Free now badge (the page mark), picture with a ring
+  // (green = now, stripes = Free now adds, blue = rest to target, grey past), level,
+  // → target. Tap a tile → that charm's window.
+  const idxOf = (v) => CHARM_LEVELS.indexOf(String(v));
+  const goOf = (c) => { const st = CHARM_CALC_STATE[c.piece.key][c.slot]; return idxOf(st.target) > idxOf(st.current); };
+  const pctTxt = (v) => bidiNum(`${Number((Number(v) || 0).toFixed(1))}%`);
+  // The Free now level of a charm (the page marks' plan; null when none).
+  const freeIdx = (c) => {
+    if (!MK || MK.tab !== "charmscalc" || !MK.plan || !visitorCan("cando")) return null;
+    const x = MK.list.find((y) => String(y.tr.raw) === `${c.piece.key}|${c.slot}`);
+    const r = x ? MK.plan.lv[x.tr.id] : null, ci = Math.max(0, idxOf(CHARM_CALC_STATE[c.piece.key][c.slot].current));
+    return r > ci ? r : null;
+  };
+  // The ring over the stages of the level the charm is at (like the game's bar).
+  const ringBg = (ci, ti, fi) => {
+    if (ti <= ci) return "var(--good)";
+    const groups = charmStageGroups(), g = groups.get(charmMajor(CHARM_LEVELS[ci])) || [ci], L = g.length;
+    const pos = (k) => (charmMajor(CHARM_LEVELS[k]) > charmMajor(CHARM_LEVELS[ci]) ? 1 : Math.max(0, g.indexOf(k)) / L);
+    const a = (Math.max(0, g.indexOf(ci)) / L) * 100, b = pos(ti) * 100, f = fi != null ? Math.min(b, pos(fi) * 100) : a;
+    return `conic-gradient(var(--good) 0 ${a}%, transparent ${a}% ${f}%, #5b9bff ${f}% ${b}%, #2c3648 ${b}%), repeating-conic-gradient(var(--good) 0 6deg, #0e3a26 6deg 12deg)`;
+  };
   function tileHtml(c, n, cap) {
     const st = CHARM_CALC_STATE[c.piece.key][c.slot];
-    const ci = CHARM_LEVELS.indexOf(String(st.current)), ti = CHARM_LEVELS.indexOf(String(st.target));
-    const go = ti > ci, now = charmStatAt(st.current), tg = go ? charmStatAt(st.target) : now;
+    const ci = Math.max(0, idxOf(st.current)), ti = Math.max(ci, idxOf(st.target)), go = ti > ci;
     const tUp = ti > cap || charmIdxUpcoming(ti);
-    const chip = go ? `<span class="ch-tc${tUp ? " up" : ""}"${tUp ? ` title="${esc(t("upcoming_tag"))}"` : ""}>&rarr; ${esc(st.target)}</span>`
-      : ci >= cap ? `<span class="ch-tc ok">&#10003; ${esc(t("max_button"))}</span>` : "";
-    const foot = go ? `${pctShort(tg - now)} · ${esc(st.current)}` : `${esc(st.current)} &#10003;`;
-    return `<button type="button" class="ch-tile${go ? "" : " done"}" data-chtile="${n}" aria-label="${esc(`${pieceDisplayName(c.piece.name)} · ${t("charm_slot_label")} ${c.slot + 1}`)}">
-      <span class="ch-t-h">${charmPicHtml(c, n, "tile")}</span>
-      <span class="ch-t-v">${esc(t("charm_lv"))} ${charmMajor(st.current)}${chip}</span>
-      ${charmStageBarHtml(ci, Math.max(ci, ti))}
-      <span class="ch-t-g">${foot}</span>
+    const nm = charmFullName(c.piece, c.slot);
+    return `<button type="button" class="chx${go ? "" : " dn"}" data-chtile="${esc(c.piece.troop)}|${n}" title="${esc(nm)}" aria-label="${esc(`${nm} · ${st.current}${go ? ` → ${st.target}` : ""}`)}">
+      <span class="chx-t"><span class="chx-no">${charmNo(c.piece, c.slot)}</span></span>
+      <span class="chx-rw"><span class="chx-rr" data-chring style="background:${ringBg(ci, ti, freeIdx(c))};"></span><span class="ch-pic${ci > 0 ? "" : " none"}"><img src="${charmIconSrc(c.piece.troop, st.current)}" alt="" loading="lazy" /></span></span>
+      <span class="chx-v">${esc(String(st.current || 0))}</span>
+      <span class="chx-g${go && tUp ? " up" : ""}"${go && tUp ? ` title="${esc(t("upcoming_tag"))}"` : ""}>${go ? `&rarr;${esc(String(st.target))}` : "&#10003;"}</span>
     </button>`;
   }
+  const troopSums = (troop) => {
+    let now = 0, tgt = 0, fr = 0;
+    charmFlat(troop).forEach((c) => {
+      const st = CHARM_CALC_STATE[c.piece.key][c.slot], ci = Math.max(0, idxOf(st.current)), ti = Math.max(ci, idxOf(st.target)), fi = freeIdx(c);
+      now += charmStatAt(CHARM_LEVELS[ci]); tgt += charmStatAt(CHARM_LEVELS[ti]);
+      if (fi != null) fr += charmStatAt(CHARM_LEVELS[Math.min(fi, ti)]) - charmStatAt(CHARM_LEVELS[ci]);
+    });
+    return { now, tgt, fr };
+  };
+  const totHtml = (troop) => {
+    const s = troopSums(troop), g = s.tgt - s.now;
+    return g > 0.05
+      ? `· <b>${bidiNum(Number(s.now.toFixed(1)))}</b>&rarr;<b>${pctTxt(s.tgt)}</b> <span class="up">(${pctShort(g)})</span>${s.fr > 0.05 ? ` <span class="fr">· ${esc(t("charm_free_now").replace("{p}", pctShort(s.fr)))}</span>` : ""}`
+      : `· <b>${pctTxt(s.now)}</b> <span class="up">&#10003;</span>`;
+  };
+  // After the marks are worked out: the rings' stripes and the rows' Free now gain.
+  CHARM_FREE_FILL = () => {
+    if (TAB !== "charmscalc" || !rowsEl.isConnected) return;
+    rowsEl.querySelectorAll("[data-chtile]").forEach((b) => {
+      const [troop, n] = b.dataset.chtile.split("|"), c = charmFlat(troop)[Number(n)], r = b.querySelector("[data-chring]");
+      if (!c || !r) return;
+      const st = CHARM_CALC_STATE[c.piece.key][c.slot], ci = Math.max(0, idxOf(st.current)), bg = ringBg(ci, Math.max(ci, idxOf(st.target)), freeIdx(c));
+      if (r.style.background !== bg) r.style.background = bg;
+    });
+    rowsEl.querySelectorAll("[data-chtot]").forEach((el) => { const h = totHtml(el.dataset.chtot); if (el.innerHTML !== h) el.innerHTML = h; });
+  };
   function renderTroopSections() {
-    const troop = plxTroopOf("charm");
-    const flat = charmFlat(troop), cap = charmCapIdx();
-    const toGo = flat.filter((c) => { const st = CHARM_CALC_STATE[c.piece.key][c.slot]; return CHARM_LEVELS.indexOf(String(st.target)) > CHARM_LEVELS.indexOf(String(st.current)); }).length;
+    const cap = charmCapIdx();
+    const left = (tr) => charmFlat(tr).filter(goOf).length;
+    const order = [...PLX_TROOPS].sort((a, b) => (left(b) > 0) - (left(a) > 0));
+    const all = order.reduce((s, tr) => s + left(tr), 0);
     rowsEl.innerHTML = `
-        <div class="panel">
-          <div class="sa-head"><div class="name" style="font-size:15px; font-weight:700; color:${TROOP_COLORS[troop]};">${esc(troopDisplayName(troop))} <span class="meta" style="font-size:12px; font-weight:500;">· ${esc(t("charm_to_go").replace("{n}", toGo))}</span></div>${setAllBtnHtml("data-chsa")}</div>
-          ${CHARM_PIECES.filter((p) => p.troop === troop).map((p) => {
-            const mine = flat.map((c, i) => [c, i]).filter(([c]) => c.piece === p);
-            const left = mine.filter(([c]) => { const st = CHARM_CALC_STATE[p.key][c.slot]; return CHARM_LEVELS.indexOf(String(st.target)) > CHARM_LEVELS.indexOf(String(st.current)); }).length;
-            return `<div class="ch-piece"><div class="ch-p-h"><img src="${esc(CHIEF_GEAR_ICONS[p.key] || "")}" alt="" /><b>${esc(pieceDisplayName(p.name))}</b><span class="ch-p-go">${left ? esc(t("charm_to_go").replace("{n}", left)) : "&#10003;"}</span></div>
-              <div class="ch-grid">${mine.map(([c, i]) => tileHtml(c, i, cap)).join("")}</div></div>`;
+        <div class="panel chx-card">
+          <div class="chx-hd"><span class="chx-lbl">${esc(t("charm_all_troops"))}</span><i class="chx-sp"></i>${all ? `<span class="chx-tg">${esc(t("charm_to_go").replace("{n}", all))}</span>` : ""}${setAllBtnHtml("data-chsa")}</div>
+          ${order.map((troop) => {
+            const n = left(troop);
+            return `<div class="chx-row">
+              <div class="chx-rh"><img src="icons/troop-${troop.toLowerCase()}.png" alt="" /><b style="color:${PLX_TROOP_COLORS[troop]};">${esc(troopDisplayName(troop))}</b><span class="chx-tot" data-chtot="${esc(troop)}">${totHtml(troop)}</span>${n ? `<span class="chx-tg">${esc(t("charm_to_go").replace("{n}", n))}</span>` : `<span class="chx-tg ok">&#10003; ${esc(t("charm_at_target"))}</span>`}</div>
+              <div class="chx-g6">${charmFlat(troop).map((c, i) => tileHtml(c, i, cap)).join("")}</div>
+            </div>`;
           }).join("")}
-          <p class="meta ch-hint">${esc(t("charm_tiles_hint"))}</p>
         </div>`;
     rowsEl.querySelector("[data-chsa]").addEventListener("click", openCharmSetAll);
-    rowsEl.querySelectorAll("[data-chtile]").forEach((b) => b.addEventListener("click", () => openCharmSheet(Number(b.dataset.chtile))));
+    rowsEl.querySelectorAll("[data-chtile]").forEach((b) => b.addEventListener("click", () => { const [troop, n] = b.dataset.chtile.split("|"); openCharmSheet(troop, Number(n)); }));
+    mkApply();
   }
 
   // One charm's window (like Chief Gear's piece window): NOW and TARGET as level
   // chips (each with its picture, scrolling sideways, a thin line where the number of
   // stages changes) and the picked level's stage dots, then what this charm needs
   // against the Backpack. No buttons: swipe down, tap the dim page or Esc to close.
-  function openCharmSheet(n) {
+  function openCharmSheet(troop0, n) {
     const m = gearSheetEl();
     const MATS = ["Charm Guides", "Charm Designs", "Jewel Secrets"];
     const big = (v) => (Math.abs(v) < 1e6 ? Math.round(v).toLocaleString() : shortAmount(v));
@@ -22067,7 +22121,7 @@ async function renderCharmsCalc() {
       }).join("")}</div>`;
     };
     const draw = () => {
-      const troop = plxTroopOf("charm"), flat = charmFlat(troop), c = flat[n], cap = charmCapIdx();
+      const troop = troop0, flat = charmFlat(troop), c = flat[n], cap = charmCapIdx();
       if (!c) { closeGearSheet(); return; }
       const st = CHARM_CALC_STATE[c.piece.key][c.slot];
       const ci = Math.max(0, CHARM_LEVELS.indexOf(String(st.current))), ti = Math.max(ci, CHARM_LEVELS.indexOf(String(st.target)));
@@ -22076,7 +22130,7 @@ async function renderCharmsCalc() {
       m.querySelectorAll("[data-chwrow]").forEach((x) => { keep[x.dataset.chwrow] = x.scrollLeft; });
       const first = !m.querySelector(".chw");
       const top = CHARM_LEVELS.length - 1, now = charmStatAt(CHARM_LEVELS[ci]), tg = charmStatAt(CHARM_LEVELS[ti]);
-      const title = `${pieceDisplayName(c.piece.name)} ${t("chw_charm_n").replace("{n}", c.slot + 1)} · ${troopDisplayName(troop)}`;
+      const title = charmFullName(c.piece, c.slot);
       const stat = ti > ci ? `<span style="color:var(--good);">${pctShort(now)}</span> &rarr; <span style="color:var(--ice);">${pctShort(tg)}</span>`
         : `<span style="color:var(--good);">${pctShort(now)}</span>${ci >= Math.min(cap, top) ? ` · <span style="color:var(--good);">&#10003; ${esc(t("max_button"))}</span>` : ""}`;
       m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw chw" role="dialog" aria-modal="true" aria-label="${esc(title)}">
@@ -22098,7 +22152,7 @@ async function renderCharmsCalc() {
     // Picking: a level = its first stage (the target's own level when it is Now's
     // level keeps Now's stage); Now above the target pulls the target along.
     const pick = (role, kind, val) => {
-      const c = charmFlat(plxTroopOf("charm"))[n], st = CHARM_CALC_STATE[c.piece.key][c.slot];
+      const c = charmFlat(troop0)[n], st = CHARM_CALC_STATE[c.piece.key][c.slot];
       const ci = Math.max(0, CHARM_LEVELS.indexOf(String(st.current))), ti = Math.max(ci, CHARM_LEVELS.indexOf(String(st.target)));
       let k;
       if (kind === "i") k = Number(val);
@@ -22125,16 +22179,21 @@ async function renderCharmsCalc() {
     draw();
   }
 
-  // Set all for the troop on screen (its 6 charms): the same level pictures and stages.
+  // Set all: every troop's 6 charms (18 ticks, 6 a row); the level pictures follow
+  // the troop picked in the switch.
   function openCharmSetAll() {
-    const troop = plxTroopOf("charm"), flat = charmFlat(troop), cap = charmCapIdx(), groups = charmStageGroups();
+    const troop = plxTroopOf("charm"), cap = charmCapIdx(), groups = charmStageGroups();
+    const left = (tr) => charmFlat(tr).filter(goOf).length;
+    const order = [...PLX_TROOPS].sort((a, b) => (left(b) > 0) - (left(a) > 0)); // the card's order
+    const flat = order.flatMap((tr) => charmFlat(tr));
     const ids = flat.map((c) => `${c.piece.key}|${c.slot}`);
     const of = (id) => { const [k, sl] = id.split("|"); return { c: flat.find((x) => x.piece.key === k && x.slot === Number(sl)), st: CHARM_CALC_STATE[k][Number(sl)] }; };
     openSetAllSheet({
-      title: `${t("set_all_short")} · ${troopDisplayName(troop)} · ${t("sal_n_ch").replace("{n}", ids.length)}`,
-      meta: `${navLabel("charmscalc")} · ${[...new Set(flat.map((c) => pieceDisplayName(c.piece.name)))].join(" + ")}`,
-      word: "charms", ids,
-      name: (id) => { const { c } = of(id); return `${pieceDisplayName(c.piece.name)} ${c.slot + 1}`; },
+      title: `${t("set_all_short")} · ${t("sal_n_ch").replace("{n}", ids.length)}`,
+      meta: `${navLabel("charmscalc")} · ${order.map((x) => troopDisplayName(x)).join(" + ")}`,
+      word: "charms", ids, cols: 6,
+      name: (id) => { const { c } = of(id); return charmFullName(c.piece, c.slot); },
+      short: (id) => { const { c } = of(id); return String(charmNo(c.piece, c.slot)); },
       pic: (id) => { const { c } = of(id); return charmPicHtml(c, 0, ""); },
       tracks: [{
         key: "ch", lab: (i) => String(CHARM_LEVELS[i]),
