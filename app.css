@@ -2316,6 +2316,7 @@ input,select,textarea{
   .plx-tsw.pg-sw{ position:static; margin:0 0 12px; box-shadow:none; }
   .plx-tsw.pg-sw .plx-tsw-seg button{ min-height:40px; font-size:14px; }
   .plx-tsw-stats{ margin-top:8px; }
+  [data-advgap] > .plx-tsw:last-child{ margin-bottom:0; }
   /* Chief Charm tiles */
   .ch-grid{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; }
   .ch-tile{ display:flex; flex-direction:column; gap:6px; min-width:0; padding:8px 7px; border:1px solid var(--line); border-radius:12px; background:rgba(255,255,255,.03); color:var(--frost); font:inherit; text-align:start; cursor:pointer; }
