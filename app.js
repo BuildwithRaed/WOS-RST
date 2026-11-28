@@ -3800,6 +3800,10 @@ const T = {
   adv_path_levels: { en: "{n} levels" },
   adv_path_step_n: { en: "Path step {i}" },
   adv_path_needed_for: { en: "needed for {what}" },
+  adv_for_march: { en: "for march" },
+  adv_for_unlock: { en: "for the unlock" },
+  adv_per100_incl: { en: "/ +100 incl. {what}" },
+  adv_incl: { en: "incl. {what}" },
   adv_path_raise: { en: "Raise {what} target to {lv} to unlock {for}" },
   adv_path_blocked: { en: "{what} can't be planned with your targets yet" },
   adv_path_waits: { en: "needs {what} first" },
@@ -3889,7 +3893,6 @@ const T = {
   adv_lh_target: { en: "to your targets" },
   adv_rk_title: { en: "How upgrades are ranked" },
   adv_rk_desc: { en: "Each upgrade is ranked by its price per 1%, where 1% counts by its final weight below: stats you have less of (your Dashboard) count more, your formation, and on Your priorities your upgrade order (rank 1 \u00d71.25 \u2026 rank 12 \u00d70.75)." },
-  adv_rk_hidden: { en: "Final weights hidden" },
   adv_fw_title: { en: "What 1% is worth" },
   adv_fw_sub: { en: "per troop and stat" },
   adv_fw_sf: { en: "stat\u00d7form" },
@@ -3966,9 +3969,7 @@ const T = {
   adv_pth_by: { en: "by {d}" },
   adv_pth_goals_h: { en: "Your goals \u00b7 in goal order" },
   adv_pth_then: { en: "Then by value" },
-  adv_pth_beyond: { en: "Beyond your targets \u00b7 up to max" },
-  adv_pth_beyond_none: { en: "Nothing past your targets: they are at the open max." },
-  adv_pth_more_max: { en: "\u2026 {n} more steps to max" },
+  adv_pth_bt: { en: "beyond target" },
   adv_pth_legend: { en: "\ud83c\udfaf = in your Budgets goals" },
   adv_pth_at_tg: { en: "Everything here is at your targets." },
   adv_pth_sub_max: { en: "{n} steps to your targets \u00b7 {m} to max" },
@@ -3990,6 +3991,7 @@ const T = {
   adv_path_only: { en: "Only {x} is left to your targets." },
   adv_path_and: { en: " and " },
   adv_path_more: { en: "{n} more" },
+  adv_path_notes_n: { en: "{n} steps wait for research targets" },
   adv_path_out: { en: "{x} is already at its target here (Lv {lv}): raise its target on this page to put it in your path." },
   adv_path_level: { en: "Level" },
   adv_path_foot: { en: "Follows the targets set on this page." },
@@ -7677,8 +7679,8 @@ const REACH_TROOP_RANK = { Infantry: 0, Marksman: 1, Lancer: 2 };
 //   cost(i) = items to go from level i-1 to i, gain(i, lv) = { stat: value } at level i
 //   (lv = every track's planned level, for stats that depend on another track) }]
 // opts.order (Free now / the page marks follow "Your path"): [{ id, lv }] the path's steps in
-// order; each is paid from the Backpack (chests opened, this week's trades) when it can be,
-// else skipped, and a skipped step stops that track's later steps. Tracks the path doesn't
+// order; each is paid whole from the Backpack (chests opened, this week's trades) when it can
+// be, else level by level as far as it pays, and a row not paid in full stops that track's later steps. Tracks the path doesn't
 // list are planned the usual way after it.
 function reachPlan(tracks, have, mode, rows, conv, opts) {
   // Gain weight of each troop + stat: your Dashboard weight, x the upgrade order's on My order.
@@ -7869,22 +7871,35 @@ function reachPlan(tracks, have, mode, rows, conv, opts) {
     order.forEach((x) => {
       const tr = byId.get(x.id);
       if (!tr || stopped.has(tr.id)) return;
-      // One path row at a time: all its levels or none (as "Your Backpack covers steps 1–3").
+      // One path row at a time: the whole row when the Backpack pays it all; else as many of its
+      // single levels / stages as it pays, in order, and that track's later rows wait.
       const to = Math.min(tr.to, Number(x.lv)), cum = {}, from = lv[tr.id];
       if (!(to > from)) return;
       const at = (id) => (id === tr.id ? k0 : lv[id]);
-      let k0 = from;
+      let k0 = from, whole = true;
       for (let k = from + 1; k <= to; k++) {
-        if (!needsMet(tr, k, at)) { stopped.add(tr.id); return; }
+        if (!needsMet(tr, k, at)) { whole = false; break; }
         Object.entries(tr.cost(k) || {}).forEach(([n, q]) => { if (Number(q) > 0) cum[n] = (cum[n] || 0) + Number(q); });
         k0 = k;
       }
-      const st = settle(cum);
-      if (st.fail) { stopped.add(tr.id); return; }
-      noteTrades(tr.id, st);
-      applySettle(st);
-      lv[tr.id] = to;
-      picks.push({ id: tr.id, to, r: 0 });
+      const st = whole ? settle(cum) : { fail: true };
+      if (!st.fail) {
+        noteTrades(tr.id, st);
+        applySettle(st);
+        lv[tr.id] = to;
+        picks.push({ id: tr.id, to, r: 0 });
+        return;
+      }
+      stopped.add(tr.id);
+      for (let k = from + 1; k <= to; k++) {
+        if (!needsMet(tr, k, (id) => lv[id])) break;
+        const s1 = settle(tr.cost(k) || {});
+        if (s1.fail) break;
+        noteTrades(tr.id, s1);
+        applySettle(s1);
+        lv[tr.id] = k;
+      }
+      if (lv[tr.id] > from) picks.push({ id: tr.id, to: lv[tr.id], r: 0 });
     });
   }
   const rest = order ? open.filter((tr) => !onPath.has(tr.id)) : open;
@@ -8786,7 +8801,7 @@ function advRankCardHtml() {
     <p class="desc">${esc(t("adv_rk_desc"))}</p>
     <div class="adv-sort"><span class="meta">${esc(t("adv_sort"))}</span>${seg}<button type="button" class="btn ghost small" data-advorder>&#8645; ${esc(t("adv_order"))}</button></div>
     <div class="adv-wt-body">${same}${formRow}${grid}</div>
-    <p class="pca-sb adv-rk-fold">${esc(t("adv_form_short").replace("{f}", advFormTxt(fm || { inf: 33.3, lan: 33.3, mar: 33.3 })))} · ${esc(t("adv_rk_hidden"))} <button type="button" class="adv-rk-show" data-g1fold="adv:weights">${esc(t("g1_show"))} &#9662;</button></p>
+    <button type="button" class="adv-rk-fold" data-advrkopen aria-label="${esc(t("g1_show"))}"><span class="adv-rk-fb">${ADV_FORM_KEYS.map(([k, tr]) => `<i style="width:${fv(k).toFixed(2)}%; background:${PLX_TROOP_COLORS[tr]};"></i>`).join("")}</span><span class="adv-rk-ft">${esc(t("adv_form_short").replace("{f}", advFormTxt(fm || { inf: 33.3, lan: 33.3, mar: 33.3 })))}</span><span class="adv-rk-fa" aria-hidden="true">&#8250;</span></button>
   </div>`;
 }
 // A final weight box tapped: how its number is made (a small pop-over).
@@ -8888,7 +8903,7 @@ async function advPathDataAll(opts = {}) {
     }
     return out;
   };
-  const runs = merge(cores.map((c) => c.runs)), beyond = opts.max ? merge(cores.map((c) => c.beyond || [])) : [];
+  const runs = merge(cores.map((c) => c.runs)), beyond = [];
   const notes = [...new Set(cores.flatMap((c) => c.notes || []))];
   return { runs, beyond, max: !!opts.max, goals: cores.flatMap((c) => c.goals || []), goalsFirst: cores.some((c) => c.goalsFirst), cover: null, notes, who: null, whoName: "", all: true };
 }
@@ -9083,7 +9098,10 @@ function advOpenPrioSheet(key, view, opts) {
   advWireSheet(m, o.goBack);
 }
 // A "Priority first" step as a list row: its own $ (and $ per +100 march), no $/1% pill.
-function advPrioPill(x) { return `<span class="pur-cmp pur-cmp-both">${x.per != null && Number.isFinite(x.per) ? `${bidiNum(`$${x.per.toFixed(2)}`)} / +100` : bidiNum(advMoney(x.usd))}</span>`; }
+function advPrioPill(x, inc) {
+  if (inc) return `<span class="pur-cmp pur-cmp-both adv-pfp"><b>${inc.per != null && Number.isFinite(inc.per) ? bidiNum(`$${inc.per.toFixed(2)}`) : bidiNum(advMoney(inc.usd))}</b><small>${esc(inc.per != null && Number.isFinite(inc.per) ? t("adv_per100_incl").replace("{what}", inc.names) : t("adv_incl").replace("{what}", inc.names))}</small></span>`;
+  return `<span class="pur-cmp pur-cmp-both">${x.per != null && Number.isFinite(x.per) ? `${bidiNum(`$${x.per.toFixed(2)}`)} / +100` : bidiNum(advMoney(x.usd))}</span>`;
+}
 // Unlock / march tracks to their end, plain cost (To target view).
 async function advPriorityTracks() {
   const out = [], saved = { t12: T12_STATE, t11: T11_STATE, rc: RC_STATE };
@@ -9449,7 +9467,7 @@ function advPathResearch(pageKey, tracks, prio, tt, key, opts = {}) {
   const ttBy = new Map((tt || []).map((x) => [x.key, x]));
   const lvNow = (k) => { if (placed.has(k)) return placed.get(k); const r = advResKey(k); return r ? r.now : 0; };
   const note = (txt) => { if (opts.max) return; if (!noted.has(txt)) { noted.add(txt); notes.push(txt); } };
-  let flag = 0;
+  let flag = 0, pfor = ""; // pfor: "march" / "unlock" while placing what a priority step waits for
   // The steps needed to bring track k to level lv (and what those wait for), or null.
   const plan = (k, lv, tmp, quiet, why, depth = 0) => {
     const cur = () => (tmp && tmp.has(k) ? tmp.get(k) : lvNow(k));
@@ -9460,7 +9478,8 @@ function advPathResearch(pageKey, tracks, prio, tt, key, opts = {}) {
     if (!tr && !pn) return []; // research with no own step here (its cost is in the steps that need it)
     const full = Math.max(tr ? tr.steps[tr.steps.length - 1].hi : 0, pn ? Math.max(0, ...(pn.steps || []).map((y) => y.lv)) : 0);
     const top = info ? (opts.max ? Math.max(info.now, full) : Math.max(info.now, info.tgt)) : lv;
-    if (lv > top) { if (!quiet) note(t("adv_path_raise").replace("{what}", advResName(k, "").trim()).replace("{lv}", lv).replace("{for}", why || "")); return null; }
+    // A note only for research another step needs (never a track's own levels).
+    if (lv > top) { if (!quiet && depth > 0) note(t("adv_path_raise").replace("{what}", advResName(k, "").trim()).replace("{lv}", lv).replace("{for}", why || "")); return null; }
     for (let l = cur() + 1; l <= lv; l++) {
       for (const [rk, rl] of advResNeeds(k, l, nodes)) {
         const sub = plan(rk, rl, tm, quiet, advResName(k, l), depth + 1);
@@ -9477,18 +9496,20 @@ function advPathResearch(pageKey, tracks, prio, tt, key, opts = {}) {
   const commit = (k, lv, label) => {
     const steps = plan(k, lv, null, false, label);
     if (!steps) return false;
-    steps.forEach((y) => { if (lvNow(y.k) >= y.l) return; placed.set(y.k, y.l); out.push(y.s ? { tr: y.tr, s: y.s, why: y.k === k ? "" : label, g: flag } : { pk: y.pk, x: y.x, why: y.k === k ? "" : label, g: flag }); });
+    steps.forEach((y) => { if (lvNow(y.k) >= y.l) return; placed.set(y.k, y.l); const pf = y.k === k ? "" : pfor; out.push(y.s ? { tr: y.tr, s: y.s, why: y.k === k ? "" : label, g: flag, pf } : { pk: y.pk, x: y.x, why: y.k === k ? "" : label, g: flag, pf }); });
     return true;
   };
   // Unlocks / march capacity first, each after what it waits for.
   (prio || []).forEach((x) => {
     const lbl = `${x.base} ${x.lvTo}`;
+    pfor = x.add > 0 || ttBy.has(x.key) && (ttBy.get(x.key).add || 0) > 0 ? "march" : "unlock";
     // Up to the node's target (march capacity to its target, not only the next level).
     if (ttBy.has(x.key)) { const info = advResKey(x.key), to = Math.max(x.lvTo, info ? info.tgt : 0); if (!commit(x.key, x.lvTo, lbl)) { note(t("adv_path_blocked").replace("{what}", lbl)); return; } for (let l = x.lvTo + 1; l <= to; l++) if (!commit(x.key, l, `${x.base} ${l}`)) break; return; }
     let ok = true;
     for (const [rk, rl] of advResNeeds(x.key, x.lvTo, nodes)) if (!commit(rk, rl, lbl)) { ok = false; break; }
     if (ok) out.push({ pk: x.key, x: { ...x, lv: x.lvTo, node: x }, why: "" });
   });
+  pfor = "";
   // Goals first: each goal (in goal order) with the research it waits for.
   flag = 1;
   (opts.goals || []).forEach((gl) => { const tr = byTrack.get(gl.track); if (tr) commit(gl.track, Math.min(gl.hi, tr.steps[tr.steps.length - 1].hi), advRunBase({ steps: [tr.steps[0]] }, {})); });
@@ -9496,8 +9517,8 @@ function advPathResearch(pageKey, tracks, prio, tt, key, opts = {}) {
   const runs = advPathOrder(tracks, key, { out, plan: (k, lv, tmp) => plan(k, lv, tmp, true), commit, done });
   // Stat steps that can't come at all (their research isn't in the targets): say what they wait for.
   if (!opts.max) tracks.forEach((tr) => {
-    const left = tr.steps.find((s) => lvNow(tr.track) < s.hi);
-    if (!left) return;
+    const left = tr.steps.find((s) => lvNow(tr.track) < s.hi), info = advResKey(tr.track);
+    if (!left || (info && !(info.tgt > info.now))) return; // no target here: not planned, no note
     plan(tr.track, left.hi, null, false, `${advRunBase({ steps: [left] }, {})} ${left.lb}`);
   });
   return { runs, notes, placed };
@@ -9556,10 +9577,10 @@ function advPathRuns(out, gk) {
     const l = runs[runs.length - 1], g = !!x.g;
     if (x.pk) {
       if (l && l.pk === x.pk && l.why === (x.why || "") && l.goal === g) { l.lv.push(x.x); return; }
-      runs.push({ pk: x.pk, why: x.why || "", lv: [x.x], goal: g });
+      runs.push({ pk: x.pk, why: x.why || "", pf: x.pf || "", lv: [x.x], goal: g });
       return;
     }
-    if (l && l.tr === x.tr && (l.why || "") === (x.why || "") && l.goal === g) l.steps.push(x.s); else runs.push({ tr: x.tr, steps: [x.s], why: x.why || "", goal: g });
+    if (l && l.tr === x.tr && (l.why || "") === (x.why || "") && l.goal === g && !!l.beyond === !!x.s.bt) l.steps.push(x.s); else runs.push({ tr: x.tr, steps: [x.s], why: x.why || "", pf: x.pf || "", goal: g, beyond: !!x.s.bt });
   });
   // Unlock / march levels: one row per node run, its own $ and $ per +100.
   runs.forEach((r, i) => {
@@ -9567,7 +9588,7 @@ function advPathRuns(out, gk) {
     const f = r.lv[0], l = r.lv[r.lv.length - 1], usd = r.lv.reduce((a, x) => a + x.usd, 0), add = r.lv.reduce((a, x) => a + (x.add || 0), 0), items = {};
     r.lv.forEach((x) => advAddItems(items, x.items || {}));
     const prio = { ...f.node, lvFrom: f.lv - 1, lvTo: l.lv, usd, add, items, per: add > 0 ? (usd / add) * 100 : null };
-    runs[i] = { prio, usd, items, steps: [prio], why: r.why, goal: r.goal, seq: r.lv.map((x) => [r.pk, x.lv]) };
+    runs[i] = { prio, usd, items, steps: [prio], why: r.why, pf: r.pf, goal: r.goal, seq: r.lv.map((x) => [r.pk, x.lv]) };
   });
   runs.forEach((r) => {
     if (r.prio) return;
@@ -9664,12 +9685,14 @@ function advPathCore(pageKey, R, prioAll, tt, opts = {}) {
   const prio = research ? (prioAll || []).filter((x) => x.tab === advPageOf(pageKey).tab) : [];
   const prioKeys = new Set(prio.map((x) => x.key));
   const inScope = (tr) => tr.page === pageKey && advPathInScope(pageKey, tr.track, who) && !prioKeys.has(tr.track);
-  const tracks = R.tracks.filter(inScope);
   const ts = advPathTrackSteps(R, pageKey).filter(inScope);
+  // Max: every step up to the open max ranked together; those past the target carry bt (a
+  // "beyond target" tag on their run).
+  const tracks = opts.max ? ts.map((x) => ({ ...(R.tracks.find((y) => y.track === x.track && y.page === pageKey) || { track: x.track, page: pageKey }), steps: x.all.map((st) => (st.hi > x.tg ? { ...st, bt: true } : st)) })).filter((x) => x.steps.length) : R.tracks.filter(inScope);
   const goals = opts.goalsFirst || opts.tags ? advPathGoals(pageKey, ts) : [];
   const gOrder = opts.goalsFirst ? goals.slice().sort((a, b) => a.i - b.i) : [];
   let runs, notes = [], placed = null;
-  if (research) ({ runs, notes, placed } = advPathResearch(pageKey, tracks, prio, tt, key, { goals: gOrder }));
+  if (research) ({ runs, notes, placed } = advPathResearch(pageKey, tracks, prio, tt, key, { goals: gOrder, max: !!opts.max }));
   else {
     const out = [], pos = new Map();
     gOrder.forEach((gl) => {
@@ -9681,24 +9704,16 @@ function advPathCore(pageKey, R, prioAll, tt, opts = {}) {
     });
     runs = advPathOrder(tracks, key, null, { out, pos });
   }
-  // Past the targets, up to the open max (Max view): each track's steps after its target.
-  let beyond = [];
-  if (opts.max) {
-    const bt = ts.map((x) => ({ track: x.track, page: pageKey, steps: x.all.filter((s) => s.hi > x.tg) })).filter((x) => x.steps.length && x.steps.some((s) => s.g > 1e-9));
-    if (research) {
-      const p0 = new Map(placed || []);
-      beyond = advPathResearch(pageKey, bt, [], tt, key, { placed0: p0, max: true }).runs;
-    } else beyond = advPathOrder(bt, key);
-    beyond.forEach((r) => { r.beyond = true; });
-  }
+  const beyond = [];
+  void placed;
   // ▲ / ▼: how far each run moved against the plain Best value order (Goals first).
   if (gOrder.length) {
-    const base = advPathCore(pageKey, R, prioAll, tt, { ...opts, goalsFirst: false, max: false, tags: false }).runs, at = new Map();
+    const base = advPathCore(pageKey, R, prioAll, tt, { ...opts, goalsFirst: false, tags: false }).runs, at = new Map();
     base.forEach((r, i) => (r.seq || []).forEach(([k, l]) => at.set(`${k}#${l}`, i)));
     runs.forEach((r, i) => { const f = (r.seq || [])[0], b = f ? at.get(`${f[0]}#${f[1]}`) : null; r.move = b != null ? b - i : 0; });
   }
   // 🎯: a run whose steps are one of your goals (the earliest goal date among them).
-  if (goals.length) runs.concat(beyond).forEach((r) => {
+  if (goals.length) runs.forEach((r) => {
     const hit = goals.filter((gl) => (r.seq || []).some(([k, l]) => k === gl.track && l <= gl.hi));
     if (!hit.length) return;
     const ds = hit.map((gl) => gl.due).filter((d) => d != null);
@@ -9770,17 +9785,46 @@ function advRunItemsText(r) {
   const show = v.length <= 3 ? v : v.slice(0, 2);
   return show.map(one).join(" \u00b7 ") + (v.length > show.length ? ` \u00b7 +${v.length - show.length}` : "");
 }
+// "Lancer Solar Supremacy 11" -> "Solar 11" (troop name off; a long name: its first word).
+function advShortWhy(w) {
+  let s0 = String(w || "");
+  PLX_TROOPS.concat(["Lancers"]).forEach((tr) => { [troopDisplayName(tr), tr].forEach((n) => { if (n && s0.startsWith(`${n} `)) s0 = s0.slice(n.length + 1); }); });
+  const m = s0.match(/^(.*?)\s+(\d+(?:\.\d+)?)$/), nm = m ? m[1] : s0, lv = m ? ` ${m[2]}` : "";
+  return (nm.length > 10 ? nm.split(/[\s\u00b7]+/)[0] : nm) + lv;
+}
+// Design B links: the "needed for" rows just before an unlock / march row get a gold line to it,
+// and that row's price per +100 includes them ("incl. Skills II").
+function advPathLinks(runs) {
+  runs.forEach((r) => { r.lnk = false; r.lnkEnd = false; r.inc = null; });
+  runs.forEach((r, i) => {
+    if (!r.prio) return;
+    const base = r.prio.base || "", pre = [];
+    for (let j = i - 1; j >= 0; j--) { const q = runs[j]; if (q.prio || !q.pf || !q.why || !String(q.why).startsWith(base)) break; pre.unshift(q); }
+    if (!pre.length) return;
+    pre.forEach((q) => { q.lnk = true; });
+    r.lnkEnd = true;
+    const usd = r.usd + pre.reduce((a, q) => a + (q.usd || 0), 0), add = r.prio.add || 0;
+    const names = [...new Set(pre.map((q) => advShortWhy(advRunBase(q, {}).split(" \u00b7 ")[0])))];
+    r.inc = { per: add > 0 ? (usd / add) * 100 : null, usd, names: names.slice(0, 2).join(", ") + (names.length > 2 ? " \u2026" : "") };
+  });
+}
 function advPathRowHtml(r, i, d) {
   const n = r.prio ? Math.max(1, (r.prio.lvTo || 0) - (r.prio.lvFrom || 0)) : r.steps.length, m = advRunItemsText(r);
   const sub = [m, n > 1 ? t("adv_n_steps").replace("{n}", n) : "", advMoney(r.usd)].filter(Boolean).join(" · ");
   const img = r.prio ? r.prio.img : r.steps[0].img, page = r.prio ? null : r.steps[0].page;
-  const pill = r.prio ? advPrioPill(r.prio) : Number.isFinite(r.per) ? advPillHtml(r.per) : `<span class="trd-sc">—</span>`;
-  const why = r.why ? `<span class="adv-need">${esc(t("adv_path_needed_for").replace("{what}", r.why))}</span>` : "";
+  // Research in the path only because an unlock / march step waits for it (design B): its own
+  // row with "needed for <short>" and its price "for march"; a gold line links it to that step,
+  // whose price per +100 includes it.
+  const pfRow = !r.prio && r.why && r.pf;
+  const pill = r.prio ? advPrioPill(r.prio, r.inc) : pfRow ? `<span class="pur-cmp pur-cmp-both adv-pfp"><b>${bidiNum(advMoney(r.usd))}</b><small>${esc(t(r.pf === "march" ? "adv_for_march" : "adv_for_unlock"))}</small></span>` : Number.isFinite(r.per) ? advPillHtml(r.per) : `<span class="trd-sc">—</span>`;
+  const why = r.why && !pfRow ? `<span class="adv-need">${esc(t("adv_path_needed_for").replace("{what}", r.why))}</span>` : "";
   // 🎯 a Budgets goal (its By date) and, with Goals first, ▲ / ▼ places moved against Best value.
   const gt = r.goalTag ? `<span class="pur-cmp pur-cmp-target adv-gtag">&#127919;${r.goalTag.due != null ? ` ${esc(t("adv_pth_by").replace("{d}", goalDayShort(r.goalTag.due)))}` : ""}</span>` : "";
-  const mv = d.goalsFirst && !r.beyond ? advMoveHtml(r) : "";
-  const tags = gt || mv ? `<span class="adv-pth-tags">${gt}${mv}</span>` : "";
-  return `<div class="adv-pth-r${i === 0 ? " here" : ""}${r.beyond ? " beyond" : ""}" data-advpstep="${i}" role="button" tabindex="0"><span class="adv-pth-n">${i + 1}</span>${advPic(img, page)}<span class="pca-mid"><span class="pca-nm">${esc(advRunBase(r, d))}${advRunRange(r) ? ` <span class="adv-pth-lv">${esc(advRunRange(r))}</span>` : ""}${advSetTag(r)}</span>${tags}<span class="pca-sb">${esc(sub)}</span>${why}</span><span class="adv-pth-p">${pill}</span></div>`;
+  const mv = d.goalsFirst ? advMoveHtml(r) : "";
+  const bt = r.beyond ? `<span class="adv-bt">${esc(t("adv_pth_bt"))}</span>` : "";
+  const nf = pfRow ? `<span class="adv-need adv-need-t">${esc(t("adv_path_needed_for").replace("{what}", advShortWhy(r.why)))}</span>` : "";
+  const tags = gt || mv || bt || nf ? `<span class="adv-pth-tags">${nf}${gt}${mv}${bt}</span>` : "";
+  return `<div class="adv-pth-r${i === 0 ? " here" : ""}${r.lnk ? " lnk" : ""}${r.lnkEnd ? " lnk-end" : ""}" data-advpstep="${i}" role="button" tabindex="0"><span class="adv-pth-n">${i + 1}</span>${advPic(img, page)}<span class="pca-mid"><span class="pca-nm">${esc(advRunBase(r, d))}${advRunRange(r) ? ` <span class="adv-pth-lv">${esc(advRunRange(r))}</span>` : ""}${advSetTag(r)}</span>${tags}<span class="pca-sb">${esc(sub)}</span>${why}</span><span class="adv-pth-p">${pill}</span></div>`;
 }
 // "In short": what is cheaper first and why, then what comes last (1–2 lines, from the order).
 // Pieces with tiers / stars (Chief Gear): lower tiers first, then the top tier star by star.
@@ -9841,9 +9885,16 @@ function advPathShort(d) {
 // divider, then the steps past the targets (greyed; the first 4, the rest behind the button).
 // With Goals first: a heading over the goals' steps, then "Then by value".
 function advPathHtml(pageKey, d, top) {
-  if (!d || !d.runs.length && !(d.beyond || []).length) return "";
+  if (!d || !d.runs.length) return "";
   // The best next step is past its target here: say so (the path follows the targets).
-  const out = top && top.track && !d.runs.some((r) => r.tr && r.tr.track === top.track) ? t("adv_path_out").replace("{x}", advRunBase({ steps: [top] }, d)).replace("{lv}", top.la || "") : "";
+  const topRes = top && top.track ? advResKey(top.track) : null;
+  const out = top && top.track && !(topRes && !(topRes.tgt > topRes.now)) && !d.runs.some((r) => r.tr && r.tr.track === top.track) ? t("adv_path_out").replace("{x}", advRunBase({ steps: [top] }, d)).replace("{lv}", top.la || "") : "";
+  advPathLinks(d.runs);
+  const NT = d.notes || [];
+  // A research target really too low: one amber line (tap: that page); several fold into one.
+  const ntab = pageKey !== "all" && advPageOf(pageKey) ? advPageOf(pageKey).tab : "";
+  const noteRow = (x, lock) => ntab ? `<button type="button" class="adv-pth-note adv-pth-nb" data-advopen="${esc(ntab)}">${lock ? "&#128274; " : ""}<span>${esc(x)}</span><span aria-hidden="true">&#8250;</span></button>` : `<p class="adv-pth-note">${lock ? "&#128274; " : ""}${esc(x)}</p>`;
+  const notesHtml = NT.length > 1 ? `<details class="adv-pth-nf"><summary class="adv-pth-note">&#128274; ${esc(t("adv_path_notes_n").replace("{n}", NT.length))} &#8250;</summary>${NT.map((x) => noteRow(x, false)).join("")}</details>` : NT.map((x) => noteRow(x, true)).join("");
   const runs = d.runs, N = runs.length, all = !!ADV_PATH_ALL[pageKey], fold = !all && N > 12;
   const shown = fold ? [...runs.slice(0, 8).map((r, i) => [r, i]), null, ...runs.slice(-2).map((r, i) => [r, N - 2 + i])] : runs.map((r, i) => [r, i]);
   const c = d.cover;
@@ -9868,21 +9919,12 @@ function advPathHtml(pageKey, d, top) {
     return h;
   }).join("");
   const less = all && N > 12 ? `<button type="button" class="adv-pth-more" data-advpathall="${pageKey}">${esc(t("adv_path_less"))} &#9652;</button>` : "";
-  // Past the targets (Max).
-  let byd = "";
-  const B = d.max ? d.beyond || [] : [];
-  if (d.max) {
-    const bShown = all ? B : B.slice(0, 4);
-    byd = `<div class="adv-pth-here adv-pth-max"><span>${esc(t("adv_pth_beyond"))}</span></div>`
-      + (B.length ? bShown.map((r, k) => advPathRowHtml(r, N + k, d)).join("") : `<p class="pca-sb" style="margin:6px 0 0;">${esc(t("adv_pth_beyond_none"))}</p>`)
-      + (B.length > bShown.length ? `<button type="button" class="adv-pth-more" data-advpathall="${pageKey}">${esc(t("adv_pth_more_max").replace("{n}", B.length - bShown.length))} &#9662;</button>` : "");
-  }
   const legend = (d.goals || []).length ? `<p class="pca-sb adv-pth-leg">${esc(t("adv_pth_legend"))}</p>` : "";
   return `<div class="adv-pth">
     ${out ? `<p class="pca-sb" style="margin:0 0 4px;">${esc(out)}</p>` : ""}
-    ${(d.notes || []).map((x) => `<p class="adv-pth-note">&#128274; ${esc(x)}</p>`).join("")}
+    ${notesHtml}
     <div class="adv-pth-here"><span>${esc(t("adv_path_here"))}</span></div>
-    ${N ? body : `<p class="pca-sb" style="margin:6px 0 0;">${esc(t("adv_pth_at_tg"))}</p>`}${less}${byd}
+    ${N ? body : `<p class="pca-sb" style="margin:6px 0 0;">${esc(t("adv_pth_at_tg"))}</p>`}${less}
     ${legend}
     ${N ? `<div class="adv-pth-tip"><div class="pca-h" style="margin:0 0 2px;">${esc(t("adv_path_short"))}</div>${esc(advPathShort(d))}</div>` : ""}
     <p class="pca-sb" style="margin:8px 0 0;">${esc(d.whoName ? t("adv_path_foot_x").replace("{name}", d.whoName) : t("adv_path_foot"))}</p>
@@ -9905,7 +9947,7 @@ function advOpenPathSheet(pageKey) {
   const title = () => (ALL ? t("adv_path_all_pages") : d.whoName ? t("adv_path_who").replace("{name}", d.whoName) : t("adv_path_on").replace("{page}", navLabel(pg.tab)));
   const pic = ALL ? `<span class="pca-pic" style="font-size:22px;">${QUICK_EMOJI.bestupgrades}</span>` : advPic(QUICK_ICONS[pg.tab]);
   const draw = () => {
-    const N = d.runs.length, M = d.max ? N + (d.beyond || []).length : 0, mx = !!d.max;
+    const mx = !!d.max, M = d.runs.length, N = mx ? d.runs.filter((r) => !r.beyond).length : M;
     const sub = mx ? t("adv_pth_sub_max").replace("{n}", N).replace("{m}", M) : t(N === 1 ? "adv_path_sub1" : "adv_path_sub").replace("{n}", N);
     const hasGoals = (d.goals || []).length > 0, gf = !!UPGRADE_ORDER.goalsFirst;
     m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw" role="dialog" aria-modal="true" aria-label="${esc(title())}">
@@ -9922,7 +9964,7 @@ function advOpenPathSheet(pageKey) {
   // A path row opens the same details window as a Best next row (a run of several levels:
   // the whole run); closing it comes back here, scrolled where it was.
   const openStep = (i) => {
-    const run = d.runs.concat(d.max ? d.beyond || [] : [])[i];
+    const run = d.runs[i];
     if (!run) return;
     const box = m.querySelector(".gs-box"), y = box ? box.scrollTop : 0;
     const goBack = () => { show(); const nb = m.querySelector(".gs-box"); const put = () => { const b = m.querySelector(".gs-box"); if (b && b.scrollTop !== y) b.scrollTop = y; }; if (nb) nb.scrollTop = y; requestAnimationFrame(put); setTimeout(put, 120); setTimeout(put, 400); (nb ? [...nb.querySelectorAll("img")] : []).forEach((im) => { if (!im.complete) im.addEventListener("load", put, { once: true }); }); const row = m.querySelector(`[data-advpstep="${i}"]`); if (row) row.focus({ preventScroll: true }); };
@@ -10081,6 +10123,7 @@ document.addEventListener("click", (ev) => {
   const vw = ev.target.closest("[data-advview]");
   if (vw) { ADV_SET.view = vw.dataset.advview; ADV_MORE = false; advSaveSet(); advDraw(); return; }
   if (ev.target.closest("[data-advtypesmore]")) { advOpenTypesSheet().catch((e) => console.warn("value by type", e)); return; }
+  if (ev.target.closest("[data-advrkopen]")) { const f = ev.target.closest(".adv-rk")?.querySelector(".adv-wt-hd [data-g1fold]"); if (f) f.click(); return; }
   if (ev.target.closest("[data-advorder]")) { cdaOrderSheet({ weights: true, after: advDraw }); return; }
   const fp = ev.target.closest("[data-advformp]");
   if (fp) { const v = fp.dataset.advformp.split("/").map(Number); advFormSet({ inf: v[0], lan: v[1], mar: v[2] }); advDraw(); return; }
