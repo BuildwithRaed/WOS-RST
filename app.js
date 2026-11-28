@@ -3719,7 +3719,6 @@ const T = {
   adv_p_done: { en: "Troop unlocks and march capacity done" },
   adv_p_per100: { en: "per +100 march" },
   adv_p_unlock: { en: "unlock" },
-  adv_p_after: { en: "After this: Lv {lv} at {v}." },
   adv_steps_h_march: { en: "Level · cost · per +100" },
   adv_p_cost: { en: "cost" },
   adv_p_list_h: { en: "Troop unlocks · march capacity" },
@@ -3792,7 +3791,6 @@ const T = {
   adv_n_store: { en: "{n} copies from your Storehouse" },
   adv_n_shining: { en: "Shining City: bought with Glorious Tomes" },
   adv_n_copy_from: { en: "a copy = {n} {item}" },
-  adv_valued_from: { en: "valued from {pack}" },
   adv_path_levels: { en: "{n} levels" },
   adv_path_step_n: { en: "Path step {i}" },
   adv_path_needed_for: { en: "needed for {what}" },
@@ -3813,14 +3811,6 @@ const T = {
   adv_form_short: { en: "Formation {f}" },
   adv_form_w: { en: "{troop} \u00d7{f} (formation)" },
   adv_pth_time: { en: "{t} speedups" },
-  adv_valued_as: { en: "valued as {rel} \u00b7 {src}" },
-  adv_valued_builtin: { en: "valued from the built-in price list" },
-  adv_valued_none: { en: "no price known (counted as $0)" },
-  adv_rel_same: { en: "{item}" },
-  adv_src_builtin: { en: "the built-in price list" },
-  adv_src_none: { en: "no known price" },
-  adv_rel_mul: { en: "{n} {item}" },
-  adv_rel_div: { en: "{item} \u00f7 {n}" },
   adv_t_skills: { en: "Experts Skills" },
   adv_t_light: { en: "Lighthouses" },
   adv_t_shining: { en: "Shining City skins" },
@@ -8048,7 +8038,6 @@ function advColItem(h) {
   return { k: advItemKey(s), m: 1 };
 }
 let ADV_OWN = null, ADV_OWN_P = null;
-const ADV_OWN_FROM = {}; // item -> "pack $price" it was valued from
 function advOwnValues() {
   if (ADV_OWN_P) return ADV_OWN_P;
   ADV_OWN_P = packTablesRows().then((tables) => {
@@ -8074,7 +8063,7 @@ function advOwnValues() {
         else if (also && also[it.k] != null) amt += q * it.m * also[it.k];
         else rest -= q * it.m * val(it.k);
       });
-      if (amt > 0 && rest > 0) { V[sp.item] = rest / amt; ADV_OWN_FROM[sp.item] = `${sp.title} $${price}`; links(); }
+      if (amt > 0 && rest > 0) { V[sp.item] = rest / amt; links(); }
     });
     if (V["Sail of Conquest"] != null) V.Affinity = V["Sail of Conquest"] / (Number(AFFINITY_ITEM_VALUE["Sail of Conquest"]) || 1000);
     ADV_OWN = V;
@@ -8117,28 +8106,6 @@ function advListVal(n) {
   return xs.length ? xs.reduce((a, x) => a + x, 0) / xs.length : 0;
 }
 function advVal(n) { const o = ADV_OWN && ADV_OWN[advItemKey(n)]; return o != null ? o : advListVal(n); }
-// Where an item's value comes from (the Price box's grey line under each item): its pack
-// step, a link to another item (followed to where that one comes from), the built-in list.
-function advValChain(n, depth) {
-  const k = advItemKey(n), nm = (x) => materialDisplayName(itemShortName(x)), num = (x) => String(Math.round(x * 100) / 100);
-  if (ADV_OWN && ADV_OWN[k] != null) {
-    if (ADV_OWN_FROM[k]) return { pack: ADV_OWN_FROM[k] };
-    const ln = k === "Affinity" ? ["Affinity", "Sail of Conquest", 1 / (Number(AFFINITY_ITEM_VALUE["Sail of Conquest"]) || 1000)] : ADV_PACK_LINKS.find((l) => l[0] === k);
-    if (ln && (depth || 0) < 6) {
-      const [, f, x] = ln;
-      const rel = Math.abs(x - 1) < 1e-9 ? t("adv_rel_same").replace("{item}", nm(f)) : x > 1 ? t("adv_rel_mul").replace("{n}", num(x)).replace("{item}", nm(f)) : t("adv_rel_div").replace("{item}", nm(f)).replace("{n}", num(1 / x));
-      return { rel, from: advValChain(f, (depth || 0) + 1) };
-    }
-  }
-  return advListVal(k) > 0 ? { builtin: true } : { none: true };
-}
-function advValSource(n) {
-  const c = advValChain(n);
-  const src = (x) => (x.pack ? x.pack : x.rel ? `${x.rel} \u00b7 ${src(x.from)}` : x.builtin ? t("adv_src_builtin") : t("adv_src_none"));
-  if (c.pack) return t("adv_valued_from").replace("{pack}", c.pack);
-  if (c.rel) return t("adv_valued_as").replace("{rel}", c.rel).replace("{src}", src(c.from));
-  return c.builtin ? t("adv_valued_builtin") : t("adv_valued_none");
-}
 // "Troop|Stat" → value; troop "all" = the 3 troops.
 function advGain(g, troop, stats, v) {
   if (!(v > 1e-9)) return g;
@@ -9057,7 +9024,7 @@ function advOpenTrackSheet(r) {
   m.querySelectorAll("[data-advttall]").forEach((x) => { x.onclick = (ev) => { ev.stopPropagation(); ADV_TT_ALL = true; advOpenTrackSheet(r); }; });
 }
 // The sheet of an unlock / march line: what it gives, its items with their values, its $ (and $ per
-// +100 march); Next step adds "after this", To target lists every level to the end.
+// +100 march); To target lists every level to the end.
 function advOpenPrioSheet(key, view, opts) {
   const o = opts || {};
   const x = (ADV_PRIO || []).find((y) => y.key === key), tt = (ADV_PRIO_TT || []).find((y) => y.key === key), whole = view === "target" && tt;
@@ -9067,13 +9034,12 @@ function advOpenPrioSheet(key, view, opts) {
   const items = {};
   (whole ? tt.steps : [{ items: r.items || {} }]).forEach((s) => advAddItems(items, s.items || {}));
   const add = whole ? tt.add : r.add || 0, usd = whole ? tt.usd : r.usd, per = add > 0 ? (usd / add) * 100 : null;
-  const label = r.subBase || (add ? t("adv_p_march").replace("{n}", add.toLocaleString("en-US")) : "");
+  const label = r.subBase || "";
   const itemRows = Object.entries(items).filter(([, q]) => q > 0.5).map(([n, q]) => {
     const v = q * advVal(n), src = materialIconSrc(n);
-    return `<div class="bset-row"><span class="bset-l" style="flex-direction:row; align-items:center; gap:8px;">${src ? `<img src="${esc(src)}" alt="" style="width:24px; height:24px; object-fit:contain;" />` : ""}<span>${esc(materialDisplayName(n))} <small>&times;${esc(shortAmount(q))}</small><small class="meta" style="display:block;">${esc(advValSource(n))}</small></span></span><b class="bset-c">${v > 0 ? advMoney(v) : "\u2014"}</b></div>`;
+    return `<div class="bset-row"><span class="bset-l" style="flex-direction:row; align-items:center; gap:8px;">${src ? `<img src="${esc(src)}" alt="" style="width:24px; height:24px; object-fit:contain;" />` : ""}<span>${esc(materialDisplayName(n))} <small>&times;${esc(shortAmount(q))}</small></span></span><b class="bset-c">${v > 0 ? advMoney(v) : "\u2014"}</b></div>`;
   }).join("");
   const stepRow = (s) => `<div class="bset-row"><span class="bset-l">Lv ${esc(String(s.lv))}${s.add ? ` <small>${esc(t("adv_p_march").replace("{n}", s.add.toLocaleString("en-US")))}</small>` : ""}</span><span class="bset-c"><b>${advMoney(s.usd)}</b>${s.add ? `<span class="pur-cmp pur-cmp-both">${bidiNum(`$${((s.usd / s.add) * 100).toFixed(2)}`)} / +100</span>` : ""}</span></div>`;
-  const after = !whole && tt && tt.steps && tt.steps[1] ? tt.steps[1] : null;
   m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw" role="dialog" aria-modal="true" aria-label="${esc(r.name)}">
     <div class="cgw-top" data-cgwgrab><div class="cgw-grab"></div>
     <div class="gs-head">${advPic(r.img)}<div style="flex:1; min-width:0;"><b>${esc(r.name)}</b><div class="meta">${esc([navLabel(pg.tab), whole ? t(tt.n === 1 ? "adv_n_step1" : "adv_n_steps").replace("{n}", tt.n) : ""].filter(Boolean).join(" \u00b7 "))}</div></div>${closeXHtml("data-advclose")}</div></div>
@@ -9086,7 +9052,6 @@ function advOpenPrioSheet(key, view, opts) {
     ${label ? `<p class="pca-sb" style="margin:8px 0 0;">${esc(label)}</p>` : ""}
     ${whole && tt.steps.length > 1 ? `<div class="cgw-nh">${esc(t("adv_steps_h_march"))}</div>${tt.steps.map(stepRow).join("")}` : ""}
     ${itemRows ? `<div class="cgw-nh">${esc(t("adv_items"))}</div>${itemRows}` : ""}
-    ${after ? `<p class="pca-sb" style="margin:8px 0 0;">${esc(t("adv_p_after").replace("{lv}", after.lv).replace("{v}", advMoney(after.usd)))}</p>` : ""}
     <div style="display:flex; gap:8px; margin-top:14px;"><button type="button" class="btn ghost" style="flex:1;" data-advclose>${esc(t("close_button"))}</button><button type="button" class="btn" style="flex:1;" data-advopen="${esc(pg.tab)}">${esc(t("adv_open_named").replace("{page}", navLabel(pg.tab)))} &#8250;</button></div>
   </div>`;
   advWireSheet(m, o.goBack);
@@ -9141,7 +9106,7 @@ function advOpenSheet(r, opts) {
   const mainSt = Object.keys(stSum).sort((a, b) => stSum[b] - stSum[a])[0] || "Attack";
   const items = Object.entries(r.items || {}).filter(([, q]) => q > 0.5).map(([n, q]) => {
     const v = q * advVal(n), src = materialIconSrc(advItemKey(n) === "General Sigils" ? n : n);
-    return `<div class="bset-row"><span class="bset-l" style="flex-direction:row; align-items:center; gap:8px;">${src ? `<img src="${esc(src)}" alt="" style="width:24px; height:24px; object-fit:contain;" />` : ""}<span>${esc(materialDisplayName(n))} <small>&times;${esc(shortAmount(q))}</small><small class="meta" style="display:block;">${esc(advValSource(n))}</small></span></span><b class="bset-c">${v > 0 ? advMoney(v) : "—"}</b></div>`;
+    return `<div class="bset-row"><span class="bset-l" style="flex-direction:row; align-items:center; gap:8px;">${src ? `<img src="${esc(src)}" alt="" style="width:24px; height:24px; object-fit:contain;" />` : ""}<span>${esc(materialDisplayName(n))} <small>&times;${esc(shortAmount(q))}</small></span></span><b class="bset-c">${v > 0 ? advMoney(v) : "—"}</b></div>`;
   }).join("");
   const members = r.members && r.members.length > 1 ? `<div class="cgw-nh">${esc(t("adv_members"))}</div><div class="pca-gv">${r.members.map((x) => `<span class="pca-chip x">${esc(x.name.split(": ").slice(1).join(": "))}</span>`).join("")}</div>` : "";
   // Now / next: the levels and what the step adds (enemy stats: their own % down).
