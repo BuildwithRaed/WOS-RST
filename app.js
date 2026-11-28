@@ -3807,7 +3807,7 @@ const T = {
   adv_form_ok: { en: "Adds up to 100% \u2713" },
   adv_form_bad: { en: "Adds up to {n}% \u00b7 needs 100% (not saved)" },
   adv_form_tap: { en: "tap a box to type" },
-  adv_form_note: { en: "Each troop's gains count by its share of your army (Current stats, Max stats, My order, Your path, Value by type and Free now). Plain stays raw. Upgrades for all troops don't change." },
+  adv_form_note: { en: "Each troop's gains count by its share of your army (Current stats, Max stats, Your priorities, Your path, Price by upgrade type and Free now). Plain stays raw. Upgrades for all troops don't change." },
   adv_form_short: { en: "Formation {f}" },
   adv_form_w: { en: "{troop} \u00d7{f} (formation)" },
   adv_pth_time: { en: "{t} speedups" },
