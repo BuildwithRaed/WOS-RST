@@ -2754,6 +2754,20 @@ input,select,textarea{
   .adv-cc em.a{ background:rgba(224,178,90,.18); color:#e0b25a; }
   .adv-cc em.r{ background:rgba(255,107,107,.1); color:var(--danger); }
   .adv-en{ opacity:.85; }
+  .adv-pth{ margin-top:12px; }
+  .adv-pth-lv{ white-space:nowrap; }
+  .adv-pth-h{ display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+  .adv-pth-here{ display:flex; align-items:center; gap:8px; margin:6px 0 0; font-size:11px; font-weight:700; color:var(--ice); }
+  .adv-pth-here::before, .adv-pth-here::after{ content:""; flex:1; height:1px; background:rgba(125,211,252,.45); }
+  .adv-pth-r{ display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid rgba(49,62,79,.6); }
+  .adv-pth-n{ flex:none; width:24px; height:24px; display:flex; align-items:center; justify-content:center; border:1px solid var(--line); border-radius:50%; font-size:11.5px; font-weight:800; color:var(--muted); }
+  .adv-pth-r.here .adv-pth-n{ border-color:var(--ice); background:rgba(125,211,252,.18); color:var(--ice); }
+  .adv-pth-r .pca-nm{ font-size:13.5px; }
+  .adv-pth-p{ flex:none; }
+  .adv-pth-cov{ display:flex; align-items:center; gap:8px; margin:6px 0 0; font-size:11.5px; font-weight:700; color:var(--good); }
+  .adv-pth-cov::after{ content:""; flex:1; border-top:1px dashed rgba(76,209,138,.6); }
+  .adv-pth-more{ display:block; width:100%; margin:8px 0 0; min-height:34px; border:1px dashed var(--line); border-radius:10px; background:transparent; color:var(--muted); font-size:12px; font-weight:600; cursor:pointer; }
+  .adv-pth-tip{ margin-top:10px; padding:10px 12px; border-radius:10px; background:var(--panel-2); font-size:12.5px; line-height:1.45; color:var(--frost); }
   .adv-why{ align-self:flex-start; margin-top:4px; padding:0 6px; border:1px solid var(--line); border-radius:6px; font-size:11px; color:var(--muted); line-height:1.6; }
   .adv-mv{ display:inline-block; border-radius:5px; padding:0 4px; font-size:10.5px; font-weight:800; }
   .adv-mv.up{ background:rgba(76,209,138,.18); color:var(--good); }

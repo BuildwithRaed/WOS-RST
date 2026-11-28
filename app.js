@@ -3899,6 +3899,29 @@ const T = {
   cda_same_best: { en: "Same setting as" },
   cda_same_best_l: { en: "Best upgrades" },
   adv_see_all: { en: "See all" },
+  adv_path_title: { en: "Your path · {n} steps" },
+  adv_path_title1: { en: "Your path · 1 step" },
+  adv_path_to_tg: { en: "to your targets" },
+  adv_path_here: { en: "you are here" },
+  adv_path_cov_item: { en: "{v} {item} cover steps 1–{n}" },
+  adv_path_cov_item1: { en: "{v} {item} cover step 1" },
+  adv_path_cov: { en: "Your Backpack covers steps 1–{n}" },
+  adv_path_cov1: { en: "Your Backpack covers step 1" },
+  adv_path_all: { en: "Show all {n} steps · {m} more" },
+  adv_path_less: { en: "Show fewer steps" },
+  adv_path_short: { en: "In short" },
+  adv_path_first: { en: "{x} first" },
+  adv_path_turns: { en: "then take turns between {list}" },
+  adv_path_then: { en: "then {x}" },
+  adv_path_later: { en: "{list} later" },
+  adv_path_last: { en: "{x} last" },
+  adv_path_only: { en: "Only {x} is left to your targets." },
+  adv_path_and: { en: " and " },
+  adv_path_more: { en: "{n} more" },
+  adv_path_out: { en: "{x} is already at its target here (Lv {lv}): raise its target on this page to put it in your path." },
+  adv_path_level: { en: "Level" },
+  adv_path_foot: { en: "Follows the targets set on this page." },
+  adv_path_foot_x: { en: "Follows the targets set on this page, for {name}." },
   cda_owned: { en: "owned" },
   cda_buy_skin: { en: "buy with Glorious Tomes" },
   cda_s_chief_gear: { en: "Chief Gear" },
@@ -9068,13 +9091,203 @@ function advOpenPageSheet(pageKey) {
   advWireSheet(m);
 }
 // ---- "Best next here" card on the planner pages (owner only) ----
-function advCardHtml(pageKey) {
+// Under the best next step, "Your path": every step to the page's targets in best order
+// (each track's steps in order; the track whose next run of steps gives the most per $
+// goes next, by the list's sort), runs of one track merged, the middle folded.
+// Experts Level / Research follow the expert shown on the page.
+const ADV_PATH_CK = { chief_gear: "chief_gear", charm: "charm", t12: "t12_research", t11: "t11_helios", rc: "research_center", hero_gear: "hero_gear", pets: "pets" };
+const ADV_PATH_SCOPE = { experts: "experts", experts_research: "experts_research" };
+const ADV_PATH_ALL = {}; // page key -> true: every step shown (kept for the visit)
+let ADV_PATH_LAST = {};  // page key -> the path drawn last
+let ADV_PATH_PRIO = null; // { seq, p }: unlocks / march next steps (research pages)
+function advPathWho(pageKey) { const k = ADV_PATH_SCOPE[pageKey], p = k && PAGE_PICK[k]; return p ? p.name : null; }
+function advPathInScope(pageKey, track, who) {
+  if (!who || !track) return true;
+  if (pageKey === "experts") return track === `exl|${who}` || track.startsWith(`exs|${who}|`);
+  if (pageKey === "experts_research") return track.startsWith(`exr|${who}|`);
+  return true;
+}
+// What the page's Backpack boxes count (the bar's amounts once drawn).
+async function advPathOwned(pageKey) {
+  try {
+    if (pageKey === "experts" || pageKey === "experts_research") {
+      const inv = { ...((await loadCalcState("experts_inventory")) || {}) };
+      await expertsInventoryWithBackpack(inv);
+      inv.Affinity = affinityOwnedFrom(inv);
+      return inv;
+    }
+    const ck = ADV_PATH_CK[pageKey];
+    if (!ck) return null;
+    return BAR_HAVE[ck] || { ...(await ensureMaterialOwnedCache(ck)) };
+  } catch (e) { return null; }
+}
+function advPathPrio() {
+  if (ADV_PATH_PRIO && ADV_PATH_PRIO.seq === CALC_SAVE_SEQ) return ADV_PATH_PRIO.p;
+  const p = advPriority().catch(() => []);
+  ADV_PATH_PRIO = { seq: CALC_SAVE_SEQ, p };
+  return p;
+}
+// Each track's steps (scored, up to its target) put in order: at each turn the track whose
+// best run ahead (up to 60 steps) costs least per 1% goes next; runs without gain go last.
+function advPathOrder(tracks, key) {
+  const gk = key === "ypp" ? "yg" : "wg", pos = tracks.map(() => 0), out = [];
+  for (let guard = 0; guard < 5000; guard++) {
+    let best = null;
+    tracks.forEach((tr, ti) => {
+      const st = tr.steps;
+      if (pos[ti] >= st.length) return;
+      let u = 0, g = 0, bp = Infinity, bk = -1, bu = 0;
+      for (let k = pos[ti]; k < st.length && k < pos[ti] + 60; k++) {
+        u += st[k].usd; g += st[k][gk] || 0;
+        if (g > 1e-9 && u / g < bp - 1e-12) { bp = u / g; bk = k; bu = u; }
+      }
+      if (bk < 0) { bk = st.length - 1; bu = st.slice(pos[ti]).reduce((a, x) => a + x.usd, 0); }
+      if (!best || bp < best.per - 1e-12 || (Math.abs(bp - best.per) <= 1e-12 && bu < best.usd) || (bp === Infinity && best.per === Infinity && bu < best.usd)) best = { ti, end: bk, per: bp, usd: bu };
+    });
+    if (!best) break;
+    for (let k = pos[best.ti]; k <= best.end; k++) out.push({ tr: tracks[best.ti], s: tracks[best.ti].steps[k] });
+    pos[best.ti] = best.end + 1;
+  }
+  // Runs: steps of one track in a row.
+  const runs = [];
+  out.forEach((x) => { const l = runs[runs.length - 1]; if (l && l.tr === x.tr) l.steps.push(x.s); else runs.push({ tr: x.tr, steps: [x.s] }); });
+  runs.forEach((r) => {
+    r.usd = r.steps.reduce((a, x) => a + x.usd, 0);
+    const g = r.steps.reduce((a, x) => a + (x[gk] || 0), 0);
+    r.per = g > 1e-9 ? r.usd / g : Infinity;
+    r.setPct = r.steps.reduce((a, x) => a + (x.setPct || 0), 0);
+    r.items = {};
+    r.steps.forEach((x) => advAddItems(r.items, x.items || {}));
+  });
+  return runs;
+}
+async function advPathData(pageKey) {
   const R = ADV_LAST && ADV_LAST.R;
-  const top = R && R.buy.find((r) => r.page === pageKey);
+  if (!R) return null;
+  const who = advPathWho(pageKey), key = R.key;
+  const prioAll = ["t12", "t11", "rc"].includes(pageKey) ? await advPathPrio() : [];
+  const prio = (prioAll || []).filter((x) => x.tab === advPageOf(pageKey).tab);
+  const prioKeys = new Set(prio.map((x) => x.key));
+  const tracks = R.tracks.filter((tr) => tr.page === pageKey && advPathInScope(pageKey, tr.track, who) && !prioKeys.has(tr.track));
+  const runs = prio.map((x) => ({ prio: x, usd: x.usd, items: x.items || {}, steps: [x] })).concat(advPathOrder(tracks, key));
+  const owned = await advPathOwned(pageKey);
+  // Backpack: the path's main item (the most $), steps covered from the start.
+  let cover = null;
+  if (owned && runs.length) {
+    const val = {};
+    runs.forEach((r) => Object.entries(r.items).forEach(([n, q]) => { val[n] = (val[n] || 0) + q * advVal(n); }));
+    const main = Object.keys(val).sort((a, b) => val[b] - val[a])[0], left = { ...owned }, has = (n) => left[n] != null;
+    let n = 0, mainOnly = true;
+    for (const r of runs) {
+      const ok = Object.entries(r.items).every(([it, q]) => {
+        if (!(q > 0.5)) return true;
+        if (it === main) return (Number(left[it]) || 0) >= q - 0.5;
+        if (q * advVal(it) < 0.2 * (r.usd || 1)) return true;
+        return has(it) && (Number(left[it]) || 0) >= q - 0.5;
+      });
+      if (!ok) break;
+      Object.entries(r.items).forEach(([it, q]) => { if (left[it] != null) left[it] = (Number(left[it]) || 0) - q; if (it !== main && q * advVal(it) >= 0.2 * (r.usd || 1)) mainOnly = false; });
+      n++;
+    }
+    if (n > 0) cover = { n, main: main && mainOnly && val[main] >= 0.85 * Object.values(val).reduce((a, x) => a + x, 0) ? main : null, have: main ? Number(owned[main]) || 0 : 0 };
+  }
+  const exp = who && (EXPERTS_LIST.find((e) => e.key === who) || {});
+  return { runs, cover, who, whoName: who ? (exp && exp.name) || dataName(who) : "" };
+}
+// A run's name without the expert's name when the path follows one expert.
+function advRunBase(r, d) {
+  if (r.prio) return r.prio.base;
+  const f = r.steps[0];
+  if (f.single) return t("adv_buy_name").replace("{name}", f.base || f.name);
+  let base = f.base || f.name;
+  if (d.whoName) {
+    if (base === t("adv_exp_level_base").replace("{name}", d.whoName)) base = t("adv_path_level");
+    else if (base.startsWith(`${d.whoName} \u00b7 `)) base = base.slice(d.whoName.length + 3);
+  }
+  return base;
+}
+// "5 → 8" / "T5 ★2.4 → T6 ★0" (kept on one line).
+function advRunRange(r) {
+  if (r.prio) return `${r.prio.lvFrom} \u2192 ${r.prio.lvTo}`;
+  const f = r.steps[0], l = r.steps[r.steps.length - 1];
+  return f.base && !f.single ? `${f.la} \u2192 ${l.lb}` : "";
+}
+function advRunName(r, d) {
+  if (r.prio) return `${r.prio.base} ${r.prio.lvFrom} \u2192 ${r.prio.lvTo}`;
+  const f = r.steps[0], l = r.steps[r.steps.length - 1];
+  return f.base && !f.single ? `${advRunBase(r, d)} ${f.la} \u2192 ${l.lb}` : advRunBase(r, d);
+}
+function advRunMain(r) {
+  const v = Object.entries(r.items).filter(([, q]) => q > 0.5).map(([n, q]) => [n, q, q * advVal(n)]).sort((a, b) => b[2] - a[2]);
+  const tot = v.reduce((a, x) => a + x[2], 0);
+  return v.length && v[0][2] >= 0.85 * tot ? v[0] : null;
+}
+function advPathRowHtml(r, i, d) {
+  const n = r.steps.length, m = r.prio ? null : advRunMain(r);
+  const sub = [m ? `${Math.round(m[1]).toLocaleString("en-US")} ${materialDisplayName(m[0])}` : "", n > 1 ? t("adv_n_steps").replace("{n}", n) : "", advMoney(r.usd)].filter(Boolean).join(" · ");
+  const img = r.prio ? r.prio.img : r.steps[0].img, page = r.prio ? null : r.steps[0].page;
+  const pill = r.prio ? advPrioPill(r.prio) : Number.isFinite(r.per) ? advPillHtml(r.per) : `<span class="trd-sc">—</span>`;
+  return `<div class="adv-pth-r${i === 0 ? " here" : ""}"><span class="adv-pth-n">${i + 1}</span>${advPic(img, page)}<span class="pca-mid"><span class="pca-nm">${esc(advRunBase(r, d))}${advRunRange(r) ? ` <span class="adv-pth-lv">${esc(advRunRange(r))}</span>` : ""}${advSetTag(r)}</span><span class="pca-sb">${esc(sub)}</span></span><span class="adv-pth-p">${pill}</span></div>`;
+}
+// "In short": first run, the tracks taking turns in the middle, ones met once later, the last run.
+function advPathShort(d) {
+  const runs = d.runs, nm = (r) => advRunName(r, d), base = (r) => advRunBase(r, d);
+  const list = (xs0) => { const xs = xs0.length > 3 ? [...xs0.slice(0, 3), t("adv_path_more").replace("{n}", xs0.length - 3)] : xs0; return xs.length > 1 ? `${xs.slice(0, -1).join(", ")}${t("adv_path_and")}${xs[xs.length - 1]}` : xs[0] || ""; };
+  if (runs.length === 1) return t("adv_path_only").replace("{x}", nm(runs[0]));
+  const parts = [t("adv_path_first").replace("{x}", nm(runs[0]))];
+  if (runs.length === 2) { parts.push(t("adv_path_then").replace("{x}", nm(runs[1]))); }
+  else {
+    const mid = runs.slice(1, -1), cnt = new Map();
+    mid.forEach((r) => { const b = base(r); cnt.set(b, (cnt.get(b) || 0) + 1); });
+    const rep = [...cnt.keys()].filter((b) => cnt.get(b) > 1), once = [...cnt.keys()].filter((b) => cnt.get(b) === 1);
+    if (rep.length > 1) parts.push(t("adv_path_turns").replace("{list}", list(rep)));
+    else if (rep.length === 1) parts.push(t("adv_path_then").replace("{x}", rep[0]));
+    if (once.length) parts.push((rep.length ? t("adv_path_later") : t("adv_path_then").replace("{x}", "{list}")).replace("{list}", list(once)));
+    parts.push(t("adv_path_last").replace("{x}", nm(runs[runs.length - 1])));
+  }
+  const s = parts.join("; ");
+  return `${s.charAt(0).toUpperCase()}${s.slice(1)}.`;
+}
+function advPathHtml(pageKey, d, top) {
+  if (!d || !d.runs.length) return "";
+  // The best next step is past its target here: say so (the path follows the targets).
+  const out = top && top.track && !d.runs.some((r) => r.tr && r.tr.track === top.track) ? t("adv_path_out").replace("{x}", advRunBase({ steps: [top] }, d)).replace("{lv}", top.la || "") : "";
+  const runs = d.runs, N = runs.length, all = !!ADV_PATH_ALL[pageKey], fold = !all && N > 7;
+  const shown = fold ? [...runs.slice(0, 4).map((r, i) => [r, i]), null, ...runs.slice(-2).map((r, i) => [r, N - 2 + i])] : runs.map((r, i) => [r, i]);
+  const c = d.cover;
+  const covTxt = c ? (c.main ? t(c.n === 1 ? "adv_path_cov_item1" : "adv_path_cov_item").replace("{v}", shortAmount(c.have)).replace("{item}", materialDisplayName(c.main)) : t(c.n === 1 ? "adv_path_cov1" : "adv_path_cov")).replace("{n}", c.n) : "";
+  const covHtml = covTxt ? `<div class="adv-pth-cov"><span>&#127890; ${esc(covTxt)}</span></div>` : "";
+  let covDone = !c;
+  const body = shown.map((x) => {
+    if (!x) {
+      const html = `${!covDone && c.n > 4 && c.n <= N - 2 ? covHtml : ""}<button type="button" class="adv-pth-more" data-advpathall="${pageKey}">${esc(t("adv_path_all").replace("{n}", N).replace("{m}", N - 6))} &#9662;</button>`;
+      if (!covDone && c.n > 4 && c.n <= N - 2) covDone = true;
+      return html;
+    }
+    const [r, i] = x;
+    let h = advPathRowHtml(r, i, d);
+    if (!covDone && i === c.n - 1) { h += covHtml; covDone = true; }
+    return h;
+  }).join("");
+  const less = all && N > 7 ? `<button type="button" class="adv-pth-more" data-advpathall="${pageKey}">${esc(t("adv_path_less"))} &#9652;</button>` : "";
+  return `<div class="adv-pth">
+    <div class="adv-pth-h"><span class="pca-h" style="margin:0;">${esc(t(N === 1 ? "adv_path_title1" : "adv_path_title").replace("{n}", N))}</span><span class="pca-sb">${esc(t("adv_path_to_tg"))}</span></div>
+    ${out ? `<p class="pca-sb" style="margin:4px 0 0;">${esc(out)}</p>` : ""}
+    <div class="adv-pth-here"><span>${esc(t("adv_path_here"))}</span></div>
+    ${body}${less}
+    <div class="adv-pth-tip"><div class="pca-h" style="margin:0 0 2px;">${esc(t("adv_path_short"))}</div>${esc(advPathShort(d))}</div>
+    <p class="pca-sb" style="margin:8px 0 0;">${esc(d.whoName ? t("adv_path_foot_x").replace("{name}", d.whoName) : t("adv_path_foot"))}</p>
+  </div>`;
+}
+function advCardHtml(pageKey, d) {
+  const R = ADV_LAST && ADV_LAST.R;
+  const who = advPathWho(pageKey);
+  const top = R && (R.buy.find((r) => r.page === pageKey && advPathInScope(pageKey, r.track, who)) || R.buy.find((r) => r.page === pageKey));
   if (!top) return "";
   return `<div class="panel" data-advcard="${pageKey}">
     <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;"><div class="pca-h" style="margin:0;">${esc(t("adv_best_here"))}</div><button type="button" class="pca-n" data-advseeall="${pageKey}">${esc(t("adv_see_all"))} &#8250;</button></div>
     ${advRowHtml(top, { rank: true })}
+    ${advPathHtml(pageKey, d, top)}
   </div>`;
 }
 let ADV_CARD_SEQ = 0;
@@ -9086,7 +9299,10 @@ async function advCardInject(seq) {
   const steps = await advSteps();
   if (seq !== RENDER_SEQ || my !== ADV_CARD_SEQ || ADV_CARD_TABS[TAB] !== pageKey) return;
   if (!ADV_LAST || ADV_LAST.steps !== steps) ADV_LAST = { steps, R: advRank(steps) };
-  const content = document.getElementById("content"), html = advCardHtml(pageKey);
+  const d = await advPathData(pageKey).catch((e) => { console.warn("best path", e); return null; });
+  if (seq !== RENDER_SEQ || my !== ADV_CARD_SEQ || ADV_CARD_TABS[TAB] !== pageKey) return;
+  ADV_PATH_LAST[pageKey] = d;
+  const content = document.getElementById("content"), html = advCardHtml(pageKey, d);
   let el = content.querySelector("[data-advcard]");
   if (!html) { if (el) el.remove(); return; }
   if (el && el.outerHTML === html) return;
@@ -9121,6 +9337,13 @@ document.addEventListener("click", (ev) => {
   if (ev.target.closest("[data-advfree]")) { ev.preventDefault(); goToTab("budgets"); BUDGET_SHEET = "cando"; return; }
   const row = ev.target.closest("[data-advrow]");
   if (row) { ev.preventDefault(); const r = advFind(row.dataset.advrow); if (r) advOpenSheet(r); return; }
+  const pa = ev.target.closest("[data-advpathall]");
+  if (pa) {
+    const k = pa.dataset.advpathall, el = pa.closest("[data-advcard]");
+    ADV_PATH_ALL[k] = !ADV_PATH_ALL[k];
+    if (el) { const tmp = document.createElement("div"); tmp.innerHTML = advCardHtml(k, ADV_PATH_LAST[k]); if (tmp.firstElementChild) keepPlace(() => el.replaceWith(tmp.firstElementChild)); }
+    return;
+  }
   const sa = ev.target.closest("[data-advseeall]");
   if (sa) { if (ADV_LAST) advOpenPageSheet(sa.dataset.advseeall); return; }
   const op = ev.target.closest("[data-advopen]");
@@ -26957,7 +27180,11 @@ function pageLastDone(names, done, dflt) {
   for (const d of [].concat(done)) { for (let j = names.length - 1; j >= 0; j--) if (d(names[j], j)) return j; }
   return dflt;
 }
-function pagePickSet(key, name) { PAGE_PICK[key] = { name, user: true }; }
+function pagePickSet(key, name) {
+  PAGE_PICK[key] = { name, user: true };
+  // The "Best next here" card follows the expert shown (Experts Level / Research).
+  if (ADV_PATH_SCOPE[key] && document.querySelector("[data-advcard]")) { const seq = RENDER_SEQ; setTimeout(() => { if (seq === RENDER_SEQ) advCardInject(seq).catch(() => {}); }, 0); }
+}
 function plxTroopOf(key) { return PLX_TROOP[key] || PLX_TROOPS[0]; }
 function plxTroopSwitchHtml(key, statsHtml) {
   const tr = plxTroopOf(key);
