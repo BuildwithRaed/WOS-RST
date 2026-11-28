@@ -5,7 +5,7 @@
 // openBackpackScanMain()). Keep it that way: anything another page uses belongs in
 // app.js (SCAN_SIZE_COLORS, bpItemTab, SCAN_LEARNED, scanLearnedLoad …).
 // Build id: checked by loadScanCode() (written by tools/stamp.js, don't edit).
-window.SCAN_BUILD = "64a7ef20ff";
+window.SCAN_BUILD = "086eac4674";
 
 
 // ---- Backpack: read game screenshots ----
@@ -149,8 +149,12 @@ function scanTextMask(td, x0, y0, x1, y1, digits) {
       for (let y = 0; y < Math.max(0, top); y++) for (let x = 0; x < w; x++) mask[y * w + x] = 0;
       blobs = scanBlobs(mask, w, h, true).filter((b) => b.n > 2);
     }
-    const onLine = blobs.filter((b) => b.h >= 12 && b.h <= 34 && b.w < 28 && Math.abs(b.y + b.h - base) < 7);
-    const left = Math.min(...onLine.map((b) => b.x));
+    const onLine = blobs.filter((b) => b.h >= 12 && b.h <= 34 && b.w < 28 && Math.abs(b.y + b.h - base) < 7).sort((a, b) => a.x - b.x);
+    // Near the tile's left edge (left of x = 21) only a digit right next to the
+    // rest of the number counts (not a light bit of the picture).
+    while (onLine.length && x0 + onLine[0].x < 21 && !(onLine[1] && onLine[1].x - onLine[0].x - onLine[0].w <= 14)) onLine.shift();
+    if (!onLine.length) return null;
+    const left = onLine[0].x;
     blobs = blobs.filter((b) => Math.abs(b.y + b.h - base) < 9 && b.x >= left - 2 && b.h <= 34);
   }
   if (!blobs.length) return null;
@@ -178,6 +182,8 @@ function scanTextMask(td, x0, y0, x1, y1, digits) {
     c.count = shapes.length;
     // Which digit shapes are thin "1"s, left to right (the reader can lose them: "171" → "7").
     c.thin = shapes.map((b) => b.w < b.h * 0.45);
+    // A digit cut by the strip's left edge: the number may go on further left.
+    c.edge = shapes.some((b) => b.x <= 0);
   }
   return c;
 }
@@ -291,7 +297,8 @@ function scanGenLabel(td) {
 }
 // The amount at a tile's bottom right, and whether it can be trusted.
 async function scanTileAmount(worker, td) {
-  const num = scanTextMask(td, 21, 87, 136, 136, true);
+  // From near the left edge: 7-digit amounts ("1,305,730") start at x ≈ 16.
+  const num = scanTextMask(td, 4, 87, 136, 136, true);
   if (!num) return { value: null, sure: false };
   const read = (c, mode) => scanRead(worker, c, { tessedit_pageseg_mode: mode, tessedit_char_whitelist: "0123456789,." });
   const got = (r) => r.text.replace(/\D/g, "").length;
@@ -320,7 +327,7 @@ async function scanTileAmount(worker, td) {
   const raw = res.text.replace(/\s/g, "").replace(/\./g, ",");
   const digits = raw.replace(/\D/g, "");
   if (!digits) return { value: null, sure: false };
-  return { value: Number(digits), sure: !rebuilt && /^\d{1,3}(,\d{3})*$/.test(raw) && res.conf >= 70 && (num.ones || digits.length >= num.count) };
+  return { value: Number(digits), sure: !rebuilt && !num.edge && /^\d{1,3}(,\d{3})*$/.test(raw) && res.conf >= 70 && (num.ones || digits.length >= num.count) };
 }
 // Other Backpack tabs: tiles that match a learned item, with their amounts.
 async function scanItemTiles(worker, src, tiles, refs) {
@@ -543,8 +550,10 @@ async function scanGearTiles(src, tiles, worker) {
   let badged = 0, orange = 0;
   const low = []; // purple pieces: { colour, lvl, sure }
   const og = []; // orange pieces to reset (Mastery under 10): { enh, lv, sure }
-  const seq = []; // each gear tile's picture grid + orange, in reading order (to spot overlapping screenshots)
+  const seq = []; // each gear tile's picture grid + orange + row, in reading order (to spot overlapping screenshots)
+  let row = -1, rowY = -1e9;
   for (const box of tiles) {
+    if (Math.abs(box.y - rowY) > box.h / 2) { row++; rowY = box.y; }
     tg.clearRect(0, 0, 140, 140);
     tg.drawImage(src, box.x, box.y, box.w, box.h, 0, 0, 140, 140);
     const td = tg.getImageData(0, 0, 140, 140).data;
@@ -574,26 +583,42 @@ async function scanGearTiles(src, tiles, worker) {
       const en = await scanGearLevel(worker, td, 100), ms = await scanGearMastery(worker, td);
       if (ms.lv === null || ms.lv < 10) { go = { enh: en.lvl, lv: ms.lv, sure: en.sure && ms.sure }; og.push(go); }
     }
-    seq.push({ f: scanTileFeature(td), o: isOrange, lo, go });
+    seq.push({ f: scanTileFeature(td), o: isOrange, lo, go, r: row });
   }
   return badged >= 3 && badged >= tiles.length * 0.6 ? { orange, seq, low, og } : null;
 }
-// Two Gear screenshots scrolled with some rows in both: how many orange
-// pieces of the new one were already counted (the longest run of tiles at the
-// end of one screenshot that matches the start of the other; a whole row at least).
-function scanGearOverlap(prev, next) {
-  const same = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]); return d / a.length < 8; };
-  const run = (a, b) => {
-    for (let k = Math.min(a.length, b.length); k >= 4; k--) {
-      let ok = true;
-      for (let i = 0; i < k && ok; i++) ok = same(a[a.length - k + i].f, b[i].f);
-      if (ok) return k;
+// Two Gear screenshots scrolled with some rows in both: the tiles at the start
+// of b that a already showed at its end (whole rows, a row at least; 0 = none).
+// A tile matches on what Scan read (orange / purple, its "+N" and "Lv.") and on
+// its picture; one odd picture in a row is allowed (a tile box found a little too
+// big scores 35-40 against the same tile: 3 screenshots counted a row twice).
+function scanGearRun(a, b) {
+  const dist = (x, y) => { let d = 0; for (let i = 0; i < x.length; i++) d += Math.abs(x[i] - y[i]); return d / x.length; };
+  const eq = (u, v) => u === null || v === null || u === v;
+  const sameRead = (x, y) => x.o === y.o && !x.lo === !y.lo && (!x.lo || eq(x.lo.lvl, y.lo.lvl))
+    && (!x.go || !y.go || (eq(x.go.enh, y.go.enh) && eq(x.go.lv, y.go.lv)));
+  for (let k = Math.min(a.length, b.length); k >= 4; k--) {
+    const s = a.length - k;
+    if (s > 0 && a[s - 1].r === a[s].r) continue; // a's part starts mid-row
+    if (k < b.length && b[k - 1].r === b[k].r) continue; // b's part ends mid-row
+    let ok = true, odd = 0, sum = 0, n = 0;
+    const oddRow = {};
+    for (let i = 0; i < k && ok; i++) {
+      const x = a[s + i], y = b[i];
+      if (!sameRead(x, y)) { ok = false; break; }
+      const d = dist(x.f, y.f);
+      if (d >= 12) { odd++; oddRow[x.r] = (oddRow[x.r] || 0) + 1; if (oddRow[x.r] > 1) ok = false; }
+      else { sum += d; n++; }
     }
-    return 0;
-  };
+    if (ok && odd * 4 <= k && n && sum / n < 8) return k;
+  }
+  return 0;
+}
+// How many orange pieces of the new screenshot were already counted.
+function scanGearOverlap(prev, next) {
   let best = 0;
   prev.forEach((p) => {
-    const k1 = run(p, next), k2 = run(next, p);
+    const k1 = scanGearRun(p, next), k2 = scanGearRun(next, p);
     best = Math.max(best, next.slice(0, k1).filter((x) => x.o).length, next.slice(next.length - k2).filter((x) => x.o).length);
   });
   return best;
@@ -602,18 +627,9 @@ function scanGearOverlap(prev, next) {
 // The tiles of a Gear screenshot that an earlier one already showed (the
 // longest matching run, as in scanGearOverlap), to count purple pieces once.
 function scanGearOverlapTiles(prev, next) {
-  const same = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]); return d / a.length < 8; };
-  const run = (a, b) => {
-    for (let k = Math.min(a.length, b.length); k >= 4; k--) {
-      let ok = true;
-      for (let i = 0; i < k && ok; i++) ok = same(a[a.length - k + i].f, b[i].f);
-      if (ok) return k;
-    }
-    return 0;
-  };
   let best = [];
   prev.forEach((p) => {
-    const k1 = run(p, next), k2 = run(next, p);
+    const k1 = scanGearRun(p, next), k2 = scanGearRun(next, p);
     if (k1 > best.length) best = next.slice(0, k1);
     if (k2 > best.length) best = next.slice(next.length - k2);
   });
