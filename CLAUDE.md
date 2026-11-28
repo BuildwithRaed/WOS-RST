@@ -781,6 +781,8 @@ The owner is starting a big change. Everything up to PR #144 is the last known-g
 - Still open: nothing from that list (gift codes and Scan pack dropped by the owner, 19 Nov 2026; Gen 18 heroes added 17 Nov 2026).
 
 ## Open to-dos
+- **Chief Charm redesign on hold** (owner, 28 Nov 2026: "note charm for later, for now no"): approved design = one "Charms · all troops" card under Best next here (header, Troops Stats, Backpack row and Best next here unchanged), a row of 6 numbered tiles per troop (no piece row; piece name in the charm window "Marksman charm 3 (Ring)"), troop row "620→676% (+56%) · Free now +4%" / "676% ✓", small Free now badge in each tile's top row, no "+%" on tiles, Set all over all 18 charms. Mock-up scratchpad `mock_charm_2e`; built preview on branch `ccr-41bc4d90-fokvur-step121` (commit 7184f35, stacked on step 119, no PR). Build it from that branch when the owner asks.
+- T11 / T12 "Unlocked · Planning · Locked" switch: discussed and cancelled by the owner (28 Nov 2026); the state age alone still decides.
 - **Waiting to be shown to the owner** (built 9 Nov 2026): branch `ccr-41bc4d90-fokvur-packsfix` — Packs window fixes (a new pack's window no longer closes after adding a row / column; "Hide from visitors" and other full redraws keep the window's scroll). Calendar: own colour + legend for every added game event (owner OK'd, after Islands).
 - **Owner's own to-do list (owner, 7 Nov 2026: "I will do Supabase and whatever needs me, later")** — Claude lists the steps; the owner does them in the dashboards when they have time. Remind now and then, don't do them:
   1. Done 7 Nov 2026: both old Edge Functions deleted (`identify-backpack`, `giftcodes-probe`; none left), no custom secrets exist (no Anthropic key was ever saved), spare key `backup_pack_resources_20261018` deleted, leaked-password protection skipped (needs the Pro plan).
@@ -989,3 +991,4 @@ The owner is starting a big change. Everything up to PR #144 is the last known-g
 - Best upgrades: prices by your Dashboard stats (Current / Max stats / Plain / My order), stat weights card, Enemy stats (Gareth's Fearsome Reputation), pet skills in Admin, expert skills in game order (step 116)
 - Translations for steps 112–116: Best upgrades by your stats, Enemy stats, pet skills; 47 unused texts removed (step 117, LANG_FILES_VERSION 140)
 - Best upgrades: path pop-up, B layout, Free now follows the path, Formation (step 119)
+- Best upgrades: no empty strip under the "Your stats vs max" boxes (`[data-advgap] > .plx-tsw:last-child` margin 0; step 122)
