@@ -2859,10 +2859,8 @@ input,select,textarea{
   .adv-gpic .pca-pic img{ width:22px; height:22px; }
   .adv-gx{ position:absolute; top:-5px; inset-inline-end:-3px; z-index:1; padding:0 4px; border-radius:6px; background:var(--ice); color:#0b1a28; font-size:11px; font-weight:800; line-height:1.5; }
   .adv-gn{ color:var(--ice); font-weight:700; }
-  .adv-gtg{ flex:none; width:24px; height:24px; display:flex; align-items:center; justify-content:center; border:1px solid rgba(111,211,242,.5); border-radius:6px; color:var(--ice); font-size:11px; }
+  .adv-gtg{ flex:none; color:var(--muted); font-size:22px; line-height:1; }
   .adv-pth-pg{ display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
-  .adv-gsub{ margin:2px 0 8px 12px; padding-inline-start:10px; border-inline-start:2px solid rgba(111,211,242,.45); }
-  .adv-gsub[hidden]{ display:none; }
   .adv-gs{ display:flex; align-items:center; gap:8px; margin:6px 0 0; padding:6px 8px; border:1px solid var(--line); border-radius:10px; background:var(--panel-2); cursor:pointer; }
   .adv-gs .pca-pic{ width:32px; height:32px; }
   .adv-gs .pca-pic img{ width:22px; height:22px; }
