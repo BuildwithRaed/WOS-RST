@@ -3719,25 +3719,13 @@ const T = {
   adv_p_done: { en: "Troop unlocks and march capacity done" },
   adv_p_per100: { en: "per +100 march" },
   adv_p_unlock: { en: "unlock" },
-  adv_steps_h_march: { en: "Level · cost · per +100" },
   adv_p_cost: { en: "cost" },
   adv_p_list_h: { en: "Troop unlocks · march capacity" },
-  adv_p_avg_h: { en: "Then by average cost per 1%" },
-  adv_view_next: { en: "Next step" },
-  adv_ranked_title: { en: "Ranked upgrades" },
-  adv_view_target: { en: "To target" },
-  adv_n_trs: { en: "{n} tracks" },
-  adv_n_tr1: { en: "1 track" },
   adv_n_steps: { en: "{n} steps" },
   adv_buy_name: { en: "{name} · buy" },
   adv_tomes_price: { en: "{n} Tomes ({v})" },
   adv_n_step1: { en: "1 step" },
-  adv_to_target: { en: "to your target" },
-  adv_total: { en: "Total" },
-  adv_ts_average: { en: "Average" },
   adv_steps_h: { en: "Step · cost · per 1%" },
-  adv_tt_note_prio: { en: "Each step's own price; the average and the pills count your upgrade order." },
-  adv_tt_note_pure: { en: "Each step's own price; every troop and stat the same." },
   adv_open_named: { en: "Open {page}" },
   adv_exp_level_base: { en: "{name} level" },
   adv_isl_light_base: { en: "Lighthouse {name}" },
@@ -3886,7 +3874,6 @@ const T = {
   adv_eq_gain: { en: "\u2248 +{v}% {stat}" },
   adv_lh_you: { en: "ranked by your current stats" },
   adv_lh_order: { en: "ranked by your priorities" },
-  adv_lh_target: { en: "to your targets" },
   adv_rk_title: { en: "How upgrades are ranked" },
   adv_rk_desc: { en: "Each upgrade is ranked by its price per 1%, where 1% counts by its final weight below: stats you have less of (your Dashboard) count more, your formation, and on Your priorities your upgrade order (rank 1 \u00d71.25 \u2026 rank 12 \u00d70.75)." },
   adv_fw_title: { en: "What 1% is worth" },
@@ -8568,10 +8555,9 @@ function advSteps() {
 }
 // Settings, kept in this browser: value basis and sort.
 // The sort ("My order | Best value") is the shared calc_state upgrade_order.mode (Free now's own):
-// mode "prio" = "order", "pure" = "best". Only the view is kept in this browser.
-let ADV_SET = (() => { let v = {}; try { v = JSON.parse(localStorage.getItem("adv_set") || "{}") || {}; } catch (e) { v = {}; } return { view: v.view === "target" ? "target" : "next", page: "all" }; })();
+// mode "prio" = "order", "pure" = "best". The old localStorage adv_set (its view) is ignored.
+let ADV_SET = { page: "all" };
 Object.defineProperty(ADV_SET, "mode", { get: () => (UPGRADE_ORDER.mode === "best" ? "pure" : "prio"), set: (m) => { UPGRADE_ORDER.mode = m === "pure" ? "best" : "order"; saveUpgradeOrder(); }, enumerable: true });
-function advSaveSet() { try { localStorage.setItem("adv_set", JSON.stringify({ view: ADV_SET.view })); } catch (e) { /* not kept */ } }
 // Upgrade order weight of rank i + 1: rank 1 ×1.25 down evenly to rank 12 ×0.75.
 const advOrderW = (i) => 1.25 - (0.5 * i) / 11;
 function advWeights() {
@@ -8722,7 +8708,7 @@ function advRowHtml(r, o = {}) {
 // become one row ("Infantry Jacket + Pants · T6 ★0 → ★1", ×2 picture). A row with a goal
 // tag, a "needed for" link / research line or a set-bonus tag is never grouped (and a group
 // never runs across one). A group counts as one row / step; it opens in place (kept for the visit).
-const ADV_GRP_MAP = new Map(); // Ranked list: group key -> { TT, rows } (the rows drawn last)
+const ADV_GRP_MAP = new Map(); // Ranked list: group key -> { rows } (the rows drawn last)
 const ADV_PIECE_TYPES = new Set(["chief_gear", "charm", "hero_gear"]);
 // list -> [{ one: x } | { grp: [x, …] }]; o: { ok(x), sig(x), per(x) }
 function advGroupList(list, o) {
@@ -8801,11 +8787,10 @@ function advOpenRankGrp(gk) {
   const x = ADV_GRP_MAP.get(gk);
   if (!x) return;
   const G = x.rows, f = G[0], key = advKey();
-  const items = (r) => { if (!x.TT) return r.items || {}; const it = {}; (r.steps || []).forEach((s0) => advAddItems(it, s0.items || {})); return it; };
   advOpenGrpSheet({ type: f.type, n: G.length, per: advGrpPer(G, (r) => r.usd, (r) => r[key]), imgs: G.map((r) => r.img), page: f.page, names: advJoinNames(G.map((r) => r.base || r.name)),
     rows: G.map((r) => ({ img: r.img, page: r.page, name: r.name, usd: r.usd,
-      line: [advRunItemsText({ items: items(r) }), x.TT && r.n > 1 ? t("adv_n_steps").replace("{n}", r.n) : ""].filter(Boolean).join(" \u00b7 "),
-      open: (goBack) => { if (x.TT) advOpenTrackSheet(r, { goBack }); else advOpenSheet(advFind(r.id) || r, { goBack }); } })) });
+      line: advRunItemsText({ items: r.items || {} }),
+      open: (goBack) => { advOpenSheet(advFind(r.id) || r, { goBack }); } })) });
 }
 // Combined $ per 1% of rows each with its own $ and $ per 1%.
 const advGrpPer = (rows, usdOf, perOf) => { const u = rows.reduce((a, x) => a + usdOf(x), 0), g = rows.reduce((a, x) => a + (Number.isFinite(perOf(x)) && perOf(x) > 0 ? usdOf(x) / perOf(x) : 0), 0); return g > 0 ? u / g : Infinity; };
@@ -8825,30 +8810,25 @@ function advSlimRowHtml(r) {
   }
   return `<details class="pca-pk adv-sl"><summary data-advrow="${esc(r.id)}">${advPic(r.img, r.page)}<span class="pca-mid"><span class="pca-nm">${esc(name)}</span><span class="pca-sb">${esc(advSlimGain(r, extra))}</span></span>${advCcHtml(advMoney(r.usd), per, false)}</summary></details>`;
 }
-function advSlimTrackHtml(r) {
-  const one = r.single || r.n === 1;
-  const price = r.single && r.tomes ? t("adv_tomes_price").replace("{n}", r.tomes.toLocaleString("en-US")).replace("{v}", advMoney(r.usd)).replace(/ \(\$[^)]*\)/, "") : "";
-  return `<details class="pca-pk adv-sl"><summary data-advtrack="${esc(r.track)}">${advPic(r.img, r.page)}<span class="pca-mid"><span class="pca-nm">${esc(r.name)}</span><span class="pca-sb">${esc(advSlimGain(r, [price, one ? "" : t("adv_n_steps").replace("{n}", r.n)]))}</span></span>${advCcHtml(advMoney(r.usd), advPer(r), !one)}</summary></details>`;
-}
-// The Ranked upgrades list (Next step: ranked rows; To target: tracks), grouped.
-function advSlimListHtml(list, TT) {
+// The Ranked upgrades list (each track's next step), grouped.
+function advSlimListHtml(list) {
   const key = advKey();
   const items = advGroupList(list, {
-    ok: (r) => !(r.members && r.members.length > 1) && r.page !== "skins" && !r.enemy && !advSetTxt(r) && !(TT && r.steps && r.steps.some((x) => advSetTxt(x))),
-    sig: (r) => `${r.page}|${r.type}|${r.la || ""}→${r.lb || ""}|${TT ? r.n : ""}|${TT ? "" : r.note || ""}`,
+    ok: (r) => !(r.members && r.members.length > 1) && r.page !== "skins" && !r.enemy && !advSetTxt(r),
+    sig: (r) => `${r.page}|${r.type}|${r.la || ""}→${r.lb || ""}||${r.note || ""}`,
     per: (r) => r[key],
   });
   ADV_GRP_MAP.clear();
   return items.map((it) => {
-    if (it.one) return TT ? advSlimTrackHtml(it.one) : advSlimRowHtml(it.one);
-    const G = it.grp, f = G[0], gk = `${TT ? "t" : "r"}:${TT ? f.track : f.id}`;
-    ADV_GRP_MAP.set(gk, { TT, rows: G });
+    if (it.one) return advSlimRowHtml(it.one);
+    const G = it.grp, f = G[0], gk = `r:${f.id}`;
+    ADV_GRP_MAP.set(gk, { rows: G });
     const usd = G.reduce((a, x) => a + x.usd, 0), per = advGrpPer(G, (x) => x.usd, (x) => x[key]);
     const gain = {}; G.forEach((x) => Object.entries(x.gain || {}).forEach(([k, v]) => { gain[k] = (gain[k] || 0) + v; }));
     const g = G.reduce((a, x) => a + x.g, 0), range = f.la || f.lb ? `${f.la} → ${f.lb}` : "";
     const nm = `${advJoinNames(G.map((x) => x.base || x.name))}${range ? ` · ${range}` : ""}`;
-    const line2 = `<b class="adv-gn">${esc(advGrpCount(f.type, G.length))}</b> · ${esc(advSlimGain({ g, gain }, TT && f.n > 1 ? [t("adv_n_steps").replace("{n}", f.n)] : []))}`;
-    return `<div class="adv-grp-r adv-sl" data-advgrp="${esc(gk)}" role="button" tabindex="0" aria-haspopup="dialog">${advGrpPic(G.map((x) => x.img), f.page, G.length)}<span class="pca-mid"><span class="pca-nm">${esc(nm)}</span><span class="pca-sb">${line2}</span></span>${advCcHtml(advMoney(usd), per, TT)}${ADV_GRP_ARROW}</div>`;
+    const line2 = `<b class="adv-gn">${esc(advGrpCount(f.type, G.length))}</b> · ${esc(advSlimGain({ g, gain }))}`;
+    return `<div class="adv-grp-r adv-sl" data-advgrp="${esc(gk)}" role="button" tabindex="0" aria-haspopup="dialog">${advGrpPic(G.map((x) => x.img), f.page, G.length)}<span class="pca-mid"><span class="pca-nm">${esc(nm)}</span><span class="pca-sb">${line2}</span></span>${advCcHtml(advMoney(usd), per, false)}${ADV_GRP_ARROW}</div>`;
   }).join("");
 }
 // Experts Research left out (its "Count research" switch is off): one grey line with a way back.
@@ -8942,22 +8922,19 @@ function advPageHtml(steps) {
   const R = advRank(steps), shown = ADV_SET.page === "all" ? R.buy : R.buy.filter((r) => r.type === ADV_SET.page);
   ADV_LAST = { steps, R };
   const P = ADV_PRIO || [], ALL = ADV_SET.page === "all", PK = advChipPage();
-  const TT = ADV_SET.view === "target", shownT = TT ? (ALL ? R.tracks : R.tracks.filter((r) => r.type === ADV_SET.page)) : null;
-  let list = TT ? shownT : shown, prioList = ALL ? (TT ? ADV_PRIO_TT : P) : [];
-  const listCount = TT ? t(shownT.length === 1 ? "adv_n_tr1" : "adv_n_trs").replace("{n}", shownT.length) : t(shown.length === 1 ? "adv_n_up1" : "adv_n_ups").replace("{n}", shown.length);
+  let list = shown, prioList = ALL ? P : [];
+  const listCount = t(shown.length === 1 ? "adv_n_up1" : "adv_n_ups").replace("{n}", shown.length);
   // Best next: All = troop unlocks / march first, else the best row; a page chip = that
-  // page's best next (its path's first step); a chip on To target = the view's first row.
+  // page's best next (its path's first step).
   let bestHtml = "";
   if (ALL) {
     if (P.length) {
       bestHtml = `<div class="pca-sum adv-bn-p" data-advprio="${esc(P[0].key)}" data-advprionext="1" role="button" tabindex="0">${advPic(P[0].img)}<span class="pca-mid">${advBnTag()}<span class="pca-nm">${esc(P[0].name)}</span><span class="pca-sb">${esc(P[0].sub)}</span></span><span style="text-align:end;"><b class="pca-big">${bidiNum(P[0].per != null ? `$${P[0].per.toFixed(2)}` : advMoney(P[0].usd))}</b><small class="meta">${esc(P[0].per != null ? t("adv_p_per100") : t("adv_p_cost"))}</small></span></div>`;
-      if (!TT) prioList = P.slice(1);
+      prioList = P.slice(1);
     } else if (R.buy[0]) {
       bestHtml = advBnWrap(advRowHtml(R.buy[0], { rank: true }));
-      if (!TT) list = list.filter((r) => r !== R.buy[0]);
+      list = list.filter((r) => r !== R.buy[0]);
     }
-  } else if (TT) {
-    if (list[0]) { bestHtml = advBnWrap(advSlimTrackHtml(list[0])); list = list.slice(1); }
   } else {
     let top = PK ? advCardTop(PK, ADV_PATH_LAST[PK]) : null;
     if (!top || top.type !== ADV_SET.page) top = shown[0];
@@ -8968,16 +8945,14 @@ function advPageHtml(steps) {
   const pathLabel = ALL ? t(NP === 1 ? "adv_path_btn1" : "adv_path_btn").replace("{n}", NP) : t(NP === 1 ? "adv_path_btn_pg1" : "adv_path_btn_pg").replace("{page}", navLabel(advPageOf(PK).tab)).replace("{n}", NP);
   const pathBtn = NP ? `<button type="button" class="pca-n adv-pth-btn" data-advpath="${esc(pathKey)}"><span>${esc(pathLabel)}</span><span aria-hidden="true">&#8250;</span></button>` : "";
   const chips = `<div class="cat-tabs pk-cat-row" data-advchips style="margin:2px 0 10px;"><button type="button" data-advpage="all" class="${ALL ? "active" : ""}">${esc(t("adv_all"))}</button>${R.types.map((ty) => `<button type="button" data-advpage="${ty.key}" class="${ADV_SET.page === ty.key ? "active" : ""}">${esc(advTypeName(ty.key))}</button>`).join("")}</div>`;
-  const view = `<div class="adv-view"><span class="seg"><button type="button" data-advview="next" class="${!TT ? "active" : ""}">${esc(t("adv_view_next"))}</button><button type="button" data-advview="target" class="${TT ? "active" : ""}">${esc(t("adv_view_target"))}</button></span></div>`;
   const doneHtml = ALL && !P.length ? `<p class="pca-note ok" style="margin:10px 0 0;">&#10003; ${esc(t("adv_p_done"))}</p>` : "";
   const prioHtml = prioList.length ? `<div class="pca-h">${esc(t("adv_p_list_h"))}</div>${prioList.map(advPrioRowHtml).join("")}` : "";
-  const pctH = prioList.length && list.length ? `<div class="pca-h">${esc(t(TT ? "adv_p_avg_h" : "adv_p_pct_h"))}</div>` : "";
+  const pctH = prioList.length && list.length ? `<div class="pca-h">${esc(t("adv_p_pct_h"))}</div>` : "";
   const boxN = list.length + prioList.length;
-  const boxHtml = boxN ? `<div class="adv-lbox" data-advlbox>${prioHtml}${pctH}${advSlimListHtml(list, TT)}</div><p class="pca-sb adv-lbox-n">${esc(boxN > 6 ? `${listCount} · ${t("adv_lbox_scroll")}` : listCount)}</p>` : bestHtml ? "" : `<div class="meta">${esc(t("adv_nothing"))}</div>`;
+  const boxHtml = boxN ? `<div class="adv-lbox" data-advlbox>${prioHtml}${pctH}${advSlimListHtml(list)}</div><p class="pca-sb adv-lbox-n">${esc(boxN > 6 ? `${listCount} · ${t("adv_lbox_scroll")}` : listCount)}</p>` : bestHtml ? "" : `<div class="meta">${esc(t("adv_nothing"))}</div>`;
   const card = `<div class="panel" data-advlist>
-      <div class="t12x-title adv-lh"><span>${esc(t("adv_title"))} <small class="meta" style="font-weight:600; text-transform:none; letter-spacing:0;">· ${esc(listCount)}</small></span><small class="meta" style="font-weight:600; text-transform:none; letter-spacing:0;">${esc(t(TT ? "adv_lh_target" : ADV_SET.mode === "pure" ? "adv_lh_you" : "adv_lh_order"))}</small></div>
+      <div class="t12x-title adv-lh"><span>${esc(t("adv_title"))} <small class="meta" style="font-weight:600; text-transform:none; letter-spacing:0;">· ${esc(listCount)}</small></span><small class="meta" style="font-weight:600; text-transform:none; letter-spacing:0;">${esc(t(ADV_SET.mode === "pure" ? "adv_lh_you" : "adv_lh_order"))}</small></div>
       <p class="desc">${esc(t("adv_ranked_desc"))}</p>
-      ${view}
       ${chips}
       ${bestHtml}
       ${pathBtn}
@@ -9103,8 +9078,6 @@ async function renderBestUpgradesPage() {
   const [steps, prio] = await Promise.all([advSteps(), advPriority().catch((e) => { console.warn("best upgrades: priority", e); return []; })]);
   if (seq !== RENDER_SEQ) return;
   ADV_PRIO = prio;
-  ADV_PRIO_TT = await advPriorityTracks().catch(() => []);
-  if (seq !== RENDER_SEQ) return;
   ADV_LAST = { steps, R: advRank(steps) };
   ADV_PATH_LAST.all = await advPathDataAll().catch((e) => { console.warn("best path", e); return null; });
   if (seq !== RENDER_SEQ) return;
@@ -9191,58 +9164,31 @@ async function advPriority() {
 }
 // To target row: name now → target, "#n · +gain · $total · N steps", bar (green now, blue to the
 // target) and the average $ per 1% pill.
-// To target sheet: totals, then every step with its own $ and $ per 1%; long middles fold.
-let ADV_TT_ALL = false;
-function advOpenTrackSheet(r, opts) {
-  const o = opts || {};
-  const m = gearSheetEl(), pg = advPageOf(r.page), key = advKey();
-  const row = (s) => `<div class="bset-row"><span class="bset-l"><span>${esc(s.lb)}${advSetTag(s)}</span></span><span class="bset-c"><b>${advMoney(s.usd)}</b>${Number.isFinite(s[key]) ? advPillHtml(s[key]) : ""}</span></div>`;
-  const st = r.steps, fold = !ADV_TT_ALL && st.length > 6;
-  const mid = fold ? `<div class="bset-row" role="button" tabindex="0" data-advttall style="cursor:pointer;"><span class="bset-l">\u2026 ${esc(`${st[2].lb} \u2013 ${st[st.length - 3].lb}`)}</span><span class="bset-c meta">${esc(t("adv_n_steps").replace("{n}", st.length - 4))} &#8250;</span></div>` : "";
-  m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw" role="dialog" aria-modal="true" aria-label="${esc(r.name)}">
-    <div class="cgw-top" data-cgwgrab><div class="cgw-grab"></div>
-    <div class="gs-head">${advPic(r.img, r.page)}<div style="flex:1; min-width:0;"><b>${esc(r.name)}</b><div class="meta">${esc(`${navLabel(pg.tab)} \u00b7 ${t("adv_to_target")} \u00b7 ${t(r.n === 1 ? "adv_n_step1" : "adv_n_steps").replace("{n}", r.n)}`)}</div></div>${closeXHtml("data-advclose")}</div></div>
-    <div class="cgw-nd" style="grid-template-columns:repeat(3, minmax(0, 1fr));">
-      <div class="cgw-nb"><small>${esc(t("adv_total"))}</small><b>${advMoney(r.usd)}</b></div>
-      <div class="cgw-nb"><small>${esc(t("adv_gives"))}</small><b style="color:var(--good);">+${(Math.round(r.g * 10) / 10).toLocaleString("en-US")}%</b></div>
-      <div class="cgw-nb"><small>${esc(t("adv_ts_average"))}</small><b>${Number.isFinite(advPer(r)) ? bidiNum(`$${advPer(r).toFixed(2)}`) : "\u2014"}</b></div>
-    </div>
-    <div class="cgw-nh">${esc(t("adv_steps_h"))}</div>
-    ${fold ? st.slice(0, 2).map(row).join("") + mid + st.slice(-2).map(row).join("") : st.map(row).join("")}
-    <p class="pca-sb" style="margin:10px 0 0;">${esc(t(key === "ypp" ? "adv_tt_note_pure" : "adv_tt_note_prio"))}</p>
-    <div style="display:flex; gap:8px; margin-top:14px;"><button type="button" class="btn ghost" style="flex:1;" data-advclose>${esc(t("close_button"))}</button><button type="button" class="btn" style="flex:1;" data-advopen="${esc(pg.tab)}">${esc(t("adv_open_named").replace("{page}", navLabel(pg.tab)))} &#8250;</button></div>
-  </div>`;
-  advWireSheet(m, o.goBack);
-  m.querySelectorAll("[data-advttall]").forEach((x) => { x.onclick = (ev) => { ev.stopPropagation(); ADV_TT_ALL = true; advOpenTrackSheet(r, o); }; });
-}
 // The sheet of an unlock / march line: what it gives, its items with their values, its $ (and $ per
-// +100 march); To target lists every level to the end.
+// +100 march).
 function advOpenPrioSheet(key, view, opts) {
   const o = opts || {};
-  const x = (ADV_PRIO || []).find((y) => y.key === key), tt = (ADV_PRIO_TT || []).find((y) => y.key === key), whole = view === "target" && tt;
-  const r = whole ? tt : x || tt;
+  const r = (ADV_PRIO || []).find((y) => y.key === key);
   if (!r) return;
   const m = gearSheetEl(), pg = ADV_PAGES.find((q) => q.tab === r.tab) || { tab: r.tab };
   const items = {};
-  (whole ? tt.steps : [{ items: r.items || {} }]).forEach((s) => advAddItems(items, s.items || {}));
-  const add = whole ? tt.add : r.add || 0, usd = whole ? tt.usd : r.usd, per = add > 0 ? (usd / add) * 100 : null;
+  advAddItems(items, r.items || {});
+  const add = r.add || 0, usd = r.usd, per = add > 0 ? (usd / add) * 100 : null;
   const label = r.subBase || "";
   const itemRows = Object.entries(items).filter(([, q]) => q > 0.5).map(([n, q]) => {
     const v = q * advVal(n), src = materialIconSrc(n);
     return `<div class="bset-row"><span class="bset-l" style="flex-direction:row; align-items:center; gap:8px;">${src ? `<img src="${esc(src)}" alt="" style="width:24px; height:24px; object-fit:contain;" />` : ""}<span>${esc(materialDisplayName(n))} <small>&times;${esc(shortAmount(q))}</small></span></span><b class="bset-c">${v > 0 ? advMoney(v) : "\u2014"}</b></div>`;
   }).join("");
-  const stepRow = (s) => `<div class="bset-row"><span class="bset-l">Lv ${esc(String(s.lv))}${s.add ? ` <small>${esc(t("adv_p_march").replace("{n}", s.add.toLocaleString("en-US")))}</small>` : ""}</span><span class="bset-c"><b>${advMoney(s.usd)}</b>${s.add ? `<span class="pur-cmp pur-cmp-both">${bidiNum(`$${((s.usd / s.add) * 100).toFixed(2)}`)} / +100</span>` : ""}</span></div>`;
   m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw" role="dialog" aria-modal="true" aria-label="${esc(r.name)}">
     <div class="cgw-top" data-cgwgrab><div class="cgw-grab"></div>
-    <div class="gs-head">${advPic(r.img)}<div style="flex:1; min-width:0;"><b>${esc(r.name)}</b><div class="meta">${esc([navLabel(pg.tab), whole ? t(tt.n === 1 ? "adv_n_step1" : "adv_n_steps").replace("{n}", tt.n) : ""].filter(Boolean).join(" \u00b7 "))}</div></div>${closeXHtml("data-advclose")}</div></div>
+    <div class="gs-head">${advPic(r.img)}<div style="flex:1; min-width:0;"><b>${esc(r.name)}</b><div class="meta">${esc(navLabel(pg.tab))}</div></div>${closeXHtml("data-advclose")}</div></div>
     <div class="cgw-nd" style="grid-template-columns:repeat(3, minmax(0, 1fr));">
-      <div class="cgw-nb"><small>${esc(t(whole ? "adv_total" : "adv_cost"))}</small><b>${advMoney(usd)}</b></div>
+      <div class="cgw-nb"><small>${esc(t("adv_cost"))}</small><b>${advMoney(usd)}</b></div>
       <div class="cgw-nb"><small>${esc(t("adv_gives"))}</small><b style="color:var(--good);">${esc(add ? `+${add.toLocaleString("en-US")}` : t("adv_p_unlock"))}</b></div>
       <div class="cgw-nb"><small>${esc(t("adv_p_per100"))}</small><b>${per != null ? bidiNum(`$${per.toFixed(2)}`) : "\u2014"}</b></div>
     </div>
     ${o.part ? `<p class="pca-sb adv-part">${esc(o.part)}</p>` : ""}
     ${label ? `<p class="pca-sb" style="margin:8px 0 0;">${esc(label)}</p>` : ""}
-    ${whole && tt.steps.length > 1 ? `<div class="cgw-nh">${esc(t("adv_steps_h_march"))}</div>${tt.steps.map(stepRow).join("")}` : ""}
     ${itemRows ? `<div class="cgw-nh">${esc(t("adv_items"))}</div>${itemRows}` : ""}
     <div style="display:flex; gap:8px; margin-top:14px;"><button type="button" class="btn ghost" style="flex:1;" data-advclose>${esc(t("close_button"))}</button><button type="button" class="btn" style="flex:1;" data-advopen="${esc(pg.tab)}">${esc(t("adv_open_named").replace("{page}", navLabel(pg.tab)))} &#8250;</button></div>
   </div>`;
@@ -9278,7 +9224,6 @@ function advPrioRowHtml(x) {
   return `<details class="pca-pk"><summary data-advprio="${esc(x.key)}">${advPic(x.img)}<span class="pca-mid"><span class="pca-nm">${esc(x.name)}</span><span class="pca-sb">${esc([x.per != null ? x.extra : x.sub, x.per != null ? advMoney(x.usd) : ""].filter(Boolean).join(" \u00b7 "))}</span></span><b class="pca-pr">${advPrioPill(x)}</b></summary></details>`;
 }
 let ADV_PRIO = [];
-let ADV_PRIO_TT = []; // the same tracks, from now to their end (To target view)
 // ---- Sheets ----
 function advFind(id) {
   const R = ADV_LAST && ADV_LAST.R;
@@ -10302,11 +10247,7 @@ document.addEventListener("click", (ev) => {
   const md = ev.target.closest("[data-advmode]");
   if (md) { if (ADV_SET.mode !== md.dataset.advmode) { ADV_SET.mode = md.dataset.advmode; advDraw(); } return; }
   const pr = ev.target.closest("[data-advprio]");
-  if (pr) { ev.preventDefault(); advOpenPrioSheet(pr.dataset.advprio, pr.hasAttribute("data-advprionext") ? "next" : ADV_SET.view); return; }
-  const tk = ev.target.closest("[data-advtrack]");
-  if (tk) { ev.preventDefault(); const r = ADV_LAST && ADV_LAST.R.tracks.find((x) => x.track === tk.dataset.advtrack); if (r) { ADV_TT_ALL = false; advOpenTrackSheet(r); } return; }
-  const vw = ev.target.closest("[data-advview]");
-  if (vw) { ADV_SET.view = vw.dataset.advview; advSaveSet(); advDraw(); return; }
+  if (pr) { ev.preventDefault(); advOpenPrioSheet(pr.dataset.advprio, "next"); return; }
   if (ev.target.closest("[data-advtypesmore]")) { advOpenTypesSheet().catch((e) => console.warn("value by type", e)); return; }
   if (ev.target.closest("[data-advrkopen]")) { const f = ev.target.closest(".adv-rk")?.querySelector(".adv-wt-hd [data-g1fold]"); if (f) f.click(); return; }
   if (ev.target.closest("[data-advorder]")) { cdaOrderSheet({ weights: true, after: advDraw }); return; }

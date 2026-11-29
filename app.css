@@ -2894,7 +2894,6 @@ input,select,textarea{
   .adv-up{ color:var(--good); } .adv-dn{ color:#e0b25a; }
   .adv-sort{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
   .adv-sort .seg{ flex:1 1 auto; }
-  .adv-view{ margin:0 0 12px; }
   .adv-lh{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; flex-wrap:wrap; }
   .adv-wt{ padding-top:10px; padding-bottom:10px; }
   .adv-wt-sum{ display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12.5px; }
@@ -2940,7 +2939,6 @@ input,select,textarea{
   .adv-wt-hd .adv-wt-t{ margin:0; }
   .adv-sort .seg{ display:flex; }
   .adv-sort .seg button{ flex:1 1 0; }
-  .adv-view .seg{ display:inline-flex; width:auto; }
   .adv-og-f .meta{ font-size:12px; }
   .adv-wb.gen b{ color:var(--muted); }
   .adv-ppn small{ font-size:11px; font-weight:500; color:var(--muted); }
