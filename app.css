@@ -2845,6 +2845,11 @@ input,select,textarea{
   .adv-lbox{ max-height:340px; overflow-y:auto; overscroll-behavior:contain; margin:2px 0 0; padding:0 10px; border:1px solid var(--line); border-radius:12px; }
   .adv-lbox::after{ content:""; position:sticky; bottom:0; display:block; height:22px; background:linear-gradient(rgba(28,37,50,0), var(--panel)); pointer-events:none; }
   .adv-lbox-n{ margin:6px 0 0; text-align:center; }
+  .adv-bn{ margin:2px 0 0; padding:0 12px; border:1px solid rgba(91,201,138,.35); border-radius:12px; background:rgba(91,201,138,.07); }
+  .adv-bn .pca-pk{ border-bottom:0; }
+  .adv-bn-p{ margin-top:2px; cursor:pointer; }
+  .adv-bn-tag{ display:inline-block; align-self:flex-start; margin:0 0 2px; padding:1px 7px; border-radius:6px; background:rgba(91,201,138,.9); color:#0c1a12; font-size:11px; font-weight:800; line-height:1.4; }
+  [data-advlist] .adv-pth-btn + .adv-lbox, [data-advlist] .adv-bn + .adv-lbox, [data-advlist] .adv-bn-p + .adv-lbox{ margin-top:10px; }
   .adv-sl summary, .adv-grp-r.adv-sl{ padding:7px 0; gap:10px; }
   .adv-sl .pca-nm{ font-size:13.5px; line-height:1.25; }
   .adv-sl .pca-pic{ width:36px; height:36px; }

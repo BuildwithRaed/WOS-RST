@@ -3747,7 +3747,9 @@ const T = {
   adv_ord_unlocks_sub: { en: "T12 Troop Unlock · Troop Skill · T11 Helios + Training" },
   adv_ord_march_sub: { en: "Solar Supremacy · Regimental Expansion · Flame Squad" },
   adv_ord_first: { en: "always first" },
-  adv_best_next: { en: "Best next \u00b7 on all pages" },
+  adv_bn_tag: { en: "Best next" },
+  adv_path_btn_pg: { en: "Your path \u00b7 {page} \u00b7 {n} steps" },
+  adv_path_btn_pg1: { en: "Your path \u00b7 {page} \u00b7 1 step" },
   adv_then: { en: "Then" },
   adv_per_1: { en: "per 1%" },
   adv_each: { en: "each" },
@@ -8921,38 +8923,62 @@ function advFwPop(btn) {
 }
 let ADV_FW_FOR = null;
 let ADV_LAST = null;   // { steps, ranked } shown on the page
+// The page a list chip belongs to (its path, its Best next): null for All.
+const advChipPage = () => (ADV_SET.page === "all" ? null : ADV_CARD_TABS[advTypeOf(ADV_SET.page).tab] || null);
+// The green "Best next" row at the top of the Best upgrades card (tag before the name).
+const advBnTag = () => `<span class="adv-bn-tag">${esc(t("adv_bn_tag"))}</span>`;
+const advBnWrap = (html) => `<div class="adv-bn">${html.replace('<span class="pca-mid">', `<span class="pca-mid">${advBnTag()}`)}</div>`;
+// One card: header, Next step | To target, page chips, the green Best next row, "Your path",
+// then the rest of the list in its scroll box (without the green row).
 function advPageHtml(steps) {
   const R = advRank(steps), shown = ADV_SET.page === "all" ? R.buy : R.buy.filter((r) => r.type === ADV_SET.page);
   ADV_LAST = { steps, R };
-  const P = ADV_PRIO || [], best = R.buy[0];
-  // "Best next · on all pages": the one best row, then "Your path" across every page.
-  const dAll = ADV_PATH_LAST.all, NA = dAll && dAll.runs ? advPathCount(dAll) : 0;
-  const pathBtn = NA ? `<button type="button" class="pca-n adv-pth-btn" data-advpath="all"><span>${esc(t(NA === 1 ? "adv_path_btn1" : "adv_path_btn").replace("{n}", NA))}</span><span aria-hidden="true">&#8250;</span></button>` : "";
-  const answer = P.length ? `<div class="panel" data-advbest>
-      <div class="t12x-title">${esc(t("adv_best_next"))}</div>
-      <div class="pca-sum" data-advprio="${esc(P[0].key)}" data-advprionext="1" role="button" tabindex="0" style="cursor:pointer; margin-top:6px;">${advPic(P[0].img)}<span class="pca-mid"><span class="pca-nm">${esc(P[0].name)}</span><span class="pca-sb">${esc(P[0].sub)}</span></span><span style="text-align:end;"><b class="pca-big">${bidiNum(P[0].per != null ? `$${P[0].per.toFixed(2)}` : advMoney(P[0].usd))}</b><small class="meta">${esc(P[0].per != null ? t("adv_p_per100") : t("adv_p_cost"))}</small></span></div>
-      ${pathBtn}
-    </div>` : best ? `<div class="panel" data-advbest>
-      <div class="t12x-title">${esc(t("adv_best_next"))}</div>
-      ${advRowHtml(best, { rank: true })}
-      ${pathBtn}
-    </div>` : `<div class="panel" data-advbest><div class="t12x-title">${esc(t("adv_best_next"))}</div><div class="empty">${esc(t("adv_nothing"))}</div></div>`;
-  const chips = `<div class="cat-tabs pk-cat-row" data-advchips style="margin:2px 0 10px;"><button type="button" data-advpage="all" class="${ADV_SET.page === "all" ? "active" : ""}">${esc(t("adv_all"))}</button>${R.types.map((ty) => `<button type="button" data-advpage="${ty.key}" class="${ADV_SET.page === ty.key ? "active" : ""}">${esc(advTypeName(ty.key))}</button>`).join("")}</div>`;
-  const view = `<div class="adv-view"><span class="seg"><button type="button" data-advview="next" class="${ADV_SET.view === "next" ? "active" : ""}">${esc(t("adv_view_next"))}</button><button type="button" data-advview="target" class="${ADV_SET.view === "target" ? "active" : ""}">${esc(t("adv_view_target"))}</button></span></div>`;
-  const TT = ADV_SET.view === "target", shownT = TT ? (ADV_SET.page === "all" ? R.tracks : R.tracks.filter((r) => r.type === ADV_SET.page)) : null;
-  const list = TT ? shownT : shown;
+  const P = ADV_PRIO || [], ALL = ADV_SET.page === "all", PK = advChipPage();
+  const TT = ADV_SET.view === "target", shownT = TT ? (ALL ? R.tracks : R.tracks.filter((r) => r.type === ADV_SET.page)) : null;
+  let list = TT ? shownT : shown, prioList = ALL ? (TT ? ADV_PRIO_TT : P) : [];
   const listCount = TT ? t(shownT.length === 1 ? "adv_n_tr1" : "adv_n_trs").replace("{n}", shownT.length) : t(shown.length === 1 ? "adv_n_up1" : "adv_n_ups").replace("{n}", shown.length);
-  const listCard = `<div class="panel" data-advlist>
-      <div class="t12x-title adv-lh"><span>${esc(t("adv_ranked_title"))} <small class="meta" style="font-weight:600; text-transform:none; letter-spacing:0;">· ${esc(listCount)}</small></span><small class="meta" style="font-weight:600; text-transform:none; letter-spacing:0;">${esc(t(TT ? "adv_lh_target" : ADV_SET.mode === "pure" ? "adv_lh_you" : "adv_lh_order"))}</small></div>
+  // Best next: All = troop unlocks / march first, else the best row; a page chip = that
+  // page's best next (its path's first step); a chip on To target = the view's first row.
+  let bestHtml = "";
+  if (ALL) {
+    if (P.length) {
+      bestHtml = `<div class="pca-sum adv-bn-p" data-advprio="${esc(P[0].key)}" data-advprionext="1" role="button" tabindex="0">${advPic(P[0].img)}<span class="pca-mid">${advBnTag()}<span class="pca-nm">${esc(P[0].name)}</span><span class="pca-sb">${esc(P[0].sub)}</span></span><span style="text-align:end;"><b class="pca-big">${bidiNum(P[0].per != null ? `$${P[0].per.toFixed(2)}` : advMoney(P[0].usd))}</b><small class="meta">${esc(P[0].per != null ? t("adv_p_per100") : t("adv_p_cost"))}</small></span></div>`;
+      if (!TT) prioList = P.slice(1);
+    } else if (R.buy[0]) {
+      bestHtml = advBnWrap(advRowHtml(R.buy[0], { rank: true }));
+      if (!TT) list = list.filter((r) => r !== R.buy[0]);
+    }
+  } else if (TT) {
+    if (list[0]) { bestHtml = advBnWrap(advSlimTrackHtml(list[0])); list = list.slice(1); }
+  } else {
+    let top = PK ? advCardTop(PK, ADV_PATH_LAST[PK]) : null;
+    if (!top || top.type !== ADV_SET.page) top = shown[0];
+    if (top) { bestHtml = advBnWrap(advRowHtml(top, { rank: true })); list = list.filter((r) => r.id !== top.id); }
+  }
+  // "Your path": All = across every page; a chip = that page's own path.
+  const pathKey = ALL ? "all" : PK, dP = pathKey && ADV_PATH_LAST[pathKey], NP = dP && dP.runs ? advPathCount(dP) : 0;
+  const pathLabel = ALL ? t(NP === 1 ? "adv_path_btn1" : "adv_path_btn").replace("{n}", NP) : t(NP === 1 ? "adv_path_btn_pg1" : "adv_path_btn_pg").replace("{page}", navLabel(advPageOf(PK).tab)).replace("{n}", NP);
+  const pathBtn = NP ? `<button type="button" class="pca-n adv-pth-btn" data-advpath="${esc(pathKey)}"><span>${esc(pathLabel)}</span><span aria-hidden="true">&#8250;</span></button>` : "";
+  const chips = `<div class="cat-tabs pk-cat-row" data-advchips style="margin:2px 0 10px;"><button type="button" data-advpage="all" class="${ALL ? "active" : ""}">${esc(t("adv_all"))}</button>${R.types.map((ty) => `<button type="button" data-advpage="${ty.key}" class="${ADV_SET.page === ty.key ? "active" : ""}">${esc(advTypeName(ty.key))}</button>`).join("")}</div>`;
+  const view = `<div class="adv-view"><span class="seg"><button type="button" data-advview="next" class="${!TT ? "active" : ""}">${esc(t("adv_view_next"))}</button><button type="button" data-advview="target" class="${TT ? "active" : ""}">${esc(t("adv_view_target"))}</button></span></div>`;
+  const doneHtml = ALL && !P.length ? `<p class="pca-note ok" style="margin:10px 0 0;">&#10003; ${esc(t("adv_p_done"))}</p>` : "";
+  const prioHtml = prioList.length ? `<div class="pca-h">${esc(t("adv_p_list_h"))}</div>${prioList.map(advPrioRowHtml).join("")}` : "";
+  const pctH = prioList.length && list.length ? `<div class="pca-h">${esc(t(TT ? "adv_p_avg_h" : "adv_p_pct_h"))}</div>` : "";
+  const boxN = list.length + prioList.length;
+  const boxHtml = boxN ? `<div class="adv-lbox" data-advlbox>${prioHtml}${pctH}${advSlimListHtml(list, TT)}</div><p class="pca-sb adv-lbox-n">${esc(boxN > 6 ? `${listCount} · ${t("adv_lbox_scroll")}` : listCount)}</p>` : bestHtml ? "" : `<div class="meta">${esc(t("adv_nothing"))}</div>`;
+  const card = `<div class="panel" data-advlist>
+      <div class="t12x-title adv-lh"><span>${esc(t("adv_title"))} <small class="meta" style="font-weight:600; text-transform:none; letter-spacing:0;">· ${esc(listCount)}</small></span><small class="meta" style="font-weight:600; text-transform:none; letter-spacing:0;">${esc(t(TT ? "adv_lh_target" : ADV_SET.mode === "pure" ? "adv_lh_you" : "adv_lh_order"))}</small></div>
       <p class="desc">${esc(t("adv_ranked_desc"))}</p>
       ${view}
       ${chips}
-      ${ADV_SET.page === "all" ? (P.length ? `<div class="pca-h">${esc(t("adv_p_list_h"))}</div>${(TT ? ADV_PRIO_TT : P).map(advPrioRowHtml).join("")}<div class="pca-h">${esc(t(TT ? "adv_p_avg_h" : "adv_p_pct_h"))}</div>` : `<p class="pca-note ok" style="margin:0 0 6px;">&#10003; ${esc(t("adv_p_done"))}</p>`) : ""}
-      ${list.length ? `<div class="adv-lbox" data-advlbox>${advSlimListHtml(list, TT)}</div><p class="pca-sb adv-lbox-n">${esc(list.length > 6 ? `${listCount} \u00b7 ${t("adv_lbox_scroll")}` : listCount)}</p>` : `<div class="meta">${esc(t("adv_nothing"))}</div>`}
+      ${bestHtml}
+      ${pathBtn}
+      ${doneHtml}
+      ${boxHtml}
       ${advRsOffHtml()}
       <p class="pca-sb" style="margin:10px 0 0;">${esc(t("adv_legend"))}</p>
     </div>`;
-  return `<div class="page-head"><div><h2>${esc(t("adv_title"))}</h2><p class="desc">${esc(t("adv_desc"))}</p></div></div>${advTypesBtnHtml()}${advGapHtml()}${advRankCardHtml()}${answer}${listCard}`;
+  return `<div class="page-head"><div><h2>${esc(t("adv_title"))}</h2><p class="desc">${esc(t("adv_desc"))}</p></div></div>${advTypesBtnHtml()}${advGapHtml()}${advRankCardHtml()}${card}`;
 }
 // "Price by upgrade type · reference": a slim button right under the title; the list opens in
 // its window (advOpenTypesSheet).
@@ -9030,6 +9056,17 @@ document.addEventListener("toggle", (e) => { if (e.target && e.target.closest &&
 function advDraw(opts = {}) {
   const content = document.getElementById("content");
   if (!content || TAB !== "bestupgrades" || !ADV_LAST) return;
+  // A page chip: its path (Best next, "Your path · <page>") is worked out first.
+  const PK = advChipPage();
+  if (PK && !opts.pathReady) {
+    const seq = RENDER_SEQ;
+    advPathData(PK).catch((e) => { console.warn("best path", e); return null; }).then((d) => {
+      if (seq !== RENDER_SEQ) return;
+      if (d) ADV_PATH_LAST[PK] = d;
+      advDraw({ ...opts, pathReady: true });
+    });
+    return;
+  }
   // The browser's scroll anchoring moved the page up when the list was rebuilt
   // (a page chip, Next step | To target, My order | Best value): off while it redraws.
   const y = window.scrollY;
@@ -9063,6 +9100,8 @@ async function renderBestUpgradesPage() {
   ADV_LAST = { steps, R: advRank(steps) };
   ADV_PATH_LAST.all = await advPathDataAll().catch((e) => { console.warn("best path", e); return null; });
   if (seq !== RENDER_SEQ) return;
+  const PK = advChipPage();
+  if (PK) { const d = await advPathData(PK).catch((e) => { console.warn("best path", e); return null; }); if (seq !== RENDER_SEQ) return; if (d) ADV_PATH_LAST[PK] = d; }
   content.innerHTML = advPageHtml(steps);
 }
 // ---- "Priority first": troop unlocks and march size, before any % upgrade ----
