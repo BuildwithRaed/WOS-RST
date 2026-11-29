@@ -4,7 +4,7 @@
 // renderAdminPage() (the stub there calls renderAdminPageMain()).
 // Keep it that way: a function other pages call belongs in app.js.
 // Build id: checked by loadAdminCode() (written by tools/stamp.js, don't edit).
-window.ADMIN_BUILD = "ce6ffa64d5";
+window.ADMIN_BUILD = "f4cfe6f27d";
 
 // ============================================================
 // ADMIN PAGE
@@ -3183,7 +3183,16 @@ function admPhoneList(wrap, o, rows, fieldSel, count) {
       const p = parts(tr), i = list.indexOf(tr);
       const chg = tr.hasAttribute("data-newrow") || !!tr.querySelector(".chg");
       const up = !!(tr.querySelector("[data-up]") || {}).checked;
-      return `<button type="button" class="admpl-r${chg ? " chg" : ""}${up ? " up" : ""}" data-plrow="${i}" style="--n:${cols.length}"><b>${esc(nameOf(tr) || (tr.hasAttribute("data-newrow") ? t("admpl_new") : "—"))}</b>${p.main.map((el) => `<span class="${el.classList.contains("chg") ? "chg" : ""}">${esc(admPlFmt(el))}</span>`).join("")}<i aria-hidden="true">&#8250;</i></button>`;
+      return `<button type="button" class="admpl-r${chg ? " chg" : ""}${up ? " up" : ""}" data-plrow="${i}" style="--n:${cols.length}">${tagOf(tr) ? `<b class="admpl-nt"><span>${esc(nameOf(tr) || "—")}</span>${tagOf(tr)}</b>` : `<b>${esc(nameOf(tr) || (tr.hasAttribute("data-newrow") ? t("admpl_new") : "—"))}</b>`}${p.main.map((el) => `<span class="${el.classList.contains("chg") ? "chg" : ""}">${esc(admPlFmt(el))}</span>`).join("")}<i aria-hidden="true">&#8250;</i></button>`;
+    };
+    // o.rowTag(tr) → a number shown as a small "march N" tag (Chief Gear).
+    const tagN = (tr) => (o.rowTag ? o.rowTag(tr) : null);
+    const tagOf = (tr) => { const n = tagN(tr); return n == null ? "" : `<em class="admpl-tag">${esc(t("admpl_march").replace("{n}", n.toLocaleString()))}</em>`; };
+    const gTag = (g) => {
+      const ns = g.rows.map(tagN).filter((n) => n != null);
+      if (!ns.length) return "";
+      const a = Math.min(...ns), b = Math.max(...ns);
+      return " · " + t("admpl_march").replace("{n}", a === b ? a.toLocaleString() : bidiNum(`${a.toLocaleString()}–${b.toLocaleString()}`));
     };
     // A named fold (o.rowName: "Red T7 ★0" … "★3.4") reads "Red T7".
     const gLabel = (g) => {
@@ -3200,7 +3209,7 @@ function admPhoneList(wrap, o, rows, fieldSel, count) {
     pl.innerHTML = `<div class="admpl-sum${o.rowName ? " wide" : ""}"><div><small>${esc(t("admpl_levels"))}</small><b>${nOld}</b></div><div><small>${esc(t("admpl_released"))}</small><b>${esc(hasUp ? rel : nameOf(list[list.length - 1]))}</b></div><div class="${count() ? "warn" : ""}"><small>${esc(t("admpl_unsaved"))}</small><b>${count()}</b></div></div>
       ${chips || drag ? `<div class="admpl-chips">${chips}${drag ? `<button type="button" class="admpl-chip admpl-ro" data-plreorder>${st.tbl ? esc(t("admpl_list")) : "&#8942;&#8942; " + esc(t("admpl_reorder"))}</button>` : ""}</div>` : ""}
       <div class="admpl-list${o.rowName ? " wide" : ""}"><div class="admpl-h" style="--n:${cols.length}"><b>${esc(head(p0.lab))}</b>${cols.map((c) => `<span title="${esc(c)}">${esc(c.replace(/\s*\([^)]*\)/g, "") || c)}</span>`).join("")}<i></i></div>
-      ${groups.map((g, gi) => g.rows.length === 1 && g.k !== "__new" ? rowHtml(g.rows[0]) : `<details class="admpl-g" data-plg="${gi}" ${st.open.has(g.k) || g.k === "__new" ? "open" : ""}><summary><b>${esc(gLabel(g))}</b><span>${esc(t("admpl_rows").replace("{n}", g.rows.length))}</span><i aria-hidden="true">&#9662;</i></summary>${g.rows.map(rowHtml).join("")}</details>`).join("")}</div>`;
+      ${groups.map((g, gi) => g.rows.length === 1 && g.k !== "__new" ? rowHtml(g.rows[0]) : `<details class="admpl-g" data-plg="${gi}" ${st.open.has(g.k) || g.k === "__new" ? "open" : ""}><summary><b>${esc(gLabel(g))}</b><span>${esc(t("admpl_rows").replace("{n}", g.rows.length) + gTag(g))}</span><i aria-hidden="true">&#9662;</i></summary>${g.rows.map(rowHtml).join("")}</details>`).join("")}</div>`;
     pl.querySelectorAll("details.admpl-g").forEach((d) => d.addEventListener("toggle", () => { const g = groups[+d.dataset.plg]; if (g) { if (d.open) st.open.add(g.k); else st.open.delete(g.k); } }));
     pl.__groups = groups;
   };
@@ -3228,7 +3237,8 @@ function admPhoneList(wrap, o, rows, fieldSel, count) {
       const ctl = el.tagName === "SELECT" ? `<select data-plf="${k}">${el.innerHTML}</select>`
         : el.type === "checkbox" ? `<input type="checkbox" class="bset-sw" data-plf="${k}" ${el.checked ? "checked" : ""} />`
         : `<input data-plf="${k}" type="${el.type === "number" ? "number" : el.type || "text"}" ${el.type === "number" ? 'step="any" inputmode="decimal"' : ""} value="${esc(el.value)}" />`;
-      return `<label class="admpl-f${el.classList.contains("chg") ? " chg" : ""}${el.type === "checkbox" ? " ck" : ""}"><span>${esc(head(el))}</span>${ctl}${was}</label>`;
+      const hint = o.hints && o.hints[el.dataset.f] ? `<small class="admpl-hint">${esc(o.hints[el.dataset.f])}</small>` : "";
+      return `<label class="admpl-f${el.classList.contains("chg") ? " chg" : ""}${el.type === "checkbox" ? " ck" : ""}${hint ? " wide" : ""}"><span>${esc(head(el))}</span>${ctl}${was}${hint}</label>`;
     };
     ov.innerHTML = `<div class="modal-box admpl-sh" role="dialog" aria-label="${esc(title)}">
       <div class="admpl-sh-h"><button type="button" class="admpl-nav" data-plgo="-1" ${prev ? "" : "disabled"} aria-label="previous">&#8249;</button><b>${esc(title)}</b><button type="button" class="admpl-nav" data-plgo="1" ${next ? "" : "disabled"} aria-label="next">&#8250;</button><button type="button" class="admpl-nav admpl-x" data-plclose aria-label="close">&#10005;</button></div>
@@ -3973,6 +3983,7 @@ async function renderAdminProgression(body, nameFilter) {
         { key: "polishing_solution", label: "Polishing Solution", type: "number" },
         { key: "design_plan", label: "Design Plan", type: "number" },
         { key: "amber", label: "Amber", type: "number" },
+        { key: "march", label: "Troops Deployment Capacity", type: "number" },
       ]
     : isHeroGear
     ? [
@@ -4076,7 +4087,9 @@ async function renderAdminProgression(body, nameFilter) {
     });
     // Chief Gear rows read "Red T7 ★0.1" (Tier / Stars / Stage) in the phone list.
     const cgName = (tr) => { const v = (k) => { const el = tr.querySelector(`[data-f="${k}"]`); return el ? String(el.value).trim() : ""; }; return chiefGearRowLabel({ tier: v("tier"), stars: v("stars") === "" ? null : v("stars"), stage: v("stage") === "" ? null : v("stage"), display_label: v("display_label") || null }); };
-    wireAdmEditBar(wrap, { rowAttr: "data-progrow", table: "progression_rows", upTable: "progression_rows", ...(isChiefGear ? { rowName: cgName } : {}), saveRow: (id) => saveProgRow(id), after: () => invalidateCaches(), hide: ["#adminProgSaveAll", "[data-progsave]"],
+    // Phone list: "march 1,490" beside each Chief Gear row (empty / 0 = none).
+    const cgMarch = (tr) => { const el = tr.querySelector('[data-f="march"]'); const v = el ? String(el.value).trim() : ""; return v === "" || !isFinite(Number(v)) || Number(v) === 0 ? null : Number(v); };
+    wireAdmEditBar(wrap, { rowAttr: "data-progrow", table: "progression_rows", upTable: "progression_rows", ...(isChiefGear ? { rowName: cgName, rowTag: cgMarch, hints: { march: t("admpl_march_hint") } } : {}), saveRow: (id) => saveProgRow(id), after: () => invalidateCaches(), hide: ["#adminProgSaveAll", "[data-progsave]"],
       addForm: "#adminProgAddForm", reload: () => loadRows(),
       create: async (tr) => {
         const payload = { table_id: ADMIN_ACTIVE_PROGRESSION, ...admNewRowPayload(tr, null) };
