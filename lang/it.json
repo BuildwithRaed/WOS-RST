@@ -3399,5 +3399,13 @@
 "t:adv_bn_lead":"Prossimo migliore",
 "t:adv_bn_lead_set":"Prossimo migliore · {set}",
 "t:adv_bn_maxed":"Max",
-"t:adv_bn_hg_note":"I set 2–3 non sono nelle statistiche della Dashboard."
+"t:adv_bn_hg_note":"I set 2–3 non sono nelle statistiche della Dashboard.",
+"t:admpl_march":"marcia {n}",
+"t:admpl_march_hint":"Per pezzo · ognuno dei 6 pezzi dà questo. Vuoto = nessun valore.",
+"t:cgw_march":"Capacità di marcia",
+"t:cg_march":"Capacità di schieramento truppe",
+"t:cg_march_tip":"Tutti i 6 pezzi: ora / ai tuoi obiettivi",
+"t:adv_march_tag":"+{n} marcia",
+"t:adv_march_line":"Capacità di schieramento truppe (marcia)",
+"t:adv_march_note":"Solo un extra: classificato per la sua % come ogni passo dell’Equip. del capo."
 }

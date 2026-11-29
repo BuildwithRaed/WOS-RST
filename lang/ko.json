@@ -3397,5 +3397,13 @@
 "t:adv_bn_lead":"다음 추천",
 "t:adv_bn_lead_set":"다음 추천 · {set}",
 "t:adv_bn_maxed":"최대",
-"t:adv_bn_hg_note":"세트 2–3은 대시보드 스탯에 들어가지 않습니다."
+"t:adv_bn_hg_note":"세트 2–3은 대시보드 스탯에 들어가지 않습니다.",
+"t:admpl_march":"행군 {n}",
+"t:admpl_march_hint":"부위별 · 6개 부위가 각각 이만큼 줍니다. 비워 두면 값 없음.",
+"t:cgw_march":"행군 용량",
+"t:cg_march":"부대 배치 용량",
+"t:cg_march_tip":"6개 부위 전체: 현재 / 목표 시",
+"t:adv_march_tag":"행군 +{n}",
+"t:adv_march_line":"부대 배치 용량 (행군)",
+"t:adv_march_note":"추가 효과일 뿐: 다른 족장 장비 단계처럼 %로 순위를 매깁니다."
 }
