@@ -1310,7 +1310,7 @@ let LANG = localStorage.getItem("lang") || "en";
 // "ui:<text>", "w:<word>", "p:<pattern>") plus the admin's changes in
 // site_config "lang_<code>" (Admin → Languages & Texts). Missing texts show
 // in English.
-const LANG_FILES_VERSION = 141; // bump when a lang/*.json file changes (the offline cache keeps old links)
+const LANG_FILES_VERSION = 142; // bump when a lang/*.json file changes (the offline cache keeps old links)
 // The game's other languages start hidden;
 // the admin shows each one in Admin → Languages & Texts once checked.
 const LANG_BUILTIN = [
@@ -3901,8 +3901,6 @@ const T = {
   adv_always_on: { en: "always on" },
   adv_enemy_does: { en: "Lowers the {stat} of every enemy you fight by {v}% more." },
   adv_price: { en: "Price" },
-  adv_rank_you: { en: "#{n} by your value" },
-  adv_rank_order: { en: "#{n} by your priorities" },
   adv_done: { en: "Done" },
   enemy_card_title: { en: "Enemy stats down" },
   enemy_card_note: { en: "Doesn't change your own totals" },
@@ -3918,7 +3916,6 @@ const T = {
   adv_items: { en: "Items needed" },
   adv_members: { en: "Same price and bonus" },
   adv_compare_all: { en: "Compare with all pages" },
-  charm_full: { en: "{troop} charm {n} ({piece})" },
   charm_num: { en: "{troop} charm {n}" },
   charm_nums: { en: "{troop} charms {n}" },
   adv_n_more: { en: "{a} + {n} more" },
