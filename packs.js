@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "d85801810c";
+window.PACKS_BUILD = "d2637dc092";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -1263,6 +1263,9 @@ async function renderPacksPageMain() {
     if (e.target.closest(".pkb-tk") || e.target.closest(".pkb-cat .ds-h")) return;
     // the details sheet: ✕ / the dim edge close it, "Open pack ›" opens the
     // pack window, Shining City's Normal | First buy switch
+    const tov = e.target.closest("[data-pkbtotov]");
+    if (tov) { if (e.target.closest("[data-pkbtotclose]") || e.target === tov) pkbTotClose(false); return; }
+    if (e.target.closest("[data-pkbtot]")) { pkbTotOpen(); return; }
     if (e.target.closest("[data-pkbiclose]") || (e.target.matches && e.target.matches("[data-pkbinfoov]"))) { pkbInfoClose(false); return; }
     const opn = e.target.closest("[data-pkbopen]");
     if (opn) { pkbOpen(opn.dataset.pkbopen); return; }
@@ -1944,6 +1947,7 @@ async function renderPacksPageMain() {
   // history entry, so Back closes it (and Back from the pack window comes
   // back to it).
   let PKB_INFO = (history.state && history.state.tab === "packs" && !history.state.pkb && history.state.pkbi) || null;
+  let PKB_TOT = !!(PKB_INFO && history.state && history.state.pkbt); // the Σ Total pop-up is open
   let PKB_SHINE_FIRST = true; // Shining City: "First buy of the day" shown (for the visit)
   const PKB_UNITS = new Map(); // event leader id -> its packs in the shown order
   const pkbVal = (row, ci) => packParseNum((row.cells || [])[ci]);
@@ -1962,27 +1966,88 @@ async function renderPacksPageMain() {
     return `${Math.round(h * 10) / 10}h`;
   }
   const pkbAmt = (name, n) => (pkbIsMin(name) ? pkbMinTxt(n) : pkShortNum(n, true));
-  function pkbChip(name, n, extra) {
+  function pkbChip(name, n, extra, rand) {
     const label = materialDisplayName(name) || name, isMin = pkbIsMin(name);
     let ic = pkIconHtml(name);
     if (!ic && /hero shards?$/i.test(name)) ic = pkIconHtml("Mythic General Hero Shard");
     if (!ic && /hero widgets?$/i.test(name)) ic = `<img src="${esc(HERO_ITEM_ICON.widget)}" alt="" loading="lazy" />`;
-    return `<span class="pkd-c${/^gems$/i.test(name) ? " gem" : ""}" title="${esc(isMin ? `${label} · ${fmtNum(n)}` : label)}">${ic || `<i class="pkd-cn">${esc(label)}</i>`}<b>${esc(pkbAmt(name, n))}${extra || ""}</b></span>`;
+    const rw = rand ? ` <small class="pkd-rw">${esc(t("pkd_random"))}</small>` : "";
+    return `<span class="pkd-c${/^gems$/i.test(name) ? " gem" : ""}${rand ? " rnd" : ""}" title="${esc((isMin ? `${label} · ${fmtNum(n)}` : label) + (rand ? ` · ${t("pkd_rand_tip")}` : ""))}">${ic || `<i class="pkd-cn">${esc(label)}</i>`}<b>${esc(pkbAmt(name, n))}${extra || ""}</b>${rw}</span>`;
   }
-  // A row's items as picture chips (Gems last, dimmed); `only` = these columns;
-  // `strike` = { col: amount } shown struck through after the amount.
-  function pkbChips(tb, lk, ri, only, strike) {
-    const pc = lk.priceCol || 0, eff = packEffectiveCols(tb), row = tb.rows[ri];
-    const a = [], g = [];
+  // What kind of chest an item is: "known" (fixed contents, opened in the
+  // sheet: Chief Gear Chest), "random" (chance chests, never opened),
+  // "choice" (you pick what it opens into: Pet Chest, Custom Resource
+  // Chests …; shown as "a or b or c"), null = not a chest.
+  const pkbChestLike = (name) => /\b(chest|crate|box)\b/i.test(String(name || ""));
+  const PKB_CHOICE_NAMES = ["Widget Chest"];
+  const pkbChoiceMemo = new Map();
+  // A choice chest's outcomes from the site's hidden rules (one chest → N of an item).
+  function pkbChoiceOutcomes(name) {
+    if (pkbChoiceMemo.has(name)) return pkbChoiceMemo.get(name);
+    const out = [];
+    const keys = new Set([...Object.keys(TRADE_DEFAULT_RATES), ...Object.keys((TRADE_RATES_CACHE && TRADE_RATES_CACHE.rates) || {})]);
+    keys.forEach((k) => {
+      tradeRatesFor(k).forEach((r) => {
+        if (r.from !== name || !r.hidden || !(r.give > 0) || !(r.get > 0) || out.some((o) => o.name === r.to)) return;
+        out.push({ name: r.to, per: r.get / r.give });
+      });
+    });
+    pkbChoiceMemo.set(name, out);
+    return out;
+  }
+  function pkbChestKind(name) {
+    if (!name) return null;
+    if (CHANCE_CHESTS.includes(name) || chestOddsOf(name)) return "random";
+    if (PKB_CHOICE_NAMES.includes(name) || pkbChoiceOutcomes(name).length >= 2) return "choice";
+    if (pkbChestLike(name) && Object.keys(chestGives(name) || {}).some((k) => Number(chestGives(name)[k]) > 0)) return "known";
+    return null;
+  }
+  // A row's items in column order: [{ name, n }] (same names merge).
+  const pkbAddItem = (list, name, n) => { const f = list.find((x) => x.name === name); if (f) f.n += n; else list.push({ name, n }); };
+  function pkbItemsOf(tb, lk, ri, only) {
+    const pc = lk.priceCol || 0, eff = packEffectiveCols(tb), row = tb.rows[ri], out = [];
     tb.columns.forEach((c, ci) => {
       if (ci === pc || (only && !only.includes(ci))) return;
       const n = pkbVal(row, ci);
-      if (!(n > 0)) return;
-      const name = eff[ci] || String(c || "").trim();
-      const s0 = strike && strike[ci] != null && strike[ci] !== n ? ` <s>${esc(pkbAmt(name, strike[ci]))}</s>` : "";
-      (/^gems$/i.test(name) ? g : a).push(pkbChip(name, n, s0));
+      if (n > 0) pkbAddItem(out, eff[ci] || String(c || "").trim(), n);
     });
-    return a.concat(g).join("");
+    return out;
+  }
+  // The "Chests opened →" line: known chests opened and merged into the other
+  // items (Gems left out), random ones kept as they are, then each choice
+  // chest as its outcomes joined by "or" (a row with no known chest shows
+  // only those choices). "" when nothing is opened.
+  function pkbOpenedHtml(items) {
+    const known = items.some((x) => pkbChestKind(x.name) === "known");
+    if (!known && !items.some((x) => pkbChestKind(x.name) === "choice" && pkbChoiceOutcomes(x.name).length)) return "";
+    const flat = [], choice = [];
+    items.forEach((x) => {
+      if (/^gems$/i.test(x.name)) return;
+      const k = pkbChestKind(x.name);
+      if (k === "known") { const g = chestGives(x.name); Object.keys(g).forEach((m) => { if (Number(g[m]) > 0) pkbAddItem(flat, m, x.n * Number(g[m])); }); return; }
+      if (k === "choice" && pkbChoiceOutcomes(x.name).length) { choice.push(pkbChoiceOutcomes(x.name).map((o) => ({ name: o.name, n: x.n * o.per }))); return; }
+      if (known) pkbAddItem(flat, x.name, x.n); // only choice chests: the line shows just their choices
+    });
+    const orW = `<i class="pkd-orw">${esc(t("pkd_or"))}</i>`;
+    const chips = flat.map((x) => pkbChip(x.name, x.n, "", pkbChestKind(x.name) === "random")).join("")
+      + choice.map((g) => `<span class="pkd-chg">${g.map((x) => pkbChip(x.name, x.n)).join(orW)}</span>`).join("");
+    return `<div class="pkd-opn"><small>${esc(t("pkd_opened"))}${choice.length ? ` ${esc(t("pkd_pick_one"))}` : ""}</small><div class="pkd-cs">${chips}</div></div>`;
+  }
+  // Items as picture chips (Gems last, dimmed; random chests faded), then the
+  // "Chests opened →" line. `strike` = { name: amount } shown struck through.
+  function pkbItemsHtml(items, strike) {
+    const a = [], g = [];
+    items.forEach((x) => {
+      const s0 = strike && strike[x.name] != null && strike[x.name] !== x.n ? ` <s>${esc(pkbAmt(x.name, strike[x.name]))}</s>` : "";
+      (/^gems$/i.test(x.name) ? g : a).push(pkbChip(x.name, x.n, s0, pkbChestKind(x.name) === "random"));
+    });
+    return a.concat(g).join("") + pkbOpenedHtml(items);
+  }
+  // A row's items as chips; `only` = these columns; `strike` = { col: amount }.
+  function pkbChips(tb, lk, ri, only, strike) {
+    let sk = null;
+    if (strike) { const eff = packEffectiveCols(tb); sk = {}; Object.keys(strike).forEach((ci) => { const nm = eff[ci] || String(tb.columns[ci] || "").trim(); if (nm) sk[nm] = strike[ci]; }); }
+    return pkbItemsHtml(pkbItemsOf(tb, lk, ri, only), sk);
   }
   function pkbPriceTag(tb, lk, ri) {
     const raw = String(tb.rows[ri].cells[lk.priceCol || 0] ?? "").trim(), n = parseNum(raw);
@@ -2158,7 +2223,7 @@ async function renderPacksPageMain() {
   const pkbUsedHtml = (names) => (names.length ? `<div class="pkd-used"><small>${esc(t("pack_used_for"))}</small>${names.map((n) => `<span>${esc(n)}</span>`).join("")}</div>` : "");
   const pkbSwitchHtml = (tb) => (packLinkFor(tb.id).template ? "" : `<label class="pkd-sw"><input type="checkbox" data-pkbudrow="${esc(String(tb.id))}" ${packInBudgets(tb.id) ? "checked" : ""} /><span>${esc(t("pkd_count"))}</span></label>`);
   const pkbSheetWrap = (title, icon, sub, body, foot) => `<div class="pkb-ov pkb-dov" data-pkbinfoov><div class="pkd" role="dialog" aria-modal="true" aria-label="${esc(title)}" tabindex="-1">
-      <div class="pkd-h"><span class="pkb-ic">${icon}</span><span class="pkd-t"><b>${esc(title)}</b>${sub ? `<small>${sub}</small>` : ""}</span>${closeXHtml("data-pkbiclose", "pkd-x")}</div>
+      <div class="pkd-h"><span class="pkb-ic">${icon}</span><span class="pkd-t"><b>${esc(title)}</b>${sub ? `<small>${sub}</small>` : ""}</span><button type="button" class="pkd-x pkd-sum" data-pkbtot aria-label="${esc(t("pkd_tot_aria"))}" title="${esc(t("pkd_tot_aria"))}"><b>&Sigma;</b><small>${esc(t("pkd_total"))}</small></button>${closeXHtml("data-pkbiclose", "pkd-x")}</div>
       <div class="pkd-b">${body}</div>${foot ? `<div class="pkd-f">${foot}</div>` : ""}</div></div>`;
   const pkbOpenBtn = (id) => `<button type="button" class="btn pkd-open" data-pkbopen="${esc(String(id))}">${esc(t("pkd_open"))} &#8250;</button>`;
   function pkbInfoHtml(key) {
@@ -2197,25 +2262,80 @@ async function renderPacksPageMain() {
     const body = pkbBoxes(pkbFacts(lt, llk), t("pkd_ev_each")) + secs + pkbUsedHtml(names);
     return pkbSheetWrap(u.evName, `<span class="pkb-ev-st">${all.slice(0, 4).map((x) => `<span>${pkbIcon(x, packLinkFor(x.id)) || "&#127873;"}</span>`).join("")}</span>`, `&#128279; ${esc(t("pkb_ev_packs").replace("{n}", all.length))}`, body, tick);
   }
+  // Σ Total: every step of the pack added up (each price row once; Daily
+  // Deals' "buy all" row left out, it is the others together).
+  function pkbTotRows(tb, lk) {
+    const rows = pkbRowsOf(tb, lk), k = lk.choice ? pkbBuyAll(tb, lk, rows) : -1;
+    return rows.filter((x) => x.ri !== k);
+  }
+  function pkbTotItems(tb, lk) {
+    const out = [];
+    pkbTotRows(tb, lk).forEach((x) => pkbItemsOf(tb, lk, x.ri).forEach((y) => pkbAddItem(out, y.name, y.n)));
+    return out;
+  }
+  function pkbTotHtml(key) {
+    let parts = [], steps = 0, price = 0, name = "", lk0 = null;
+    if (key.startsWith("t:")) {
+      const tb = tables.find((x) => String(x.id) === key.slice(2));
+      if (!tb) return "";
+      const lk = packLinkFor(tb.id), rs = pkbTotRows(tb, lk);
+      lk0 = lk; name = tb.title; steps = rs.length; price = rs.reduce((a, x) => a + pkbLocal(tb, lk, x.ri), 0);
+      parts = [{ lab: "", items: pkbTotItems(tb, lk) }];
+    } else {
+      const u = PKB_UNITS.get(key.slice(3));
+      if (!u) return "";
+      const all = u.all.map((x) => x.tb), lt = u.lead.tb, llk = packLinkFor(lt.id), rowsL = pkbRowsOf(lt, llk), pc = (x) => packLinkFor(x.id).priceCol || 0;
+      const short = (x) => packEventShort(x.title, u.evNames);
+      const opt = all.length > 1 && all.every((x) => { const l = packLinkFor(x.id), rs = pkbRowsOf(x, l); return l.option && l.linkSet && l.linkSet === llk.linkSet && rs.length === rowsL.length && rs.every((y, i) => parseNum(String(y.r.cells[pc(x)])) === parseNum(String(rowsL[i].r.cells[llk.priceCol || 0]))); });
+      lk0 = llk; name = u.evName;
+      if (opt) { steps = rowsL.length; price = rowsL.reduce((a, x) => a + pkbLocal(lt, llk, x.ri), 0); }
+      else all.forEach((tb) => { const l = packLinkFor(tb.id), rs = pkbTotRows(tb, l); steps += rs.length; price += rs.reduce((a, x) => a + pkbLocal(tb, l, x.ri), 0); });
+      parts = all.map((tb) => ({ lab: short(tb), items: pkbTotItems(tb, packLinkFor(tb.id)) }));
+    }
+    const rand = parts.some((p) => p.items.some((x) => pkbChestKind(x.name) === "random"));
+    const head = `${steps === 1 ? t("pkd_tot_one") : t("pkd_tot_all").replace("{n}", steps)} · ${pkbMoneyL(price, lk0)}`;
+    const box = parts.map((p) => (p.lab ? `<div class="pkd-ol"><span class="pkd-on">${esc(p.lab)}</span><div class="pkd-cs">${pkbItemsHtml(p.items)}</div></div>` : `<div class="pkd-cs">${pkbItemsHtml(p.items)}</div>`)).join("");
+    const notes = (rand ? `<small class="pkd-tn rnd">&#9888; ${esc(t("pkd_tot_rand"))}</small>` : "") + `<small class="pkd-tn">${esc(t("pkd_tot_note"))}</small>`;
+    return `<div class="pkb-ov pkb-dov pkb-tov" data-pkbtotov><div class="pkd pkd-tot" role="dialog" aria-modal="true" aria-label="${esc(head)}" tabindex="-1">
+      <div class="pkd-h"><span class="pkd-t"><b>${esc(head)}</b><small>${esc(t("pkd_tot_sub").replace("{name}", name))}</small></span>${closeXHtml("data-pkbtotclose", "pkd-x")}</div>
+      <div class="pkd-b"><div class="pkd-tbx">${box}</div>${notes}</div><div class="pkd-f"><button type="button" class="btn pkd-open" data-pkbtotclose>${esc(t("close_button"))}</button></div></div></div>`;
+  }
+  function pkbTotOpen() {
+    if (!PKB_INFO) return;
+    PKB_TOT = true;
+    if (!(history.state && history.state.pkbt)) history.pushState({ tab: "packs", pkbi: PKB_INFO, pkbt: 1 }, "", location.pathname + location.search);
+    pkbInfoDraw();
+  }
+  function pkbTotClose(fromHistory) {
+    if (!fromHistory && history.state && history.state.tab === "packs" && history.state.pkbt) { history.back(); return; }
+    PKB_TOT = false;
+    pkbInfoDraw();
+  }
   // Draws (or removes) the sheet at the end of the list; its scroll is kept.
   function pkbInfoDraw() {
     const old = listEl.querySelector("[data-pkbinfoov]"), y = old ? (old.querySelector(".pkd-b") || {}).scrollTop || 0 : 0;
     if (old) old.remove();
-    if (!PKB_INFO) return;
+    const oldT = listEl.querySelector("[data-pkbtotov]");
+    if (oldT) oldT.remove();
+    if (!PKB_INFO) { PKB_TOT = false; return; }
     const html = pkbInfoHtml(PKB_INFO);
-    if (!html) { PKB_INFO = null; return; }
+    if (!html) { PKB_INFO = null; PKB_TOT = false; return; }
     listEl.insertAdjacentHTML("beforeend", html);
     const b = listEl.querySelector("[data-pkbinfoov] .pkd-b");
     if (b && y) b.scrollTop = y;
+    if (PKB_TOT) listEl.insertAdjacentHTML("beforeend", pkbTotHtml(PKB_INFO));
   }
   function pkbInfoOpen(key) {
     PKB_INFO = key;
+    PKB_TOT = false;
     if (!(history.state && history.state.tab === "packs" && history.state.pkbi === key)) history.pushState({ tab: "packs", pkbi: key }, "", location.pathname + location.search);
     pkbInfoDraw();
   }
   function pkbInfoClose(fromHistory) {
+    if (!fromHistory && history.state && history.state.tab === "packs" && history.state.pkbt) { history.go(-2); return; }
     if (!fromHistory && history.state && history.state.tab === "packs" && history.state.pkbi) { history.back(); return; }
     PKB_INFO = null;
+    PKB_TOT = false;
     pkbInfoDraw();
   }
   function pkbCatSub(list, key) {
@@ -2482,12 +2602,14 @@ async function renderPacksPageMain() {
   PKB_HOOK = {
     open: pkbOpen,
     closeUi: () => pkbClose(false),
-    history: (id, info) => {
-      if (id) { PKB_INFO = null; if (![...PACKS_OPEN].includes(String(id))) { PACKS_OPEN.clear(); PACKS_OPEN.add(String(id)); renderAll(); } return; }
-      if (PACKS_OPEN.size) { PACKS_OPEN.clear(); PKB_INFO = info || null; renderAll(); return; }
-      if (info) { if (PKB_INFO !== info) { PKB_INFO = info; pkbInfoDraw(); } } else if (PKB_INFO) pkbInfoClose(true);
+    history: (id, info, tot) => {
+      if (id) { PKB_INFO = null; PKB_TOT = false; if (![...PACKS_OPEN].includes(String(id))) { PACKS_OPEN.clear(); PACKS_OPEN.add(String(id)); renderAll(); } return; }
+      if (PACKS_OPEN.size) { PACKS_OPEN.clear(); PKB_INFO = info || null; PKB_TOT = !!(info && tot); renderAll(); return; }
+      if (info) { if (PKB_INFO !== info || PKB_TOT !== !!tot) { PKB_INFO = info; PKB_TOT = !!tot; pkbInfoDraw(); } } else if (PKB_INFO) pkbInfoClose(true);
     },
     infoOpen: () => !!PKB_INFO,
+    totOpen: () => !!(PKB_INFO && PKB_TOT),
+    closeTot: () => pkbTotClose(false),
     closeInfo: () => pkbInfoClose(false),
   };
   // Visitors: the tables are shown exactly as the owner set them, with every

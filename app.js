@@ -3373,6 +3373,17 @@ const T = {
   pkb_ng_made: { en: "Made by itself for each new hero (Gen {gen})" },
   pkb_prices_in: { en: "Prices in {cur}" },
   pkd_back: { en: "Comes back" },
+  pkd_total: { en: "Total" },
+  pkd_tot_aria: { en: "Totals of every step" },
+  pkd_tot_all: { en: "All {n} steps" },
+  pkd_tot_one: { en: "1 step" },
+  pkd_tot_sub: { en: "{name} · if you buy every step" },
+  pkd_tot_note: { en: "Totals if you buy every step. The plan may buy fewer." },
+  pkd_tot_rand: { en: "Random chests aren't opened in totals." },
+  pkd_opened: { en: "Chests opened →" },
+  pkd_pick_one: { en: "you pick one" },
+  pkd_random: { en: "random" },
+  pkd_rand_tip: { en: "random chest, not opened" },
   pkd_days_k: { en: "Days" },
   pkd_now_k: { en: "Now" },
   pkd_buys_k: { en: "Buys" },
@@ -4774,7 +4785,7 @@ window.addEventListener("popstate", (e) => {
   const tab = e.state && e.state.tab;
   if (!tab) return;
   // Packs B: Back / Forward close / reopen a pack's window.
-  if (tab === "packs" && TAB === "packs" && PKB_HOOK) { PKB_HOOK.history(e.state.pkb || null, e.state.pkbi || null); return; }
+  if (tab === "packs" && TAB === "packs" && PKB_HOOK) { PKB_HOOK.history(e.state.pkb || null, e.state.pkbi || null, e.state.pkbt || null); return; }
   // My packs: Back / Forward close / reopen a pack's window (visitors).
   if (tab === "mypacks" && TAB === "mypacks" && MPW_HOOK) { MPW_HOOK.history(e.state.mpw || null); return; }
   // Admin sections: Back / Forward between the Admin home and its sections.
@@ -12268,6 +12279,7 @@ document.addEventListener("keydown", (e) => {
   const dp = document.getElementById("pkbDpSheet");
   if (dp && !dp.hidden) { dp.hidden = true; return; }
   if (PKB_HOOK && document.querySelector("[data-pkbsheet]")) { PKB_HOOK.closeUi(); return; }
+  if (PKB_HOOK && PKB_HOOK.totOpen && PKB_HOOK.totOpen()) { PKB_HOOK.closeTot(); return; }
   if (PKB_HOOK && PKB_HOOK.infoOpen()) PKB_HOOK.closeInfo();
 });
 // Close any open pack ⋯ menu that a tap landed outside of.
@@ -13118,7 +13130,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=ce6ffa64d5",
   scan: "scan.min.js?v=086eac4674",
-  packs: "packs.min.js?v=d85801810c",
+  packs: "packs.min.js?v=d2637dc092",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
   budgets: "budgets.min.js?v=91829430ab",
