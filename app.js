@@ -3719,25 +3719,13 @@ const T = {
   adv_p_done: { en: "Troop unlocks and march capacity done" },
   adv_p_per100: { en: "per +100 march" },
   adv_p_unlock: { en: "unlock" },
-  adv_steps_h_march: { en: "Level · cost · per +100" },
   adv_p_cost: { en: "cost" },
   adv_p_list_h: { en: "Troop unlocks · march capacity" },
-  adv_p_avg_h: { en: "Then by average cost per 1%" },
-  adv_view_next: { en: "Next step" },
-  adv_ranked_title: { en: "Ranked upgrades" },
-  adv_view_target: { en: "To target" },
-  adv_n_trs: { en: "{n} tracks" },
-  adv_n_tr1: { en: "1 track" },
   adv_n_steps: { en: "{n} steps" },
   adv_buy_name: { en: "{name} · buy" },
   adv_tomes_price: { en: "{n} Tomes ({v})" },
   adv_n_step1: { en: "1 step" },
-  adv_to_target: { en: "to your target" },
-  adv_total: { en: "Total" },
-  adv_ts_average: { en: "Average" },
   adv_steps_h: { en: "Step · cost · per 1%" },
-  adv_tt_note_prio: { en: "Each step's own price; the average and the pills count your upgrade order." },
-  adv_tt_note_pure: { en: "Each step's own price; every troop and stat the same." },
   adv_open_named: { en: "Open {page}" },
   adv_exp_level_base: { en: "{name} level" },
   adv_isl_light_base: { en: "Lighthouse {name}" },
@@ -3747,7 +3735,9 @@ const T = {
   adv_ord_unlocks_sub: { en: "T12 Troop Unlock · Troop Skill · T11 Helios + Training" },
   adv_ord_march_sub: { en: "Solar Supremacy · Regimental Expansion · Flame Squad" },
   adv_ord_first: { en: "always first" },
-  adv_best_next: { en: "Best next \u00b7 on all pages" },
+  adv_bn_tag: { en: "Best next" },
+  adv_path_btn_pg: { en: "Your path \u00b7 {page} \u00b7 {n} steps" },
+  adv_path_btn_pg1: { en: "Your path \u00b7 {page} \u00b7 1 step" },
   adv_then: { en: "Then" },
   adv_per_1: { en: "per 1%" },
   adv_each: { en: "each" },
@@ -3884,7 +3874,6 @@ const T = {
   adv_eq_gain: { en: "\u2248 +{v}% {stat}" },
   adv_lh_you: { en: "ranked by your current stats" },
   adv_lh_order: { en: "ranked by your priorities" },
-  adv_lh_target: { en: "to your targets" },
   adv_rk_title: { en: "How upgrades are ranked" },
   adv_rk_desc: { en: "Each upgrade is ranked by its price per 1%, where 1% counts by its final weight below: stats you have less of (your Dashboard) count more, your formation, and on Your priorities your upgrade order (rank 1 \u00d71.25 \u2026 rank 12 \u00d70.75)." },
   adv_fw_title: { en: "What 1% is worth" },
@@ -3934,6 +3923,10 @@ const T = {
   charm_nums: { en: "{troop} charms {n}" },
   adv_n_more: { en: "{a} + {n} more" },
   adv_best_here: { en: "Best next here" },
+  adv_bn_lead: { en: "Best next" },
+  adv_bn_lead_set: { en: "Best next \u00b7 {set}" },
+  adv_bn_maxed: { en: "Maxed" },
+  adv_bn_hg_note: { en: "Sets 2\u20133 aren't in the Dashboard stats." },
   adv_same_free: { en: "Same setting as" },
   adv_same_free_l: { en: "Budgets › Free now" },
   cda_same_best: { en: "Same setting as" },
@@ -6974,7 +6967,8 @@ async function renderGearLevelingGroup(target) {
   target.querySelector("[data-hgsetsel]").addEventListener("change", (e) => {
     heroGearActiveSet = e.target.value;
     PAGE_USER_PICKED.hero_gear_set = true;
-    renderGearLevelingGroup(target);
+    const seq = RENDER_SEQ;
+    Promise.resolve(renderGearLevelingGroup(target)).then(() => { if (seq === RENDER_SEQ && ADV_LINE && ADV_LINE.tab === TAB) advCardInject(seq).catch(() => {}); });
   });
 
   const activeState = HERO_GEAR_SETS[heroGearActiveSet];
@@ -8499,8 +8493,10 @@ function advRcTracks(all) {
   })));
   return tracks;
 }
-function advHgTracks(all) {
-  const st = HERO_GEAR_SETS && HERO_GEAR_SETS["Set 1"];
+// The Best upgrades ranking uses Set 1 (the Dashboard set); the Heroes Gears page's own Best next
+// line / sheet / path use the set shown there (advRankFor).
+function advHgTracks(all, setName = "Set 1") {
+  const st = HERO_GEAR_SETS && HERO_GEAR_SETS[setName];
   if (!st || !HERO_GEAR_TABLES_CACHE) return [];
   return heroGearReachTracks(st).map((tr) => {
     const tn = tr.id.split("|")[2], rows = HERO_GEAR_TABLES_CACHE[tn] || [];
@@ -8517,12 +8513,13 @@ function advPetTracks(all) {
       gain: (i) => { const v = statAt(i), o = { Attack: v, Defense: v }; Object.entries(petSkillAtIdx(pet, i)).forEach(([k, x]) => { o[k] = (o[k] || 0) + x; }); return o; } };
   });
 }
+const ADV_HG_OPTS = { page: "hero_gear", type: "hero_gear", pic: (tr) => `icons/hero-gear-icons/hero-gear-${String(tr.troop).toLowerCase()}-${String(tr.id.split("|")[1]).toLowerCase()}.png` };
 async function advStepsMore(out) {
   await Promise.all([ensureT11StateData(), ensureRCData(), ensureResearchSpeedData(), ensureHeroGearData(), ensurePetsData()].map((p) => p.catch((e) => console.warn("best upgrades", e))));
   if (!RC_TARGET) RC_TARGET = (await loadCalcState("research_center_target").catch(() => null)) || {};
   advFromTracks(out, advT11Tracks(false), { page: "t11", type: "t11" });
   advFromTracks(out, advRcTracks(false), { page: "rc", type: "rc" });
-  advFromTracks(out, advHgTracks(false), { page: "hero_gear", type: "hero_gear", pic: (tr) => `icons/hero-gear-icons/hero-gear-${String(tr.troop).toLowerCase()}-${String(tr.id.split("|")[1]).toLowerCase()}.png` });
+  advFromTracks(out, advHgTracks(false), ADV_HG_OPTS);
   advFromTracks(out, advPetTracks(false), { page: "pets", type: "pets", pic: (tr) => tr.img });
 }
 async function advStepsSkins(out) {
@@ -8558,10 +8555,9 @@ function advSteps() {
 }
 // Settings, kept in this browser: value basis and sort.
 // The sort ("My order | Best value") is the shared calc_state upgrade_order.mode (Free now's own):
-// mode "prio" = "order", "pure" = "best". Only the view is kept in this browser.
-let ADV_SET = (() => { let v = {}; try { v = JSON.parse(localStorage.getItem("adv_set") || "{}") || {}; } catch (e) { v = {}; } return { view: v.view === "target" ? "target" : "next", page: "all" }; })();
+// mode "prio" = "order", "pure" = "best". The old localStorage adv_set (its view) is ignored.
+let ADV_SET = { page: "all" };
 Object.defineProperty(ADV_SET, "mode", { get: () => (UPGRADE_ORDER.mode === "best" ? "pure" : "prio"), set: (m) => { UPGRADE_ORDER.mode = m === "pure" ? "best" : "order"; saveUpgradeOrder(); }, enumerable: true });
-function advSaveSet() { try { localStorage.setItem("adv_set", JSON.stringify({ view: ADV_SET.view })); } catch (e) { /* not kept */ } }
 // Upgrade order weight of rank i + 1: rank 1 ×1.25 down evenly to rank 12 ×0.75.
 const advOrderW = (i) => 1.25 - (0.5 * i) / 11;
 function advWeights() {
@@ -8712,7 +8708,7 @@ function advRowHtml(r, o = {}) {
 // become one row ("Infantry Jacket + Pants · T6 ★0 → ★1", ×2 picture). A row with a goal
 // tag, a "needed for" link / research line or a set-bonus tag is never grouped (and a group
 // never runs across one). A group counts as one row / step; it opens in place (kept for the visit).
-const ADV_GRP_MAP = new Map(); // Ranked list: group key -> { TT, rows } (the rows drawn last)
+const ADV_GRP_MAP = new Map(); // Ranked list: group key -> { rows } (the rows drawn last)
 const ADV_PIECE_TYPES = new Set(["chief_gear", "charm", "hero_gear"]);
 // list -> [{ one: x } | { grp: [x, …] }]; o: { ok(x), sig(x), per(x) }
 function advGroupList(list, o) {
@@ -8791,11 +8787,10 @@ function advOpenRankGrp(gk) {
   const x = ADV_GRP_MAP.get(gk);
   if (!x) return;
   const G = x.rows, f = G[0], key = advKey();
-  const items = (r) => { if (!x.TT) return r.items || {}; const it = {}; (r.steps || []).forEach((s0) => advAddItems(it, s0.items || {})); return it; };
   advOpenGrpSheet({ type: f.type, n: G.length, per: advGrpPer(G, (r) => r.usd, (r) => r[key]), imgs: G.map((r) => r.img), page: f.page, names: advJoinNames(G.map((r) => r.base || r.name)),
     rows: G.map((r) => ({ img: r.img, page: r.page, name: r.name, usd: r.usd,
-      line: [advRunItemsText({ items: items(r) }), x.TT && r.n > 1 ? t("adv_n_steps").replace("{n}", r.n) : ""].filter(Boolean).join(" \u00b7 "),
-      open: (goBack) => { if (x.TT) advOpenTrackSheet(r, { goBack }); else advOpenSheet(advFind(r.id) || r, { goBack }); } })) });
+      line: advRunItemsText({ items: r.items || {} }),
+      open: (goBack) => { advOpenSheet(advFind(r.id) || r, { goBack }); } })) });
 }
 // Combined $ per 1% of rows each with its own $ and $ per 1%.
 const advGrpPer = (rows, usdOf, perOf) => { const u = rows.reduce((a, x) => a + usdOf(x), 0), g = rows.reduce((a, x) => a + (Number.isFinite(perOf(x)) && perOf(x) > 0 ? usdOf(x) / perOf(x) : 0), 0); return g > 0 ? u / g : Infinity; };
@@ -8815,30 +8810,25 @@ function advSlimRowHtml(r) {
   }
   return `<details class="pca-pk adv-sl"><summary data-advrow="${esc(r.id)}">${advPic(r.img, r.page)}<span class="pca-mid"><span class="pca-nm">${esc(name)}</span><span class="pca-sb">${esc(advSlimGain(r, extra))}</span></span>${advCcHtml(advMoney(r.usd), per, false)}</summary></details>`;
 }
-function advSlimTrackHtml(r) {
-  const one = r.single || r.n === 1;
-  const price = r.single && r.tomes ? t("adv_tomes_price").replace("{n}", r.tomes.toLocaleString("en-US")).replace("{v}", advMoney(r.usd)).replace(/ \(\$[^)]*\)/, "") : "";
-  return `<details class="pca-pk adv-sl"><summary data-advtrack="${esc(r.track)}">${advPic(r.img, r.page)}<span class="pca-mid"><span class="pca-nm">${esc(r.name)}</span><span class="pca-sb">${esc(advSlimGain(r, [price, one ? "" : t("adv_n_steps").replace("{n}", r.n)]))}</span></span>${advCcHtml(advMoney(r.usd), advPer(r), !one)}</summary></details>`;
-}
-// The Ranked upgrades list (Next step: ranked rows; To target: tracks), grouped.
-function advSlimListHtml(list, TT) {
+// The Ranked upgrades list (each track's next step), grouped.
+function advSlimListHtml(list) {
   const key = advKey();
   const items = advGroupList(list, {
-    ok: (r) => !(r.members && r.members.length > 1) && r.page !== "skins" && !r.enemy && !advSetTxt(r) && !(TT && r.steps && r.steps.some((x) => advSetTxt(x))),
-    sig: (r) => `${r.page}|${r.type}|${r.la || ""}→${r.lb || ""}|${TT ? r.n : ""}|${TT ? "" : r.note || ""}`,
+    ok: (r) => !(r.members && r.members.length > 1) && r.page !== "skins" && !r.enemy && !advSetTxt(r),
+    sig: (r) => `${r.page}|${r.type}|${r.la || ""}→${r.lb || ""}||${r.note || ""}`,
     per: (r) => r[key],
   });
   ADV_GRP_MAP.clear();
   return items.map((it) => {
-    if (it.one) return TT ? advSlimTrackHtml(it.one) : advSlimRowHtml(it.one);
-    const G = it.grp, f = G[0], gk = `${TT ? "t" : "r"}:${TT ? f.track : f.id}`;
-    ADV_GRP_MAP.set(gk, { TT, rows: G });
+    if (it.one) return advSlimRowHtml(it.one);
+    const G = it.grp, f = G[0], gk = `r:${f.id}`;
+    ADV_GRP_MAP.set(gk, { rows: G });
     const usd = G.reduce((a, x) => a + x.usd, 0), per = advGrpPer(G, (x) => x.usd, (x) => x[key]);
     const gain = {}; G.forEach((x) => Object.entries(x.gain || {}).forEach(([k, v]) => { gain[k] = (gain[k] || 0) + v; }));
     const g = G.reduce((a, x) => a + x.g, 0), range = f.la || f.lb ? `${f.la} → ${f.lb}` : "";
     const nm = `${advJoinNames(G.map((x) => x.base || x.name))}${range ? ` · ${range}` : ""}`;
-    const line2 = `<b class="adv-gn">${esc(advGrpCount(f.type, G.length))}</b> · ${esc(advSlimGain({ g, gain }, TT && f.n > 1 ? [t("adv_n_steps").replace("{n}", f.n)] : []))}`;
-    return `<div class="adv-grp-r adv-sl" data-advgrp="${esc(gk)}" role="button" tabindex="0" aria-haspopup="dialog">${advGrpPic(G.map((x) => x.img), f.page, G.length)}<span class="pca-mid"><span class="pca-nm">${esc(nm)}</span><span class="pca-sb">${line2}</span></span>${advCcHtml(advMoney(usd), per, TT)}${ADV_GRP_ARROW}</div>`;
+    const line2 = `<b class="adv-gn">${esc(advGrpCount(f.type, G.length))}</b> · ${esc(advSlimGain({ g, gain }))}`;
+    return `<div class="adv-grp-r adv-sl" data-advgrp="${esc(gk)}" role="button" tabindex="0" aria-haspopup="dialog">${advGrpPic(G.map((x) => x.img), f.page, G.length)}<span class="pca-mid"><span class="pca-nm">${esc(nm)}</span><span class="pca-sb">${line2}</span></span>${advCcHtml(advMoney(usd), per, false)}${ADV_GRP_ARROW}</div>`;
   }).join("");
 }
 // Experts Research left out (its "Count research" switch is off): one grey line with a way back.
@@ -8921,38 +8911,57 @@ function advFwPop(btn) {
 }
 let ADV_FW_FOR = null;
 let ADV_LAST = null;   // { steps, ranked } shown on the page
+// The page a list chip belongs to (its path, its Best next): null for All.
+const advChipPage = () => (ADV_SET.page === "all" ? null : ADV_CARD_TABS[advTypeOf(ADV_SET.page).tab] || null);
+// The green "Best next" row at the top of the Best upgrades card (tag before the name).
+const advBnTag = () => `<span class="adv-bn-tag">${esc(t("adv_bn_tag"))}</span>`;
+const advBnWrap = (html) => `<div class="adv-bn">${html.replace('<span class="pca-mid">', `<span class="pca-mid">${advBnTag()}`)}</div>`;
+// One card: header, Next step | To target, page chips, the green Best next row, "Your path",
+// then the rest of the list in its scroll box (without the green row).
 function advPageHtml(steps) {
   const R = advRank(steps), shown = ADV_SET.page === "all" ? R.buy : R.buy.filter((r) => r.type === ADV_SET.page);
   ADV_LAST = { steps, R };
-  const P = ADV_PRIO || [], best = R.buy[0];
-  // "Best next · on all pages": the one best row, then "Your path" across every page.
-  const dAll = ADV_PATH_LAST.all, NA = dAll && dAll.runs ? advPathCount(dAll) : 0;
-  const pathBtn = NA ? `<button type="button" class="pca-n adv-pth-btn" data-advpath="all"><span>${esc(t(NA === 1 ? "adv_path_btn1" : "adv_path_btn").replace("{n}", NA))}</span><span aria-hidden="true">&#8250;</span></button>` : "";
-  const answer = P.length ? `<div class="panel" data-advbest>
-      <div class="t12x-title">${esc(t("adv_best_next"))}</div>
-      <div class="pca-sum" data-advprio="${esc(P[0].key)}" data-advprionext="1" role="button" tabindex="0" style="cursor:pointer; margin-top:6px;">${advPic(P[0].img)}<span class="pca-mid"><span class="pca-nm">${esc(P[0].name)}</span><span class="pca-sb">${esc(P[0].sub)}</span></span><span style="text-align:end;"><b class="pca-big">${bidiNum(P[0].per != null ? `$${P[0].per.toFixed(2)}` : advMoney(P[0].usd))}</b><small class="meta">${esc(P[0].per != null ? t("adv_p_per100") : t("adv_p_cost"))}</small></span></div>
-      ${pathBtn}
-    </div>` : best ? `<div class="panel" data-advbest>
-      <div class="t12x-title">${esc(t("adv_best_next"))}</div>
-      ${advRowHtml(best, { rank: true })}
-      ${pathBtn}
-    </div>` : `<div class="panel" data-advbest><div class="t12x-title">${esc(t("adv_best_next"))}</div><div class="empty">${esc(t("adv_nothing"))}</div></div>`;
-  const chips = `<div class="cat-tabs pk-cat-row" data-advchips style="margin:2px 0 10px;"><button type="button" data-advpage="all" class="${ADV_SET.page === "all" ? "active" : ""}">${esc(t("adv_all"))}</button>${R.types.map((ty) => `<button type="button" data-advpage="${ty.key}" class="${ADV_SET.page === ty.key ? "active" : ""}">${esc(advTypeName(ty.key))}</button>`).join("")}</div>`;
-  const view = `<div class="adv-view"><span class="seg"><button type="button" data-advview="next" class="${ADV_SET.view === "next" ? "active" : ""}">${esc(t("adv_view_next"))}</button><button type="button" data-advview="target" class="${ADV_SET.view === "target" ? "active" : ""}">${esc(t("adv_view_target"))}</button></span></div>`;
-  const TT = ADV_SET.view === "target", shownT = TT ? (ADV_SET.page === "all" ? R.tracks : R.tracks.filter((r) => r.type === ADV_SET.page)) : null;
-  const list = TT ? shownT : shown;
-  const listCount = TT ? t(shownT.length === 1 ? "adv_n_tr1" : "adv_n_trs").replace("{n}", shownT.length) : t(shown.length === 1 ? "adv_n_up1" : "adv_n_ups").replace("{n}", shown.length);
-  const listCard = `<div class="panel" data-advlist>
-      <div class="t12x-title adv-lh"><span>${esc(t("adv_ranked_title"))} <small class="meta" style="font-weight:600; text-transform:none; letter-spacing:0;">· ${esc(listCount)}</small></span><small class="meta" style="font-weight:600; text-transform:none; letter-spacing:0;">${esc(t(TT ? "adv_lh_target" : ADV_SET.mode === "pure" ? "adv_lh_you" : "adv_lh_order"))}</small></div>
+  const P = ADV_PRIO || [], ALL = ADV_SET.page === "all", PK = advChipPage();
+  let list = shown, prioList = ALL ? P : [];
+  const listCount = t(shown.length === 1 ? "adv_n_up1" : "adv_n_ups").replace("{n}", shown.length);
+  // Best next: All = troop unlocks / march first, else the best row; a page chip = that
+  // page's best next (its path's first step).
+  let bestHtml = "";
+  if (ALL) {
+    if (P.length) {
+      bestHtml = `<div class="pca-sum adv-bn-p" data-advprio="${esc(P[0].key)}" data-advprionext="1" role="button" tabindex="0">${advPic(P[0].img)}<span class="pca-mid">${advBnTag()}<span class="pca-nm">${esc(P[0].name)}</span><span class="pca-sb">${esc(P[0].sub)}</span></span><span style="text-align:end;"><b class="pca-big">${bidiNum(P[0].per != null ? `$${P[0].per.toFixed(2)}` : advMoney(P[0].usd))}</b><small class="meta">${esc(P[0].per != null ? t("adv_p_per100") : t("adv_p_cost"))}</small></span></div>`;
+      prioList = P.slice(1);
+    } else if (R.buy[0]) {
+      bestHtml = advBnWrap(advRowHtml(R.buy[0], { rank: true }));
+      list = list.filter((r) => r !== R.buy[0]);
+    }
+  } else {
+    let top = PK ? advCardTop(PK, ADV_PATH_LAST[PK]) : null;
+    if (!top || top.type !== ADV_SET.page) top = shown[0];
+    if (top) { bestHtml = advBnWrap(advRowHtml(top, { rank: true })); list = list.filter((r) => r.id !== top.id); }
+  }
+  // "Your path": All = across every page; a chip = that page's own path.
+  const pathKey = ALL ? "all" : PK, dP = pathKey && ADV_PATH_LAST[pathKey], NP = dP && dP.runs ? advPathCount(dP) : 0;
+  const pathLabel = ALL ? t(NP === 1 ? "adv_path_btn1" : "adv_path_btn").replace("{n}", NP) : t(NP === 1 ? "adv_path_btn_pg1" : "adv_path_btn_pg").replace("{page}", navLabel(advPageOf(PK).tab)).replace("{n}", NP);
+  const pathBtn = NP ? `<button type="button" class="pca-n adv-pth-btn" data-advpath="${esc(pathKey)}"><span>${esc(pathLabel)}</span><span aria-hidden="true">&#8250;</span></button>` : "";
+  const chips = `<div class="cat-tabs pk-cat-row" data-advchips style="margin:2px 0 10px;"><button type="button" data-advpage="all" class="${ALL ? "active" : ""}">${esc(t("adv_all"))}</button>${R.types.map((ty) => `<button type="button" data-advpage="${ty.key}" class="${ADV_SET.page === ty.key ? "active" : ""}">${esc(advTypeName(ty.key))}</button>`).join("")}</div>`;
+  const doneHtml = ALL && !P.length ? `<p class="pca-note ok" style="margin:10px 0 0;">&#10003; ${esc(t("adv_p_done"))}</p>` : "";
+  const prioHtml = prioList.length ? `<div class="pca-h">${esc(t("adv_p_list_h"))}</div>${prioList.map(advPrioRowHtml).join("")}` : "";
+  const pctH = prioList.length && list.length ? `<div class="pca-h">${esc(t("adv_p_pct_h"))}</div>` : "";
+  const boxN = list.length + prioList.length;
+  const boxHtml = boxN ? `<div class="adv-lbox" data-advlbox>${prioHtml}${pctH}${advSlimListHtml(list)}</div><p class="pca-sb adv-lbox-n">${esc(boxN > 6 ? `${listCount} · ${t("adv_lbox_scroll")}` : listCount)}</p>` : bestHtml ? "" : `<div class="meta">${esc(t("adv_nothing"))}</div>`;
+  const card = `<div class="panel" data-advlist>
+      <div class="t12x-title adv-lh"><span>${esc(t("adv_title"))} <small class="meta" style="font-weight:600; text-transform:none; letter-spacing:0;">· ${esc(listCount)}</small></span><small class="meta" style="font-weight:600; text-transform:none; letter-spacing:0;">${esc(t(ADV_SET.mode === "pure" ? "adv_lh_you" : "adv_lh_order"))}</small></div>
       <p class="desc">${esc(t("adv_ranked_desc"))}</p>
-      ${view}
       ${chips}
-      ${ADV_SET.page === "all" ? (P.length ? `<div class="pca-h">${esc(t("adv_p_list_h"))}</div>${(TT ? ADV_PRIO_TT : P).map(advPrioRowHtml).join("")}<div class="pca-h">${esc(t(TT ? "adv_p_avg_h" : "adv_p_pct_h"))}</div>` : `<p class="pca-note ok" style="margin:0 0 6px;">&#10003; ${esc(t("adv_p_done"))}</p>`) : ""}
-      ${list.length ? `<div class="adv-lbox" data-advlbox>${advSlimListHtml(list, TT)}</div><p class="pca-sb adv-lbox-n">${esc(list.length > 6 ? `${listCount} \u00b7 ${t("adv_lbox_scroll")}` : listCount)}</p>` : `<div class="meta">${esc(t("adv_nothing"))}</div>`}
+      ${bestHtml}
+      ${pathBtn}
+      ${doneHtml}
+      ${boxHtml}
       ${advRsOffHtml()}
       <p class="pca-sb" style="margin:10px 0 0;">${esc(t("adv_legend"))}</p>
     </div>`;
-  return `<div class="page-head"><div><h2>${esc(t("adv_title"))}</h2><p class="desc">${esc(t("adv_desc"))}</p></div></div>${advTypesBtnHtml()}${advGapHtml()}${advRankCardHtml()}${answer}${listCard}`;
+  return `<div class="page-head"><div><h2>${esc(t("adv_title"))}</h2><p class="desc">${esc(t("adv_desc"))}</p></div></div>${advTypesBtnHtml()}${advGapHtml()}${advRankCardHtml()}${card}`;
 }
 // "Price by upgrade type · reference": a slim button right under the title; the list opens in
 // its window (advOpenTypesSheet).
@@ -9030,6 +9039,17 @@ document.addEventListener("toggle", (e) => { if (e.target && e.target.closest &&
 function advDraw(opts = {}) {
   const content = document.getElementById("content");
   if (!content || TAB !== "bestupgrades" || !ADV_LAST) return;
+  // A page chip: its path (Best next, "Your path · <page>") is worked out first.
+  const PK = advChipPage();
+  if (PK && !opts.pathReady) {
+    const seq = RENDER_SEQ;
+    advPathData(PK).catch((e) => { console.warn("best path", e); return null; }).then((d) => {
+      if (seq !== RENDER_SEQ) return;
+      if (d) ADV_PATH_LAST[PK] = d;
+      advDraw({ ...opts, pathReady: true });
+    });
+    return;
+  }
   // The browser's scroll anchoring moved the page up when the list was rebuilt
   // (a page chip, Next step | To target, My order | Best value): off while it redraws.
   const y = window.scrollY;
@@ -9058,11 +9078,11 @@ async function renderBestUpgradesPage() {
   const [steps, prio] = await Promise.all([advSteps(), advPriority().catch((e) => { console.warn("best upgrades: priority", e); return []; })]);
   if (seq !== RENDER_SEQ) return;
   ADV_PRIO = prio;
-  ADV_PRIO_TT = await advPriorityTracks().catch(() => []);
-  if (seq !== RENDER_SEQ) return;
   ADV_LAST = { steps, R: advRank(steps) };
   ADV_PATH_LAST.all = await advPathDataAll().catch((e) => { console.warn("best path", e); return null; });
   if (seq !== RENDER_SEQ) return;
+  const PK = advChipPage();
+  if (PK) { const d = await advPathData(PK).catch((e) => { console.warn("best path", e); return null; }); if (seq !== RENDER_SEQ) return; if (d) ADV_PATH_LAST[PK] = d; }
   content.innerHTML = advPageHtml(steps);
 }
 // ---- "Priority first": troop unlocks and march size, before any % upgrade ----
@@ -9144,58 +9164,31 @@ async function advPriority() {
 }
 // To target row: name now → target, "#n · +gain · $total · N steps", bar (green now, blue to the
 // target) and the average $ per 1% pill.
-// To target sheet: totals, then every step with its own $ and $ per 1%; long middles fold.
-let ADV_TT_ALL = false;
-function advOpenTrackSheet(r, opts) {
-  const o = opts || {};
-  const m = gearSheetEl(), pg = advPageOf(r.page), key = advKey();
-  const row = (s) => `<div class="bset-row"><span class="bset-l"><span>${esc(s.lb)}${advSetTag(s)}</span></span><span class="bset-c"><b>${advMoney(s.usd)}</b>${Number.isFinite(s[key]) ? advPillHtml(s[key]) : ""}</span></div>`;
-  const st = r.steps, fold = !ADV_TT_ALL && st.length > 6;
-  const mid = fold ? `<div class="bset-row" role="button" tabindex="0" data-advttall style="cursor:pointer;"><span class="bset-l">\u2026 ${esc(`${st[2].lb} \u2013 ${st[st.length - 3].lb}`)}</span><span class="bset-c meta">${esc(t("adv_n_steps").replace("{n}", st.length - 4))} &#8250;</span></div>` : "";
-  m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw" role="dialog" aria-modal="true" aria-label="${esc(r.name)}">
-    <div class="cgw-top" data-cgwgrab><div class="cgw-grab"></div>
-    <div class="gs-head">${advPic(r.img, r.page)}<div style="flex:1; min-width:0;"><b>${esc(r.name)}</b><div class="meta">${esc(`${navLabel(pg.tab)} \u00b7 ${t("adv_to_target")} \u00b7 ${t(r.n === 1 ? "adv_n_step1" : "adv_n_steps").replace("{n}", r.n)}`)}</div></div>${closeXHtml("data-advclose")}</div></div>
-    <div class="cgw-nd" style="grid-template-columns:repeat(3, minmax(0, 1fr));">
-      <div class="cgw-nb"><small>${esc(t("adv_total"))}</small><b>${advMoney(r.usd)}</b></div>
-      <div class="cgw-nb"><small>${esc(t("adv_gives"))}</small><b style="color:var(--good);">+${(Math.round(r.g * 10) / 10).toLocaleString("en-US")}%</b></div>
-      <div class="cgw-nb"><small>${esc(t("adv_ts_average"))}</small><b>${Number.isFinite(advPer(r)) ? bidiNum(`$${advPer(r).toFixed(2)}`) : "\u2014"}</b></div>
-    </div>
-    <div class="cgw-nh">${esc(t("adv_steps_h"))}</div>
-    ${fold ? st.slice(0, 2).map(row).join("") + mid + st.slice(-2).map(row).join("") : st.map(row).join("")}
-    <p class="pca-sb" style="margin:10px 0 0;">${esc(t(key === "ypp" ? "adv_tt_note_pure" : "adv_tt_note_prio"))}</p>
-    <div style="display:flex; gap:8px; margin-top:14px;"><button type="button" class="btn ghost" style="flex:1;" data-advclose>${esc(t("close_button"))}</button><button type="button" class="btn" style="flex:1;" data-advopen="${esc(pg.tab)}">${esc(t("adv_open_named").replace("{page}", navLabel(pg.tab)))} &#8250;</button></div>
-  </div>`;
-  advWireSheet(m, o.goBack);
-  m.querySelectorAll("[data-advttall]").forEach((x) => { x.onclick = (ev) => { ev.stopPropagation(); ADV_TT_ALL = true; advOpenTrackSheet(r, o); }; });
-}
 // The sheet of an unlock / march line: what it gives, its items with their values, its $ (and $ per
-// +100 march); To target lists every level to the end.
+// +100 march).
 function advOpenPrioSheet(key, view, opts) {
   const o = opts || {};
-  const x = (ADV_PRIO || []).find((y) => y.key === key), tt = (ADV_PRIO_TT || []).find((y) => y.key === key), whole = view === "target" && tt;
-  const r = whole ? tt : x || tt;
+  const r = (ADV_PRIO || []).find((y) => y.key === key);
   if (!r) return;
   const m = gearSheetEl(), pg = ADV_PAGES.find((q) => q.tab === r.tab) || { tab: r.tab };
   const items = {};
-  (whole ? tt.steps : [{ items: r.items || {} }]).forEach((s) => advAddItems(items, s.items || {}));
-  const add = whole ? tt.add : r.add || 0, usd = whole ? tt.usd : r.usd, per = add > 0 ? (usd / add) * 100 : null;
+  advAddItems(items, r.items || {});
+  const add = r.add || 0, usd = r.usd, per = add > 0 ? (usd / add) * 100 : null;
   const label = r.subBase || "";
   const itemRows = Object.entries(items).filter(([, q]) => q > 0.5).map(([n, q]) => {
     const v = q * advVal(n), src = materialIconSrc(n);
     return `<div class="bset-row"><span class="bset-l" style="flex-direction:row; align-items:center; gap:8px;">${src ? `<img src="${esc(src)}" alt="" style="width:24px; height:24px; object-fit:contain;" />` : ""}<span>${esc(materialDisplayName(n))} <small>&times;${esc(shortAmount(q))}</small></span></span><b class="bset-c">${v > 0 ? advMoney(v) : "\u2014"}</b></div>`;
   }).join("");
-  const stepRow = (s) => `<div class="bset-row"><span class="bset-l">Lv ${esc(String(s.lv))}${s.add ? ` <small>${esc(t("adv_p_march").replace("{n}", s.add.toLocaleString("en-US")))}</small>` : ""}</span><span class="bset-c"><b>${advMoney(s.usd)}</b>${s.add ? `<span class="pur-cmp pur-cmp-both">${bidiNum(`$${((s.usd / s.add) * 100).toFixed(2)}`)} / +100</span>` : ""}</span></div>`;
   m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw" role="dialog" aria-modal="true" aria-label="${esc(r.name)}">
     <div class="cgw-top" data-cgwgrab><div class="cgw-grab"></div>
-    <div class="gs-head">${advPic(r.img)}<div style="flex:1; min-width:0;"><b>${esc(r.name)}</b><div class="meta">${esc([navLabel(pg.tab), whole ? t(tt.n === 1 ? "adv_n_step1" : "adv_n_steps").replace("{n}", tt.n) : ""].filter(Boolean).join(" \u00b7 "))}</div></div>${closeXHtml("data-advclose")}</div></div>
+    <div class="gs-head">${advPic(r.img)}<div style="flex:1; min-width:0;"><b>${esc(r.name)}</b><div class="meta">${esc(navLabel(pg.tab))}</div></div>${closeXHtml("data-advclose")}</div></div>
     <div class="cgw-nd" style="grid-template-columns:repeat(3, minmax(0, 1fr));">
-      <div class="cgw-nb"><small>${esc(t(whole ? "adv_total" : "adv_cost"))}</small><b>${advMoney(usd)}</b></div>
+      <div class="cgw-nb"><small>${esc(t("adv_cost"))}</small><b>${advMoney(usd)}</b></div>
       <div class="cgw-nb"><small>${esc(t("adv_gives"))}</small><b style="color:var(--good);">${esc(add ? `+${add.toLocaleString("en-US")}` : t("adv_p_unlock"))}</b></div>
       <div class="cgw-nb"><small>${esc(t("adv_p_per100"))}</small><b>${per != null ? bidiNum(`$${per.toFixed(2)}`) : "\u2014"}</b></div>
     </div>
     ${o.part ? `<p class="pca-sb adv-part">${esc(o.part)}</p>` : ""}
     ${label ? `<p class="pca-sb" style="margin:8px 0 0;">${esc(label)}</p>` : ""}
-    ${whole && tt.steps.length > 1 ? `<div class="cgw-nh">${esc(t("adv_steps_h_march"))}</div>${tt.steps.map(stepRow).join("")}` : ""}
     ${itemRows ? `<div class="cgw-nh">${esc(t("adv_items"))}</div>${itemRows}` : ""}
     <div style="display:flex; gap:8px; margin-top:14px;"><button type="button" class="btn ghost" style="flex:1;" data-advclose>${esc(t("close_button"))}</button><button type="button" class="btn" style="flex:1;" data-advopen="${esc(pg.tab)}">${esc(t("adv_open_named").replace("{page}", navLabel(pg.tab)))} &#8250;</button></div>
   </div>`;
@@ -9231,7 +9224,6 @@ function advPrioRowHtml(x) {
   return `<details class="pca-pk"><summary data-advprio="${esc(x.key)}">${advPic(x.img)}<span class="pca-mid"><span class="pca-nm">${esc(x.name)}</span><span class="pca-sb">${esc([x.per != null ? x.extra : x.sub, x.per != null ? advMoney(x.usd) : ""].filter(Boolean).join(" \u00b7 "))}</span></span><b class="pca-pr">${advPrioPill(x)}</b></summary></details>`;
 }
 let ADV_PRIO = [];
-let ADV_PRIO_TT = []; // the same tracks, from now to their end (To target view)
 // ---- Sheets ----
 function advFind(id) {
   const R = ADV_LAST && ADV_LAST.R;
@@ -9815,7 +9807,7 @@ async function advPathData(pageKey, opts = {}) {
     if (n > 0) cover = { n, main: main && mainOnly && val[main] >= 0.85 * Object.values(val).reduce((a, x) => a + x, 0) ? main : null, have: main ? Number(owned[main]) || 0 : 0 };
   }
   const exp = who && (EXPERTS_LIST.find((e) => e.key === who) || {});
-  return { runs, beyond: core.beyond, max: !!opts.max, goals: core.goals, cover, notes, who, whoName: who ? (exp && exp.name) || dataName(who) : "" };
+  return { runs, beyond: core.beyond, max: !!opts.max, goals: core.goals, cover, notes, who, whoName: who ? (exp && exp.name) || dataName(who) : advLineSet(pageKey) };
 }
 // A run's name without the expert's name when the path follows one expert.
 function advRunBase(r, d) {
@@ -10131,17 +10123,53 @@ function advPathRunRow(run) {
   const W = advWeights(), SW = advStatWF(), WM = advStatWMaxF(), sc = advScoreOf(row, W, SW, WM), usd = advUsd(row);
   return { ...row, usd, ...sc, pp: sc.gG > 0 ? usd / sc.gG : Infinity, ypp: sc.yg > 0 ? usd / sc.yg : Infinity, wpp: sc.wg > 0 ? usd / sc.wg : Infinity };
 }
-// The card itself: as before, plus one line that opens the path.
-function advCardHtml(pageKey, d) {
-  const top = advCardTop(pageKey, d);
-  if (!top) return "";
-  const N = d && d.runs ? advPathCount(d) : 0;
-  const path = N ? `<button type="button" class="pca-n adv-pth-btn" data-advpath="${pageKey}"><span>${esc(t(N === 1 ? "adv_path_btn1" : "adv_path_btn").replace("{n}", N))}</span><span aria-hidden="true">&#8250;</span></button>` : "";
-  return `<div class="panel" data-advcard="${pageKey}">
-    <div class="pca-h" style="margin:0;">${esc(t("adv_best_here"))}</div>
-    ${advRowHtml(top, { rank: true })}
-    ${path}
-  </div>`;
+// ---- "Best next" line on the planner pages ----
+// One slim line in the page's Backpack part, right under its item boxes: "📈 Best next: <step> · $X ›"
+// (tap = the Best next sheet), or "✓ Maxed" (not tappable) when the page has no step left.
+// Heroes Gears follows the set shown (Sets 2–3 aren't in the Dashboard stats; the Best upgrades
+// page itself ranks Set 1).
+let ADV_HG_SET = null; // { base, set, seq, steps, R }
+function advRankFor(pageKey, steps) {
+  const set = typeof heroGearActiveSet !== "undefined" ? heroGearActiveSet : "Set 1";
+  if (pageKey === "hero_gear" && set !== "Set 1" && HERO_GEAR_SETS && HERO_GEAR_SETS[set]) {
+    if (!ADV_HG_SET || ADV_HG_SET.base !== steps || ADV_HG_SET.set !== set || ADV_HG_SET.seq !== CALC_SAVE_SEQ) {
+      const out = steps.filter((x) => x.page !== "hero_gear");
+      try { advFromTracks(out, advHgTracks(false, set), ADV_HG_OPTS); } catch (e) { console.warn("best upgrades", e); }
+      ADV_HG_SET = { base: steps, set, seq: CALC_SAVE_SEQ, steps: out, R: advRank(out) };
+    }
+    return { steps: ADV_HG_SET.steps, R: ADV_HG_SET.R, hgSet: set, base: steps };
+  }
+  if (ADV_LAST && ADV_LAST.steps === steps && !ADV_LAST.hgSet) return ADV_LAST;
+  return { steps, R: advRank(steps) };
+}
+const advLineSet = (pageKey) => (pageKey === "hero_gear" && ADV_LAST && ADV_LAST.hgSet ? gearSetDisplayName(ADV_LAST.hgSet) : "");
+function advLineName(r) { return r.page === "skins" && !(r.members && r.members.length > 1) ? t("adv_buy_name").replace("{name}", r.base || r.name) : r.name; }
+function advLineHtml(pageKey, d) {
+  const top = advCardTop(pageKey, d), run0 = d && d.runs && d.runs[0], set = advLineSet(pageKey);
+  const lead = set ? t("adv_bn_lead_set").replace("{set}", set) : t("adv_bn_lead");
+  const ic = `<span class="adv-bnl-ic" aria-hidden="true">${QUICK_EMOJI.bestupgrades}</span>`;
+  if (!top && !run0) return `<div class="adv-bnl done" data-advline="${pageKey}">${ic}<span class="adv-bnl-t">${esc(lead)}: <b>✓ ${esc(t("adv_bn_maxed"))}</b></span></div>`;
+  const name = top ? advLineName(top) : advRunName(run0, d), usd = top ? top.usd : run0.usd;
+  return `<button type="button" class="adv-bnl" data-advline="${pageKey}" data-advlinego>${ic}<span class="adv-bnl-t">${esc(lead)}: <b>${esc(name)}</b> · <b class="adv-bnl-p">${esc(advMoney(usd || 0))}</b></span><span class="adv-bnl-go" aria-hidden="true">&#8250;</span></button>`;
+}
+// Where the line sits: right after the page's Backpack item boxes (before the chance-chest lines);
+// Skin Gallery: at the end of its stats card. Called by the #content observer, so a redraw of the
+// boxes (or the top box moving them) puts it back once, never twice.
+let ADV_LINE = null; // { tab, el }
+function advLineAnchor(c) {
+  if (TAB === "skingallery") { const a = c.querySelector(".sg-ans"); return a ? { box: a } : null; }
+  const all = [...c.querySelectorAll(".bs-tiles")].filter((x) => x.closest(".t12x-amts, .g1-bp, #cgBp, .isl-bp, .t12x-side") && !x.closest("[data-advline]"));
+  const tiles = all.find((x) => x.offsetParent !== null) || all[0];
+  return tiles && tiles.parentElement ? { after: tiles.parentElement } : null;
+}
+function advLinePlace(c) {
+  const el = ADV_LINE && ADV_LINE.tab === TAB ? ADV_LINE.el : null;
+  c.querySelectorAll("[data-advline]").forEach((x) => { if (x !== el) x.remove(); });
+  if (!el) return;
+  const a = advLineAnchor(c);
+  if (!a) { if (el.parentNode) el.remove(); return; }
+  if (a.after) { if (a.after.nextElementSibling !== el) a.after.after(el); }
+  else if (a.box.lastElementChild !== el) a.box.appendChild(el);
 }
 let ADV_CARD_SEQ = 0;
 async function advCardInject(seq) {
@@ -10151,43 +10179,58 @@ async function advCardInject(seq) {
   await ensureUpgradeOrder();
   const steps = await advSteps();
   if (seq !== RENDER_SEQ || my !== ADV_CARD_SEQ || ADV_CARD_TABS[TAB] !== pageKey) return;
-  if (!ADV_LAST || ADV_LAST.steps !== steps) ADV_LAST = { steps, R: advRank(steps) };
+  ADV_LAST = advRankFor(pageKey, steps);
   const d = await advPathData(pageKey).catch((e) => { console.warn("best path", e); return null; });
   if (seq !== RENDER_SEQ || my !== ADV_CARD_SEQ || ADV_CARD_TABS[TAB] !== pageKey) return;
   ADV_PATH_LAST[pageKey] = d;
-  const content = document.getElementById("content"), html = advCardHtml(pageKey, d);
-  let el = content.querySelector("[data-advcard]");
-  if (!html) { if (el) el.remove(); return; }
-  if (el && el.outerHTML === html) return;
-  const tmp = document.createElement("div");
-  tmp.innerHTML = html;
-  const card = tmp.firstElementChild;
-  if (el) { el.replaceWith(card); return; }
-  const main = content.querySelector(".t12x-main");
-  if (main) {
-    const top = main.querySelector(":scope > .g1-top, :scope > .cg-ans");
-    const st = main.querySelector(":scope > .plx-stats-top, :scope > .plx-tsw");
-    if (top) top.after(card); else if (st) st.after(card); else main.prepend(card);
-  } else {
-    // Skin Gallery / Islands: under the stats card.
-    const head = content.querySelector(".page-head, .plx-head");
-    const stats = head && head.nextElementSibling;
-    if (stats) stats.after(card); else content.prepend(card);
+  const content = document.getElementById("content"), html = advLineHtml(pageKey, d);
+  if (!ADV_LINE || ADV_LINE.tab !== TAB || ADV_LINE.el.outerHTML !== html) {
+    const tmp = document.createElement("div");
+    tmp.innerHTML = html;
+    const el = tmp.firstElementChild;
+    if (ADV_LINE && ADV_LINE.tab === TAB && ADV_LINE.el.parentNode) ADV_LINE.el.replaceWith(el);
+    ADV_LINE = { tab: TAB, el };
   }
+  advLinePlace(content);
 }
-// A save on a planner page: the card follows a moment later.
+// The Best next sheet: the ranked row (its details window comes back here), "Your path", Close.
+function advOpenLineSheet(pageKey) {
+  const d = ADV_PATH_LAST[pageKey], top = advCardTop(pageKey, d), pg = advPageOf(pageKey), set = advLineSet(pageKey);
+  const N = d && d.runs ? advPathCount(d) : 0;
+  if (!top && !N) return;
+  const m = gearSheetEl(), sub = [navLabel(pg.tab), set].filter(Boolean).join(" · ");
+  m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw" role="dialog" aria-modal="true" aria-label="${esc(t("adv_best_here"))}">
+    <div class="cgw-top" data-cgwgrab><div class="cgw-grab"></div>
+    <div class="gs-head"><span class="pca-pic" style="font-size:22px;">${QUICK_EMOJI.bestupgrades}</span><div style="flex:1; min-width:0;"><b>${esc(t("adv_best_here"))}</b><div class="meta">${esc(sub)}</div></div>${closeXHtml("data-advclose")}</div></div>
+    ${set ? `<p class="pca-sb adv-bns-note">${esc(t("adv_bn_hg_note"))}</p>` : ""}
+    ${top ? advRowHtml(top, { rank: true }) : ""}
+    ${N ? `<button type="button" class="pca-n adv-pth-btn" data-advpath="${pageKey}"><span>${esc(t(N === 1 ? "adv_path_btn1" : "adv_path_btn").replace("{n}", N))}</span><span aria-hidden="true">&#8250;</span></button>` : ""}
+    <div style="display:flex; gap:8px; margin-top:14px;"><button type="button" class="btn ghost" style="flex:1;" data-advclose>${esc(t("close_button"))}</button></div>
+  </div>`;
+  advWireSheet(m);
+  const base = m.onclick;
+  m.onclick = (ev) => {
+    const r = ev.target.closest("[data-advrow]");
+    if (r) { ev.preventDefault(); const x = advFind(r.dataset.advrow); if (x) advOpenSheet(x, { goBack: () => advOpenLineSheet(pageKey) }); return; }
+    if (ev.target.closest("[data-advpath]")) { advOpenPathSheet(pageKey); return; }
+    base(ev);
+  };
+}
+// A save on a planner page: the line follows a moment later.
 let ADV_SOON = null;
 function advSoon() {
   if (ADV_BUILDING || !visitorCan("bestupgrades") || !ADV_CARD_TABS[TAB]) return;
   clearTimeout(ADV_SOON);
   const seq = RENDER_SEQ;
-  ADV_SOON = setTimeout(() => { if (seq === RENDER_SEQ && document.querySelector("[data-advcard]")) advCardInject(seq).catch(() => {}); }, 900);
+  ADV_SOON = setTimeout(() => { if (seq === RENDER_SEQ && ADV_LINE && ADV_LINE.tab === TAB) advCardInject(seq).catch(() => {}); }, 900);
 }
 document.addEventListener("click", (ev) => {
   if (!ev.target.closest) return;
   const content = document.getElementById("content");
   if (!content || !content.contains(ev.target)) return;
   if (ev.target.closest("[data-advfree]")) { ev.preventDefault(); goToTab("budgets"); BUDGET_SHEET = "cando"; return; }
+  const ln = ev.target.closest("[data-advlinego]");
+  if (ln) { ev.preventDefault(); advOpenLineSheet(ln.dataset.advline); return; }
   const grp = ev.target.closest("[data-advgrp]");
   if (grp) { advOpenRankGrp(grp.dataset.advgrp); return; }
   const row = ev.target.closest("[data-advrow]");
@@ -10204,11 +10247,7 @@ document.addEventListener("click", (ev) => {
   const md = ev.target.closest("[data-advmode]");
   if (md) { if (ADV_SET.mode !== md.dataset.advmode) { ADV_SET.mode = md.dataset.advmode; advDraw(); } return; }
   const pr = ev.target.closest("[data-advprio]");
-  if (pr) { ev.preventDefault(); advOpenPrioSheet(pr.dataset.advprio, pr.hasAttribute("data-advprionext") ? "next" : ADV_SET.view); return; }
-  const tk = ev.target.closest("[data-advtrack]");
-  if (tk) { ev.preventDefault(); const r = ADV_LAST && ADV_LAST.R.tracks.find((x) => x.track === tk.dataset.advtrack); if (r) { ADV_TT_ALL = false; advOpenTrackSheet(r); } return; }
-  const vw = ev.target.closest("[data-advview]");
-  if (vw) { ADV_SET.view = vw.dataset.advview; advSaveSet(); advDraw(); return; }
+  if (pr) { ev.preventDefault(); advOpenPrioSheet(pr.dataset.advprio, "next"); return; }
   if (ev.target.closest("[data-advtypesmore]")) { advOpenTypesSheet().catch((e) => console.warn("value by type", e)); return; }
   if (ev.target.closest("[data-advrkopen]")) { const f = ev.target.closest(".adv-rk")?.querySelector(".adv-wt-hd [data-g1fold]"); if (f) f.click(); return; }
   if (ev.target.closest("[data-advorder]")) { cdaOrderSheet({ weights: true, after: advDraw }); return; }
@@ -17366,7 +17405,7 @@ document.addEventListener("click", () => { const c = document.getElementById("co
 {
   let queued = false;
   let mkSeen = -1;
-  const run = () => { queued = false; const c = document.getElementById("content"); if (c) { if (visitorCan("cando")) { if (mkSeen !== RENDER_SEQ) { mkSeen = RENDER_SEQ; if (!MK || MK.tab !== TAB) MK = null; mkSoon(500); } mkInfo(c); mkApply(); } infoize(c); plxTopBox(c); hdrSync(c); pgSwSync(c); bsSlideFit(c); if (DASH_RC_OPEN) { if (TAB !== "overview" || !DASH_RC_MQ.matches) dashRcSheet(null); else if (!document.querySelector(".rc-card.rc-open")) dashRcSheet(DASH_RC_OPEN); } } };
+  const run = () => { queued = false; const c = document.getElementById("content"); if (c) { if (visitorCan("cando")) { if (mkSeen !== RENDER_SEQ) { mkSeen = RENDER_SEQ; if (!MK || MK.tab !== TAB) MK = null; mkSoon(500); } mkInfo(c); mkApply(); } infoize(c); plxTopBox(c); advLinePlace(c); hdrSync(c); pgSwSync(c); bsSlideFit(c); if (DASH_RC_OPEN) { if (TAB !== "overview" || !DASH_RC_MQ.matches) dashRcSheet(null); else if (!document.querySelector(".rc-card.rc-open")) dashRcSheet(DASH_RC_OPEN); } } };
   const c = document.getElementById("content");
   if (c) new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(run); } }).observe(c, { childList: true, subtree: true });
   let pinned = null;
@@ -28125,7 +28164,7 @@ function pageLastDone(names, done, dflt) {
 function pagePickSet(key, name) {
   PAGE_PICK[key] = { name, user: true };
   // The "Best next here" card follows the expert shown (Experts Level / Research).
-  if (ADV_PATH_SCOPE[key] && document.querySelector("[data-advcard]")) { const seq = RENDER_SEQ; setTimeout(() => { if (seq === RENDER_SEQ) advCardInject(seq).catch(() => {}); }, 0); }
+  if (ADV_PATH_SCOPE[key] && ADV_LINE && ADV_LINE.tab === TAB) { const seq = RENDER_SEQ; setTimeout(() => { if (seq === RENDER_SEQ) advCardInject(seq).catch(() => {}); }, 0); }
 }
 function plxTroopOf(key) { return PLX_TROOP[key] || PLX_TROOPS[0]; }
 function plxTroopSwitchHtml(key, statsHtml) {
