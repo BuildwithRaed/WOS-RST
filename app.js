@@ -3931,6 +3931,8 @@ const T = {
   adv_compare_all: { en: "Compare with all pages" },
   charm_full: { en: "{troop} charm {n} ({piece})" },
   charm_num: { en: "{troop} charm {n}" },
+  charm_nums: { en: "{troop} charms {n}" },
+  adv_n_more: { en: "{a} + {n} more" },
   adv_best_here: { en: "Best next here" },
   adv_same_free: { en: "Same setting as" },
   adv_same_free_l: { en: "Budgets › Free now" },
@@ -8730,16 +8732,31 @@ function advGroupList(list, o) {
   });
   return out.map((y) => (y.items.length > 1 ? { grp: y.items } : { one: y.items[0] }));
 }
-// "Infantry Jacket" + "Infantry Pants" -> "Infantry Jacket + Pants" (3 at most, then "+N").
+// Group names: "Infantry Jacket" + "Infantry Pants" -> "Infantry Jacket + Pants"; 3 or more ->
+// "Infantry Jacket + 2 more". Charms of one troop -> "Infantry charms 1–6" (a run of numbers as a
+// range, others "1, 3, 5").
+function advCharmNums(nums) {
+  const v = [...new Set(nums)].sort((x, y) => x - y), out = [];
+  for (let i = 0; i < v.length; i++) {
+    let j = i;
+    while (j + 1 < v.length && v[j + 1] === v[j] + 1) j++;
+    out.push(j > i ? `${v[i]}\u2013${v[j]}` : String(v[i]));
+    i = j;
+  }
+  return out.join(", ");
+}
 function advJoinNames(names) {
   const uniq = [...new Set(names.filter(Boolean))];
   if (uniq.length <= 1) return uniq[0] || "";
+  const re = new RegExp(`^${t("charm_num").replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace("{troop}", "(.+?)").replace("{n}", "(\\d+)")}$`);
+  const ch = uniq.map((n) => String(n).match(re));
+  if (ch.every((m) => m && m[1] === ch[0][1])) return t("charm_nums").replace("{troop}", ch[0][1]).replace("{n}", advCharmNums(ch.map((m) => Number(m[2]))));
+  if (uniq.length > 2) return t("adv_n_more").replace("{a}", uniq[0]).replace("{n}", uniq.length - 1);
   const W = uniq.map((n) => String(n).split(" "));
   let k = 0;
   while (W.every((w) => w.length > k + 1 && w[k] === W[0][k])) k++;
-  const head = W[0].slice(0, k).join(" "), rest = W.map((w) => w.slice(k).join(" "));
-  const shown = rest.length > 3 ? `${rest.slice(0, 2).join(" + ")} +${rest.length - 2}` : rest.join(" + ");
-  return `${head ? `${head} ` : ""}${shown}`;
+  const head = W[0].slice(0, k).join(" ");
+  return `${head ? `${head} ` : ""}${W.map((w) => w.slice(k).join(" ")).join(" + ")}`;
 }
 const advGrpCount = (type, n) => t(ADV_PIECE_TYPES.has(type) ? "adv_grp_pieces" : "adv_grp_ups").replace("{n}", n);
 // ×N picture: two pictures stacked, a ×N badge.
