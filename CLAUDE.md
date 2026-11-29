@@ -1023,3 +1023,4 @@ The owner is starting a big change. Everything up to PR #144 is the last known-g
 - Best upgrades: one card with the green Best next row and Your path per chip, Next step only (To target removed); slim "Best next" line under the Backpack boxes on every planner page with its sheet, Heroes Gears following the set shown (steps 126 + 127)
 - Translations for steps 125–127: Best upgrades groups, combined card and Best next bar in all 16 languages (step 128, LANG_FILES_VERSION 142)
 - Chief Gear: Troops Deployment Capacity (march) per piece: new `progression_rows.march` (filled live for levels 1–150), Admin column, a row on the Chief Gear page and its piece window, "+N march" on Best upgrades' Chief Gear steps (step 129)
+- Translations for step 129: the 8 Chief Gear march capacity texts in all 16 languages (step 132, LANG_FILES_VERSION 143)

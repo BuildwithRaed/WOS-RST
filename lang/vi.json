@@ -3397,5 +3397,13 @@
 "t:adv_bn_lead":"Tốt nhất tiếp theo",
 "t:adv_bn_lead_set":"Tốt nhất tiếp theo · {set}",
 "t:adv_bn_maxed":"Tối đa",
-"t:adv_bn_hg_note":"Bộ 2–3 không có trong chỉ số Bảng chỉ số."
+"t:adv_bn_hg_note":"Bộ 2–3 không có trong chỉ số Bảng chỉ số.",
+"t:admpl_march":"hành quân {n}",
+"t:admpl_march_hint":"Mỗi món · mỗi món trong 6 món cho bấy nhiêu. Trống = không có giá trị.",
+"t:cgw_march":"Sức chứa hành quân",
+"t:cg_march":"Sức chứa xuất quân",
+"t:cg_march_tip":"Cả 6 món: hiện tại / ở mục tiêu",
+"t:adv_march_tag":"+{n} hành quân",
+"t:adv_march_line":"Sức chứa xuất quân (hành quân)",
+"t:adv_march_note":"Chỉ là phần thêm: xếp hạng theo % như mọi bước Trang Bị Thủ Lĩnh."
 }

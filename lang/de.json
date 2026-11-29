@@ -3399,5 +3399,13 @@
 "t:adv_bn_lead":"Bestes Nächstes",
 "t:adv_bn_lead_set":"Bestes Nächstes · {set}",
 "t:adv_bn_maxed":"Max",
-"t:adv_bn_hg_note":"Sets 2–3 zählen nicht zu den Übersicht-Werten."
+"t:adv_bn_hg_note":"Sets 2–3 zählen nicht zu den Übersicht-Werten.",
+"t:admpl_march":"Marsch {n}",
+"t:admpl_march_hint":"Pro Teil · jedes der 6 Teile gibt so viel. Leer = kein Wert.",
+"t:cgw_march":"Marschkapazität",
+"t:cg_march":"Truppeneinsatzkapazität",
+"t:cg_march_tip":"Alle 6 Teile: jetzt / bei deinen Zielen",
+"t:adv_march_tag":"+{n} Marsch",
+"t:adv_march_line":"Truppeneinsatzkapazität (Marsch)",
+"t:adv_march_note":"Nur Extra: nach seinem % gereiht wie jeder Schritt der Häuptlingsausrüstung."
 }

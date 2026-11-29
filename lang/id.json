@@ -3397,5 +3397,13 @@
 "t:adv_bn_lead":"Terbaik berikutnya",
 "t:adv_bn_lead_set":"Terbaik berikutnya · {set}",
 "t:adv_bn_maxed":"Maks",
-"t:adv_bn_hg_note":"Set 2–3 tidak masuk statistik Dasbor."
+"t:adv_bn_hg_note":"Set 2–3 tidak masuk statistik Dasbor.",
+"t:admpl_march":"pawai {n}",
+"t:admpl_march_hint":"Per gear · masing-masing dari 6 gear memberi sebanyak ini. Kosong = tanpa nilai.",
+"t:cgw_march":"Kapasitas pawai",
+"t:cg_march":"Kapasitas Penempatan Pasukan",
+"t:cg_march_tip":"Semua 6 gear: sekarang / di targetmu",
+"t:adv_march_tag":"+{n} pawai",
+"t:adv_march_line":"Kapasitas Penempatan Pasukan (pawai)",
+"t:adv_march_note":"Hanya tambahan: diurutkan menurut % seperti setiap langkah Chief Gear."
 }

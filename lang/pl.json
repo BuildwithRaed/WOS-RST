@@ -3399,5 +3399,13 @@
 "t:adv_bn_lead":"Najlepsze następne",
 "t:adv_bn_lead_set":"Najlepsze następne · {set}",
 "t:adv_bn_maxed":"Maks.",
-"t:adv_bn_hg_note":"Zestawy 2–3 nie wliczają się do statystyk Panelu."
+"t:adv_bn_hg_note":"Zestawy 2–3 nie wliczają się do statystyk Panelu.",
+"t:admpl_march":"marsz {n}",
+"t:admpl_march_hint":"Na część · każda z 6 części daje tyle. Puste = brak wartości.",
+"t:cgw_march":"Pojemność marszu",
+"t:cg_march":"Pojemność rozmieszczenia wojsk",
+"t:cg_march_tip":"Wszystkie 6 części: teraz / przy twoich celach",
+"t:adv_march_tag":"+{n} marszu",
+"t:adv_march_line":"Pojemność rozmieszczenia wojsk (marsz)",
+"t:adv_march_note":"Tylko dodatek: liczony wg swojego % jak każdy krok Sprzętu Wodza."
 }

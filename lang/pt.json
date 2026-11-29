@@ -3397,5 +3397,13 @@
 "t:adv_bn_lead":"Melhor próxima",
 "t:adv_bn_lead_set":"Melhor próxima · {set}",
 "t:adv_bn_maxed":"Máx.",
-"t:adv_bn_hg_note":"Os Conjuntos 2–3 não contam nos atributos do Painel."
+"t:adv_bn_hg_note":"Os Conjuntos 2–3 não contam nos atributos do Painel.",
+"t:admpl_march":"marcha {n}",
+"t:admpl_march_hint":"Por peça · cada uma das 6 peças dá isto. Vazio = sem valor.",
+"t:cgw_march":"Capacidade de marcha",
+"t:cg_march":"Capacidade de envio de tropas",
+"t:cg_march_tip":"Todas as 6 peças: agora / nos seus alvos",
+"t:adv_march_tag":"+{n} de marcha",
+"t:adv_march_line":"Capacidade de envio de tropas (marcha)",
+"t:adv_march_note":"Só um extra: classificado pela sua % como cada passo do Equipamento do Chefe."
 }
