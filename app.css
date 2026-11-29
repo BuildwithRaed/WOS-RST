@@ -2756,6 +2756,16 @@ input,select,textarea{
   .adv-cc em.r{ background:rgba(255,107,107,.1); color:var(--danger); }
   .adv-en{ opacity:.85; }
   .adv-pth{ margin-top:4px; }
+  .adv-bnl{ display:flex; align-items:center; gap:8px; width:100%; box-sizing:border-box; margin:8px 0 0; padding:7px 10px; min-height:40px; border:1px solid var(--line, rgba(255,255,255,.12)); border-radius:10px; background:rgba(255,255,255,.03); color:var(--muted); font:inherit; font-size:13px; line-height:1.35; text-align:start; }
+  button.adv-bnl{ cursor:pointer; }
+  .adv-bnl b{ color:var(--frost); font-weight:700; }
+  .adv-bnl .adv-bnl-p{ white-space:nowrap; }
+  .adv-bnl-ic{ flex:0 0 auto; font-size:16px; line-height:1; }
+  .adv-bnl-t{ flex:1; min-width:0; overflow-wrap:anywhere; }
+  .adv-bnl-go{ flex:0 0 auto; color:var(--muted); font-size:16px; }
+  .adv-bnl.done b{ color:#7ad98f; }
+  .sg-ans.g1-folded .adv-bnl{ display:none; }
+  .adv-bns-note{ margin:4px 0 8px; color:#e0b25a; }
   .adv-pth-btn{ display:flex; width:100%; justify-content:space-between; gap:8px; margin-top:10px; color:var(--frost); cursor:pointer; }
   .adv-pth-btn span:first-child{ overflow:hidden; text-overflow:ellipsis; }
   .adv-ty-btn{ margin:0 0 10px; height:48px; padding:0 14px; font-size:15px; border-radius:12px; }

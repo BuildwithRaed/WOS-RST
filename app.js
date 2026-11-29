@@ -3936,6 +3936,10 @@ const T = {
   charm_nums: { en: "{troop} charms {n}" },
   adv_n_more: { en: "{a} + {n} more" },
   adv_best_here: { en: "Best next here" },
+  adv_bn_lead: { en: "Best next" },
+  adv_bn_lead_set: { en: "Best next \u00b7 {set}" },
+  adv_bn_maxed: { en: "Maxed" },
+  adv_bn_hg_note: { en: "Sets 2\u20133 aren't in the Dashboard stats." },
   adv_same_free: { en: "Same setting as" },
   adv_same_free_l: { en: "Budgets › Free now" },
   cda_same_best: { en: "Same setting as" },
@@ -6976,7 +6980,8 @@ async function renderGearLevelingGroup(target) {
   target.querySelector("[data-hgsetsel]").addEventListener("change", (e) => {
     heroGearActiveSet = e.target.value;
     PAGE_USER_PICKED.hero_gear_set = true;
-    renderGearLevelingGroup(target);
+    const seq = RENDER_SEQ;
+    Promise.resolve(renderGearLevelingGroup(target)).then(() => { if (seq === RENDER_SEQ && ADV_LINE && ADV_LINE.tab === TAB) advCardInject(seq).catch(() => {}); });
   });
 
   const activeState = HERO_GEAR_SETS[heroGearActiveSet];
@@ -8501,8 +8506,10 @@ function advRcTracks(all) {
   })));
   return tracks;
 }
-function advHgTracks(all) {
-  const st = HERO_GEAR_SETS && HERO_GEAR_SETS["Set 1"];
+// The Best upgrades ranking uses Set 1 (the Dashboard set); the Heroes Gears page's own Best next
+// line / sheet / path use the set shown there (advRankFor).
+function advHgTracks(all, setName = "Set 1") {
+  const st = HERO_GEAR_SETS && HERO_GEAR_SETS[setName];
   if (!st || !HERO_GEAR_TABLES_CACHE) return [];
   return heroGearReachTracks(st).map((tr) => {
     const tn = tr.id.split("|")[2], rows = HERO_GEAR_TABLES_CACHE[tn] || [];
@@ -8519,12 +8526,13 @@ function advPetTracks(all) {
       gain: (i) => { const v = statAt(i), o = { Attack: v, Defense: v }; Object.entries(petSkillAtIdx(pet, i)).forEach(([k, x]) => { o[k] = (o[k] || 0) + x; }); return o; } };
   });
 }
+const ADV_HG_OPTS = { page: "hero_gear", type: "hero_gear", pic: (tr) => `icons/hero-gear-icons/hero-gear-${String(tr.troop).toLowerCase()}-${String(tr.id.split("|")[1]).toLowerCase()}.png` };
 async function advStepsMore(out) {
   await Promise.all([ensureT11StateData(), ensureRCData(), ensureResearchSpeedData(), ensureHeroGearData(), ensurePetsData()].map((p) => p.catch((e) => console.warn("best upgrades", e))));
   if (!RC_TARGET) RC_TARGET = (await loadCalcState("research_center_target").catch(() => null)) || {};
   advFromTracks(out, advT11Tracks(false), { page: "t11", type: "t11" });
   advFromTracks(out, advRcTracks(false), { page: "rc", type: "rc" });
-  advFromTracks(out, advHgTracks(false), { page: "hero_gear", type: "hero_gear", pic: (tr) => `icons/hero-gear-icons/hero-gear-${String(tr.troop).toLowerCase()}-${String(tr.id.split("|")[1]).toLowerCase()}.png` });
+  advFromTracks(out, advHgTracks(false), ADV_HG_OPTS);
   advFromTracks(out, advPetTracks(false), { page: "pets", type: "pets", pic: (tr) => tr.img });
 }
 async function advStepsSkins(out) {
@@ -9854,7 +9862,7 @@ async function advPathData(pageKey, opts = {}) {
     if (n > 0) cover = { n, main: main && mainOnly && val[main] >= 0.85 * Object.values(val).reduce((a, x) => a + x, 0) ? main : null, have: main ? Number(owned[main]) || 0 : 0 };
   }
   const exp = who && (EXPERTS_LIST.find((e) => e.key === who) || {});
-  return { runs, beyond: core.beyond, max: !!opts.max, goals: core.goals, cover, notes, who, whoName: who ? (exp && exp.name) || dataName(who) : "" };
+  return { runs, beyond: core.beyond, max: !!opts.max, goals: core.goals, cover, notes, who, whoName: who ? (exp && exp.name) || dataName(who) : advLineSet(pageKey) };
 }
 // A run's name without the expert's name when the path follows one expert.
 function advRunBase(r, d) {
@@ -10170,17 +10178,53 @@ function advPathRunRow(run) {
   const W = advWeights(), SW = advStatWF(), WM = advStatWMaxF(), sc = advScoreOf(row, W, SW, WM), usd = advUsd(row);
   return { ...row, usd, ...sc, pp: sc.gG > 0 ? usd / sc.gG : Infinity, ypp: sc.yg > 0 ? usd / sc.yg : Infinity, wpp: sc.wg > 0 ? usd / sc.wg : Infinity };
 }
-// The card itself: as before, plus one line that opens the path.
-function advCardHtml(pageKey, d) {
-  const top = advCardTop(pageKey, d);
-  if (!top) return "";
-  const N = d && d.runs ? advPathCount(d) : 0;
-  const path = N ? `<button type="button" class="pca-n adv-pth-btn" data-advpath="${pageKey}"><span>${esc(t(N === 1 ? "adv_path_btn1" : "adv_path_btn").replace("{n}", N))}</span><span aria-hidden="true">&#8250;</span></button>` : "";
-  return `<div class="panel" data-advcard="${pageKey}">
-    <div class="pca-h" style="margin:0;">${esc(t("adv_best_here"))}</div>
-    ${advRowHtml(top, { rank: true })}
-    ${path}
-  </div>`;
+// ---- "Best next" line on the planner pages ----
+// One slim line in the page's Backpack part, right under its item boxes: "📈 Best next: <step> · $X ›"
+// (tap = the Best next sheet), or "✓ Maxed" (not tappable) when the page has no step left.
+// Heroes Gears follows the set shown (Sets 2–3 aren't in the Dashboard stats; the Best upgrades
+// page itself ranks Set 1).
+let ADV_HG_SET = null; // { base, set, seq, steps, R }
+function advRankFor(pageKey, steps) {
+  const set = typeof heroGearActiveSet !== "undefined" ? heroGearActiveSet : "Set 1";
+  if (pageKey === "hero_gear" && set !== "Set 1" && HERO_GEAR_SETS && HERO_GEAR_SETS[set]) {
+    if (!ADV_HG_SET || ADV_HG_SET.base !== steps || ADV_HG_SET.set !== set || ADV_HG_SET.seq !== CALC_SAVE_SEQ) {
+      const out = steps.filter((x) => x.page !== "hero_gear");
+      try { advFromTracks(out, advHgTracks(false, set), ADV_HG_OPTS); } catch (e) { console.warn("best upgrades", e); }
+      ADV_HG_SET = { base: steps, set, seq: CALC_SAVE_SEQ, steps: out, R: advRank(out) };
+    }
+    return { steps: ADV_HG_SET.steps, R: ADV_HG_SET.R, hgSet: set, base: steps };
+  }
+  if (ADV_LAST && ADV_LAST.steps === steps && !ADV_LAST.hgSet) return ADV_LAST;
+  return { steps, R: advRank(steps) };
+}
+const advLineSet = (pageKey) => (pageKey === "hero_gear" && ADV_LAST && ADV_LAST.hgSet ? gearSetDisplayName(ADV_LAST.hgSet) : "");
+function advLineName(r) { return r.page === "skins" && !(r.members && r.members.length > 1) ? t("adv_buy_name").replace("{name}", r.base || r.name) : r.name; }
+function advLineHtml(pageKey, d) {
+  const top = advCardTop(pageKey, d), run0 = d && d.runs && d.runs[0], set = advLineSet(pageKey);
+  const lead = set ? t("adv_bn_lead_set").replace("{set}", set) : t("adv_bn_lead");
+  const ic = `<span class="adv-bnl-ic" aria-hidden="true">${QUICK_EMOJI.bestupgrades}</span>`;
+  if (!top && !run0) return `<div class="adv-bnl done" data-advline="${pageKey}">${ic}<span class="adv-bnl-t">${esc(lead)}: <b>✓ ${esc(t("adv_bn_maxed"))}</b></span></div>`;
+  const name = top ? advLineName(top) : advRunName(run0, d), usd = top ? top.usd : run0.usd;
+  return `<button type="button" class="adv-bnl" data-advline="${pageKey}" data-advlinego>${ic}<span class="adv-bnl-t">${esc(lead)}: <b>${esc(name)}</b> · <b class="adv-bnl-p">${esc(advMoney(usd || 0))}</b></span><span class="adv-bnl-go" aria-hidden="true">&#8250;</span></button>`;
+}
+// Where the line sits: right after the page's Backpack item boxes (before the chance-chest lines);
+// Skin Gallery: at the end of its stats card. Called by the #content observer, so a redraw of the
+// boxes (or the top box moving them) puts it back once, never twice.
+let ADV_LINE = null; // { tab, el }
+function advLineAnchor(c) {
+  if (TAB === "skingallery") { const a = c.querySelector(".sg-ans"); return a ? { box: a } : null; }
+  const all = [...c.querySelectorAll(".bs-tiles")].filter((x) => x.closest(".t12x-amts, .g1-bp, #cgBp, .isl-bp, .t12x-side") && !x.closest("[data-advline]"));
+  const tiles = all.find((x) => x.offsetParent !== null) || all[0];
+  return tiles && tiles.parentElement ? { after: tiles.parentElement } : null;
+}
+function advLinePlace(c) {
+  const el = ADV_LINE && ADV_LINE.tab === TAB ? ADV_LINE.el : null;
+  c.querySelectorAll("[data-advline]").forEach((x) => { if (x !== el) x.remove(); });
+  if (!el) return;
+  const a = advLineAnchor(c);
+  if (!a) { if (el.parentNode) el.remove(); return; }
+  if (a.after) { if (a.after.nextElementSibling !== el) a.after.after(el); }
+  else if (a.box.lastElementChild !== el) a.box.appendChild(el);
 }
 let ADV_CARD_SEQ = 0;
 async function advCardInject(seq) {
@@ -10190,43 +10234,58 @@ async function advCardInject(seq) {
   await ensureUpgradeOrder();
   const steps = await advSteps();
   if (seq !== RENDER_SEQ || my !== ADV_CARD_SEQ || ADV_CARD_TABS[TAB] !== pageKey) return;
-  if (!ADV_LAST || ADV_LAST.steps !== steps) ADV_LAST = { steps, R: advRank(steps) };
+  ADV_LAST = advRankFor(pageKey, steps);
   const d = await advPathData(pageKey).catch((e) => { console.warn("best path", e); return null; });
   if (seq !== RENDER_SEQ || my !== ADV_CARD_SEQ || ADV_CARD_TABS[TAB] !== pageKey) return;
   ADV_PATH_LAST[pageKey] = d;
-  const content = document.getElementById("content"), html = advCardHtml(pageKey, d);
-  let el = content.querySelector("[data-advcard]");
-  if (!html) { if (el) el.remove(); return; }
-  if (el && el.outerHTML === html) return;
-  const tmp = document.createElement("div");
-  tmp.innerHTML = html;
-  const card = tmp.firstElementChild;
-  if (el) { el.replaceWith(card); return; }
-  const main = content.querySelector(".t12x-main");
-  if (main) {
-    const top = main.querySelector(":scope > .g1-top, :scope > .cg-ans");
-    const st = main.querySelector(":scope > .plx-stats-top, :scope > .plx-tsw");
-    if (top) top.after(card); else if (st) st.after(card); else main.prepend(card);
-  } else {
-    // Skin Gallery / Islands: under the stats card.
-    const head = content.querySelector(".page-head, .plx-head");
-    const stats = head && head.nextElementSibling;
-    if (stats) stats.after(card); else content.prepend(card);
+  const content = document.getElementById("content"), html = advLineHtml(pageKey, d);
+  if (!ADV_LINE || ADV_LINE.tab !== TAB || ADV_LINE.el.outerHTML !== html) {
+    const tmp = document.createElement("div");
+    tmp.innerHTML = html;
+    const el = tmp.firstElementChild;
+    if (ADV_LINE && ADV_LINE.tab === TAB && ADV_LINE.el.parentNode) ADV_LINE.el.replaceWith(el);
+    ADV_LINE = { tab: TAB, el };
   }
+  advLinePlace(content);
 }
-// A save on a planner page: the card follows a moment later.
+// The Best next sheet: the ranked row (its details window comes back here), "Your path", Close.
+function advOpenLineSheet(pageKey) {
+  const d = ADV_PATH_LAST[pageKey], top = advCardTop(pageKey, d), pg = advPageOf(pageKey), set = advLineSet(pageKey);
+  const N = d && d.runs ? advPathCount(d) : 0;
+  if (!top && !N) return;
+  const m = gearSheetEl(), sub = [navLabel(pg.tab), set].filter(Boolean).join(" · ");
+  m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw" role="dialog" aria-modal="true" aria-label="${esc(t("adv_best_here"))}">
+    <div class="cgw-top" data-cgwgrab><div class="cgw-grab"></div>
+    <div class="gs-head"><span class="pca-pic" style="font-size:22px;">${QUICK_EMOJI.bestupgrades}</span><div style="flex:1; min-width:0;"><b>${esc(t("adv_best_here"))}</b><div class="meta">${esc(sub)}</div></div>${closeXHtml("data-advclose")}</div></div>
+    ${set ? `<p class="pca-sb adv-bns-note">${esc(t("adv_bn_hg_note"))}</p>` : ""}
+    ${top ? advRowHtml(top, { rank: true }) : ""}
+    ${N ? `<button type="button" class="pca-n adv-pth-btn" data-advpath="${pageKey}"><span>${esc(t(N === 1 ? "adv_path_btn1" : "adv_path_btn").replace("{n}", N))}</span><span aria-hidden="true">&#8250;</span></button>` : ""}
+    <div style="display:flex; gap:8px; margin-top:14px;"><button type="button" class="btn ghost" style="flex:1;" data-advclose>${esc(t("close_button"))}</button></div>
+  </div>`;
+  advWireSheet(m);
+  const base = m.onclick;
+  m.onclick = (ev) => {
+    const r = ev.target.closest("[data-advrow]");
+    if (r) { ev.preventDefault(); const x = advFind(r.dataset.advrow); if (x) advOpenSheet(x, { goBack: () => advOpenLineSheet(pageKey) }); return; }
+    if (ev.target.closest("[data-advpath]")) { advOpenPathSheet(pageKey); return; }
+    base(ev);
+  };
+}
+// A save on a planner page: the line follows a moment later.
 let ADV_SOON = null;
 function advSoon() {
   if (ADV_BUILDING || !visitorCan("bestupgrades") || !ADV_CARD_TABS[TAB]) return;
   clearTimeout(ADV_SOON);
   const seq = RENDER_SEQ;
-  ADV_SOON = setTimeout(() => { if (seq === RENDER_SEQ && document.querySelector("[data-advcard]")) advCardInject(seq).catch(() => {}); }, 900);
+  ADV_SOON = setTimeout(() => { if (seq === RENDER_SEQ && ADV_LINE && ADV_LINE.tab === TAB) advCardInject(seq).catch(() => {}); }, 900);
 }
 document.addEventListener("click", (ev) => {
   if (!ev.target.closest) return;
   const content = document.getElementById("content");
   if (!content || !content.contains(ev.target)) return;
   if (ev.target.closest("[data-advfree]")) { ev.preventDefault(); goToTab("budgets"); BUDGET_SHEET = "cando"; return; }
+  const ln = ev.target.closest("[data-advlinego]");
+  if (ln) { ev.preventDefault(); advOpenLineSheet(ln.dataset.advline); return; }
   const grp = ev.target.closest("[data-advgrp]");
   if (grp) { advOpenRankGrp(grp.dataset.advgrp); return; }
   const row = ev.target.closest("[data-advrow]");
@@ -17405,7 +17464,7 @@ document.addEventListener("click", () => { const c = document.getElementById("co
 {
   let queued = false;
   let mkSeen = -1;
-  const run = () => { queued = false; const c = document.getElementById("content"); if (c) { if (visitorCan("cando")) { if (mkSeen !== RENDER_SEQ) { mkSeen = RENDER_SEQ; if (!MK || MK.tab !== TAB) MK = null; mkSoon(500); } mkInfo(c); mkApply(); } infoize(c); plxTopBox(c); hdrSync(c); pgSwSync(c); bsSlideFit(c); if (DASH_RC_OPEN) { if (TAB !== "overview" || !DASH_RC_MQ.matches) dashRcSheet(null); else if (!document.querySelector(".rc-card.rc-open")) dashRcSheet(DASH_RC_OPEN); } } };
+  const run = () => { queued = false; const c = document.getElementById("content"); if (c) { if (visitorCan("cando")) { if (mkSeen !== RENDER_SEQ) { mkSeen = RENDER_SEQ; if (!MK || MK.tab !== TAB) MK = null; mkSoon(500); } mkInfo(c); mkApply(); } infoize(c); plxTopBox(c); advLinePlace(c); hdrSync(c); pgSwSync(c); bsSlideFit(c); if (DASH_RC_OPEN) { if (TAB !== "overview" || !DASH_RC_MQ.matches) dashRcSheet(null); else if (!document.querySelector(".rc-card.rc-open")) dashRcSheet(DASH_RC_OPEN); } } };
   const c = document.getElementById("content");
   if (c) new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(run); } }).observe(c, { childList: true, subtree: true });
   let pinned = null;
@@ -28164,7 +28223,7 @@ function pageLastDone(names, done, dflt) {
 function pagePickSet(key, name) {
   PAGE_PICK[key] = { name, user: true };
   // The "Best next here" card follows the expert shown (Experts Level / Research).
-  if (ADV_PATH_SCOPE[key] && document.querySelector("[data-advcard]")) { const seq = RENDER_SEQ; setTimeout(() => { if (seq === RENDER_SEQ) advCardInject(seq).catch(() => {}); }, 0); }
+  if (ADV_PATH_SCOPE[key] && ADV_LINE && ADV_LINE.tab === TAB) { const seq = RENDER_SEQ; setTimeout(() => { if (seq === RENDER_SEQ) advCardInject(seq).catch(() => {}); }, 0); }
 }
 function plxTroopOf(key) { return PLX_TROOP[key] || PLX_TROOPS[0]; }
 function plxTroopSwitchHtml(key, statsHtml) {
