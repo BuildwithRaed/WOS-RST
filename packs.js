@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "92c81eacb2";
+window.PACKS_BUILD = "73b2f9f6f3";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -173,11 +173,11 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
     const names = mpItemCols(tb.columns, link).map((ci) => eff[ci] || String(tb.columns[ci] || ""));
     return mpRowHtml({ id: String(tb.id), title: tb.title, names, link, used: mpPagesUsed(link), price: mpPriceText(tb.rows, link), inB: packInBudgets(tb.id) });
   }).join("");
-  const tplHtml = templates.map((tb) => {
-    const link = packLinkForBase(tb.id), eff = packEffectiveCols(tb);
-    const names = mpItemCols(tb.columns, link).map((ci) => eff[ci] || String(tb.columns[ci] || ""));
-    return `<div class="mpk-tpl-r"><span class="pkb-ic">${mpRowIcon(names)}</span>
-      <span class="pkb-m"><b>${esc(mpKindName(link))}</b><small>${esc(tb.title)} · ${esc(mpKindText(link))}</small></span>
+  // Every kind of the New pack window (Card only for the owner), each with the template it starts from.
+  const tplKinds = templates.length ? mpnKinds().map((kd) => ({ kd, tb: templates.find((tb) => packTemplateKind(packLinkForBase(tb.id)) === kd.tpl) || templates.find((tb) => packTemplateKind(packLinkForBase(tb.id)) === "regular") || templates[0] })) : [];
+  const tplHtml = tplKinds.map(({ kd, tb }) => {
+    return `<div class="mpk-tpl-r"><span class="pkb-ic mpk-kic">${kd.ic}</span>
+      <span class="pkb-m"><b>${esc(t("mpn_k_" + kd.k))}</b><small>${esc(t("mpk_starts_from").replace("{t}", tb.title))}</small></span>
       <span class="mpk-tpl-b">${own
         ? `<button type="button" class="btn small ghost" data-mpaedit>${esc(t("pk_edit"))}</button><button type="button" class="btn small ghost" data-mpadup="${esc(tb.id)}">${esc(t("mp_duplicate"))}</button>`
         : `<button type="button" class="btn small ghost" data-mpdup="${esc(tb.id)}" ${full ? "disabled" : ""}>${esc(t("mp_duplicate"))}</button>`}</span></div>`;
@@ -194,13 +194,14 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
     <div class="mpk-h"><span>${esc(t("mpk_your_packs"))}</span>${used ? `<span>${esc(t("pk_in_budgets"))}</span>` : ""}</div>
     ${used ? `<div class="pkb-cat open mpk-list">${rowsHtml}</div><div class="meta mpk-tap">${esc(t(own ? "mpk_tap_admin" : "mpk_tap"))}</div>` : `<div class="empty mpk-empty">${esc(t("mpk_empty"))}</div>`}
     <details class="pkb-cat mpk-fold" data-mpktpl${tplOpen ? " open" : ""}>
-      <summary class="pkb-cat-h"><span class="pkb-n">${templates.length}</span><span class="pkb-cat-t"><b>${esc(t("mpk_kinds"))}</b><small>${esc(own ? t("mp_template_note") : t("mpk_kinds_d"))}</small></span><span class="pkb-caret" aria-hidden="true">&#9656;</span></summary>
+      <summary class="pkb-cat-h"><span class="pkb-n">${tplKinds.length}</span><span class="pkb-cat-t"><b>${esc(t("mpk_kinds"))}</b><small>${esc(own ? t("mp_template_note") : t("mpk_kinds_d"))}</small></span><span class="pkb-caret" aria-hidden="true">&#9656;</span></summary>
       ${tplHtml || `<div class="meta pkb-note">${esc(t("mp_no_templates"))}</div>`}
       ${own ? `<div class="meta pkb-note">${esc(t("mp_template_edit_hint"))}</div>` : ""}
     </details>
     ${own ? `<details class="pkb-cat mpk-fold">
       <summary class="pkb-cat-h"><span class="pkb-n">&#9881;</span><span class="pkb-cat-t"><b>${esc(t("mp_admin_settings"))}</b><small>${esc(t("mp_limit_label"))}: ${limit}</small></span><span class="pkb-caret" aria-hidden="true">&#9656;</span></summary>
       <div class="mpk-adm"><label class="pkb-budrow"><span>${esc(t("mp_limit_label"))}</span><input type="number" min="0" max="50" step="1" class="keep-w" data-mplimit value="${limit}" /></label><div class="meta">${esc(t("mp_admin_desc"))}</div></div>
+      <div class="mpk-adm mpk-kpick"><div class="mpk-kph">${esc(t("mpk_vis_pick"))}</div>${MPN_KINDS.map((kd) => `<label class="pkb-budrow"><span><span class="mpk-kic">${kd.ic}</span> ${esc(t("mpn_k_" + kd.k))}</span><input type="checkbox" class="pkv-sw" data-mpkind="${kd.k}" ${mpnKindsOff().includes(kd.k) ? "" : "checked"} /></label>`).join("")}<div class="meta">${esc(t("mpk_vis_pick_d"))}</div></div>
     </details>` : ""}
     ${used ? `<div class="mpk-speed">&#9201; ${esc(t("mpk_speed"))}</div>` : ""}
     ${MPW_OPEN ? mpWindowHtml(packMineFind(MPW_OPEN)) : ""}
@@ -446,6 +447,12 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
       await savePackLinks();
       toast(t("mp_limit_saved"));
     });
+    el.querySelectorAll("[data-mpkind]").forEach((cb) => cb.addEventListener("change", async () => {
+      const off = [...el.querySelectorAll("[data-mpkind]")].filter((x) => !x.checked).map((x) => x.dataset.mpkind);
+      PACK_LINKS.__settings = { ...(PACK_LINKS.__settings || {}), kindsOff: off };
+      await savePackLinks();
+      toast(t("mpk_vis_saved"));
+    }));
     // Templates are not listed on the Packs page; Edit opens just them there.
     el.querySelectorAll("[data-mpaedit]").forEach((b) => b.addEventListener("click", () => { try { localStorage.setItem("packs_filter", "cat:" + PACK_TEMPLATE_GROUP); } catch (e) {} goToTab("packs"); }));
     el.querySelectorAll("[data-mpadup]").forEach((b) => b.addEventListener("click", async () => {
@@ -646,7 +653,13 @@ const MPN_KINDS = [
   { k: "mix", tpl: "mixmatch", seq: false, pick: true, ic: "&#128256;" },
   { k: "card", tpl: "regular", seq: false, card: true, ownerOnly: true, ic: "&#128179;" },
 ];
-const mpnKinds = () => MPN_KINDS.filter((x) => !x.ownerOnly || IS_OWNER);
+// Kinds visitors can pick: owner's switches in My packs › admin settings (PACK_LINKS.__settings.kindsOff,
+// missing = Card off); the owner always sees all 5.
+function mpnKindsOff() {
+  const v = PACK_LINKS && PACK_LINKS.__settings ? PACK_LINKS.__settings.kindsOff : null;
+  return Array.isArray(v) ? v.map(String) : MPN_KINDS.filter((x) => x.ownerOnly).map((x) => x.k);
+}
+const mpnKinds = () => (IS_OWNER ? MPN_KINDS.slice() : MPN_KINDS.filter((x) => !mpnKindsOff().includes(x.k)));
 const mpnCur = () => (typeof DISPLAY_CURRENCY === "string" && DISPLAY_CURRENCY) || "USD";
 // A draft from the kind's template: items, prices (in the shown currency), gems.
 function mpnDraftFrom(kind, tb) {
@@ -3071,13 +3084,13 @@ async function renderPacksPageMain() {
     if (!body.querySelector(".pkb-vhd")) {
       const hasRestore = !!body.querySelector("[data-pt-restore]");
       body.insertAdjacentHTML("afterbegin", `<div class="pkb-vhd pkb-vs"><span class="pkb-vt"><small>&#9881; ${esc(tb.title)} <em class="pkv-tag">${esc(t("pkv_owner_only"))}</em></small><b>${esc(t("pkw_settings"))}</b></span>${closeXHtml("data-pkbclose", "pwn-hb pwn-x")}</div>
-        <div class="pkb-vhd pkb-vi"><button type="button" class="pwn-hb pkv-back" data-pkbview="set" aria-label="${esc(t("pkw_settings"))}">&#8249;</button><span class="pkb-vt"><small>&#9881; ${esc(t("pkv_owner_only"))} &middot; ${esc(t("pkv_edit_items"))}</small><input class="pkv-title keep-w" data-pkbpx="title" value="${esc(tb.title)}" aria-label="${esc(t("pkv_title"))}" /></span><button type="button" class="pwn-hb" data-pkbproxy="[data-pkarrange]" aria-label="${esc(t("pk_arrange"))}" title="${esc(t("pk_arrange"))}">&#8645;</button><button type="button" class="pwn-hb" data-pkvmenu aria-label="${esc(t("pkv_menu"))}" aria-expanded="false">&#8943;</button><div class="pkv-menu" hidden><label class="pkv-mi"><span><b>${esc(t("pkv_fill"))}</b><small>${esc(t("pkv_fill_sub"))}</small></span><input type="checkbox" class="pkv-sw" data-pkvfill /></label>${hasRestore ? `<button type="button" class="pkv-mi" data-pkbproxy="[data-pt-restore]"><span><b>&#8634; ${esc(t("pkv_restore"))}</b><small>${esc(t("pkv_restore_sub"))}</small></span></button>` : ""}</div></div>`);
+        <div class="pkb-vhd pkb-vi"><button type="button" class="pwn-hb pkv-back" data-pkbview="set" aria-label="${esc(t("pkw_settings"))}">&#8249;</button><span class="pkb-vt"><small>&#9881; ${esc(t("pkv_owner_only"))} &middot; ${esc(t("pkv_edit_items"))}</small><input class="pkv-title keep-w" data-pkbpx="title" value="${esc(tb.title)}" aria-label="${esc(t("pkv_title"))}" /></span><button type="button" class="pwn-hb" data-pkbproxy="[data-pkarrange]" aria-label="${esc(t("pk_arrange"))}" title="${esc(t("pk_arrange"))}">&#8645;</button><button type="button" class="pwn-hb" data-pkvmenu aria-label="${esc(t("pkv_menu"))}" aria-expanded="false">&#8943;</button><div class="pkv-menu" hidden><label class="pkv-mi"><span><b>${esc(t("pkv_fill"))}</b><small>${esc(t("pkv_fill_sub"))}</small></span><input type="checkbox" class="pkv-sw" data-pkvfill /></label>${hasRestore ? `<button type="button" class="pkv-mi" data-pkbproxy="[data-pt-restore]"><span><b>&#8634; ${esc(t("pkv_restore"))}</b><small>${esc(t("pkv_restore_sub"))}</small></span></button>` : ""}</div></div>
+        <div class="pkv-acts pkb-vs"><button type="button" class="pkv-edit" data-pkbview="items">&#9998; ${esc(t("pkv_edit_items"))} &#8250;</button>
+        <div class="pkv-tbtn"><button type="button" class="pkv-b2" data-pkbproxy="[data-pt-duplicate]">&#10697; ${esc(t("pkv_dup"))}</button><button type="button" class="pkv-b2 pkv-delb" data-pkbproxy="[data-pt-delete]">&times; ${esc(t("pk_delete_table"))}</button></div></div>`);
       const groups = categoryOrder().filter((g) => g !== PACK_TEMPLATE_GROUP);
       const grp = String(lk.group || "");
       body.insertAdjacentHTML("beforeend", `<div class="pkv-k pkb-vs">${esc(t("pkv_table"))}</div><div class="pkb-sec pkb-vs pkb-tact pkv-card pkv-table"><div class="pkv-row"><span>${esc(t("pk_group"))}</span><input class="keep-w pkv-grp" data-pkbgrp list="packGroupNames" value="${esc(grp)}" /></div><div class="pkv-chips">${groups.map((g) => `<button type="button" class="pkv-chip${g === grp ? " on" : ""}" data-pkvgrpc="${esc(g)}">${esc(g)}</button>`).join("")}</div></div>
-        <button type="button" class="pkv-edit pkb-vs" data-pkbview="items">&#9998; ${esc(t("pkv_edit_items"))} &#8250;</button>
-        <div class="pkv-tbtn pkb-vs"><button type="button" class="pkv-b2" data-pkbproxy="[data-pkarrange]">&#8645; ${esc(t("pk_arrange"))}</button><button type="button" class="pkv-b2" data-pkbproxy="[data-pt-duplicate]">&#10697; ${esc(t("pkv_dup"))}</button></div>
-        <button type="button" class="pkv-del pkb-vs" data-pkbproxy="[data-pt-delete]">&times; ${esc(t("pk_delete_table"))}</button>`);
+`);
       const g = body.querySelector("[data-pkbgrp]");
       if (g) g.addEventListener("change", () => { const o = body.querySelector("[data-pt-group]"); if (o) { o.value = g.value; o.dispatchEvent(new Event("change", { bubbles: true })); } });
       const sc = body.querySelector("[data-pt-scaletoggle]"), fill = body.querySelector("[data-pkvfill]");
@@ -4243,7 +4256,16 @@ async function renderPacksPageMain() {
         tables.splice(ti + 1, 0, { ...payload, id: saved.id });
         tables.forEach((tb, i) => { tb.sort_order = i; });
         PACK_TABLES_CACHE = PACK_TABLES_STASH = null;
+        // the owner window moves to the copy (its Pack settings); its category fold opens behind
+        if (IS_OWNER && PACKS_OPEN.has(String(t.id))) {
+          const nid = String(saved.id);
+          PKB_OPEN.add(String((PACK_LINKS[nid] && PACK_LINKS[nid].group) || "")); pkbOpenSave();
+          PKB_VIEW.set(nid, "set");
+          PACKS_OPEN.clear(); PACKS_OPEN.add(nid);
+          if (history.state && history.state.tab === "packs" && history.state.pkb) history.replaceState({ ...history.state, pkb: nid }, "", location.pathname + location.search);
+        }
         renderAll();
+        toast(window.t("pkv_dup_done").replace("{t}", payload.title));
         await Promise.all(tables.filter((tb) => !String(tb.id).startsWith("new-")).map((tb) => sb(`pack_tables?id=eq.${tb.id}`, { method: "PATCH", body: JSON.stringify({ sort_order: tb.sort_order }) }).catch(() => null)));
       });
       panel.querySelector("[data-pt-delete]").addEventListener("click", async () => {

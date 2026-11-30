@@ -6486,7 +6486,7 @@ span.mk.mk svg{flex:none}
   .mpn2 .mpn-tabs button.on i{ background:#6fbff2; }
   .mpn2 .mpn-b{ padding:10px 14px 6px; }
   .mpn2 .mpn-car{ gap:12px; padding:2px 0 6px; }
-  .mpn2 .mpn-slide{ flex:0 0 100%; scroll-snap-align:center; display:flex; flex-direction:column; align-items:center; gap:10px; cursor:pointer; }
+  .mpn2 .mpn-slide{ flex:0 0 100%; scroll-snap-align:center; scroll-snap-stop:always; display:flex; flex-direction:column; align-items:center; gap:10px; cursor:pointer; }
   .mpn2 .mpn-kc{ box-sizing:border-box; display:flex; gap:12px; width:100%; padding:12px; border:1px solid #6fbff2; border-radius:14px; background:#1a2639; cursor:pointer; }
   .mpn2 .mpn-ki{ flex:0 0 46px; inline-size:46px; block-size:46px; border-radius:10px; background:#2a3a50; font-size:24px; }
   .mpn2 .mpn-kt b{ display:block; font-size:18px; font-weight:800; color:#6fbff2; }
@@ -6606,3 +6606,23 @@ span.mk.mk svg{flex:none}
   .pkb-otabs .pwn-evb{ flex:1 0 auto; }
   .adm-ebar.pkb-ebar{ position:sticky; bottom:8px; z-index:3; margin:12px 0 4px; }
   .pkb-vset .pkb-ebar{ display:none !important; }
+
+  .mpk-kic{ font-size:22px; line-height:1; }
+  .mpk-kpick{ margin-top:10px; padding-top:10px; border-top:1px solid var(--line); }
+  .mpk-kph{ font-size:12px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-bottom:4px; }
+  .mpk-kpick .pkb-budrow{ display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:40px; }
+  /* Windows reach their bottom on phones with browser toolbars (dynamic viewport). */
+  .pkb-panel.pkv > .pk-body{ padding-bottom:calc(14px + env(safe-area-inset-bottom, 0px)); }
+  .pkb-dov{ padding-bottom:calc(16px + env(safe-area-inset-bottom, 0px)); }
+  .modal-box.mpn .mpn-b{ padding-bottom:calc(6px + env(safe-area-inset-bottom, 0px)); }
+  @supports (height: 100dvh){
+    .pkb-ov{ bottom:auto; height:100dvh; }
+    .pkb-panel.pkv{ max-height:calc(100dvh - 72px); }
+    .modal-overlay:has(> .modal-box.mpn){ bottom:auto; height:100dvh; }
+    @media (max-width: 700px){ .modal-box.mpn{ max-height:92dvh; } .modal-box.mpn.mpn2{ max-height:94dvh; } }
+    @media (min-width: 701px){ .pkb-panel.pkv{ max-height:88dvh; } }
+  }
+  .pkv-acts{ display:flex; flex-direction:column; gap:8px; margin:10px 0 12px; }
+  .pkv-acts .pkv-edit{ margin:0; }
+  .pkv-delb{ border-color:rgba(240,110,110,.6) !important; color:#ff7a7a !important; }
+  .pkb-vitems .pkv-acts{ display:none !important; }
