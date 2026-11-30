@@ -5358,6 +5358,8 @@ input,select,textarea{
   .pkd.pkwin{ max-width:420px; max-height:none; padding:0; border:1px solid var(--line); border-radius:16px; background:#1a2333; box-shadow:0 20px 50px rgba(0,0,0,.6); overflow:hidden; }
   .pkd.pkwin::before{ display:none; }
   @media (min-width: 701px){ .pkb-dov{ align-items:flex-start; padding:8vh 16px 16px; } .pkd.pkwin{ max-width:440px; border-bottom:1px solid var(--line); } }
+  .pkd.pkwin{ margin:auto; }
+
   .pwn-h{ display:flex; align-items:flex-start; gap:8px; padding:12px 10px 12px 14px; background:linear-gradient(135deg,#24406a,#1a2333 70%); }
   .pwn-t{ flex:1 1 auto; min-width:0; line-height:1.25; }
   .pwn-t > small{ display:block; font-size:11.5px; font-weight:600; color:#7cc4ff; }
