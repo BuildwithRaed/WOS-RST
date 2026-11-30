@@ -1310,7 +1310,7 @@ let LANG = localStorage.getItem("lang") || "en";
 // "ui:<text>", "w:<word>", "p:<pattern>") plus the admin's changes in
 // site_config "lang_<code>" (Admin → Languages & Texts). Missing texts show
 // in English.
-const LANG_FILES_VERSION = 144; // bump when a lang/*.json file changes (the offline cache keeps old links)
+const LANG_FILES_VERSION = 145; // bump when a lang/*.json file changes (the offline cache keeps old links)
 // The game's other languages start hidden;
 // the admin shows each one in Admin → Languages & Texts once checked.
 const LANG_BUILTIN = [
@@ -2080,6 +2080,8 @@ const T = {
   isl_src: { en: "How to get" },
   isl_src_choices: { en: "Copies a cycle, up to 6 (e.g. 1,3,6)" },
   isl_sc_name: { en: "Shining City" },
+  cs_page: { en: "City Skin" },
+  cs_used_note: { en: "City Skin: packs ticked here pay for the City Skins you pick for Shining City (Glorious Tomes)." },
   sh_title: { en: "Shining City skins" },
   pca_day_bonus: { en: "+{q} Tomes a day from the first buy \u00b7 +{n} in this plan" },
   sh_tomes: { en: "{n} Tomes" },
@@ -13218,10 +13220,10 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=f4cfe6f27d",
   scan: "scan.min.js?v=086eac4674",
-  packs: "packs.min.js?v=f61044ed84",
+  packs: "packs.min.js?v=67728467e1",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
-  budgets: "budgets.min.js?v=91829430ab",
+  budgets: "budgets.min.js?v=9bf072187a",
 };
 const CODE_P = {}, CODE_OK = {};
 function loadCode(name) {
@@ -14039,6 +14041,8 @@ const PACK_PAGE_GROUPS = [
   { key: "hero_shards", pages: ["hero_shards"] },
   // Islands: packs that give Mark of Revival (Daybreak Island Supply …).
   { key: "islands", pages: ["islands"] },
+  // City Skin: packs that pay for the City Skins picked for Shining City (Glorious Tomes).
+  { key: "shining_skins", pages: ["shining_skins"] },
 ];
 function packGroupLabel(g) {
   if (g.group) { const e = NAV_GROUP_LABELS[g.group]; return e ? (e[LANG] || e.en) : g.group; }
@@ -14047,8 +14051,6 @@ function packGroupLabel(g) {
 // A table ticked for a group (e.g. "Pets") counts for every page in that
 // group, even if it was ticked before a page joined the group.
 function packTableServesPage(tb, calcKey) {
-  // Shining City skins: the packs used for Islands that give Glorious Tomes (Shining City Pack).
-  if (calcKey === "shining_skins") return packTableServesPage(tb, "islands") && Object.values(packEffectiveCols(tb)).some((c) => /glorious tome/i.test(String(c)));
   // "My packs" with no "Used for" ticked count for every page (the planner
   // only buys them where their items are needed).
   const own = packLinkFor(tb.id);
@@ -14089,7 +14091,7 @@ function packGroupOf(pageKey) {
 function packPageLabel(key) {
   if (key === "hero_shards") return t("hs_page");
   if (key === "islands") { const e = NAV_PAGE_LABELS.islandgallery; return e ? (e[LANG] || e.en) : "Islands"; }
-  if (key === "shining_skins") return t("isl_sc_name");
+  if (key === "shining_skins") return t("cs_page");
   const entry = NAV_PAGE_LABELS[{ chief_gear: "chiefgear", charm: "charmscalc", hero_gear: "herogearcalc", research_center: "researchcenter", t11_helios: "t11helios", t12_research: "t12research", pets: "petsdata", pets_refine: "refinepage", experts: "expertspage", experts_research: "expertsresearchpage" }[key]];
   return entry ? (entry[LANG] || entry.en) : key;
 }

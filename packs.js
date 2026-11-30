@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "f61044ed84";
+window.PACKS_BUILD = "67728467e1";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -3372,6 +3372,7 @@ async function renderPacksPageMain() {
         ${infoText("used", esc(t("pack_used_for_desc")))}
         <div class="pks-chips">
           ${PACK_PAGE_GROUPS.map((g) => `<label class="pks-chip"><input type="checkbox" data-packgroup="${esc(g.key)}" ${g.pages.some((k) => link.pages.includes(k)) ? "checked" : ""} /><span>${esc(packGroupLabel(g))}</span></label>`).join("")}
+          <span class="pks-cs-note">${esc(t("cs_used_note"))}</span>
         </div>
         ${(() => {
           // Columns whose name isn't an item: say which item they give.

@@ -3491,5 +3491,7 @@
 "t:pkw_pick_each_over":"Escolha {n} em cada etapa · cada escolha em {m} etapas",
 "t:pkw_you_get_game":"Você recebe {n} destes em cada etapa (sua escolha no jogo)",
 "t:pkw_t_note_both":"Totais se você comprar os dois preços de uma opção. O plano pode comprar menos.",
-"t:pkw_t_note":"O plano pode comprar menos etapas."
+"t:pkw_t_note":"O plano pode comprar menos etapas.",
+"t:cs_page":"Visual de cidade",
+"t:cs_used_note":"Visual de cidade: os pacotes marcados aqui pagam os visuais de cidade que você escolher para a Cidade Reluzente (Tomos Gloriosos)."
 }

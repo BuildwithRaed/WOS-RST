@@ -3493,5 +3493,7 @@
 "t:pkw_pick_each_over":"Choisir {n} à chaque étape · chaque choix sur {m} étapes",
 "t:pkw_you_get_game":"Vous obtenez {n} de ceux-ci à chaque étape (votre choix dans le jeu)",
 "t:pkw_t_note_both":"Totaux si vous achetez les deux prix d'une option. Le plan peut acheter moins.",
-"t:pkw_t_note":"Le plan peut acheter moins d'étapes."
+"t:pkw_t_note":"Le plan peut acheter moins d'étapes.",
+"t:cs_page":"Skin de ville",
+"t:cs_used_note":"Skin de ville : les packs cochés ici paient les skins de ville que vous choisissez pour la Cité Radieuse (Tomes Glorieux)."
 }

@@ -3493,5 +3493,7 @@
 "t:pkw_pick_each_over":"Scegli {n} a ogni passo · ogni scelta su {m} passi",
 "t:pkw_you_get_game":"Ottieni {n} di questi a ogni passo (scegli nel gioco)",
 "t:pkw_t_note_both":"Totali se compri entrambi i prezzi di un'opzione. Il piano può comprarne meno.",
-"t:pkw_t_note":"Il piano può comprare meno passi."
+"t:pkw_t_note":"Il piano può comprare meno passi.",
+"t:cs_page":"Skin città",
+"t:cs_used_note":"Skin città: i pacchetti spuntati qui pagano le skin città che scegli per la Città Splendente (Tomi Gloriosi)."
 }

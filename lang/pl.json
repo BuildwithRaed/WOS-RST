@@ -3493,5 +3493,7 @@
 "t:pkw_pick_each_over":"Wybierz {n} w każdym kroku · każdy wybór z {m} kroków",
 "t:pkw_you_get_game":"Dostajesz {n} z nich w każdym kroku (twój wybór w grze)",
 "t:pkw_t_note_both":"Sumy, jeśli kupisz obie ceny jednej opcji. Plan może kupić mniej.",
-"t:pkw_t_note":"Plan może kupić mniej kroków."
+"t:pkw_t_note":"Plan może kupić mniej kroków.",
+"t:cs_page":"Skórka miasta",
+"t:cs_used_note":"Skórka miasta: zaznaczone tu pakiety opłacają skórki miasta wybrane w Lśniącym Mieście (Chwalebne Tomy)."
 }

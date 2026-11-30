@@ -3491,5 +3491,7 @@
 "t:pkw_pick_each_over":"Pilih {n} tiap tahap · tiap pilihan selama {m} tahap",
 "t:pkw_you_get_game":"Kamu dapat {n} dari ini tiap tahap (pilihanmu di game)",
 "t:pkw_t_note_both":"Total jika kamu beli kedua harga satu opsi. Rencana mungkin membeli lebih sedikit.",
-"t:pkw_t_note":"Rencana mungkin membeli lebih sedikit tahap."
+"t:pkw_t_note":"Rencana mungkin membeli lebih sedikit tahap.",
+"t:cs_page":"Skin kota",
+"t:cs_used_note":"Skin kota: paket yang dicentang di sini membayar skin kota yang kamu pilih untuk Kota Bersinar (Buku Agung)."
 }
