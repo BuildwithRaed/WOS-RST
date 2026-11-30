@@ -3508,59 +3508,11 @@ const T = {
   pkv_add_t: { en: "+ add table" },
   pkv_evt: { en: "Packs with this event" },
   pkv_evt_add: { en: "+ Add packs" },
-  pkf_pick: { en: "Pick a date" },
-  pkf_st_gen: { en: "New Gen" },
-  pkf_st_hero: { en: "New hero" },
-  pkf_st_pet: { en: "New pet" },
-  pkf_st_exp: { en: "Expert" },
-  pkf_st_gen_sub: { en: "every new Gen" },
-  pkf_st_hero_sub: { en: "every time a new hero comes out" },
-  pkf_st_pet_sub: { en: "every time a new pet opens" },
-  pkf_your_state: { en: "Your state" },
-  pkf_all_open: { en: "all open" },
-  pkf_upcoming: { en: "upcoming" },
-  pkf_every_days: { en: "every {n} days" },
-  pkf_after_gen: { en: "days after the new Gen" },
-  pkf_st_note_gen: { en: "Comes with every new Gen · next {d} (Gen {g})" },
-  pkf_st_note_hero: { en: "Comes each time a new hero comes out · next {d} (Gen {g})" },
-  pkf_st_note_pet: { en: "Comes each time a new pet opens · next {d}" },
-  pkf_st_none: { en: "No new Gen date yet: set your state age on the Dashboard." },
-  pkf_st_pet_none: { en: "All pets are already open in your state." },
   pkf_with_gen: { en: "With every new Gen" },
-  pkf_with_hero: { en: "With new heroes" },
-  pkf_with_pet: { en: "With new pets" },
   pkf_ng_set: { en: "set by the new heroes" },
   pkf_ng_comes: { en: "Gen {g} comes {d}" },
-  pkf_close: { en: "Close" },
-  pkf_unlock: { en: "Unlock" },
-  pkf_exp_who: { en: "Pick the expert" },
-  pkf_exp_when: { en: "When" },
-  pkf_exp_unlock_note: { en: "Unlock = the day the expert opens in your state." },
-  pkf_exp_unlock_l: { en: "Comes once, the day {x} opens in your state" },
-  pkf_exp_lv_l: { en: "Comes once, the day {x} reaches Lv {n}" },
-  pkf_exp_pick: { en: "Pick an expert and when." },
-  pkf_exp_pick_btn: { en: "Pick an expert" },
-  pkf_events: { en: "Events" },
-  pkf_open: { en: "open" },
-  pkf_day: { en: "day {n}" },
-  pkf_opens: { en: "{name} opens" },
-  pkf_gen_new: { en: "Gen {n} · new heroes" },
-  pkf_with: { en: "With {e}" },
-  pkf_wheel: { en: "Lucky Wheel" },
-  pkf_with_wheel: { en: "With the Lucky Wheel" },
-  pkf_after_wheel: { en: "days after the wheel opens" },
-  pkf_wheel_sub: { en: "every wheel · {e}" },
-  pkf_starts: { en: "Starts" },
-  pkf_after: { en: "days after {e} starts" },
   pkf_prev: { en: "Next: {a} · then {b}" },
   pkf_prev1: { en: "Next: {a}" },
-  pkf_prev_note: { en: "({e} lasts {n} days; this pack {m})" },
-  pkf_follows: { en: "Follows: {what} · day {n} of each state" },
-  pkf_follows_nd: { en: "Follows: {what}" },
-  pkf_no_state: { en: "Set your state age on the Dashboard to see these dates." },
-  pkf_back: { en: "Back" },
-  pkf_use: { en: "Set {d}" },
-  pkf_tap: { en: "Tap a day" },
   pkv_used_sub: { en: "which pages' plans can buy it" },
   pkv_how: { en: "How it's bought" },
   pkv_sched: { en: "Schedule" },
@@ -13356,7 +13308,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=f4cfe6f27d",
   scan: "scan.min.js?v=086eac4674",
-  packs: "packs.min.js?v=d384084674",
+  packs: "packs.min.js?v=2210577724",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
   budgets: "budgets.min.js?v=9bf072187a",
@@ -14720,69 +14672,11 @@ function tlAutoIcon(u, expImg) {
   if (u.table === "vip") return "icons/quick/vip.png";
   return "";
 }
-// ---- Pack dates that follow the game (owner, 30 Nov 2026; step 143) ----
-// A pack's "Next on" can follow a game event (link.follow = { ev, after }:
-// comes with every <event>, N days after it starts) or a State Timeline stop
-// (link.follow = { tl: <stop key> }: one time, on that state day in the
-// person's own state). (site_config pack_tl_choices, the old Admin "Timeline
-// choices", is no longer read.)
-const PACK_TL_GROUP_IC = { gen: "&#11088;", hall: "&#127963;", experts: "&#127891;", pets: "&#128062;", research: "&#128300;", gear: "&#128737;", level: "&#128200;", later: "&#8987;" };
-// Every stop: { grp, key, name, img, ic, day (state day or null) }.
-function packTlStops() {
-  const out = [];
-  const expImg = {}; (EXPERTS_LIST || []).forEach((e) => { expImg[e.key] = e.img; });
-  const genDay = (g) => { const nx = stateAgeDay() != null ? heroGenNotOut(g) : null; return nx && nx.day != null ? nx.day : STATE_GEN_DAYS[g - 1]; };
-  STATE_GEN_DAYS.forEach((gd, i) => {
-    const g = i + 1, d = genDay(g);
-    out.push({ grp: "gen", key: `gen:${g}`, name: t("pkf_gen_new").replace("{n}", g), ic: "&#11088;", day: d, gen: g });
-  });
-  const grpOf = (u) => (u.kind === "experts" ? "experts" : u.kind === "pets" ? "pets" : u.kind === "page" || u.kind === "lab" ? "research" : u.kind === "gear" ? "gear" : u.kind === "level" ? "level" : null);
-  const keyOf = (u) => (u.kind === "level" ? `level:${u.table}:${u.level}` : `${u.kind}:${stateKeyNorm(u.key || u.name)}`);
-  const imgOf = (u) => { const k = String(u.key || u.name || "").toLowerCase(); return u.kind === "pets" ? (petImage(u.name) || petImage(String(u.name).replace(/-/g, "")) || "") : u.kind === "experts" ? (expImg[u.name] || "") : TL_ICONS[k] || (u.auto ? tlAutoIcon(u, expImg) : ""); };
-  STATE_UNLOCKS.forEach((u) => {
-    const grp = grpOf(u);
-    if (!grp || u.day == null || !(u.day >= 0) || !unlockShown(u)) return;
-    out.push({ grp, key: keyOf(u), name: u.kind === "pets" || u.kind === "experts" ? dataName(u.name) : dataName(u.label || u.name), img: imgOf(u), ic: PACK_TL_GROUP_IC[grp], day: Number(u.day) });
-  });
-  STATE_UNLOCKS_WAIT.filter(unlockShown).forEach((u) => out.push({ grp: "later", key: `later:${keyOf(u)}`, name: dataName(u.label || u.name), img: imgOf(u), ic: PACK_TL_GROUP_IC.later, day: null }));
-  return out;
-}
-// What the stops' pictures and dates need: state age, experts roster, heroes.
-const TL_HERO_IMG = {};
-function packTlLoad() {
-  return Promise.all([
-    ensureStateAge().catch(() => {}), ensureExpertsRosterGlobal().catch(() => {}),
-    dashCached("heroes", () => sb(`heroes?select=id,name,image_url,troop_type,generation,rarity,exp_attack,exp_defense,widget_lethality,widget_health&order=generation.desc.nullslast,name.asc`)).then((hs) => (hs || []).forEach((h) => { if (h && h.name && h.image_url) TL_HERO_IMG[h.name] = h.image_url; })).catch(() => {}),
-  ]);
-}
-// The date a stop falls on in the person's state (Date), or null.
-function packTlStopDate(s) {
-  if (!s) return null;
-  if (s.grp === "gen" || s.grp === "hall") { const nx = heroGenNotOut(s.gen); if (nx && nx.date) return nx.date; }
-  return s.day != null ? stateDateOfDay(s.day) : null;
-}
-function packTlStopOf(key) { return packTlStops().find((s) => s.key === String(key)) || null; }
-// The follow setting of a raw link, checked: { ev, after } / { tl } or null.
-function packFollowOf(l) {
-  const f = l && l.follow;
-  if (!f || typeof f !== "object") return null;
-  if (f.wheel) { const ev = packWheelEvent(); return ev ? { ev, wheel: true, after: Math.max(0, Math.round(Number(f.after) || 0)) } : null; }
-  if (f.ev) { const ev = GAME_EVENTS.find((e) => e.key === f.ev); return ev ? { ev, after: Math.max(0, Math.round(Number(f.after) || 0)) } : null; }
-  if (f.tl) return { tl: String(f.tl) };
-  // Your state (owner, 30 Nov 2026): every new Gen (N days after), every new
-  // hero (= each Gen's start day) or every new pet (each state day a pet opens).
-  if (f.gen) return { st: "gen", after: Math.max(0, Math.round(Number(f.after) || 0)) };
-  if (f.hero) return { st: "hero", after: 0 };
-  if (f.pet) return { st: "pet", after: 0 };
-  return null;
-}
-// The future dates of a "Your state" follow (sorted, Dates), from the State
-// Timeline: new Gens' start days (gen / hero) or the days pets open (pet).
-function packStateDates(kind) {
-  if (kind !== "pet") { const base = newGenBaseDay(); return base ? newGenStarts(base, 10).filter(Boolean) : []; }
-  const seen = new Set(), out = [];
-  packTlStops().filter((s) => s.grp === "pets").forEach((s) => { const d = packTlStopDate(s); if (d && !seen.has(d.getTime())) { seen.add(d.getTime()); out.push(d); } });
-  return out.sort((a, b) => a - b);
+// New Gen packs' Schedule (owner, 30 Nov 2026; step 143): the new heroes'
+// start days (sorted Dates) and the Gen number of one, for display only.
+function packStateDates() {
+  const base = newGenBaseDay();
+  return base ? newGenStarts(base, 10).filter(Boolean) : [];
 }
 // The Gen number of a new-heroes start day (from packStateDates("gen")), or null.
 function packStateGenOf(d) {
@@ -14790,30 +14684,6 @@ function packStateGenOf(d) {
   if (!cur || !d) return null;
   const i = ds.findIndex((x) => x.getTime() === d.getTime()), past = ds.filter((x) => x <= t0).length;
   return i < 0 ? null : cur + i - (past - 1);
-}
-// The planner's reset / start day / window for a followed pack, or null.
-// Event: every <event> cycle, from its start + N days, lasting the pack's own
-// "Lasts" (empty = as long as the event). Stop: one time, on that day.
-function packFollowDates(l) {
-  const f = packFollowOf(l);
-  if (!f) return null;
-  if (f.ev) {
-    const a = packParseDay(gameEventAnchor(f.ev));
-    if (!a) return null;
-    return { reset: f.ev.every, resetDay: packDayKey(new Date(a.getTime() + f.after * 86400000)), window: Math.max(0, Math.round(Number(l.window) || 0)) || f.ev.days };
-  }
-  if (f.st) {
-    // Recurring on irregular days: the planner gets the next run and the gap to
-    // the one after it (the same way New Gen packs are planned).
-    const D = 86400000, t0 = packStartOfToday(), win = Math.max(0, Math.round(Number(l.window) || 0)) || (f.st === "pet" ? 7 : 28);
-    const ds = packStateDates(f.st).map((d) => new Date(d.getTime() + f.after * D));
-    const i = ds.findIndex((d) => d.getTime() + (win - 1) * D >= t0.getTime());
-    if (i < 0) return { reset: 3000, resetDay: ds.length ? packDayKey(ds[ds.length - 1]) : packValidDay(l.resetDay), window: win };
-    const gap = ds[i + 1] ? Math.round((ds[i + 1] - ds[i]) / D) : f.st === "pet" ? 3000 : 84;
-    return { reset: Math.max(1, gap), resetDay: packDayKey(ds[i]), window: win };
-  }
-  const d = packTlStopDate(packTlStopOf(f.tl));
-  return { reset: 3000, resetDay: d ? packDayKey(d) : packValidDay(l.resetDay), window: Math.max(0, Math.round(Number(l.window) || 0)) };
 }
 async function renderStateTimelinePage() {
   const seq = RENDER_SEQ;
@@ -14961,36 +14831,6 @@ function heroWheels(from, to) {
     if (day >= from && day <= to) out.push({ day, ev, start: st });
   }));
   return out.sort((a, b) => a.day - b.day);
-}
-// "Next on: Lucky Wheel" (owner, 30 Nov 2026): a pack can follow EVERY Lucky
-// Wheel (link.follow = { wheel: true, after }). The wheels of all events with
-// one (wheelDay / wheelDays set) are read as one cycle, an event-like object
-// { key: "__wheel", anchor: a wheel's first day, every: gap, days: wheelDays }
-// the event code (packFollowDates, the Next on sheet) uses as it is. SvS and
-// KOI alternate, so the wheels open every 14 days. Wheels not evenly spaced:
-// the average gap over one full round of all events (`even` false).
-const PACK_WHEEL_MEMO = { k: null, v: null };
-function packWheelEvent() {
-  const evs = GAME_EVENTS.filter((e) => Number(e.wheelDay) > 0 && Number(e.wheelDays) > 0 && Number(e.every) > 0 && packParseDay(gameEventAnchor(e)));
-  const k = LANG + JSON.stringify(evs.map((e) => [e.key, e.name, gameEventAnchor(e), e.every, e.wheelDay, e.wheelDays]));
-  if (PACK_WHEEL_MEMO.k === k) return PACK_WHEEL_MEMO.v;
-  let v = null;
-  if (evs.length) {
-    const D = 86400000, gcd = (a, b) => (b ? gcd(b, a % b) : a);
-    let P = evs.reduce((a, e) => (a * e.every) / gcd(a, e.every), 1);
-    if (P > 364) P = Math.max(...evs.map((e) => e.every));
-    const base = Math.min(...evs.map((e) => packParseDay(gameEventAnchor(e)).getTime() + (e.wheelDay - 1) * D));
-    const days = new Set();
-    evs.forEach((e) => {
-      const a = packParseDay(gameEventAnchor(e)).getTime() + (e.wheelDay - 1) * D;
-      for (let d = a; d < base + P * D; d += e.every * D) if (d >= base) days.add(Math.round((d - base) / D));
-    });
-    const ds = [...days].sort((a, b) => a - b), gaps = ds.map((d, i) => (i + 1 < ds.length ? ds[i + 1] : ds[0] + P) - d);
-    const even = gaps.every((g) => g === gaps[0]), every = even ? gaps[0] : Math.max(1, Math.round(P / ds.length));
-    v = { key: "__wheel", name: t("pkf_wheel"), wheel: true, even, of: evs.map((e) => e.name).join(" · "), anchor: packDayKey(new Date(base)), every, days: Math.max(...evs.map((e) => Number(e.wheelDays))) };
-  }
-  PACK_WHEEL_MEMO.k = k; PACK_WHEEL_MEMO.v = v;
-  return v;
 }
 // New Gen Heroes: a generation lasts at least 80 days AND until 5 Lucky
 // Wheels (SvS or KOI) including 3 SvS ones have opened; the new heroes come
@@ -15715,11 +15555,6 @@ function packLinkForBase(tableId, own) {
     // Admin: table not shown to (or planned for) visitors.
     hideVisitors: l.hideVisitors === true,
   };
-  // Follows a game event or a State Timeline stop (link.follow, see packFollowDates).
-  if (!mine && !trig && !template && !out.newGen && l.reset !== "stack") {
-    const fd = packFollowDates(l);
-    if (fd) { out.follow = l.follow; out.reset = fd.reset; out.resetDay = fd.resetDay; out.resetDayDefault = fd.resetDay; out.window = fd.window; }
-  }
   // "Same dates as": the leader's start day (its own date, or the viewer's
   // own date for it), its reset period and how long it lasts; this pack keeps
   // its own limits.

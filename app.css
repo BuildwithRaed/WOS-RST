@@ -5287,16 +5287,10 @@ input,select,textarea{
   .mku-v .car{ color:#93a1b5; margin-inline-start:2px; }
   .pkv-dash{ margin:0; padding:5px 9px; border:1px dashed var(--line); border-radius:8px; background:none; color:#7cc4ff; font:inherit; font-size:12.5px; white-space:nowrap; cursor:pointer; }
   .pkv-lnk{ margin:0; padding:4px 0; border:0; background:none; color:#7cc4ff; font:inherit; font-size:13px; white-space:nowrap; cursor:pointer; }
-  /* Next on: the date button, what it follows */
-  .dk-d{ display:inline-flex; align-items:center; gap:5px; max-width:240px; min-height:34px; margin:0; padding:5px 10px; border:1px solid rgba(124,196,255,.55); border-radius:9px; background:#222d40; color:var(--frost); font:inherit; font-size:14px; white-space:nowrap; cursor:pointer; }
-  .dk-d b{ font-weight:700; }
-  .dk-d small{ display:inline-flex; align-items:center; gap:3px; min-width:0; overflow:hidden; text-overflow:ellipsis; font-size:11.5px; font-weight:600; color:#facc15; }
-  .dk-d small img{ width:15px; height:15px; object-fit:contain; border-radius:3px; }
-  .dk-d .car{ color:#93a1b5; font-size:11px; }
-  .pkf-gold{ padding:0 0 7px; font-size:11.5px; font-weight:600; color:#facc15; text-align:end; }
+  /* New Gen packs: "Next on" set by the new heroes, the next two runs */
   .pkf-prev{ padding:6px 0 7px; border-top:1px solid var(--line); font-size:12px; color:#93a1b5; }
   .pkf-prev small{ display:block; font-size:11px; }
-  /* the two small sheets (Used for, Next on) */
+  /* the small sheets (Used for, Packs with this event) */
   .pkx-ov{ align-items:flex-end; justify-content:center; padding:0; }
   .pkx-sh{ width:100%; max-width:440px; max-height:80vh; margin:0; padding:6px 16px 14px; border:1px solid var(--line); border-bottom:0; border-radius:18px 18px 0 0; background:#161f2d; box-sizing:border-box; display:flex; flex-direction:column; overflow:hidden; }
   @media (min-width: 701px){ .pkx-ov{ align-items:center; } .pkx-sh{ border-bottom:1px solid var(--line); border-radius:16px; } }
@@ -5313,52 +5307,8 @@ input,select,textarea{
   .pkx-r input{ width:20px; height:20px; margin:0; accent-color:#3b82f6; }
   .pkx-r.on span{ color:#fff; font-weight:700; }
   .pkx-done{ flex:none; width:100%; min-height:40px; margin-top:10px; border:0; border-radius:10px; background:linear-gradient(#3d7fbf,#2a6097); color:#fff; font:inherit; font-size:14px; font-weight:700; cursor:pointer; }
-  .dk-sh{ max-width:440px; }
-  .dk-sh .dk-l{ flex:1 1 auto; min-height:0; max-height:260px; overflow:auto; overscroll-behavior:contain; }
-  .dk-h{ position:sticky; top:0; z-index:1; padding:6px 4px 3px; background:#161f2d; font-size:10.5px; font-weight:700; letter-spacing:.6px; text-transform:uppercase; color:#93a1b5; }
-  .dk-r{ display:flex; align-items:center; gap:8px; width:100%; min-height:32px; margin:0; padding:3px 6px; border:0; border-radius:7px; background:none; color:#dbe4ef; font:inherit; font-size:13px; text-align:start; cursor:pointer; }
-  .dk-r.on{ background:rgba(124,196,255,.12); color:#fff; font-weight:700; }
-  .dk-r.off{ opacity:.5; cursor:default; }
-  .dk-i{ flex:none; display:inline-flex; justify-content:center; width:18px; font-size:12px; }
-  .dk-i i{ display:block; width:8px; height:8px; border-radius:50%; }
-  .dk-im{ flex:none; width:22px; height:22px; object-fit:contain; border-radius:4px; }
-  .dk-n{ flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .dk-n small{ font-size:11px; font-weight:500; color:#8a98a7; }
-  .dk-w{ flex:none; font-size:11px; font-weight:500; color:#8a98a7; white-space:nowrap; }
-  .dk-ok{ flex:none; width:12px; color:#4ade80; font-size:12px; }
-  .dk-note{ padding:5px 6px 6px; font-size:11.5px; line-height:1.35; color:#8a98a7; }
-  .dk-pick{ flex:none; display:block; width:100%; margin:0; padding:9px 2px 0; border:0; border-top:1px solid var(--line); background:none; color:#7cc4ff; font:inherit; font-size:13px; text-align:start; cursor:pointer; }
-  /* "Next on" window in the middle of the screen (owner, 30 Nov 2026) */
-  .pkx-ov.pkf-ov{ align-items:center; padding:16px; }
-  .pkf-ov .pkx-sh.pkf-win{ width:100%; max-width:420px; max-height:86vh; padding:12px 14px 14px; border:1px solid var(--line); border-radius:16px; box-shadow:0 20px 50px rgba(0,0,0,.6); }
-  @supports (max-height:1dvh){ .pkf-ov .pkx-sh.pkf-win{ max-height:calc(86dvh - env(safe-area-inset-bottom, 0px)); } }
-  .pkf-win .dk-l{ flex:1 1 auto; min-height:0; max-height:none; overflow:auto; overscroll-behavior:contain; }
-  .pkf-win .dk-r{ min-height:40px; }
-  .pkf-win .dk-ok{ width:14px; color:#7cc4ff; }
-  .pkf-win .dk-r.on .dk-ok{ color:#4ade80; }
-  .pkf-win .dk-h{ padding:10px 4px 4px; }
-  .pkf-sh{ flex:none; padding:0 4px 6px; font-size:12px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:#93a1b5; }
-  .pkf-btns{ flex:none; display:flex; gap:10px; padding-top:10px; margin-top:6px; border-top:1px solid var(--line); }
-  .pkf-btns .btn{ flex:1 1 0; min-height:40px; }
-  .pkf-cal, .pkf-exv{ display:flex; flex-direction:column; min-height:0; }
-  .pkf-exg{ display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; padding:2px 2px 4px; }
-  .pkf-ex{ display:flex; flex-direction:column; align-items:center; gap:2px; min-width:0; margin:0; padding:6px 2px; border:1px solid var(--line); border-radius:10px; background:#1a2333; color:var(--frost); font:inherit; cursor:pointer; }
-  .pkf-ex img{ width:40px; height:40px; object-fit:contain; }
-  .pkf-exi{ display:flex; align-items:center; justify-content:center; width:40px; height:40px; font-size:20px; }
-  .pkf-ex b{ max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11.5px; }
-  .pkf-ex small{ font-size:10.5px; color:#93a1b5; }
-  .pkf-ex small.open{ color:#4ade80; }
-  .pkf-ex.up{ opacity:.6; }
-  .pkf-ex.on{ border-color:#7cc4ff; background:rgba(124,196,255,.14); }
-  .pkf-lvs{ display:flex; flex-wrap:wrap; gap:6px; padding:2px 2px 4px; }
-  .pkf-lv{ flex:1 1 0; min-width:56px; min-height:36px; margin:0; padding:4px 8px; border:1px solid var(--line); border-radius:9px; background:#1a2333; color:var(--frost); font:inherit; font-size:13px; cursor:pointer; }
-  .pkf-lv.on{ border-color:#7cc4ff; background:rgba(124,196,255,.2); font-weight:700; }
-  .pkf-exl{ padding:6px 4px; text-align:start; }
   .pkf-ng{ display:inline-flex; flex-direction:column; align-items:flex-end; color:#93a1b5; font-weight:700; font-size:14px; }
   .pkf-ng small{ font-size:11px; font-weight:500; color:#8a98a7; }
-  .pkf-cal .gbp-grid button.on{ border-color:#7cc4ff; background:rgba(124,196,255,.2); }
-  .pkf-cal .gbp-grid button.today b{ color:#facc15; }
-  /* Admin: Pack dates · Timeline choices (step 143) */
   .pkv-edit{ display:block; box-sizing:border-box; width:100%; block-size:42px; margin:10px 0 8px; border:1px solid rgba(124,196,255,.5); border-radius:12px; background:linear-gradient(180deg,#3a74a6,#2f5e86); color:var(--frost); font:inherit; font-size:14px; font-weight:700; cursor:pointer; }
   .pkv-tbtn{ display:flex; gap:8px; }
   .pkv-b2{ flex:1 1 0; block-size:40px; margin:0; border:1px solid var(--line); border-radius:12px; background:#1a2333; color:var(--frost); font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
@@ -6743,4 +6693,3 @@ span.mk.mk svg{flex:none}
 
   .pkb-evl label.pkb-evn, .pkb-evs label.pkb-evn, label.pkb-evn{ display:flex; align-items:center; gap:12px; }
   label.pkb-evn > span{ flex:0 0 auto; }
-  .pkf-cal .gbp-back{ display:inline-flex; align-items:center; gap:6px; block-size:38px; padding:0 14px; border:1px solid var(--line); border-radius:10px; background:#222d40; color:var(--frost); font-size:14px; font-weight:700; }
