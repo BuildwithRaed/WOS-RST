@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "15c0184605";
+window.PACKS_BUILD = "c9ff7fca73";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -334,7 +334,9 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
     if (st) { s.sel = Number(st.dataset.mpnstep); s.it = null; snapRow(); s.sheet = "price"; s.pp = null; drawNew(); return; }
     if (e.target.closest("[data-mpnaddstep]")) {
       const last = d.rows[d.rows.length - 1] || { p: 4.99, g: 0, a: d.items.map(() => 0) };
-      d.rows.push({ p: last.p, g: last.g, a: last.a.slice() });
+      const nxt = mpnNextPrice(last.p);
+      if (nxt == null) return;
+      d.rows.push({ p: nxt, g: last.g, a: last.a.slice() });
       s.sel = d.rows.length - 1; drawNew(); return;
     }
     const it = e.target.closest("[data-mpnitem]");
@@ -672,6 +674,8 @@ function mpnDiagram(k) {
 // One price point list for the step price sheet: the game's USD prices in the shown currency.
 const MPN_USD = [0.99, 1.99, 2.99, 4.99, 9.99, 19.99, 49.99, 99.99];
 const mpnPP = () => MPN_USD.map((u) => { const c = packConvert(u, "USD"); return { usd: u, n: Math.round(Number(c.n) * 100) / 100 }; });
+// The next game price above p (shown currency), or null once p is the top price.
+const mpnNextPrice = (p) => { const x = mpnPP().find((q) => q.n > (Number(p) || 0) + 0.005); return x ? x.n : null; };
 // The preview of a kind (its template's numbers) as a small pack window.
 function mpnPreviewHtml(kind, d, tplTitle) {
   if (!d || !d.rows.length) return "";
@@ -692,7 +696,7 @@ function mpnHtml(previewOf) {
     foot = `<button type="button" class="mpn-go" data-mpnuse>${esc(t("mpn_use"))} &#8250;</button>`;
   } else if (s.page === 1) {
     const d = s.d, kind = kinds.find((x) => x.k === s.kind) || kinds[0], sel = Math.min(s.sel || 0, d.rows.length - 1), r = d.rows[sel];
-    const chips = d.rows.map((x, i) => `<span class="mpn-stw"><button type="button" class="pwn-ch${i === sel ? " on" : ""}" data-mpnstep="${i}"><b>${esc(kind.seq || kind.pick ? t("pkd_step").replace("{n}", i + 1) : t("pkd_price_n").replace("{n}", i + 1))}</b><small>${esc(x.p.toFixed(2))}</small></button>${d.rows.length > 1 && !kind.card ? `<button type="button" class="mpn-stx" data-mpnrmstep="${i}" aria-label="${esc(t("mpn_rm_step"))}">&times;</button>` : ""}</span>`).join("") + (kind.card ? "" : `<button type="button" class="pwn-ch mpn-addst" data-mpnaddstep><b>+ ${esc(t("mpn_step_l"))}</b></button>`);
+    const chips = d.rows.map((x, i) => `<span class="mpn-stw"><button type="button" class="pwn-ch${i === sel ? " on" : ""}" data-mpnstep="${i}"><b>${esc(kind.seq || kind.pick ? t("pkd_step").replace("{n}", i + 1) : t("pkd_price_n").replace("{n}", i + 1))}</b><small>${esc(x.p.toFixed(2))}</small></button>${d.rows.length > 1 && !kind.card ? `<button type="button" class="mpn-stx" data-mpnrmstep="${i}" aria-label="${esc(t("mpn_rm_step"))}">&times;</button>` : ""}</span>`).join("") + (kind.card || mpnNextPrice((d.rows[d.rows.length - 1] || {}).p) == null ? "" : `<button type="button" class="pwn-ch mpn-addst" data-mpnaddstep><b>+ ${esc(t("mpn_step_l"))}</b></button>`);
     const boxes = d.items.map((n, i) => `<button type="button" class="pwn-bx mpn-dsh${s.it === i ? " on" : ""}" data-mpnitem="${i}" title="${esc(materialDisplayName(n) || n)}"><span class="pwn-ic">${mpIconHtml(n)}</span><b>${esc(shortAmount(r.a[i] || 0))}</b></button>`).join("") + `<button type="button" class="pwn-bx mpn-dsh mpn-plus" data-mpnadditem aria-label="${esc(t("pkc_item"))}"><b>+</b></button>`;
     body = `<div class="mpn-win"><div class="mpn-wh"><small>${esc(t("mpn_k_" + kind.k))} &middot; ${esc(t("mpn_yours"))}</small><label class="mpn-nmw"><input class="mpn-nm" data-mpnname maxlength="60" value="${esc(s.title)}" placeholder="${esc(t("mpn_name_ph"))}" autocomplete="off" /><span aria-hidden="true">&#9998;</span></label></div>
       <div class="mpn-wb"><div class="mpn-tip">&#9998; ${esc(t("mpn_tap_tip"))}</div>
@@ -715,9 +719,9 @@ function mpnHtml(previewOf) {
       const list = all.filter((n) => !q || n.toLowerCase().includes(q) || String(materialDisplayName(n) || "").toLowerCase().includes(q));
       sheet = `<div class="mpn-sh"><div class="mpn-shh"><b>${esc(t("mpn_change_item"))}</b><small>${esc(t("pkd_step").replace("{n}", sel + 1))} &middot; ${esc(t("mpn_row_n").replace("{n}", s.it + 1))}</small></div>
         <input type="search" class="mpn-in mpn-q" data-mpnq value="${esc(s.q || "")}" placeholder="&#128269; ${esc(t("mpn_search"))}" />
+        <div class="mpn-amt"><span>${esc(t("mpn_amount"))}</span><input class="mpn-in" inputmode="numeric" data-mpnamt value="${esc(String(r.a[s.it] || ""))}" />${d.items.length > 1 ? `<button type="button" class="mpn-rmi" data-mpnrmitem>&times; ${esc(t("pkc_del_item"))}</button>` : ""}</div>
         <div class="mpn-k">${esc(t("mpn_res_mat"))}</div>
         <div class="mpn-grid">${list.map((n) => `<button type="button" class="mpn-gi${n.toLowerCase() === String(cur0).toLowerCase() ? " on" : ""}" data-mpnpick="${esc(n)}"><span>${mpIconHtml(n)}</span><small>${esc(materialDisplayName(itemShortName(n)) || n)}</small></button>`).join("")}</div>
-        <div class="mpn-amt"><span>${esc(t("mpn_amount"))}</span><input class="mpn-in" inputmode="numeric" data-mpnamt value="${esc(String(r.a[s.it] || ""))}" />${d.items.length > 1 ? `<button type="button" class="mpn-rmi" data-mpnrmitem>&times; ${esc(t("pkc_del_item"))}</button>` : ""}</div>
         <div class="mpn-shf"><button type="button" class="mpn-cx" data-mpnshx>${esc(t("cancel"))}</button><button type="button" class="mpn-ok" data-mpnshok>${esc(t("mpn_use_item").replace("{x}", materialDisplayName(itemShortName(cur0)) || cur0))}</button></div></div>`;
     }
   } else {
