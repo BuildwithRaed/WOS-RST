@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "885bafe1f9";
+window.PACKS_BUILD = "0506f8a62b";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -248,69 +248,129 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
   });
   const ov = el.querySelector("[data-mpwov]");
   if (ov) ov.addEventListener("click", (e) => { if (e.target === ov || e.target.closest("[data-mpwclose]")) mpwClose(); });
-  // ---- "+ New pack" (P2): kind, name & pages, items ----
+  // ---- "+ New pack": page 1 (kind, then the pack itself), page 2 (settings) ----
   const host = el.querySelector("#mpNewHost");
   const tplOf = (id) => templates.find((x) => String(x.id) === String(id));
-  const itemsOf = (tb) => { const link = packLinkForBase(tb.id), eff = packEffectiveCols(tb); return mpItemCols(tb.columns, link).map((ci) => ({ name: eff[ci] || String(tb.columns[ci] || ""), from: ci })); };
-  const defName = (tb) => `${String(tb.title).replace(/\s*type$/i, "")} (${t("mp_mine_suffix")})`;
-  const pickTpl = (tb) => {
-    MP_NEW.tpl = String(tb.id);
-    MP_NEW.items = itemsOf(tb);
-    if (!MP_NEW.named) MP_NEW.title = defName(tb);
-  };
+  const tplForKind = (kd) => templates.find((tb) => packTemplateKind(packLinkForBase(tb.id)) === kd.tpl) || templates.find((tb) => packTemplateKind(packLinkForBase(tb.id)) === "regular") || templates[0];
+  const defName = (kd) => `${t("mpn_k_" + kd.k)} (${t("mp_mine_suffix")})`;
+  const kindOf = () => mpnKinds().find((x) => x.k === MP_NEW.kind) || mpnKinds()[0];
   function drawNew() {
     if (!host) return;
     if (!MP_NEW) { host.innerHTML = ""; return; }
-    host.innerHTML = mpNewHtml(templates);
+    const car0 = host.querySelector("[data-mpncar]"), sl = car0 ? car0.scrollLeft : null;
+    host.innerHTML = mpnHtml();
+    const car = host.querySelector("[data-mpncar]");
+    if (car) {
+      const i = mpnKinds().findIndex((x) => x.k === MP_NEW.kind);
+      if (sl != null) car.scrollLeft = sl; else { const c = car.children[i]; if (c) car.scrollLeft = c.offsetLeft - car.offsetLeft; }
+      let tm = 0;
+      car.addEventListener("scroll", () => {
+        clearTimeout(tm);
+        tm = setTimeout(() => {
+          const kids = [...car.children], mid = car.scrollLeft + car.clientWidth / 2;
+          let best = 0;
+          kids.forEach((c, j) => { if (Math.abs(c.offsetLeft - car.offsetLeft + c.offsetWidth / 2 - mid) < Math.abs(kids[best].offsetLeft - car.offsetLeft + kids[best].offsetWidth / 2 - mid)) best = j; });
+          const k = mpnKinds()[best] && mpnKinds()[best].k;
+          if (k && k !== MP_NEW.kind) { MP_NEW.kind = k; kids.forEach((c, j) => c.classList.toggle("on", j === best)); host.querySelectorAll(".mpn-dots i").forEach((d, j) => d.classList.toggle("on", j === best)); }
+        }, 80);
+      }, { passive: true });
+    }
     const nm = host.querySelector("[data-mpnname]");
     if (nm) nm.addEventListener("input", () => { MP_NEW.title = nm.value; MP_NEW.named = true; });
   }
+  const num = (v) => Math.max(0, mpNum(v));
   host.onclick = async (e) => {
     if (!MP_NEW) return;
+    const s = MP_NEW, d = s.d;
     if (e.target.matches("[data-mpnov]") || e.target.closest("[data-mpnclose]")) { MP_NEW = null; drawNew(); return; }
-    const k = e.target.closest("[data-mpnkind]");
-    if (k) { const tb = tplOf(k.dataset.mpnkind); if (tb) { pickTpl(tb); drawNew(); } return; }
-    const pg = e.target.closest("[data-mpnpg]");
-    if (pg) {
-      const key = pg.dataset.mpnpg, i = MP_NEW.groups.indexOf(key);
-      if (i >= 0) MP_NEW.groups.splice(i, 1); else MP_NEW.groups.push(key);
-      pg.classList.toggle("on", i < 0); pg.setAttribute("aria-pressed", String(i < 0));
-      return;
-    }
-    const rm = e.target.closest("[data-mpnrm]");
-    if (rm) { if (MP_NEW.items.length > 1) { MP_NEW.items.splice(Number(rm.dataset.mpnrm), 1); drawNew(); } return; }
-    if (e.target.closest("[data-mpnadd]")) {
-      const have = new Set(MP_NEW.items.map((x) => String(x.name).toLowerCase()));
-      const name = packResourceChoices("").find((n) => !have.has(n.toLowerCase())) || "Item";
-      MP_NEW.items.push({ name, from: -1 });
+    const kc = e.target.closest("[data-mpnkc]");
+    if (kc) { s.kind = kc.dataset.mpnkc; drawNew(); return; }
+    if (e.target.closest("[data-mpnuse]")) {
+      const kd = kindOf(), tb = tplForKind(kd);
+      if (!tb) return;
+      s.tpl = String(tb.id);
+      s.d = { ...mpnDraftFrom(kd, tb), buys: [], bud: true, start: "", win: "" };
+      s.sel = 0; s.it = null;
+      if (!s.named) s.title = defName(kd);
       drawNew();
       return;
     }
-    if (e.target.closest("[data-mpnback]")) { MP_NEW.step = Math.max(1, MP_NEW.step - 1); drawNew(); return; }
-    if (e.target.closest("[data-mpnnext]")) { MP_NEW.step = Math.min(3, MP_NEW.step + 1); drawNew(); const f = host.querySelector("[data-mpnname]"); if (f && matchMedia("(min-width: 701px)").matches) f.focus(); return; }
+    if (e.target.closest("[data-mpnkinds]")) { s.d = null; s.it = null; drawNew(); return; }
+    const pg = e.target.closest("[data-mpnpage]");
+    if (pg) { if (!d) return; s.page = Number(pg.dataset.mpnpage); s.it = null; drawNew(); return; }
+    if (!d) return;
+    const st = e.target.closest("[data-mpnstep]");
+    if (st) { s.sel = Number(st.dataset.mpnstep); drawNew(); return; }
+    if (e.target.closest("[data-mpnaddstep]")) {
+      const last = d.rows[d.rows.length - 1] || { p: 4.99, g: 0, a: d.items.map(() => 0) };
+      d.rows.push({ p: last.p, g: last.g, a: last.a.slice() });
+      s.sel = d.rows.length - 1; drawNew(); return;
+    }
+    if (e.target.closest("[data-mpnrmstep]")) { if (d.rows.length > 1) { d.rows.splice(s.sel || 0, 1); d.buys.splice(s.sel || 0, 1); s.sel = Math.max(0, (s.sel || 0) - 1); drawNew(); } return; }
+    const it = e.target.closest("[data-mpnitem]");
+    if (it) { const i = Number(it.dataset.mpnitem); s.it = s.it === i ? null : i; drawNew(); const a = host.querySelector("[data-mpnamt]"); if (a && matchMedia("(min-width: 701px)").matches) a.focus(); return; }
+    if (e.target.closest("[data-mpnadditem]")) {
+      const have = new Set(d.items.map((x) => String(x).toLowerCase()));
+      const name = packResourceChoices("").find((n) => !have.has(n.toLowerCase()) && !/^gems$/i.test(n)) || "Item";
+      d.items.push(name); d.rows.forEach((r) => r.a.push(0)); s.it = d.items.length - 1; drawNew(); return;
+    }
+    if (e.target.closest("[data-mpnrmitem]")) { if (d.items.length > 1 && s.it != null) { d.items.splice(s.it, 1); d.rows.forEach((r) => r.a.splice(s.it, 1)); s.it = null; drawNew(); } return; }
+    const pk = e.target.closest("[data-mpnpk]");
+    if (pk) { d.picks = Math.max(1, Math.min(6, d.picks + Number(pk.dataset.mpnpk))); drawNew(); return; }
+    const pgb = e.target.closest("[data-mpnpg]");
+    if (pgb) { const key = pgb.dataset.mpnpg, i = s.groups.indexOf(key); if (i >= 0) s.groups.splice(i, 1); else s.groups.push(key); pgb.classList.toggle("on", i < 0); pgb.setAttribute("aria-pressed", String(i < 0)); return; }
     const mk = e.target.closest("[data-mpnmake]");
     if (mk) { mk.disabled = true; await mpCreate(); }
   };
+  host.oninput = (e) => {
+    const s = MP_NEW, d = s && s.d;
+    if (!d) return;
+    const r = d.rows[s.sel || 0];
+    if (e.target.matches("[data-mpnprice]") && r) r.p = Math.round(num(e.target.value) * 100) / 100;
+    else if (e.target.matches("[data-mpngemamt]") && r) r.g = num(e.target.value);
+    else if (e.target.matches("[data-mpnamt]") && r && s.it != null) r.a[s.it] = num(e.target.value);
+    else if (e.target.matches("[data-mpnbuys]")) d.buys[Number(e.target.dataset.mpnbuys)] = Math.max(1, Math.round(num(e.target.value)) || 1);
+    else if (e.target.matches("[data-mpnwin]")) d.win = Math.round(num(e.target.value)) || "";
+  };
   host.onchange = (e) => {
-    const sel = e.target.closest("[data-mpnit]");
-    if (!sel || !MP_NEW) return;
-    const it = MP_NEW.items[Number(sel.dataset.mpnit)];
-    if (it && it.name !== sel.value) { it.name = sel.value; it.from = -1; drawNew(); }
+    const s = MP_NEW, d = s && s.d;
+    if (!d) return;
+    if (e.target.matches("[data-mpnprice], [data-mpngemamt], [data-mpnamt]")) {
+      // the step chip and the box follow without a redraw (a tap may be on its way)
+      const r = d.rows[s.sel || 0], ch = host.querySelector(`[data-mpnstep="${s.sel || 0}"] small`), bx = s.it != null ? host.querySelector(`[data-mpnitem="${s.it}"] b`) : null;
+      if (ch && r) ch.textContent = r.p.toFixed(2);
+      if (bx && r) bx.textContent = shortAmount(r.a[s.it] || 0);
+      return;
+    }
+    if (e.target.matches("[data-mpnitname]") && s.it != null) { d.items[s.it] = e.target.value; drawNew(); return; }
+    if (e.target.matches("[data-mpngems]")) { d.gems = e.target.checked; drawNew(); return; }
+    if (e.target.matches("[data-mpnreset]")) { const v = e.target.value; d.reset = /^\d+$/.test(v) ? Number(v) : v; return; }
+    if (e.target.matches("[data-mpnstart]")) { d.start = e.target.value; return; }
+    if (e.target.matches("[data-mpnbud]")) d.bud = e.target.checked;
   };
   async function mpCreate() {
-    const s = MP_NEW, tb = s && tplOf(s.tpl);
-    if (!tb) return;
-    const src = JSON.parse(JSON.stringify((PACK_LINKS || {})[String(tb.id)] || { priceCol: 0, cols: {} }));
-    const built = mpBuildFromTemplate(tb, src, s.items.filter((x) => x && x.name));
+    const s = MP_NEW, d = s && s.d, tb = s && tplOf(s.tpl), kd = kindOf();
+    if (!tb || !d) return;
+    const base = JSON.parse(JSON.stringify((PACK_LINKS || {})[String(tb.id)] || { priceCol: 0, cols: {} }));
+    const columns = ["$", ...d.items, ...(d.gems ? ["Gems"] : [])];
+    const rows = d.rows.map((r) => ({ cells: [String(r.p), ...r.a.map((n) => (n > 0 ? String(n) : "")), ...(d.gems ? [r.g > 0 ? String(r.g) : ""] : [])] }));
+    const rowMax = {};
+    d.rows.forEach((_, i) => { const n = Number((d.buys || [])[i]) || 1; if (n > 1) rowMax[i] = n; });
+    const link = { ...base, priceCol: 0, cols: {}, currency: mpnCur(), sequential: !!kd.seq, pickCols: kd.pick ? d.picks : 0, pickOrder: !!(kd.pick && kd.seq), colOptions: false, option: false, choice: false, reset: d.reset, rowMax };
+    delete link.daily; delete link.template; delete link.trigger;
+    if (d.start) link.resetDay = d.start; else delete link.resetDay;
+    if (d.win) link.window = d.win; else delete link.window;
     const pages = [];
     PACK_PAGE_GROUPS.filter((g) => s.groups.includes(g.key)).forEach((g) => g.pages.forEach((k) => { if (!pages.includes(k)) pages.push(k); }));
-    const title = (String(s.title || "").trim() || defName(tb)).slice(0, 60);
+    const title = (String(s.title || "").trim() || defName(kd)).slice(0, 60);
+    const budOff = (id) => { if (d.bud === false) { PACK_BUDGET_OFF[String(id)] = true; saveCalcState("pack_budget_off", PACK_BUDGET_OFF); } };
     if (own) {
-      const payload = { title, columns: built.columns, rows: built.rows, sort_order: (allTables || []).length, scale_enabled: false, updated_at: new Date().toISOString() };
+      const payload = { title, columns, rows, sort_order: (allTables || []).length, scale_enabled: false, updated_at: new Date().toISOString() };
       try {
         const [saved] = await sb(`pack_tables`, { method: "POST", body: JSON.stringify({ user_id: USER_ID, ...payload }) });
-        PACK_LINKS[String(saved.id)] = { ...built.link, group: PACK_MINE_GROUP, hideVisitors: true, pages };
+        PACK_LINKS[String(saved.id)] = { ...link, group: PACK_MINE_GROUP, hideVisitors: true, pages };
         await savePackLinks();
+        budOff(saved.id);
         PACK_TABLES_CACHE = PACK_TABLES_STASH = null;
         PACK_PLAN_CACHE.clear();
         if (typeof budgetInvalidate === "function") budgetInvalidate();
@@ -321,10 +381,10 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
       return;
     }
     if (MY_PACKS.length >= packMyPacksLimit()) { MP_NEW = null; redraw(); return; }
-    const link = built.link;
     delete link.group; delete link.linkSet; delete link.visitorDate; delete link.hideVisitors; delete link.dateWith; delete link.eventName;
-    const mp = { id: "my-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), from: tb.title, title, columns: built.columns, rows: built.rows.map((r) => ({ cells: r.cells })), link: { ...link, pages } };
+    const mp = { id: "my-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), from: tb.title, title, columns, rows, link: { ...link, pages } };
     MY_PACKS.push(mp);
+    budOff(mp.id);
     MP_NEW = null;
     changed(false);
     toast(t("mpk_made"));
@@ -333,9 +393,7 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
   const newBtn = el.querySelector("[data-mpnew]");
   if (newBtn) newBtn.addEventListener("click", () => {
     if (!templates.length || (!own && MY_PACKS.length >= packMyPacksLimit())) return;
-    const first = templates.find((tb) => packTemplateKind(packLinkForBase(tb.id)) === "regular") || templates[0];
-    MP_NEW = { step: 1, tpl: null, title: "", named: false, groups: [], items: [] };
-    pickTpl(first);
+    MP_NEW = { page: 1, kind: "ladder", tpl: null, title: "", named: false, groups: [], d: null, sel: 0, it: null };
     drawNew();
   });
   drawNew();
@@ -534,47 +592,79 @@ function mpWindowHtml(mp) {
   </div></div></div>`;
 }
 // P2: the "+ New pack" sheet.
-function mpNewHtml(templates) {
-  const s = MP_NEW, tb = templates.find((x) => String(x.id) === String(s.tpl));
-  if (!tb) return "";
-  const subs = ["mpn_s1", "mpn_s2", "mpn_s3"], tabs = ["mpn_tab1", "mpn_tab2", "mpn_tab3"];
-  const price2 = (n) => Number(n).toFixed(2);
-  const kindCard = (x) => {
-    const link = packLinkForBase(x.id), kind = packTemplateKind(link), eff = packEffectiveCols(x), pc = link.priceCol || 0;
-    const names = mpItemCols(x.columns, link).map((ci) => eff[ci] || String(x.columns[ci] || ""));
-    const prices = x.rows.map((r) => mpNum((r.cells || [])[pc])).filter((n) => n > 0);
-    const picks = Math.max(1, Number(link.pickCols) || 0);
-    const ex = kind === "regular" ? prices.slice(0, 5).map((n) => `<i>${price2(n)}</i>`).join("")
-      : kind === "wishful" ? `<i class="b">${esc(t("mpn_pick").replace("{n}", picks))}</i><em>&#8594;</em>${prices.slice(0, 3).map((n) => `<i>${price2(n)}</i>`).join("")}${prices.length > 3 ? "<i>&hellip;</i>" : ""}`
-      : `<i class="b">${esc(t("mpn_pick").replace("{n}", picks))}</i><em>&middot;</em><i class="b">${esc(t("mpn_any"))}</i>`;
-    const on = String(x.id) === String(s.tpl);
-    const many = templates.filter((y) => packTemplateKind(packLinkForBase(y.id)) === kind).length > 1;
-    return `<button type="button" class="mpn-kind${on ? " on" : ""}" data-mpnkind="${esc(x.id)}" aria-pressed="${on}">
-      <span class="pkb-ic">${mpRowIcon(names)}</span>
-      <span class="mpn-kt"><b>${esc(t(MP_KIND_KEYS[kind][0]))}${many ? ` · ${esc(x.title)}` : ""}${kind === "regular" ? ` <u>${esc(t("mpn_most"))}</u>` : ""}</b>
-        <small>${esc(t(MP_KIND_KEYS[kind][1]).replace("{n}", picks))}</small>
-        <span class="mpn-ex">${ex}</span></span>
-      <span class="mpn-ck" aria-hidden="true">${on ? "&#10003;" : ""}</span></button>`;
-  };
-  let body = "";
-  const kOrd = { regular: 0, wishful: 1, mixmatch: 2 };
-  if (s.step === 1) body = `${templates.slice().sort((a, b) => kOrd[packTemplateKind(packLinkForBase(a.id))] - kOrd[packTemplateKind(packLinkForBase(b.id))]).map(kindCard).join("")}<div class="meta mpn-note">${esc(t("mpn_note1"))}</div>`;
-  else if (s.step === 2) body = `<label class="mpn-f"><span class="pkb-k">${esc(t("mpn_name"))}</span><input data-mpnname maxlength="60" value="${esc(s.title)}" placeholder="${esc(t("mpn_name_ph"))}" autocomplete="off" /></label>
-      <div class="mpn-f"><span class="pkb-k">${esc(t("mp_used_for"))}</span><div class="mpk-pgs">${PACK_PAGE_GROUPS.map((g) => `<button type="button" class="mpn-pg${s.groups.includes(g.key) ? " on" : ""}" data-mpnpg="${esc(g.key)}" aria-pressed="${s.groups.includes(g.key)}">${esc(packGroupLabel(g))}</button>`).join("")}</div>
-      <div class="meta mpn-note">${esc(t("mpn_pages_d"))}</div></div>`;
-  else body = `<div class="mpn-items">${s.items.map((it, i) => {
-      const known = packResourceChoices(it.name), has = known.some((n) => n.toLowerCase() === String(it.name).toLowerCase());
-      return `<div class="mpn-it"><span class="pkc-ic">${mpIconHtml(it.name)}</span><select data-mpnit="${i}" class="keep-w" aria-label="${esc(materialDisplayName(it.name))}">${known.map((n) => `<option value="${esc(n)}" ${n.toLowerCase() === String(it.name).toLowerCase() ? "selected" : ""}>${esc(materialDisplayName(n))}</option>`).join("")}${has ? "" : `<option value="${esc(it.name)}" selected>${esc(it.name)}</option>`}</select><button type="button" class="mpn-rm" data-mpnrm="${i}" ${s.items.length <= 1 ? "disabled" : ""} aria-label="${esc(t("pkc_del_item"))}">&times;</button></div>`;
-    }).join("")}</div>
-    <button type="button" class="pkc-chip pkc-add mpn-add" data-mpnadd>+ ${esc(t("pkc_item"))}</button>
-    <div class="meta mpn-note">${esc(t("mpn_items_d"))}</div>`;
-  return `<div class="modal-overlay mpn-ov" data-mpnov><div class="modal-box mpn" role="dialog" aria-label="${esc(t("mpk_new"))}">
-    <div class="mpn-h"><div><b>${esc(t("mpk_new"))}</b><small>${esc(t("mpn_step").replace("{n}", s.step))} · ${esc(t(subs[s.step - 1]))}</small></div><button type="button" class="pkb-back mpn-x" data-mpnclose aria-label="${esc(t("close_button"))}">&times;</button></div>
-    <div class="mpn-prog">${tabs.map((k, i) => `<span class="${i < s.step ? "on" : ""}"><i></i>${esc(t(k))}</span>`).join("")}</div>
-    <div class="mpn-b">${body}</div>
-    <div class="mpn-f2">${s.step === 1 ? `<button type="button" class="btn ghost" data-mpnclose>${esc(t("cancel"))}</button>` : `<button type="button" class="btn ghost" data-mpnback>&#8249; ${esc(t("mpn_back"))}</button>`}
-      ${s.step < 3 ? `<button type="button" class="btn" data-mpnnext>${esc(t("mpn_next"))} &#8250;</button>` : `<button type="button" class="btn" data-mpnmake>${esc(t("mpn_create"))}</button>`}</div>
-  </div></div>`;
+// ---- "+ New pack" (owner's design, 29 Nov 2026): two pages, "Pack" and
+// "Settings". Page 1: swipe through the kinds (Ladder, Any price, Wishful,
+// Mix & Match; Card kept for the owner only), each with a card that says how
+// it is bought; "Use this kind ›" opens the pack as a window to fill in (name,
+// price steps, Gems on / off, items and amounts, picks per step). Page 2:
+// Used for, Comes back, I start on, Lasts, Buys per run per price, Count in
+// Budgets, Create pack. Prices are typed in the Packs page's currency.
+const MPN_KINDS = [
+  { k: "ladder", tpl: "regular", seq: true, ic: "&#129692;" },
+  { k: "any", tpl: "regular", seq: false, ic: "&#127991;" },
+  { k: "wishful", tpl: "wishful", seq: true, pick: true, ic: "&#10024;" },
+  { k: "mix", tpl: "mixmatch", seq: false, pick: true, ic: "&#128256;" },
+  { k: "card", tpl: "regular", seq: false, card: true, ownerOnly: true, ic: "&#128179;" },
+];
+const mpnKinds = () => MPN_KINDS.filter((x) => !x.ownerOnly || IS_OWNER);
+const mpnCur = () => (typeof DISPLAY_CURRENCY === "string" && DISPLAY_CURRENCY) || "USD";
+// A draft from the kind's template: items, prices (in the shown currency), gems.
+function mpnDraftFrom(kind, tb) {
+  const link = packLinkForBase(tb.id), eff = packEffectiveCols(tb), pc = link.priceCol || 0;
+  const gc = tb.columns.findIndex((c) => /^gems$/i.test(String(c || "").trim()));
+  const cols = mpItemCols(tb.columns, link).filter((ci) => ci !== gc);
+  const items = cols.map((ci) => eff[ci] || String(tb.columns[ci] || ""));
+  let rows = (tb.rows || []).filter((r) => mpNum((r.cells || [])[pc]) > 0).map((r) => ({
+    p: Math.round(Number(packConvert(mpNum(r.cells[pc]), link.currency).n) * 100) / 100,
+    g: gc >= 0 ? mpNum(r.cells[gc]) : 0,
+    a: items.map((_, i) => mpNum(r.cells[cols[i]])),
+  }));
+  if (kind.card) rows = rows.slice(0, 1);
+  return { items, rows, gems: gc >= 0, picks: Math.max(1, Number(link.pickCols) || 3), reset: kind.card ? "unlimited" : (typeof link.reset === "number" ? link.reset : 7) };
+}
+function mpnKindCard(x, on) {
+  const pts = [1, 2, 3].map((i) => t(`mpn_${x.k}_p${i}`)).filter((s) => s && !/^mpn_/.test(s));
+  return `<div class="mpn-kc${on ? " on" : ""}" data-mpnkc="${x.k}"><div class="mpn-kh"><span class="mpn-ki">${x.ic}</span><b>${esc(t("mpn_k_" + x.k))}</b>${x.k === "any" ? `<em class="mpn-new">${esc(t("mpn_new_tag"))}</em>` : ""}</div><ul>${pts.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></div>`;
+}
+function mpnHtml() {
+  const s = MP_NEW, kinds = mpnKinds(), cur = mpnCur();
+  const tabs = `<div class="mpn-tabs"><button type="button" class="${s.page === 1 ? "on" : ""}" data-mpnpage="1">${esc(t("mpn_tab_pack"))}</button><button type="button" class="${s.page === 2 ? "on" : ""}" data-mpnpage="2" ${s.d ? "" : "disabled"}>${esc(t("mpn_tab_set"))}</button></div>`;
+  let body = "", foot = "";
+  if (s.page === 1 && !s.d) {
+    body = `<div class="mpn-car" data-mpncar>${kinds.map((x) => mpnKindCard(x, x.k === s.kind)).join("")}</div><div class="crs-dots mpn-dots">${kinds.map((x) => `<i class="${x.k === s.kind ? "on" : ""}"></i>`).join("")}</div><div class="meta mpn-sw">&#8249; ${esc(t("mpn_swipe"))} &#8250;</div>`;
+    foot = `<button type="button" class="btn ghost" data-mpnclose>${esc(t("cancel"))}</button><button type="button" class="btn" data-mpnuse>${esc(t("mpn_use"))} &#8250;</button>`;
+  } else if (s.page === 1) {
+    const d = s.d, kind = kinds.find((x) => x.k === s.kind) || kinds[0], sel = Math.min(s.sel || 0, d.rows.length - 1), r = d.rows[sel];
+    const chips = d.rows.map((x, i) => `<button type="button" class="pwn-ch${i === sel ? " on" : ""}" data-mpnstep="${i}"><b>${esc(kind.seq || kind.pick ? t("pkd_step").replace("{n}", i + 1) : t("pkd_price_n").replace("{n}", i + 1))}</b><small>${esc(x.p.toFixed(2))}</small></button>`).join("") + (kind.card ? "" : `<button type="button" class="pwn-ch mpn-addst" data-mpnaddstep><b>+ ${esc(t("pkv_step"))}</b></button>`);
+    const boxes = d.items.map((n, i) => `<button type="button" class="bp-tile pwn-bx${s.it === i ? " on" : ""}" data-mpnitem="${i}"><span class="pwn-ic">${mpIconHtml(n)}</span><b>${esc(shortAmount(r.a[i] || 0))}</b></button>`).join("") + `<button type="button" class="bp-tile pwn-bx mpn-plus" data-mpnadditem aria-label="${esc(t("pkc_item"))}"><b>+</b></button>`;
+    const itEd = s.it != null && d.items[s.it] != null ? (() => {
+      const n = d.items[s.it], known = packResourceChoices(n), has = known.some((x) => x.toLowerCase() === String(n).toLowerCase());
+      return `<div class="mpn-ed"><select data-mpnitname class="keep-w">${known.map((x) => `<option value="${esc(x)}" ${x.toLowerCase() === String(n).toLowerCase() ? "selected" : ""}>${esc(materialDisplayName(x))}</option>`).join("")}${has ? "" : `<option value="${esc(n)}" selected>${esc(n)}</option>`}</select><input inputmode="numeric" data-mpnamt value="${esc(String(r.a[s.it] || ""))}" aria-label="${esc(t("mpn_amount"))}" /><button type="button" class="pkb-scclr" data-mpnrmitem ${d.items.length <= 1 ? "disabled" : ""} aria-label="${esc(t("pkc_del_item"))}">&times;</button></div>`;
+    })() : "";
+    body = `<div class="mpn-win"><div class="mpn-wh"><small>${esc(t("mpn_k_" + kind.k))} · ${esc(t("mpn_yours"))}</small><input class="mpn-nm" data-mpnname maxlength="60" value="${esc(s.title)}" placeholder="${esc(t("mpn_name_ph"))}" autocomplete="off" /></div>
+      <div class="meta mpn-tip">&#9998; ${esc(t("mpn_tap_tip"))}</div>
+      <div class="pwn-chs" role="group">${chips}</div>
+      <div class="mpn-pr"><label><span>${esc(t("mpn_price_in").replace("{cur}", cur))}</span><input inputmode="decimal" data-mpnprice value="${esc(String(r.p))}" /></label>${d.rows.length > 1 ? `<button type="button" class="btn ghost small" data-mpnrmstep>&times; ${esc(t("mpn_rm_step"))}</button>` : ""}</div>
+      <div class="mpn-gem"><label class="mpn-gsw"><input type="checkbox" class="bset-sw" data-mpngems ${d.gems ? "checked" : ""} /><span>${esc(t("mpn_gems"))}</span></label>${d.gems ? `<span class="pwn-gem"><img src="${esc(MATERIAL_ICONS.gems)}" alt="" /><input inputmode="numeric" data-mpngemamt value="${esc(String(r.g || 0))}" /></span>` : ""}</div>
+      ${kind.pick ? `<div class="mpn-picks"><span>${esc(t("mpn_picks"))}</span><span class="pur-stp"><button type="button" class="btn ghost small" data-mpnpk="-1">&minus;</button><b>${d.picks}</b><button type="button" class="btn ghost small" data-mpnpk="1">+</button></span></div><div class="pwn-lab"><b>${esc(t("pkw_pick_of").replace("{n}", d.picks).replace("{m}", d.items.length))}</b> · ${esc(t("pkd_step").replace("{n}", sel + 1))}</div>` : ""}
+      <div class="pwn-bxs">${boxes}</div>${itEd}
+      <div class="meta mpn-cur">${esc(t("mpn_cur_note").replace("{cur}", cur))}</div></div>`;
+    foot = `<button type="button" class="btn ghost" data-mpnkinds>&#8249; ${esc(t("mpn_kinds"))}</button><button type="button" class="btn" data-mpnpage="2">${esc(t("mpn_next_set"))} &#8250;</button>`;
+  } else {
+    const d = s.d, kind = kinds.find((x) => x.k === s.kind) || kinds[0];
+    const resets = [["7", t("pack_reset_weekly")], ["14", t("pack_reset_biweekly")], ["28", t("pack_reset_monthly")], ["1", t("pack_reset_daily")], ["once", t("pack_reset_once")], ["unlimited", t("pack_reset_unlimited")]];
+    body = `<div class="pkb-sec"><span class="pkb-k">${esc(t("mp_used_for"))}</span><div class="mpk-pgs">${PACK_PAGE_GROUPS.map((g) => `<button type="button" class="mpn-pg${s.groups.includes(g.key) ? " on" : ""}" data-mpnpg="${esc(g.key)}" aria-pressed="${s.groups.includes(g.key)}">${esc(packGroupLabel(g))}</button>`).join("")}</div><div class="meta mpn-note">${esc(t("mpn_pages_d"))}</div></div>
+      <div class="pkb-sec"><span class="pkb-k">${esc(t("mpn_when"))}</span>
+        <label class="bset-row"><span class="bset-l">${esc(t("pkd_back"))}</span><span class="bset-c"><select class="keep-w" data-mpnreset>${resets.map(([v, l]) => `<option value="${v}" ${String(d.reset) === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></span></label>
+        <label class="bset-row"><span class="bset-l">${esc(t("mpn_start"))}</span><span class="bset-c"><input type="date" class="keep-w" data-mpnstart value="${esc(d.start || "")}" /></span></label>
+        <label class="bset-row"><span class="bset-l">${esc(t("mpn_lasts"))}</span><span class="bset-c"><input type="number" min="1" class="keep-w mpn-num" data-mpnwin value="${esc(String(d.win || ""))}" placeholder="&mdash;" /> ${esc(t("pkd_days_k").toLowerCase())}</span></label></div>
+      <div class="pkb-sec"><span class="pkb-k">${esc(t("mpn_buys"))}</span><div class="meta">${esc(t("mpn_buys_d"))}</div>${d.rows.map((x, i) => `<label class="bset-row"><span class="bset-l">${esc(kind.seq || kind.pick ? t("pkd_step").replace("{n}", i + 1) : t("pkd_price_n").replace("{n}", i + 1))} · ${esc(packFmtMoney(x.p, cur))}</span><span class="bset-c"><input type="number" min="1" class="keep-w mpn-num" data-mpnbuys="${i}" value="${esc(String((d.buys || [])[i] || 1))}" /></span></label>`).join("")}</div>
+      <div class="pkb-sec"><label class="pkb-budrow"><span>${esc(t("pk_in_budgets"))}</span><input type="checkbox" class="bset-sw" data-mpnbud ${d.bud === false ? "" : "checked"} /></label></div>`;
+    foot = `<button type="button" class="btn ghost" data-mpnpage="1">&#8249; ${esc(t("mpn_back"))}</button><button type="button" class="btn" data-mpnmake>&#10003; ${esc(t("mpn_create_pack"))}</button>`;
+  }
+  return `<div class="modal-overlay mpn-ov" data-mpnov><div class="modal-box mpn mpn2" role="dialog" aria-label="${esc(t("mpk_new"))}">
+    <div class="mpn-h"><div><small>${esc(t("mpk_new"))} · ${esc(t("mpn_page_of").replace("{n}", s.page))}</small><b>${esc(s.page === 2 ? t("mpn_set_title").replace("{name}", s.title || "") : s.d ? t("mpn_fill") : t("mpn_choose"))}</b></div><button type="button" class="pkb-back mpn-x" data-mpnclose aria-label="${esc(t("close_button"))}">&times;</button></div>
+    ${tabs}<div class="mpn-b">${body}</div><div class="mpn-f2">${foot}</div></div></div>`;
 }
 // Packs page "Pack dates": every pack whose
 // link lets visitors set their own date, except the stacking weekly /
