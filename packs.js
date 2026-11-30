@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "2210577724";
+window.PACKS_BUILD = "01a08e39d9";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -1505,6 +1505,7 @@ async function renderPacksPageMain() {
       const pnl = vw.closest(".pkb-panel");
       if (pnl && pkbDirtyN(pnl.dataset.pkid)) { if (!pkbDirtyOk(pnl.dataset.pkid)) return; PKB_VIEW.set(String(pnl.dataset.pkid), "set"); renderAll(); return; }
     }
+    if (vw && vw.hasAttribute("data-pkbdayadd")) { const pnl = vw.closest(".pkb-panel"); if (pnl && !PKB_DAY_SHOW.has(String(pnl.dataset.pkid))) { PKB_DAY_SHOW.add(String(pnl.dataset.pkid)); pkbStepCards(pnl, tables.find((x) => String(x.id) === String(pnl.dataset.pkid)) || {}, packLinkFor(pnl.dataset.pkid)); } }
     if (vw) { const pnl = vw.closest(".pkb-panel"); if (pnl) { PKB_VIEW.set(String(pnl.dataset.pkid), vw.dataset.pkbview); pnl.classList.toggle("pkb-vset", vw.dataset.pkbview === "set"); pnl.classList.toggle("pkb-vitems", vw.dataset.pkbview === "items"); const sc = pnl.closest(".pkb-ov"); if (sc) [sc, ...sc.querySelectorAll("*")].forEach((x) => { if (x.scrollTop) x.scrollTop = 0; }); } return; }
     const px = e.target.closest("[data-pkbproxy]");
     if (px) {
@@ -1529,8 +1530,10 @@ async function renderPacksPageMain() {
     if (!e.target.closest(".pkv-menu")) listEl.querySelectorAll(".pkv-menu:not([hidden])").forEach((m) => { m.hidden = true; });
     const vgc = e.target.closest("[data-pkvgrpc]");
     if (vgc) { const pnl = vgc.closest(".pkb-panel"), g = pnl && pnl.querySelector("[data-pkbgrp]"); if (g) { g.value = vgc.dataset.pkvgrpc; g.dispatchEvent(new Event("change", { bubbles: true })); pnl.querySelectorAll("[data-pkvgrpc]").forEach((x) => x.classList.toggle("on", x === vgc)); } return; }
+    const vpk = e.target.closest("[data-pkvpick]");
+    if (vpk) { if (vpk._pkvEl) pkvPickOpen(vpk._pkvEl); return; }
     const vsa = e.target.closest("[data-pkvsameall]");
-    if (vsa) { const w = vsa.closest(".pkv-same"); if (w) w.classList.toggle("all"); return; }
+    if (vsa) { const pnl = vsa.closest(".pkb-panel"), w = pnl && pnl.querySelector(".pkv-same"); if (w) { const on = w.classList.toggle("all"); vsa.classList.toggle("on", on); vsa.textContent = on ? t("pkv_done") : t("pkv_add_t"); } return; }
     const ppic = e.target.closest("[data-pkbpic]");
     if (ppic) { if (!pkbDirtyFirst(ppic.closest(".pkb-panel"))) return; const pnl = ppic.closest(".pkb-panel"), h = pnl && pnl.querySelector(`[data-pkhd="${ppic.dataset.pkbpic}"]`); if (h) h.click(); return; }
     const clr = e.target.closest("[data-pkbclr]");
@@ -3052,8 +3055,8 @@ async function renderPacksPageMain() {
   // Esc / phone Back close only the sheet (PKB_HOOK.sheetOpen / closeSheet).
   let PKX_STATE = null;
   function pkvEvClose() { listEl.querySelectorAll(".pkv-evov").forEach((o) => { o.hidden = true; }); }
-  const pkxOpen = () => !!(document.getElementById("pkvUsedSheet") || listEl.querySelector(".pkv-evov:not([hidden])"));
-  function pkxCloseAll() { pkvUsedClose(); pkvEvClose(); const st = PKX_STATE; PKX_STATE = null; return st; }
+  const pkxOpen = () => !!(document.getElementById("pkvUsedSheet") || listEl.querySelector(".pkv-evov:not([hidden])") || pkvPickIsOpen());
+  function pkxCloseAll() { pkvUsedClose(); pkvEvClose(); pkvPickClose(); const st = PKX_STATE; PKX_STATE = null; return st; }
   function pkvUsedOpen(panel) {
     pkvUsedClose();
     PKX_STATE = history.state;
@@ -3073,14 +3076,178 @@ async function renderPacksPageMain() {
       if (real && real.el.isConnected) { real.el.checked = cb.checked; real.el.dispatchEvent(new Event("change", { bubbles: true })); }
       cb.closest(".pkx-r").classList.toggle("on", cb.checked);
       pkvUsedSync(panel);
-      const gs = grpRow.querySelector("[data-pkvgrpsel]");
-      if (gs) gs.addEventListener("change", () => {
-        let v = gs.value;
-        if (v === "__new") { v = (prompt(t("pk_group_new")) || "").trim(); if (!v) { gs.value = grp; return; } }
-        const o = body.querySelector("[data-pt-group]");
-        if (o) { o.value = v; o.dispatchEvent(new Event("change", { bubbles: true })); }
-      });
     });
+  }
+  // ---- Pack settings pickers in the site's look (owner approved mock-ups
+  // pickers / calendar, 30 Nov 2026; step 143): the selects How it's bought,
+  // Comes back, Same dates as and Group, and the Next on date, open a site
+  // sheet instead of the phone's own picker. The real <select> / date box
+  // stay (hidden) and get the value + a change event, so saving is unchanged.
+  const PKV_PICK_SEL = "select[data-pkbhow], select[data-packreset], select[data-pkdatewith], select[data-pkvgrpsel]";
+  const PKV_HOW_SUB = { any: "pkvp_any", tiers: "pkvp_tiers", choice: "pkvp_choice", picks: "pkvp_picks" };
+  let PKV_PICK = null; // { el, q, open: Set, more: Set } (Same dates as)
+  let PKV_CAL = null; // { el, m: first of the month shown (UTC), v: picked day key }
+  const pkvPickClose = () => { const o = document.getElementById("pkvPickSheet"); if (o) o.remove(); PKV_PICK = null; const c = document.getElementById("pkvCalSheet"); if (c) c.remove(); PKV_CAL = null; };
+  const pkvPickIsOpen = () => !!(document.getElementById("pkvPickSheet") || document.getElementById("pkvCalSheet"));
+  function pkvPickLabel(el) {
+    if (el.matches("input[type=date]")) { const d = packParseDay(packValidDay(el.value)); return d ? pkfMd(d) : t("pkvp_pick_date"); }
+    const o = el.options[el.selectedIndex];
+    return o ? o.textContent.trim() : "";
+  }
+  // Puts a site button in front of each select / the date box (once).
+  function pkvPickWire(panel) {
+    const list = [...panel.querySelectorAll(PKV_PICK_SEL), ...panel.querySelectorAll("input[type=date][data-packanchor]")];
+    list.forEach((el) => {
+      if (el.dataset.pkvw || el.disabled || el.type === "hidden") return;
+      el.dataset.pkvw = "1";
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "pkv-pkb keep-w";
+      b.dataset.pkvpick = "1";
+      el.insertAdjacentElement("beforebegin", b);
+      el.classList.add("pkv-pkhid");
+      b._pkvEl = el;
+    });
+    pkvPickSync(panel);
+    if (!panel._pkvPickSync) { panel._pkvPickSync = true; panel.addEventListener("change", () => setTimeout(() => pkvPickSync(panel), 0)); }
+  }
+  function pkvPickSync(panel) {
+    panel.querySelectorAll("[data-pkvpick]").forEach((b) => {
+      const el = b._pkvEl;
+      if (!el || !el.isConnected) return;
+      b.innerHTML = `<span>${esc(pkvPickLabel(el))}</span><span class="car" aria-hidden="true">${el.matches("input[type=date]") ? "&#128197;" : "&#9662;"}</span>`;
+      b.style.display = el.style.display === "none" ? "none" : "";
+      b.disabled = el.disabled;
+    });
+  }
+  function pkvSheet(id, title, inner, foot) {
+    const ov = document.createElement("div");
+    ov.id = id;
+    ov.className = "modal-overlay pkx-ov pkvp-ov";
+    ov.innerHTML = `<div class="modal-box pkx-sh pkvp-sh" role="dialog" aria-label="${esc(title)}"><div class="pkx-gr"></div><div class="pkx-h"><b>${esc(title)}</b>${closeXHtml("data-pkvpclose", "pkx-x")}</div><div class="pkx-l pkvp-l">${inner}</div>${foot || ""}</div>`;
+    document.body.appendChild(ov);
+    return ov;
+  }
+  function pkvPickOpen(el) {
+    pkvPickClose();
+    PKX_STATE = history.state;
+    if (el.matches("input[type=date]")) { pkvCalOpen(el); return; }
+    const row = el.closest(".bset-row"), lab = row && row.querySelector(".bset-l");
+    const title = lab ? (lab.childNodes[0] && lab.childNodes[0].nodeType === 3 ? lab.childNodes[0].textContent : lab.textContent).trim() : "";
+    if (el.matches("[data-pkdatewith]")) { PKV_PICK = { el, q: "", open: null, more: new Set() }; const ov = pkvSheet("pkvPickSheet", title, ""); pkvPickDraw(); pkvPickEvents(ov); return; }
+    const how = el.matches("[data-pkbhow]");
+    const opts = [...el.options].filter((o) => !o.disabled);
+    const inner = opts.map((o) => { const on = o.value === el.value, sub = how && PKV_HOW_SUB[o.value] ? t(PKV_HOW_SUB[o.value]) : ""; return `<button type="button" class="pkvp-r${on ? " on" : ""}" data-pkvpv="${esc(o.value)}"><span class="pkvp-t"><b>${esc(o.textContent.trim())}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span><span class="pkvp-ck" aria-hidden="true">${on ? "&#10003;" : ""}</span></button>`; }).join("") + (how ? `<p class="pkvp-tip">${esc(t("pkvp_tap"))}</p>` : "");
+    const ov = pkvSheet("pkvPickSheet", title, inner);
+    PKV_PICK = { el };
+    pkvPickEvents(ov);
+  }
+  function pkvPickSet(el, v) {
+    pkvPickClose();
+    if (el.value === v) return;
+    el.value = v;
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+    const pnl = el.closest(".pkb-panel");
+    if (pnl) pkvPickSync(pnl);
+  }
+  function pkvPickEvents(ov) {
+    ov.addEventListener("click", (e) => {
+      if (e.target === ov || e.target.closest("[data-pkvpclose]")) { pkvPickClose(); return; }
+      const st = PKV_PICK;
+      if (!st) return;
+      const r = e.target.closest("[data-pkvpv]");
+      if (r) { pkvPickSet(st.el, r.dataset.pkvpv); return; }
+      const g = e.target.closest("[data-pkvpg]");
+      if (g) { const k = g.dataset.pkvpg; if (st.open.has(k)) st.open.delete(k); else st.open.add(k); pkvPickDraw(); return; }
+      const m = e.target.closest("[data-pkvpm]");
+      if (m) { st.more.add(m.dataset.pkvpm); pkvPickDraw(); }
+    });
+    ov.addEventListener("input", (e) => {
+      if (!e.target.matches("[data-pkvpq]") || !PKV_PICK) return;
+      PKV_PICK.q = e.target.value;
+      pkvPickDraw(true);
+    });
+  }
+  // Same dates as: search, "— Its own dates" first, packs by category.
+  function pkvPickDraw(keepQ) {
+    const st = PKV_PICK, ov = document.getElementById("pkvPickSheet");
+    if (!st || !ov) return;
+    const el = st.el, cur = el.value, q = String(st.q || "").trim().toLowerCase();
+    const opts = [...el.options].filter((o) => o.value);
+    const items = opts.map((o) => { const tb = tables.find((x) => String(x.id) === o.value), lk = tb ? packLinkFor(tb.id) : {}; return { v: o.value, n: o.textContent.trim(), tb, lk, g: String(lk.group || "") || t("packs_filter_none") }; })
+      .filter((x) => !q || x.n.toLowerCase().includes(q) || (x.tb && typeof pkbMatch === "function" && pkbMatch(x.tb, q)));
+    const order = categoryOrder();
+    const groups = [];
+    items.forEach((x) => { let g = groups.find((y) => y.k === x.g); if (!g) { g = { k: x.g, list: [] }; groups.push(g); } g.list.push(x); });
+    groups.sort((a, b) => { const ia = order.indexOf(a.k), ib = order.indexOf(b.k); return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib); });
+    if (!st.open) { st.open = new Set(groups.slice(0, 3).map((g) => g.k)); const sel = items.find((x) => x.v === cur); if (sel) st.open.add(sel.g); }
+    const sub = (x) => { const r = Number(x.lk.reset); return r > 0 && r < PACK_ONE_TIME_DAYS ? packEveryText(r, x.lk.resetDay) : ""; };
+    const row = (v, pic, n, sm, on) => `<button type="button" class="pkvp-r pkvp-pk${on ? " on" : ""}" data-pkvpv="${esc(v)}"><span class="pkvp-ic">${pic}</span><span class="pkvp-t"><b>${esc(n)}</b>${sm ? `<small>${esc(sm)}</small>` : ""}</span><span class="pkvp-ck" aria-hidden="true">${on ? "&#10003;" : ""}</span></button>`;
+    let h = q ? "" : row("", "&#128197;", t("pkvp_own_dates"), t("pkvp_own_dates_sub"), !cur);
+    h += groups.map((g) => {
+      const open = q || st.open.has(g.k), all = q || st.more.has(g.k), show = all ? g.list : g.list.slice(0, 4);
+      return `<button type="button" class="pkvp-gh" data-pkvpg="${esc(g.k)}" aria-expanded="${open ? "true" : "false"}"><span>${esc(g.k)}</span><small>${g.list.length}</small><i aria-hidden="true">${open ? "&#9662;" : "&#9656;"}</i></button>${open ? show.map((x) => row(x.v, (x.tb && pkbIcon(x.tb, x.lk)) || "&#127873;", x.n, sub(x), x.v === cur)).join("") + (show.length < g.list.length ? `<button type="button" class="pkvp-more" data-pkvpm="${esc(g.k)}">${esc(t("pkb_show_more").replace("{n}", g.list.length - show.length))}</button>` : "") : ""}`;
+    }).join("") || `<p class="pkvp-tip">${esc(t("pkvp_none"))}</p>`;
+    const l = ov.querySelector(".pkvp-l");
+    if (!keepQ || !ov.querySelector("[data-pkvpq]")) {
+      l.innerHTML = `<label class="pkvp-q"><span aria-hidden="true">&#128269;</span><input type="search" data-pkvpq placeholder="${esc(t("pkvp_search"))}" value="${esc(st.q || "")}" /></label><div class="pkvp-list">${h}</div>`;
+    } else l.querySelector(".pkvp-list").innerHTML = h;
+  }
+  // Next on: a month calendar like the Pack calendar (events, Lucky Wheel, new Gen).
+  function pkvCalOpen(el) {
+    const v = packValidDay(el.value) || "", d0 = packParseDay(v) || packStartOfToday();
+    PKV_CAL = { el, v, m: new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), 1)) };
+    const row = el.closest(".bset-row"), lab = row && row.querySelector(".bset-l");
+    const ov = pkvSheet("pkvCalSheet", lab ? lab.textContent.trim() : t("pack_next_on"), "", `<div class="pkvc-ft"><button type="button" class="btn" data-pkvcclear>${esc(t("pkvp_clear"))}</button><button type="button" class="btn" data-pkvpclose>${esc(t("cancel"))}</button><button type="button" class="btn pkvc-set" data-pkvcset>${esc(t("pkvp_set"))}</button></div>`);
+    ov.classList.add("pkvc-ov");
+    pkvCalDraw();
+    ov.addEventListener("click", (e) => {
+      const st = PKV_CAL;
+      if (e.target === ov || e.target.closest("[data-pkvpclose]")) { pkvPickClose(); return; }
+      if (!st) return;
+      const nav = e.target.closest("[data-pkvcm]");
+      if (nav) { st.m = new Date(Date.UTC(st.m.getUTCFullYear(), st.m.getUTCMonth() + Number(nav.dataset.pkvcm), 1)); pkvCalDraw(); return; }
+      const day = e.target.closest("[data-pkvcd]");
+      if (day) { st.v = day.dataset.pkvcd; const dd = packParseDay(st.v); if (dd.getUTCMonth() !== st.m.getUTCMonth()) st.m = new Date(Date.UTC(dd.getUTCFullYear(), dd.getUTCMonth(), 1)); pkvCalDraw(); return; }
+      if (e.target.closest("[data-pkvcclear]")) { pkvPickSet(st.el, ""); return; }
+      if (e.target.closest("[data-pkvcset]")) { if (st.v) pkvPickSet(st.el, st.v); else pkvPickClose(); }
+    });
+  }
+  function pkvCalDraw() {
+    const st = PKV_CAL, ov = document.getElementById("pkvCalSheet");
+    if (!st || !ov) return;
+    const D = 86400000, m0 = st.m, y = m0.getUTCFullYear(), mo = m0.getUTCMonth();
+    const mEnd = new Date(Date.UTC(y, mo + 1, 0)), start = new Date(m0.getTime() - ((m0.getUTCDay() + 6) % 7) * D);
+    const weeks = Math.ceil((mEnd.getTime() - start.getTime()) / D / 7 + 1 / 7);
+    const end = new Date(start.getTime() + (weeks * 7 - 1) * D);
+    const today = packDayKey(packStartOfToday());
+    const marks = {}; const add = (d, k) => { const key = packDayKey(d); (marks[key] = marks[key] || []).push(k); };
+    const evIn = [];
+    GAME_EVENTS.forEach((ev) => { try { gameEventStarts(ev, start, end).forEach((d) => { if (d >= start && d <= end) { add(d, { ev: ev.key }); if (d.getUTCMonth() === mo) evIn.push({ d, n: ev.name, c: gameEventColor(ev.key) }); } }); } catch { /* event without dates */ } });
+    try { heroWheels(start, end).forEach((w) => { const n = Math.max(1, Number(w.ev.wheelDays) || 1); for (let i = 0; i < n; i++) { const d = new Date(w.day.getTime() + i * D); if (d <= end) add(d, { wheel: 1 }); } }); } catch { /* no wheels */ }
+    let gens = [];
+    try { gens = packStateDates().filter((d) => d >= start && d <= end); } catch { gens = []; }
+    gens.forEach((d) => { add(d, { gen: 1 }); if (d.getUTCMonth() === mo) { const g = packStateGenOf(d); evIn.push({ d, n: `★ ${g != null ? t("tl_gen").replace("{g}", g) : t("pkvp_new_gen")}`, c: "#facc15" }); } });
+    evIn.sort((a, b) => a.d - b.d);
+    const loc = LANG === "en" ? undefined : LANG;
+    const fmt = (d, o) => { try { return d.toLocaleDateString(loc, { ...o, timeZone: "UTC" }); } catch { return packDayKey(d); } };
+    const wk = [...Array(7)].map((_, i) => fmt(new Date(Date.UTC(2026, 10, 30 + i)), { weekday: "short" }));
+    let cells = "";
+    for (let i = 0; i < weeks * 7; i++) {
+      const d = new Date(start.getTime() + i * D), k = packDayKey(d), mk = marks[k] || [];
+      const dots = mk.filter((x) => x.ev).map((x) => `<i style="background:${esc(gameEventColor(x.ev))}"></i>`).join("") + (mk.some((x) => x.wheel) ? `<em aria-hidden="true">&#127905;</em>` : "");
+      cells += `<button type="button" class="pkvc-d${d.getUTCMonth() !== mo ? " out" : ""}${k === today ? " tdy" : ""}${k === st.v ? " on" : ""}" data-pkvcd="${k}">${mk.some((x) => x.gen) ? `<span class="pkvc-st" aria-hidden="true">&#9733;</span>` : ""}<b>${d.getUTCDate()}</b><span class="pkvc-dt">${dots}</span></button>`;
+    }
+    const evs = GAME_EVENTS.map((ev) => `<span><i style="background:${esc(gameEventColor(ev.key))}"></i>${esc(ev.name)}</span>`).join("");
+    const legend = `<div class="pkvc-lg"><span><i class="lt"></i>${esc(t("pcl_today"))}</span><span><i class="lp"></i>${esc(t("pkvp_picked_w"))}</span>${evs}<span>&#127905; ${esc(t("pack_cal_wheel"))}</span><span><b class="pkvc-gs">&#9733;</b> ${esc(t("pkvp_new_gen"))}</span></div>`;
+    const month = evIn.length ? `<div class="pkvc-mo">${esc(t("pkvp_this_month"))} ${evIn.map((x) => `<b style="color:${esc(x.c)}">${esc(x.n)}</b> ${x.d.getUTCDate()}`).join(" &middot; ")}</div>` : "";
+    const pk = st.v ? packParseDay(st.v) : null;
+    const pnl = st.el.closest(".pkb-panel"), lk = (pnl && packLinkFor(pnl.dataset.pkid)) || {};
+    const r = Number(lk.reset);
+    const then = pk && r > 0 && r < PACK_ONE_TIME_DAYS ? ` &middot; ${esc(t("pkvp_then").replace("{e}", packEveryText(r, st.v).toLowerCase()))}` : "";
+    const picked = `<div class="pkvc-pk">${pk ? `${esc(t("pkvp_picked"))} <b>${esc(fmt(pk, { weekday: "short", month: "short", day: "numeric" }))}</b>${then}` : esc(t("pkvp_pick_date"))}</div>`;
+    ov.querySelector(".pkvp-l").innerHTML = `<div class="pkvc-mh"><button type="button" data-pkvcm="-1" aria-label="&lsaquo;">&lsaquo;</button><b>${esc(fmt(m0, { month: "long", year: "numeric" }))}</b><button type="button" data-pkvcm="1" aria-label="&rsaquo;">&rsaquo;</button></div><div class="pkvc-g">${wk.map((w) => `<em>${esc(w)}</em>`).join("")}${cells}</div>${month}${legend}${picked}`;
   }
   // New Gen packs (owner, 30 Nov 2026; step 143): "Comes back: With every new Gen",
   // the "Next on" row set by the new heroes (grey) and the next two runs (display only).
@@ -3148,6 +3315,13 @@ async function renderPacksPageMain() {
       if (grp && !groups.includes(grp)) groups.push(grp);
       const grpRow = row("pkv-grow", t("pk_group"), "", `<select class="keep-w" data-pkvgrpsel>${grp ? "" : `<option value="" selected>&mdash;</option>`}${groups.map((g) => `<option value="${esc(g)}" ${g === grp ? "selected" : ""}>${esc(g)}</option>`).join("")}<option value="__new">+ ${esc(t("pk_group_new"))}</option></select>`);
       tab("b", [usedRow, chips, "[data-pkhowwrap]", bud ? bud.closest(".pkb-sec") : null, grpRow]);
+      const gs = grpRow.querySelector("[data-pkvgrpsel]");
+      if (gs) gs.addEventListener("change", () => {
+        let v = gs.value;
+        if (v === "__new") { v = (prompt(t("pk_group_new")) || "").trim(); if (!v) { gs.value = grp; return; } }
+        const o = panel.querySelector("[data-pt-group]");
+        if (o) { o.value = v; o.dispatchEvent(new Event("change", { bubbles: true })); }
+      });
       pkvUsedSync(panel);
       // Schedule
       // Packs with this event: one row; the box (name, its packs, "+ Add packs") opens in a sheet.
@@ -3180,7 +3354,7 @@ async function renderPacksPageMain() {
       if (dw) {
         dw.classList.add("pkb-hide2");
         const n = dw.querySelectorAll("[data-pkdailycol]:checked").length;
-        dayRow = row("pkv-mrow", t("pkv_daily"), t("pk_daily_desc"), `<button type="button" class="pkv-lnk" data-pkbview="items">${esc(n ? t("pkv_daily_n").replace("{n}", n) : t("pkv_daily_none"))}</button>`);
+        dayRow = row("pkv-mrow", t("pkv_daily"), t("pk_daily_desc"), `<button type="button" class="pkv-lnk" data-pkbview="items" data-pkbdayadd>${esc(n ? t("pkv_daily_n").replace("{n}", n) : t("pkv_daily_none"))}</button>`);
       }
       tab("m", ["[data-pkvisitorwrap]", sameRow, same, dayRow]);
       // Buys per reset: each step's "Buys per run" in Edit items says it now.
@@ -3201,6 +3375,7 @@ async function renderPacksPageMain() {
       if (fill) { fill.checked = !!(sc && sc.checked); fill.addEventListener("change", () => { if (sc && sc.checked !== fill.checked) sc.click(); }); }
     }
     pkbStepCards(panel, tb, lk);
+    pkvPickWire(panel);
   }
   // The step cards of the Edit items view (mock-up final_5 B / D).
   function pkbStepCards(panel, tb, lk) {
@@ -3223,24 +3398,32 @@ async function renderPacksPageMain() {
       box.insertAdjacentHTML("beforebegin", `<div class="pwn-evt pkb-otabs pkb-vi" role="tablist">${mem.map((x, i) => `<button type="button" role="tab" class="pwn-evb${String(x.id) === String(tb.id) ? " on" : ""}" data-pkbotab="${esc(String(x.id))}" aria-selected="${String(x.id) === String(tb.id)}"><span class="pwn-evi">${pkbIcon(x, packLinkFor(x.id)) || "&#127873;"}</span><span class="pwn-evn">${esc(tags[i])}</span></button>`).join("")}</div>`);
     }
     const buys0 = Math.max(1, Math.round(Number(lk.buys) || 1));
+    // Gems as the strip on top (like the pack view), the other items as boxes
+    const gemCi = cols.find((ci) => /^gems?$/i.test(String(item(ci)).trim()));
+    const boxCols = cols.filter((ci) => ci !== gemCi);
     box.innerHTML = rows.map((ri, i) => {
       const mx = panel.querySelector(`[data-pt-rowmax][data-row="${ri}"]`);
       const n = Math.max(1, Math.round(Number(mx && mx.value) || buys0));
       return `<div class="pkb-sc"><div class="pkb-sch"><b>${esc(t("pkd_step").replace("{n}", i + 1))}</b><span class="pkb-scx"></span><span class="pkb-scm"><small>${esc(t("pkv_buys_run"))}</small><span class="pur-step pkb-scst"><button type="button" data-pkbmx="-1|${ri}" aria-label="&minus;"${n <= 1 ? " disabled" : ""}>&minus;</button><b>${n}</b><button type="button" data-pkbmx="1|${ri}" aria-label="+">+</button></span><input type="hidden" data-pkbpx="max|${ri}" value="${esc(mx ? mx.value : "")}" /></span><label class="pkb-scp"><small>${curSym}</small><input inputmode="decimal" data-pkbpx="cell|${ri}|${pc}" value="${esc((cell(ri, pc) || {}).value || "")}" /></label></div>
-        ${cols.map((ci) => `<div class="pkb-sci"><button type="button" class="pkb-scpic" data-pkbpic="${ci}" title="${esc(materialDisplayName(item(ci)) || item(ci))}">${pic(ci)}<i aria-hidden="true">&#8644;</i></button><span class="pkb-scn">${esc(dataName(item(ci)) || item(ci) || "?")}</span><input inputmode="numeric" data-pkbpx="cell|${ri}|${ci}" value="${esc((cell(ri, ci) || {}).value || "")}" /><button type="button" class="pkb-scclr" data-pkbclr="${ri}|${ci}" aria-label="${esc(t("pkv_clear"))}">&times;</button></div>`).join("")}
-        <button type="button" class="pkb-scadd" data-pkbproxy="[data-pkcadd]">+ ${esc(t("pkc_item"))}</button></div>`;
+        ${gemCi != null ? `<div class="pwn-gem pkb-scgem"><button type="button" class="pkb-scpic" data-pkbpic="${gemCi}" title="${esc(dataName(item(gemCi)) || item(gemCi))}">${pic(gemCi)}<i aria-hidden="true">&#8644;</i></button><input inputmode="numeric" class="keep-w" placeholder="0" data-pkbpx="cell|${ri}|${gemCi}" value="${esc((cell(ri, gemCi) || {}).value || "")}" aria-label="${esc(dataName(item(gemCi)) || item(gemCi))}" /><small>${esc(dataName(item(gemCi)) || item(gemCi))}</small></div>` : ""}
+        <div class="pkb-scg">${boxCols.map((ci) => { const nm = materialDisplayName(item(ci)) || dataName(item(ci)) || item(ci) || "?"; return `<div class="pkb-sgb"><button type="button" class="pkb-scpic" data-pkbpic="${ci}" title="${esc(nm)}" aria-label="${esc(nm)}">${pic(ci)}<i aria-hidden="true">&#8644;</i></button><input inputmode="numeric" class="keep-w" placeholder="0" data-pkbpx="cell|${ri}|${ci}" value="${esc((cell(ri, ci) || {}).value || "")}" aria-label="${esc(nm)}" /><button type="button" class="pkb-sgx" data-pkbclr="${ri}|${ci}" aria-label="${esc(t("pkv_clear"))}">&times;</button></div>`; }).join("")}<button type="button" class="pkb-sgadd" data-pkbproxy="[data-pkcadd]">+<small>${esc(t("pkv_item_w"))}</small></button></div>
+        ${i === 0 ? `<p class="pkb-schint">${esc(t("pkv_box_hint"))}</p>` : ""}</div>`;
     }).join("") + `<button type="button" class="pkb-scstep" data-pkbproxy="[data-pt-addrow]">+ ${esc(t("pkv_step"))}</button>` + pkbDailyCardHtml(panel, tb, item, pic);
     if (!body.querySelector(".pkb-ebar")) body.insertAdjacentHTML("beforeend", `<div class="adm-ebar pkb-ebar pkb-vi" hidden><span data-pkbebn></span><button type="button" class="btn small ghost" data-pkbundo>${esc(t("pkv_undo"))}</button><button type="button" class="btn small" data-pkbsave>${esc(t("pkv_save"))}</button></div>`);
     pkbBarSync(panel);
   }
   // "📅 Every day for N days": the Daily rewards editor as a card under the
   // steps; its boxes set the settings box's own (hidden) ones.
+  const PKB_DAY_SHOW = new Set();
   function pkbDailyCardHtml(panel, tb, item, pic) {
     const dw = panel.querySelector("[data-pkdailywrap]");
     if (!dw) return "";
     const days = (dw.querySelector("[data-pkdailydays]") || {}).value || 7;
     const cbs = [...dw.querySelectorAll("[data-pkdailycol]")];
     const on = cbs.filter((c) => c.checked), off = cbs.filter((c) => !c.checked);
+    // only packs with daily rewards (weekly cards) show the card; More ›
+    // Daily rewards "Add ›" shows it to add some (PKB_DAY_SHOW, for the visit)
+    if (!on.length && !PKB_DAY_SHOW.has(String(tb.id))) return "";
     const r0 = (panel.querySelector("tbody tr[data-row]") || { dataset: { row: "0" } }).dataset.row;
     const cell = (ci) => panel.querySelector(`[data-pt-cell][data-row="${r0}"][data-col="${ci}"]`);
     return `<div class="pkb-sc pkb-scday"><div class="pkb-sch"><b>&#128197; ${t("pkv_every_day").replace("{n}", `<input inputmode="numeric" class="pkb-dayn" data-pkbday value="${esc(String(days))}" aria-label="${esc(t("pk_daily_days"))}" />`)}</b></div>
