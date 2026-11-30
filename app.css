@@ -5191,7 +5191,7 @@ input,select,textarea{
   .pwn-ch.full{ flex:1 1 100%; block-size:42px; background:linear-gradient(180deg,#3a74a6,#2f5e86); border-color:rgba(124,196,255,.5); }
   .pwn-ch.full b{ font-size:15px; font-weight:800; }
   .pwn-ch.wide{ flex:1 1 0; }
-  .pwn-chs > .pwn-ch:not(.full):not(.wide){ flex:1 1 auto; padding:0 4px; min-inline-size:48px; }
+  .pwn-chs > .pwn-ch:not(.full):not(.wide){ flex:1 0 auto; padding:0 4px; min-inline-size:48px; }
   .pwn-ch.gold{ border-color:#e0b25a; background:rgba(224,178,90,.10); }
   .pwn-ch.gold b{ color:#e0b25a; }
   .pwn-ch.gold.on{ background:rgba(224,178,90,.25); }
