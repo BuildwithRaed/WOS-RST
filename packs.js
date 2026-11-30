@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "dfd71ffccb";
+window.PACKS_BUILD = "0bf32dade3";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -2406,7 +2406,9 @@ async function renderPacksPageMain() {
         chips += stepRows.map((x, i) => {
           const p = pkbPriceOf(m, x), raw = parseNum(String(x.r.cells[lk.priceCol || 0]));
           if (seq) return pkbWChip(i, esc(t("pkd_step").replace("{n}", i + 1)), p > 0 ? pkbBare(p) : esc(t("pkb_free")), "", step === i);
-          const sub = trig && trig.levels[x.ri] ? esc(`Lv ${trig.levels[x.ri]}`) : packLocalCode(lk.currency) !== String(lk.currency || "USD") && raw > 0 ? esc(packFmtMoney(raw, lk.currency)) : "";
+          const vip = vipRowLevel(tb.id, x.ri);
+          if (vip) return pkbWChip(i, esc(`VIP ${vip}`), p > 0 ? esc(pkbBare(p)) : esc(t("pkb_free")), "", step === i);
+          const sub = trig && trig.levels[x.ri] ? esc(`Lv ${trig.levels[x.ri]}`) : "";
           return pkbWChip(i, p > 0 ? esc(pkbBare(p)) : esc(t("pkb_free")), sub, u.free ? "wide" : "", step === i);
         }).join("");
         if (k >= 0) chips += pkbWChip("buyall", esc(t("pkw_buy_all")), esc(pkbBare(pkbLocal(tb, lk, k))), "gold", step === "buyall");
@@ -2456,6 +2458,7 @@ async function renderPacksPageMain() {
       price = pkbPriceOf(m, x);
       if (k >= 0) { priceLab = t("pkw_shown_price"); note = t("pkw_daily_note"); }
       else if (one) priceLab = lk.reset === "once" || (typeof lk.reset === "number" && lk.reset >= PACK_ONE_TIME_DAYS) || packIsNewGen(lk) ? t("pkw_one_step_once") : t("pkw_one_price");
+      else if (vipRowLevel(tb.id, x.ri)) priceLab = `VIP ${vipRowLevel(tb.id, x.ri)}`;
       else if (trig && trig.levels[x.ri]) priceLab = t("pkw_lv_price").replace("{n}", trig.levels[x.ri]);
       else if (u.free) priceLab = `${u.short(tb) || tb.title} · ${pkbBare(price)}`;
       else if (seq) priceLab = t("pkw_step_price").replace("{n}", step + 1);
