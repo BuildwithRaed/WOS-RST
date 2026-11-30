@@ -4,7 +4,15 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
+<<<<<<< HEAD
 window.PACKS_BUILD = "c1130d9a7f";
+=======
+<<<<<<< HEAD
+window.PACKS_BUILD = "785a36b844";
+=======
+window.PACKS_BUILD = "94f879ccf4";
+>>>>>>> ccr-41bc4d90-fokvur-step135
+>>>>>>> ccr-41bc4d90-fokvur-step134
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -2795,7 +2803,7 @@ async function renderPacksPageMain() {
   // order for everyone (packs_links.__rowOrder) and draws the list again.
   const pkbArrItem = (h) => h.closest(".pkb-card");
   const pkbArrList = (el) => [...el.parentElement.children].filter((x) => x.matches(".pkb-card"));
-  const pkbArrId = (el) => (el.matches(".pkb-evc") ? el.dataset.pkbev : el.dataset.pkrowid);
+  const pkbArrId = (el) => el.dataset.pkbev || el.dataset.pkrowid;
   function pkbSaveRowOrder(change) {
     const o = { ...pkbRowOrder() };
     change(o);
@@ -2820,7 +2828,7 @@ async function renderPacksPageMain() {
         pkbSaveRowOrder((o) => { o[key] = ids; });
       },
       refocus: (el) => {
-        const id = pkbArrId(el), sel = el.matches(".pkb-evc") ? `.pkb-arranging [data-pkbev="${window.CSS.escape(id)}"] > .ds-h` : `.pkb-arranging [data-pkrowid="${window.CSS.escape(id)}"] > .ds-h`;
+        const id = pkbArrId(el), sel = el.dataset.pkbev ? `.pkb-arranging [data-pkbev="${window.CSS.escape(id)}"] > .ds-h` : `.pkb-arranging [data-pkrowid="${window.CSS.escape(id)}"] > .ds-h`;
         const nh = listEl.querySelector(sel);
         if (nh) nh.focus();
       },
@@ -2962,7 +2970,7 @@ async function renderPacksPageMain() {
       st.open = true;
       st.querySelectorAll(".pks-notes").forEach((n) => n.classList.add("pkb-hide"));
       const head = [...st.querySelectorAll(".bset-sec")].find((x) => x.textContent.trim() === t("pk_sec_columns"));
-      if (head) { head.classList.add("pkb-hide"); let n = head.nextElementSibling; while (n && !n.classList.contains("bset-sec")) { n.classList.add("pkb-hide"); n = n.nextElementSibling; } }
+      if (head) { head.classList.add("pkb-hide"); let n = head.nextElementSibling; while (n && !n.classList.contains("bset-sec") && !n.querySelector(":scope > .bset-sec")) { n.classList.add("pkb-hide"); n = n.nextElementSibling; } }
       const own = st.querySelector("[data-pkownwrap]");
       if (own) own.classList.add("pkb-hide2");
       const q = (sel) => st.querySelector(sel) || body.querySelector(sel);

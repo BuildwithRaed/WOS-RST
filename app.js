@@ -13218,7 +13218,15 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=f4cfe6f27d",
   scan: "scan.min.js?v=086eac4674",
+<<<<<<< HEAD
   packs: "packs.min.js?v=c1130d9a7f",
+=======
+<<<<<<< HEAD
+  packs: "packs.min.js?v=785a36b844",
+=======
+  packs: "packs.min.js?v=94f879ccf4",
+>>>>>>> ccr-41bc4d90-fokvur-step135
+>>>>>>> ccr-41bc4d90-fokvur-step134
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
   budgets: "budgets.min.js?v=91829430ab",
