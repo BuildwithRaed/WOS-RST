@@ -4,7 +4,7 @@
 // renderAdminPage() (the stub there calls renderAdminPageMain()).
 // Keep it that way: a function other pages call belongs in app.js.
 // Build id: checked by loadAdminCode() (written by tools/stamp.js, don't edit).
-window.ADMIN_BUILD = "480c19131f";
+window.ADMIN_BUILD = "f4cfe6f27d";
 
 // ============================================================
 // ADMIN PAGE
@@ -1001,13 +1001,11 @@ async function renderAdminRules(body) {
     <input type="search" class="rlh-q" data-rlq placeholder="${esc(t("rv_search").replace("{n}", rules.length))}" autocomplete="off" />
     <div class="rlh-res" hidden></div>
     <div class="rlh-hub">
-      <div class="adm-gk">${esc(t("rv_state"))}</div>${admRuleRowsHtml(ADMIN_RULE_STATE.map(byKey).filter(Boolean)).replace(/<\/div>$/, admPtlRowHtml() + "</div>")}
+      <div class="adm-gk">${esc(t("rv_state"))}</div>${admRuleRowsHtml(ADMIN_RULE_STATE.map(byKey).filter(Boolean))}
       <div class="adm-gk">${esc(t("rv_shortcuts"))}</div>${admRuleRowsHtml(ADMIN_RULE_SHORTCUTS.map(byKey).filter(Boolean), (r) => ({ link: admRuleSecName(admRuleSection(r.key)) }))}
       <div class="adm-gk">${esc(t("rv_other"))}</div><div class="admh-cards rlh-tiles">${Object.keys(ADMIN_RULE_HOME).map(tile).join("")}</div>
     </div>`;
   admWireRuleRows(body.querySelector(".rlh-hub"));
-  const ptl = body.querySelector("[data-ptlopen]");
-  if (ptl) ptl.addEventListener("click", (e) => { if (!e.target.closest("[data-info], .cg-tip")) admPtlOpen(); });
   body.querySelectorAll("[data-rvtile]").forEach((b) => b.addEventListener("click", () => admRuleGo(b.dataset.rvtile, "list")));
   const q = body.querySelector("[data-rlq]"), res = body.querySelector(".rlh-res"), hub = body.querySelector(".rlh-hub");
   q.addEventListener("input", () => {
@@ -1019,75 +1017,6 @@ async function renderAdminRules(body) {
     admWireRuleRows(res);
   });
   q.addEventListener("keydown", (e) => { if (e.key !== "Enter") return; const f = res.querySelector("[data-rlopen]"); if (f) admRuleOpen(f.dataset.rlopen); });
-}
-
-// ---- Pack dates: Timeline choices (owner, 30 Nov 2026; step 143) ----
-// Which State Timeline stops a pack's "Next on" can follow: a switch per group
-// (New heroes, Hall of Heroes hero, Experts …), each opening to a switch per
-// stop. Saved for everyone in site_config pack_tl_choices = { off: [stop keys] }
-// (read by packTlOff in app.js; missing = all on).
-function admPtlCount() {
-  const stops = packTlStops(), off = packTlOff();
-  return { on: stops.filter((s) => !off.has(s.key)).length, all: stops.length };
-}
-function admPtlRowHtml() {
-  const c = admPtlCount();
-  return `<div class="rlh-row" data-ptlopen><button type="button" class="rlh-rb"><span class="rlh-rn">${esc(t("ptl_row"))} <small>&middot; ${esc(t("ptl_on").replace("{a}", c.on).replace("{b}", c.all))}</small></span></button><span class="rlh-ri"><button type="button" class="cg-i" data-info aria-expanded="false" aria-label="${esc(t("info_more"))}">${INFO_SVG}</button><span class="cg-tip" role="tooltip" data-infotip hidden>${esc(t("ptl_info"))}</span></span><i aria-hidden="true">&#8250;</i></div>`;
-}
-let ADM_PTL = null; // { off: Set, open: Set of groups }
-function admPtlClose() { const o = document.getElementById("ptlSheet"); if (o) o.remove(); ADM_PTL = null; }
-function admPtlDraw() {
-  let ov = document.getElementById("ptlSheet");
-  if (!ov) {
-    ov = document.createElement("div");
-    ov.id = "ptlSheet";
-    ov.className = "modal-overlay pkx-ov";
-    document.body.appendChild(ov);
-    ov.addEventListener("click", admPtlClick);
-    ov.addEventListener("change", admPtlChange);
-  }
-  const keep = ov.querySelector(".pkx-l") ? ov.querySelector(".pkx-l").scrollTop : 0;
-  const stops = packTlStops(), P = ADM_PTL, sw = (attr, on) => `<input type="checkbox" class="pkv-sw" ${attr} ${on ? "checked" : ""} />`;
-  const groups = PACK_TL_GROUPS.map((g) => {
-    const list = stops.filter((s) => s.grp === g);
-    const on = list.filter((s) => !P.off.has(s.key)).length, open = P.open.has(g);
-    const sub = !list.length ? t("ptl_none") : `${t("ptl_on").replace("{a}", on).replace("{b}", list.length)}${on ? "" : ` · ${t("ptl_off")}`}`;
-    return `<div class="ptl-g${open ? " open" : ""}"><div class="ptl-gh"><span class="ptl-ic">${PACK_TL_GROUP_IC[g]}</span><button type="button" class="ptl-gt" data-ptlg="${g}" ${list.length ? "" : "disabled"}><b>${esc(t("pkf_g_" + g))}</b><small>${esc(sub)}</small></button>${sw(`data-ptlgsw="${g}" ${list.length ? "" : "disabled"}`, list.length && on > 0)}<button type="button" class="ptl-car" data-ptlg="${g}" ${list.length ? "" : "disabled"} aria-label="${esc(t("pkf_g_" + g))}">${open ? "&#9662;" : "&#9656;"}</button></div>
-      ${open ? `<div class="ptl-items">${list.map((s) => `<label class="ptl-i">${s.img ? `<img src="${esc(s.img)}" alt="" loading="lazy" />` : `<span class="ptl-ic">${s.ic}</span>`}<span class="ptl-n">${esc(s.name)}</span><small>${esc(s.day != null ? t("pkf_day").replace("{n}", s.day) : t("ptl_no_day"))}</small>${sw(`data-ptlsw="${esc(s.key)}"`, !P.off.has(s.key))}</label>`).join("")}</div>` : ""}</div>`;
-  }).join("");
-  ov.innerHTML = `<div class="modal-box pkx-sh ptl-sh" role="dialog" aria-label="${esc(t("ptl_title"))}"><div class="pkx-gr"></div><div class="pkx-h"><b>${esc(t("ptl_title"))} <em class="pkv-tag">${esc(t("pkv_owner_only"))}</em></b>${closeXHtml("data-ptlclose", "pkx-x")}</div><p class="pkx-s">${esc(t("ptl_sub"))}</p><div class="pkx-l">${groups}</div><div class="ptl-btns"><button type="button" class="btn ghost" data-ptlclose>${esc(t("ptl_cancel"))}</button><button type="button" class="btn" data-ptlsave>${esc(t("ptl_save"))}</button></div></div>`;
-  ov.querySelector(".pkx-l").scrollTop = keep;
-}
-function admPtlOpen() {
-  ADM_PTL = { off: packTlOff(), open: new Set() };
-  admPtlDraw();
-  packTlLoad().then(() => { if (ADM_PTL) admPtlDraw(); });
-}
-function admPtlClick(e) {
-  const ov = document.getElementById("ptlSheet");
-  if (e.target === ov || e.target.closest("[data-ptlclose]")) { admPtlClose(); return; }
-  const g = e.target.closest("[data-ptlg]");
-  if (g) { const k = g.dataset.ptlg; if (ADM_PTL.open.has(k)) ADM_PTL.open.delete(k); else ADM_PTL.open.add(k); admPtlDraw(); return; }
-  const sv = e.target.closest("[data-ptlsave]");
-  if (sv) {
-    sv.disabled = true;
-    const keys = new Set(packTlStops().map((s) => s.key));
-    const off = [...ADM_PTL.off].filter((k) => keys.has(k));
-    saveSiteConfig("pack_tl_choices", { off }).then(() => {
-      admPtlClose();
-      if (typeof toast === "function") toast(t("ptl_saved"));
-      const row = document.querySelector("[data-ptlopen]");
-      if (row) row.outerHTML = admPtlRowHtml();
-      const nr = document.querySelector("[data-ptlopen]");
-      if (nr) nr.addEventListener("click", (ev) => { if (!ev.target.closest("[data-info], .cg-tip")) admPtlOpen(); });
-    }).catch((err) => { sv.disabled = false; alert(err && err.message ? err.message : String(err)); });
-  }
-}
-function admPtlChange(e) {
-  const gs = e.target.closest("[data-ptlgsw]");
-  if (gs) { packTlStops().filter((s) => s.grp === gs.dataset.ptlgsw).forEach((s) => { if (gs.checked) ADM_PTL.off.delete(s.key); else ADM_PTL.off.add(s.key); }); admPtlDraw(); return; }
-  const is = e.target.closest("[data-ptlsw]");
-  if (is) { if (is.checked) ADM_PTL.off.delete(is.dataset.ptlsw); else ADM_PTL.off.add(is.dataset.ptlsw); admPtlDraw(); }
 }
 
 // ---- Languages & Texts (Admin) ----
