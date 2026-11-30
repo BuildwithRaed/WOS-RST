@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "f119ac1207";
+window.PACKS_BUILD = "e246d82c0b";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -258,7 +258,13 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
     if (!host) return;
     if (!MP_NEW) { host.innerHTML = ""; return; }
     const car0 = host.querySelector("[data-mpncar]"), sl = car0 ? car0.scrollLeft : null;
-    host.innerHTML = mpnHtml();
+    const pvOf = (x) => { const tb = tplForKind(x); if (!tb) return null; try { return { d: mpnDraftFrom(x, tb), title: tb.title }; } catch (e) { return null; } };
+    const sh0 = host.querySelector(".mpn-sh"), shs = sh0 ? sh0.scrollTop : 0, b0 = host.querySelector(".mpn-b"), bs = b0 ? b0.scrollTop : 0;
+    host.innerHTML = mpnHtml(MP_NEW.d ? null : pvOf);
+    const sh1 = host.querySelector(".mpn-sh"), b1 = host.querySelector(".mpn-b");
+    if (sh1 && MP_NEW.keepSh) sh1.scrollTop = shs;
+    if (b1) b1.scrollTop = bs;
+    MP_NEW.keepSh = false;
     const car = host.querySelector("[data-mpncar]");
     if (car) {
       const i = mpnKinds().findIndex((x) => x.k === MP_NEW.kind);
@@ -299,22 +305,47 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
     const pg = e.target.closest("[data-mpnpage]");
     if (pg) { if (!d) return; s.page = Number(pg.dataset.mpnpage); s.it = null; drawNew(); return; }
     if (!d) return;
+    const snapRow = () => { s.snap = { r: JSON.parse(JSON.stringify(d.rows[s.sel || 0])), items: d.items.slice() }; };
+    const shutSheet = (undo) => {
+      if (undo && s.snap) { d.rows[s.sel || 0] = s.snap.r; if (s.added) { d.items = s.snap.items; d.rows.forEach((r) => { r.a.length = d.items.length; }); } }
+      s.sheet = null; s.pp = null; s.pick = null; s.q = ""; s.snap = null; s.added = false; drawNew();
+    };
+    if (e.target.matches("[data-mpnshov]") || e.target.closest("[data-mpnshx]")) { shutSheet(true); return; }
+    if (e.target.closest("[data-mpnshok]")) {
+      const r = d.rows[s.sel || 0];
+      if (s.sheet === "price" && s.pp != null && r) r.p = s.pp;
+      if (s.sheet === "item" && s.pick && s.it != null) {
+        const dup = d.items.findIndex((x, i) => i !== s.it && String(x).toLowerCase() === s.pick.toLowerCase());
+        if (dup < 0) d.items[s.it] = s.pick;
+      }
+      shutSheet(false); return;
+    }
+    const ppb = e.target.closest("[data-mpnpp]");
+    if (ppb) { const p = mpnPP()[Number(ppb.dataset.mpnpp)]; if (p) { s.pp = p.n; s.keepSh = true; drawNew(); } return; }
+    const pkk = e.target.closest("[data-mpnpick]");
+    if (pkk) { s.pick = pkk.dataset.mpnpick; s.keepSh = true; drawNew(); return; }
+    const rs = e.target.closest("[data-mpnrmstep]");
+    if (rs) {
+      const i = Number(rs.dataset.mpnrmstep);
+      if (d.rows.length > 1) { d.rows.splice(i, 1); d.buys.splice(i, 1); s.sel = Math.max(0, Math.min(d.rows.length - 1, (s.sel || 0) > i ? s.sel - 1 : s.sel || 0)); }
+      s.sheet = null; s.snap = null; s.pp = null; drawNew(); return;
+    }
     const st = e.target.closest("[data-mpnstep]");
-    if (st) { s.sel = Number(st.dataset.mpnstep); drawNew(); return; }
+    if (st) { s.sel = Number(st.dataset.mpnstep); s.it = null; snapRow(); s.sheet = "price"; s.pp = null; drawNew(); return; }
     if (e.target.closest("[data-mpnaddstep]")) {
       const last = d.rows[d.rows.length - 1] || { p: 4.99, g: 0, a: d.items.map(() => 0) };
       d.rows.push({ p: last.p, g: last.g, a: last.a.slice() });
       s.sel = d.rows.length - 1; drawNew(); return;
     }
-    if (e.target.closest("[data-mpnrmstep]")) { if (d.rows.length > 1) { d.rows.splice(s.sel || 0, 1); d.buys.splice(s.sel || 0, 1); s.sel = Math.max(0, (s.sel || 0) - 1); drawNew(); } return; }
     const it = e.target.closest("[data-mpnitem]");
-    if (it) { const i = Number(it.dataset.mpnitem); s.it = s.it === i ? null : i; drawNew(); const a = host.querySelector("[data-mpnamt]"); if (a && matchMedia("(min-width: 701px)").matches) a.focus(); return; }
+    if (it) { s.it = Number(it.dataset.mpnitem); snapRow(); s.sheet = "item"; s.pick = null; s.q = ""; drawNew(); return; }
     if (e.target.closest("[data-mpnadditem]")) {
+      snapRow();
       const have = new Set(d.items.map((x) => String(x).toLowerCase()));
       const name = packResourceChoices("").find((n) => !have.has(n.toLowerCase()) && !/^gems$/i.test(n)) || "Item";
-      d.items.push(name); d.rows.forEach((r) => r.a.push(0)); s.it = d.items.length - 1; drawNew(); return;
+      d.items.push(name); d.rows.forEach((r) => r.a.push(0)); s.it = d.items.length - 1; s.added = true; s.sheet = "item"; s.pick = null; s.q = ""; drawNew(); return;
     }
-    if (e.target.closest("[data-mpnrmitem]")) { if (d.items.length > 1 && s.it != null) { d.items.splice(s.it, 1); d.rows.forEach((r) => r.a.splice(s.it, 1)); s.it = null; drawNew(); } return; }
+    if (e.target.closest("[data-mpnrmitem]")) { if (d.items.length > 1 && s.it != null) { d.items.splice(s.it, 1); d.rows.forEach((r) => r.a.splice(s.it, 1)); s.it = null; } s.sheet = null; s.snap = null; s.added = false; drawNew(); return; }
     const pk = e.target.closest("[data-mpnpk]");
     if (pk) { d.picks = Math.max(1, Math.min(6, d.picks + Number(pk.dataset.mpnpk))); drawNew(); return; }
     const pgb = e.target.closest("[data-mpnpg]");
@@ -326,8 +357,12 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
     const s = MP_NEW, d = s && s.d;
     if (!d) return;
     const r = d.rows[s.sel || 0];
-    if (e.target.matches("[data-mpnprice]") && r) r.p = Math.round(num(e.target.value) * 100) / 100;
-    else if (e.target.matches("[data-mpngemamt]") && r) r.g = num(e.target.value);
+    if (e.target.matches("[data-mpnq]")) {
+      s.q = e.target.value; const q = s.q.toLowerCase();
+      host.querySelectorAll("[data-mpnpick]").forEach((b) => { b.hidden = !!q && !b.dataset.mpnpick.toLowerCase().includes(q) && !b.textContent.toLowerCase().includes(q); });
+      return;
+    }
+    if (e.target.matches("[data-mpngemamt]") && r) r.g = num(e.target.value);
     else if (e.target.matches("[data-mpnamt]") && r && s.it != null) r.a[s.it] = num(e.target.value);
     else if (e.target.matches("[data-mpnbuys]")) d.buys[Number(e.target.dataset.mpnbuys)] = Math.max(1, Math.round(num(e.target.value)) || 1);
     else if (e.target.matches("[data-mpnwin]")) d.win = Math.round(num(e.target.value)) || "";
@@ -335,14 +370,13 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
   host.onchange = (e) => {
     const s = MP_NEW, d = s && s.d;
     if (!d) return;
-    if (e.target.matches("[data-mpnprice], [data-mpngemamt], [data-mpnamt]")) {
+    if (e.target.matches("[data-mpngemamt], [data-mpnamt]")) {
       // the step chip and the box follow without a redraw (a tap may be on its way)
       const r = d.rows[s.sel || 0], ch = host.querySelector(`[data-mpnstep="${s.sel || 0}"] small`), bx = s.it != null ? host.querySelector(`[data-mpnitem="${s.it}"] b`) : null;
       if (ch && r) ch.textContent = r.p.toFixed(2);
       if (bx && r) bx.textContent = shortAmount(r.a[s.it] || 0);
       return;
     }
-    if (e.target.matches("[data-mpnitname]") && s.it != null) { d.items[s.it] = e.target.value; drawNew(); return; }
     if (e.target.matches("[data-mpngems]")) { d.gems = e.target.checked; drawNew(); return; }
     if (e.target.matches("[data-mpnreset]")) { const v = e.target.value; d.reset = /^\d+$/.test(v) ? Number(v) : v; return; }
     if (e.target.matches("[data-mpnstart]")) { d.start = e.target.value; return; }
@@ -622,49 +656,86 @@ function mpnDraftFrom(kind, tb) {
   if (kind.card) rows = rows.slice(0, 1);
   return { items, rows, gems: gc >= 0, picks: Math.max(1, Number(link.pickCols) || 3), reset: kind.card ? "unlimited" : (typeof link.reset === "number" ? link.reset : 7) };
 }
-function mpnKindCard(x, on) {
+function mpnKindCard(x) {
   const pts = [1, 2, 3].map((i) => t(`mpn_${x.k}_p${i}`)).filter((s) => s && !/^mpn_/.test(s));
-  return `<div class="mpn-kc${on ? " on" : ""}" data-mpnkc="${x.k}"><div class="mpn-kh"><span class="mpn-ki">${x.ic}</span><b>${esc(t("mpn_k_" + x.k))}</b>${x.k === "any" ? `<em class="mpn-new">${esc(t("mpn_new_tag"))}</em>` : ""}</div><ul>${pts.map((s) => `<li>${esc(s)}</li>`).join("")}</ul></div>`;
+  return `<div class="mpn-kc"><span class="mpn-ki">${x.ic}</span><div class="mpn-kt"><b>${esc(t("mpn_k_" + x.k))}${x.k === "any" ? ` <em class="mpn-new">${esc(t("mpn_new_tag"))}</em>` : ""}</b><ul>${pts.map((s) => `<li>${esc(s)}</li>`).join("")}</ul><div class="mpn-dg">${mpnDiagram(x.k)}</div></div></div>`;
 }
-function mpnHtml() {
+// The kind card's little picture of how it's bought (mock-up final_6 B – E).
+function mpnDiagram(k) {
+  const box = (n) => `<i>${n}</i>`, ar = '<em>&rarr;</em>';
+  if (k === "ladder") return [1, 2, 3, 4, 5].map(box).join(ar);
+  if (k === "any") return `${box("1")}${box("2")}${box("3")}<small>${esc(t("mpn_any_order"))}</small>`;
+  if (k === "wishful") return `<i class="p">+</i><i class="p">+</i><i class="p">+</i>${ar}${[1, 2, 3].map(box).join(ar)}<small>${esc(t("mpn_in_order"))}</small>`;
+  if (k === "mix") return `<i class="p">+</i><i class="p">+</i><i class="p">+</i>${ar}${[3, 1, 5, 2].map(box).join("")}<small>${esc(t("mpn_any_order"))}</small>`;
+  return box(1);
+}
+// One price point list for the step price sheet: the game's USD prices in the shown currency.
+const MPN_USD = [0.99, 1.99, 2.99, 4.99, 9.99, 19.99, 49.99, 99.99];
+const mpnPP = () => MPN_USD.map((u) => { const c = packConvert(u, "USD"); return { usd: u, n: Math.round(Number(c.n) * 100) / 100 }; });
+// The preview of a kind (its template's numbers) as a small pack window.
+function mpnPreviewHtml(kind, d, tplTitle) {
+  if (!d || !d.rows.length) return "";
+  const r = d.rows[0], cur = mpnCur();
+  const chips = d.rows.slice(0, 5).map((x, i) => `<span class="pwn-ch${i === 0 ? " on" : ""}"><b>${kind.seq || kind.pick ? i + 1 : esc(x.p.toFixed(2))}</b><small>${kind.seq || kind.pick ? esc(x.p.toFixed(2)) : `&times;${(d.buys || [])[i] || 1}`}</small></span>`).join("");
+  const boxes = d.items.map((n, i) => (r.a[i] > 0 ? `<span class="pwn-bx"><span class="pwn-ic">${mpIconHtml(n)}</span><b>${esc(shortAmount(r.a[i]))}</b></span>` : "")).join("");
+  const note = kind.pick ? `<div class="pwn-lab b"><b>${esc(t("pkw_pick_of").replace("{n}", d.picks).replace("{m}", d.items.length))}</b> <small>${esc(t("pkw_step_amounts").replace("{n}", 1))}</small></div>` : "";
+  return `<div class="mpn-pv"><div class="mpn-pvh"><small>${esc(t("mpn_k_" + kind.k))} &middot; ${esc(t("mpn_pv_" + kind.k))}</small><b>${esc(tplTitle || "")}</b></div>
+    <div class="mpn-pvb">${kind.card ? `<span class="pwn-ch full on"><b>${esc(t("pkw_one_price"))} &middot; ${esc(packFmtMoney(r.p, cur))}</b></span>` : `<div class="pwn-chs">${chips}</div>`}${d.gems && r.g > 0 ? pkbGemStripS(r.g) : ""}${note}<div class="pwn-bxs">${boxes}</div><div class="pwn-note">${esc(t("mpn_pvnote_" + kind.k))}</div></div></div>`;
+}
+const pkbGemStripS = (n) => `<div class="pwn-gem"><img src="${esc(MATERIAL_ICONS.gems)}" alt="" /><b>${esc(Math.round(n).toLocaleString())}</b></div>`;
+function mpnHtml(previewOf) {
   const s = MP_NEW, kinds = mpnKinds(), cur = mpnCur();
-  const tabs = `<div class="mpn-tabs"><button type="button" class="${s.page === 1 ? "on" : ""}" data-mpnpage="1">${esc(t("mpn_tab_pack"))}</button><button type="button" class="${s.page === 2 ? "on" : ""}" data-mpnpage="2" ${s.d ? "" : "disabled"}>${esc(t("mpn_tab_set"))}</button></div>`;
-  let body = "", foot = "";
+  const tabs = `<div class="mpn-tabs"><button type="button" class="${s.page >= 1 ? "on" : ""}" data-mpnpage="1"><i></i>${esc(t("mpn_tab_pack"))}</button><button type="button" class="${s.page === 2 ? "on" : ""}" data-mpnpage="2" ${s.d ? "" : "disabled"}><i></i>${esc(t("mpn_tab_set"))}</button></div>`;
+  let body = "", foot = "", sheet = "";
   if (s.page === 1 && !s.d) {
-    body = `<div class="mpn-car" data-mpncar>${kinds.map((x) => mpnKindCard(x, x.k === s.kind)).join("")}</div><div class="crs-dots mpn-dots">${kinds.map((x) => `<i class="${x.k === s.kind ? "on" : ""}"></i>`).join("")}</div><div class="meta mpn-sw">&#8249; ${esc(t("mpn_swipe"))} &#8250;</div>`;
-    foot = `<button type="button" class="btn ghost" data-mpnclose>${esc(t("cancel"))}</button><button type="button" class="btn" data-mpnuse>${esc(t("mpn_use"))} &#8250;</button>`;
+    body = `<div class="mpn-car" data-mpncar>${kinds.map((x) => { const pv = previewOf ? previewOf(x) : null; return `<div class="mpn-slide${x.k === s.kind ? " on" : ""}" data-mpnkc="${x.k}">${mpnKindCard(x)}${pv ? mpnPreviewHtml(x, pv.d, pv.title) : ""}</div>`; }).join("")}</div><div class="crs-dots mpn-dots">${kinds.map((x) => `<i class="${x.k === s.kind ? "on" : ""}"></i>`).join("")}</div><div class="mpn-sw">&#8249; ${esc(t("mpn_swipe"))} &#8250;</div>`;
+    foot = `<button type="button" class="mpn-go" data-mpnuse>${esc(t("mpn_use"))} &#8250;</button>`;
   } else if (s.page === 1) {
     const d = s.d, kind = kinds.find((x) => x.k === s.kind) || kinds[0], sel = Math.min(s.sel || 0, d.rows.length - 1), r = d.rows[sel];
-    const chips = d.rows.map((x, i) => `<button type="button" class="pwn-ch${i === sel ? " on" : ""}" data-mpnstep="${i}"><b>${esc(kind.seq || kind.pick ? t("pkd_step").replace("{n}", i + 1) : t("pkd_price_n").replace("{n}", i + 1))}</b><small>${esc(x.p.toFixed(2))}</small></button>`).join("") + (kind.card ? "" : `<button type="button" class="pwn-ch mpn-addst" data-mpnaddstep><b>+ ${esc(t("pkv_step"))}</b></button>`);
-    const boxes = d.items.map((n, i) => `<button type="button" class="bp-tile pwn-bx${s.it === i ? " on" : ""}" data-mpnitem="${i}"><span class="pwn-ic">${mpIconHtml(n)}</span><b>${esc(shortAmount(r.a[i] || 0))}</b></button>`).join("") + `<button type="button" class="bp-tile pwn-bx mpn-plus" data-mpnadditem aria-label="${esc(t("pkc_item"))}"><b>+</b></button>`;
-    const itEd = s.it != null && d.items[s.it] != null ? (() => {
-      const n = d.items[s.it], known = packResourceChoices(n), has = known.some((x) => x.toLowerCase() === String(n).toLowerCase());
-      return `<div class="mpn-ed"><select data-mpnitname class="keep-w">${known.map((x) => `<option value="${esc(x)}" ${x.toLowerCase() === String(n).toLowerCase() ? "selected" : ""}>${esc(materialDisplayName(x))}</option>`).join("")}${has ? "" : `<option value="${esc(n)}" selected>${esc(n)}</option>`}</select><input inputmode="numeric" data-mpnamt value="${esc(String(r.a[s.it] || ""))}" aria-label="${esc(t("mpn_amount"))}" /><button type="button" class="pkb-scclr" data-mpnrmitem ${d.items.length <= 1 ? "disabled" : ""} aria-label="${esc(t("pkc_del_item"))}">&times;</button></div>`;
-    })() : "";
-    body = `<div class="mpn-win"><div class="mpn-wh"><small>${esc(t("mpn_k_" + kind.k))} · ${esc(t("mpn_yours"))}</small><input class="mpn-nm" data-mpnname maxlength="60" value="${esc(s.title)}" placeholder="${esc(t("mpn_name_ph"))}" autocomplete="off" /></div>
-      <div class="meta mpn-tip">&#9998; ${esc(t("mpn_tap_tip"))}</div>
-      <div class="pwn-chs" role="group">${chips}</div>
-      <div class="mpn-pr"><label><span>${esc(t("mpn_price_in").replace("{cur}", cur))}</span><input inputmode="decimal" data-mpnprice value="${esc(String(r.p))}" /></label>${d.rows.length > 1 ? `<button type="button" class="btn ghost small" data-mpnrmstep>&times; ${esc(t("mpn_rm_step"))}</button>` : ""}</div>
-      <div class="mpn-gem"><label class="mpn-gsw"><input type="checkbox" class="bset-sw" data-mpngems ${d.gems ? "checked" : ""} /><span>${esc(t("mpn_gems"))}</span></label>${d.gems ? `<span class="pwn-gem"><img src="${esc(MATERIAL_ICONS.gems)}" alt="" /><input inputmode="numeric" data-mpngemamt value="${esc(String(r.g || 0))}" /></span>` : ""}</div>
-      ${kind.pick ? `<div class="mpn-picks"><span>${esc(t("mpn_picks"))}</span><span class="pur-stp"><button type="button" class="btn ghost small" data-mpnpk="-1">&minus;</button><b>${d.picks}</b><button type="button" class="btn ghost small" data-mpnpk="1">+</button></span></div><div class="pwn-lab"><b>${esc(t("pkw_pick_of").replace("{n}", d.picks).replace("{m}", d.items.length))}</b> · ${esc(t("pkd_step").replace("{n}", sel + 1))}</div>` : ""}
-      <div class="pwn-bxs">${boxes}</div>${itEd}
-      <div class="meta mpn-cur">${esc(t("mpn_cur_note").replace("{cur}", cur))}</div></div>`;
-    foot = `<button type="button" class="btn ghost" data-mpnkinds>&#8249; ${esc(t("mpn_kinds"))}</button><button type="button" class="btn" data-mpnpage="2">${esc(t("mpn_next_set"))} &#8250;</button>`;
+    const chips = d.rows.map((x, i) => `<span class="mpn-stw"><button type="button" class="pwn-ch${i === sel ? " on" : ""}" data-mpnstep="${i}"><b>${esc(kind.seq || kind.pick ? t("pkd_step").replace("{n}", i + 1) : t("pkd_price_n").replace("{n}", i + 1))}</b><small>${esc(x.p.toFixed(2))}</small></button>${d.rows.length > 1 && !kind.card ? `<button type="button" class="mpn-stx" data-mpnrmstep="${i}" aria-label="${esc(t("mpn_rm_step"))}">&times;</button>` : ""}</span>`).join("") + (kind.card ? "" : `<button type="button" class="pwn-ch mpn-addst" data-mpnaddstep><b>+ ${esc(t("mpn_step_l"))}</b></button>`);
+    const boxes = d.items.map((n, i) => `<button type="button" class="pwn-bx mpn-dsh${s.it === i ? " on" : ""}" data-mpnitem="${i}" title="${esc(materialDisplayName(n) || n)}"><span class="pwn-ic">${mpIconHtml(n)}</span><b>${esc(shortAmount(r.a[i] || 0))}</b></button>`).join("") + `<button type="button" class="pwn-bx mpn-dsh mpn-plus" data-mpnadditem aria-label="${esc(t("pkc_item"))}"><b>+</b></button>`;
+    body = `<div class="mpn-win"><div class="mpn-wh"><small>${esc(t("mpn_k_" + kind.k))} &middot; ${esc(t("mpn_yours"))}</small><label class="mpn-nmw"><input class="mpn-nm" data-mpnname maxlength="60" value="${esc(s.title)}" placeholder="${esc(t("mpn_name_ph"))}" autocomplete="off" /><span aria-hidden="true">&#9998;</span></label></div>
+      <div class="mpn-wb"><div class="mpn-tip">&#9998; ${esc(t("mpn_tap_tip"))}</div>
+      <div class="pwn-chs mpn-chs" role="group">${chips}</div>
+      <div class="mpn-gem${d.gems ? "" : " off"}"><span class="mpn-gv"><img src="${esc(MATERIAL_ICONS.gems)}" alt="" /><b>${d.gems ? esc(Math.round(r.g || 0).toLocaleString()) : esc(t("mpn_gems"))}</b></span><input type="checkbox" class="pkv-sw" data-mpngems ${d.gems ? "checked" : ""} aria-label="${esc(t("mpn_gems"))}" /></div>
+      ${kind.pick ? `<div class="mpn-picks"><span>${esc(t("mpn_picks"))}</span><span class="mpn-stp"><button type="button" data-mpnpk="-1">&minus;</button><b>${d.picks}</b><button type="button" data-mpnpk="1">+</button></span></div><div class="pwn-lab b"><b>${esc(t("pkw_pick_of").replace("{n}", d.picks).replace("{m}", d.items.length))}</b> <small>${esc(t("pkw_step_amounts").replace("{n}", sel + 1))}</small></div>` : ""}
+      <div class="pwn-bxs">${boxes}</div>
+      <div class="mpn-cur">${esc(t("mpn_cur_note").replace("{cur}", cur))}</div></div></div>`;
+    foot = `<button type="button" class="mpn-go" data-mpnpage="2">${esc(t("mpn_next_set"))} &#8250;</button>`;
+    if (s.sheet === "price") {
+      const pps = mpnPP(), cand = s.pp != null ? s.pp : r.p;
+      sheet = `<div class="mpn-sh"><div class="mpn-shh"><b>${esc(t("mpn_step_price").replace("{n}", sel + 1))}</b><small>${esc(t("mpn_cur_note").replace("{cur}", cur))}</small></div>
+        <div class="mpn-ppl">${pps.map((p, i) => `<button type="button" class="mpn-pp${Math.abs(p.n - cand) < 0.005 ? " on" : ""}" data-mpnpp="${i}"><span>${esc(packFmtMoney(p.n, cur))}${cur !== "USD" ? ` <small>&middot; $${p.usd.toFixed(2)}</small>` : ""}</span>${Math.abs(p.n - cand) < 0.005 ? "<b>&#10003;</b>" : ""}</button>`).join("")}</div>
+        ${d.gems ? `<div class="mpn-k">${esc(t("mpn_gems_step"))}</div><input class="mpn-in" inputmode="numeric" data-mpngemamt value="${esc(String(r.g || 0))}" />` : ""}
+        ${d.rows.length > 1 && !kind.card ? `<button type="button" class="mpn-rm" data-mpnrmstep="${sel}">&times; ${esc(t("mpn_rm_step"))}</button>` : ""}
+        <div class="mpn-shf"><button type="button" class="mpn-cx" data-mpnshx>${esc(t("cancel"))}</button><button type="button" class="mpn-ok" data-mpnshok>${esc(t("mpn_done"))}</button></div></div>`;
+    } else if (s.sheet === "item" && s.it != null && d.items[s.it] != null) {
+      const cur0 = s.pick || d.items[s.it], q = String(s.q || "").toLowerCase();
+      const all = packResourceChoices("").filter((n) => !/^gems$/i.test(n));
+      const list = all.filter((n) => !q || n.toLowerCase().includes(q) || String(materialDisplayName(n) || "").toLowerCase().includes(q));
+      sheet = `<div class="mpn-sh"><div class="mpn-shh"><b>${esc(t("mpn_change_item"))}</b><small>${esc(t("pkd_step").replace("{n}", sel + 1))} &middot; ${esc(t("mpn_row_n").replace("{n}", s.it + 1))}</small></div>
+        <input type="search" class="mpn-in mpn-q" data-mpnq value="${esc(s.q || "")}" placeholder="&#128269; ${esc(t("mpn_search"))}" />
+        <div class="mpn-k">${esc(t("mpn_res_mat"))}</div>
+        <div class="mpn-grid">${list.map((n) => `<button type="button" class="mpn-gi${n.toLowerCase() === String(cur0).toLowerCase() ? " on" : ""}" data-mpnpick="${esc(n)}"><span>${mpIconHtml(n)}</span><small>${esc(materialDisplayName(itemShortName(n)) || n)}</small></button>`).join("")}</div>
+        <div class="mpn-amt"><span>${esc(t("mpn_amount"))}</span><input class="mpn-in" inputmode="numeric" data-mpnamt value="${esc(String(r.a[s.it] || ""))}" />${d.items.length > 1 ? `<button type="button" class="mpn-rmi" data-mpnrmitem>&times; ${esc(t("pkc_del_item"))}</button>` : ""}</div>
+        <div class="mpn-shf"><button type="button" class="mpn-cx" data-mpnshx>${esc(t("cancel"))}</button><button type="button" class="mpn-ok" data-mpnshok>${esc(t("mpn_use_item").replace("{x}", materialDisplayName(itemShortName(cur0)) || cur0))}</button></div></div>`;
+    }
   } else {
     const d = s.d, kind = kinds.find((x) => x.k === s.kind) || kinds[0];
     const resets = [["7", t("pack_reset_weekly")], ["14", t("pack_reset_biweekly")], ["28", t("pack_reset_monthly")], ["1", t("pack_reset_daily")], ["once", t("pack_reset_once")], ["unlimited", t("pack_reset_unlimited")]];
-    body = `<div class="pkb-sec"><span class="pkb-k">${esc(t("mp_used_for"))}</span><div class="mpk-pgs">${PACK_PAGE_GROUPS.map((g) => `<button type="button" class="mpn-pg${s.groups.includes(g.key) ? " on" : ""}" data-mpnpg="${esc(g.key)}" aria-pressed="${s.groups.includes(g.key)}">${esc(packGroupLabel(g))}</button>`).join("")}</div><div class="meta mpn-note">${esc(t("mpn_pages_d"))}</div></div>
-      <div class="pkb-sec"><span class="pkb-k">${esc(t("mpn_when"))}</span>
-        <label class="bset-row"><span class="bset-l">${esc(t("pkd_back"))}</span><span class="bset-c"><select class="keep-w" data-mpnreset>${resets.map(([v, l]) => `<option value="${v}" ${String(d.reset) === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></span></label>
+    const card = (ic, title, sub, inner) => `<section class="pkv-card mpn-sc"><div class="pkv-h"><span class="pkv-ic">${ic}</span><span class="pkv-t"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span></div><div class="pkv-b">${inner}</div></section>`;
+    body = card("&#127919;", t("mp_used_for"), t("mpn_used_sub"), `<div class="mpk-pgs">${PACK_PAGE_GROUPS.map((g) => `<button type="button" class="mpn-pg${s.groups.includes(g.key) ? " on" : ""}" data-mpnpg="${esc(g.key)}" aria-pressed="${s.groups.includes(g.key)}">${esc(packGroupLabel(g))}</button>`).join("")}</div>`)
+      + card("&#128197;", t("mpn_when"), "", `<label class="bset-row"><span class="bset-l">${esc(t("pkd_back"))}<small>${esc(t("mpn_back_sub"))}</small></span><span class="bset-c"><select class="keep-w" data-mpnreset>${resets.map(([v, l]) => `<option value="${v}" ${String(d.reset) === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></span></label>
         <label class="bset-row"><span class="bset-l">${esc(t("mpn_start"))}</span><span class="bset-c"><input type="date" class="keep-w" data-mpnstart value="${esc(d.start || "")}" /></span></label>
-        <label class="bset-row"><span class="bset-l">${esc(t("mpn_lasts"))}</span><span class="bset-c"><input type="number" min="1" class="keep-w mpn-num" data-mpnwin value="${esc(String(d.win || ""))}" placeholder="&mdash;" /> ${esc(t("pkd_days_k").toLowerCase())}</span></label></div>
-      <div class="pkb-sec"><span class="pkb-k">${esc(t("mpn_buys"))}</span><div class="meta">${esc(t("mpn_buys_d"))}</div>${d.rows.map((x, i) => `<label class="bset-row"><span class="bset-l">${esc(kind.seq || kind.pick ? t("pkd_step").replace("{n}", i + 1) : t("pkd_price_n").replace("{n}", i + 1))} · ${esc(packFmtMoney(x.p, cur))}</span><span class="bset-c"><input type="number" min="1" class="keep-w mpn-num" data-mpnbuys="${i}" value="${esc(String((d.buys || [])[i] || 1))}" /></span></label>`).join("")}</div>
-      <div class="pkb-sec"><label class="pkb-budrow"><span>${esc(t("pk_in_budgets"))}</span><input type="checkbox" class="bset-sw" data-mpnbud ${d.bud === false ? "" : "checked"} /></label></div>`;
-    foot = `<button type="button" class="btn ghost" data-mpnpage="1">&#8249; ${esc(t("mpn_back"))}</button><button type="button" class="btn" data-mpnmake>&#10003; ${esc(t("mpn_create_pack"))}</button>`;
+        <label class="bset-row"><span class="bset-l">${esc(t("mpn_lasts"))}</span><span class="bset-c"><input type="number" min="1" class="keep-w mpn-num" data-mpnwin value="${esc(String(d.win || ""))}" placeholder="&mdash;" /> ${esc(t("pkd_days_k").toLowerCase())}</span></label>`)
+      + card("&#128722;", t("mpn_buys"), t("mpn_buys_d"), d.rows.map((x, i) => `<label class="bset-row"><span class="bset-l">${esc(kind.seq || kind.pick ? t("pkd_step").replace("{n}", i + 1) : t("pkd_price_n").replace("{n}", i + 1))} &middot; ${esc(packFmtMoney(x.p, cur))}</span><span class="bset-c"><input type="number" min="1" class="keep-w mpn-num" data-mpnbuys="${i}" value="${esc(String((d.buys || [])[i] || 1))}" /></span></label>`).join(""))
+      + card("&#129518;", t("pkv_budgets"), "", `<label class="pkb-budrow"><span>${esc(t("pk_in_budgets"))}</span><input type="checkbox" class="pkv-sw" data-mpnbud ${d.bud === false ? "" : "checked"} /></label>`)
+      + `<div class="mpn-cur">${esc(t("mpn_cur_note").replace("{cur}", cur))}</div>`;
+    foot = `<button type="button" class="mpn-bk" data-mpnpage="1">&#8249; ${esc(t("mpn_back"))}</button><button type="button" class="mpn-go" data-mpnmake>&#10003; ${esc(t("mpn_create_pack"))}</button>`;
   }
   return `<div class="modal-overlay mpn-ov" data-mpnov><div class="modal-box mpn mpn2" role="dialog" aria-label="${esc(t("mpk_new"))}">
-    <div class="mpn-h"><div><small>${esc(t("mpk_new"))} · ${esc(t("mpn_page_of").replace("{n}", s.page))}</small><b>${esc(s.page === 2 ? t("mpn_set_title").replace("{name}", s.title || "") : s.d ? t("mpn_fill") : t("mpn_choose"))}</b></div><button type="button" class="pkb-back mpn-x" data-mpnclose aria-label="${esc(t("close_button"))}">&times;</button></div>
-    ${tabs}<div class="mpn-b">${body}</div><div class="mpn-f2">${foot}</div></div></div>`;
+    <div class="mpn-h"><div><small>${esc(t("mpk_new"))} &middot; ${esc(t("mpn_page_of").replace("{n}", s.page))}</small><b>${esc(s.page === 2 ? t("mpn_set_title").replace("{name}", s.title || "") : s.d ? t("mpn_fill") : t("mpn_choose"))}</b></div><button type="button" class="mpn-x" data-mpnclose aria-label="${esc(t("close_button"))}">&times;</button></div>
+    ${tabs}<div class="mpn-b">${body}</div><div class="mpn-f2${s.page === 2 ? " two" : ""}">${foot}</div>${sheet ? `<div class="mpn-shov" data-mpnshov>${sheet}</div>` : ""}</div></div>`;
 }
 // Packs page "Pack dates": every pack whose
 // link lets visitors set their own date, except the stacking weekly /
