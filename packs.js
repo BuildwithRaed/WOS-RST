@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "3c22eb8d16";
+window.PACKS_BUILD = "3c0b064b15";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -2267,7 +2267,7 @@ async function renderPacksPageMain() {
   // The line over the title: how often · what kind of pack.
   function pkbWinSub(tb, lk, u, nOpt) {
     const st = packStackInfo(lk.reset), trig = packTriggerOf(lk), parts = [];
-    if (u.evName && !u.opt && (u.evList.length || lk.dateWith)) return `&#128279; ${esc(u.evName)}`;
+    if (u.evName && !u.opt && (u.evList.length || lk.dateWith)) return `&#128279; ${esc(u.evName)}${lk.sequential && pkbRowsOf(tb, lk).length > 1 && !trig ? ` &middot; ${esc(t("pkw_in_steps"))}` : ""}`;
     if (trig) return esc(t("pkw_triggered"));
     if (st) parts.push(esc(st.days === 7 ? t("pkw_weekly_card") : pkbOften(tb, lk)), esc(t("pkw_stacks")));
     else {
@@ -2318,7 +2318,7 @@ async function renderPacksPageMain() {
     const stepRows = k >= 0 ? rows.filter((x) => x.ri !== k) : rows;
     const daily = st && lk.daily && Array.isArray(lk.daily.cols) && lk.daily.cols.length ? lk.daily : null;
     const seq = !trig && (lk.sequential || u.opt || lk.pickCols > 0) && !u.free;
-    return { u, oi, tb, lk, rows, st, trig, k, stepRows, daily, seq, one: !st && stepRows.length === 1 && k < 0, title: u.opt ? u.title : tb.title, nOpt: u.opt ? u.tbs.length : 1 };
+    return { u, oi, tb, lk, rows, st, trig, k, stepRows, daily, seq, one: !st && stepRows.length === 1 && k < 0, title: u.opt ? u.title : u.evName && (u.evList.length || lk.dateWith) ? packEventShort(tb.title, u.evNames) || tb.title : tb.title, nOpt: u.opt ? u.tbs.length : 1 };
   }
   const pkbPriceOf = (m, x) => pkbLocal(m.tb, m.lk, x.ri);
   // Option tabs: equal segments for 3 or fewer short names, else a chip row.
