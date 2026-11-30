@@ -3353,6 +3353,7 @@ const T = {
   pkb_ev_from: { en: "Its dates come from that pack" },
   pkb_ev_lasts: { en: "Lasts {n} days" },
   pkb_ev_with: { en: "Packs with this event" },
+  pkv_ev_add: { en: "Add packs" },
   pkb_ev_name: { en: "Event name" },
   pkb_ev_name_hint: { en: "Shown on the event card; the packs show the rest of their names." },
   pkb_ev_move: { en: "Change this pack's dates and they move too." },
@@ -3494,6 +3495,24 @@ const T = {
   mpn_used_sub: { en: "none ticked = all pages" },
   mpn_back_sub: { en: "Weekly · Every 2 weeks · Every 4 weeks · Daily · Once" },
   pkv_used: { en: "Used for" },
+  pkv_tab_basics: { en: "Basics" },
+  pkv_tab_sched: { en: "Schedule" },
+  pkv_tab_more: { en: "More" },
+  pkv_used_all: { en: "All pages" },
+  pkv_used_info: { en: "Which pages' plans can buy this pack. None ticked = every page." },
+  pkv_done: { en: "Done" },
+  pk_group_new: { en: "New group…" },
+  pkv_daily: { en: "Daily rewards" },
+  pkv_daily_none: { en: "None · Add ›" },
+  pkv_daily_n: { en: "{n} a day · Edit ›" },
+  pkv_add_t: { en: "+ add table" },
+  pkv_evt: { en: "Packs with this event" },
+  pkv_evt_add: { en: "+ Add packs" },
+  pkf_with_gen: { en: "With every new Gen" },
+  pkf_ng_set: { en: "set by the new heroes" },
+  pkf_ng_comes: { en: "Gen {g} comes {d}" },
+  pkf_prev: { en: "Next: {a} · then {b}" },
+  pkf_prev1: { en: "Next: {a}" },
   pkv_used_sub: { en: "which pages' plans can buy it" },
   pkv_how: { en: "How it's bought" },
   pkv_sched: { en: "Schedule" },
@@ -3517,6 +3536,52 @@ const T = {
   pkv_save_first: { en: "Save your changes first? (Cancel keeps them and does nothing)" },
   pkv_every_day: { en: "Every day for {n} days" },
   pkv_every_day_none: { en: "No daily items yet" },
+  pkv_item_w: { en: "Item" },
+  pkvp_any: { en: "Each price on its own, any order" },
+  pkvp_tiers: { en: "Prices bought in order: step 1, then step 2 …" },
+  pkvp_choice: { en: "All prices the same, each buy gives one of them" },
+  pkvp_picks: { en: "Pick N items at each step, prices in order" },
+  pkvp_tap: { en: "Tap one to pick it" },
+  pkvp_search: { en: "Search packs or items" },
+  pkvp_own_dates: { en: "— Its own dates" },
+  pkvp_own_dates_sub: { en: "uses Comes back + Next on above" },
+  pkvp_none: { en: "No packs found" },
+  pkvp_pick_date: { en: "Pick a date" },
+  pkvp_picked: { en: "Picked:" },
+  pkvp_picked_w: { en: "picked" },
+  pkvp_then: { en: "then {e}" },
+  pkvp_this_month: { en: "This month:" },
+  pkvp_new_gen: { en: "new Gen" },
+  pkvp_clear: { en: "Clear" },
+  pkvp_set: { en: "Set" },
+  pkve_row: { en: "Event" },
+  pkve_own: { en: "Own dates" },
+  pkve_packs: { en: "{n} packs" },
+  pkve_from: { en: "Dates come from {pack}" },
+  pkve_lasts: { en: "lasts {n} days" },
+  pkve_set_above: { en: "set above" },
+  pkve_join: { en: "Join an event" },
+  pkve_join_sub: { en: "Its dates then come from the pack that leads the event." },
+  pkve_events: { en: "Events" },
+  pkve_led_by: { en: "led by {pack}" },
+  pkve_or_follow: { en: "Or follow one pack" },
+  pkve_start: { en: "Start an event with this pack" },
+  pkve_start_sub: { en: "{pack} leads the dates; the packs you add come and go with it." },
+  pkve_name: { en: "Event name" },
+  pkve_name_hint: { en: "Shown on the Packs page and in My Purchases. Empty = the shared part of the names." },
+  pkve_in: { en: "Packs in this event" },
+  pkve_leads: { en: "★ leads the dates" },
+  pkve_this: { en: "this pack" },
+  pkve_same_as: { en: "same dates as {pack}" },
+  pkve_set_on: { en: "Comes back, Next on and Lasts are set on {pack}. Tap a pack to open it." },
+  pkve_set_here: { en: "The packs in this event come and go with this pack's dates. Tap a pack to open it." },
+  pkve_leave: { en: "Leave this event" },
+  pkve_leave_f: { en: "{pack} goes back to its own dates." },
+  pkve_leave_l: { en: "The other packs go back to their own dates." },
+  pkvo_row: { en: "Options of one pack" },
+  pkvo_n: { en: "{n} options" },
+  pkvo_none: { en: "None · Add ›" },
+  pkv_box_hint: { en: "Tap a picture to change the item · ✕ empties it · empty boxes are left out of the pack" },
   pkv_title: { en: "Pack name" },
   pkv_dup: { en: "Duplicate" },
   pkw_buy_all: { en: "Buy all" },
@@ -4891,6 +4956,12 @@ function goToTab(tab, opts = {}) {
   render();
 }
 window.addEventListener("popstate", (e) => {
+  // Packs: a small sheet over the owner window closes alone; the window stays.
+  if (TAB === "packs" && PKB_HOOK && PKB_HOOK.sheetOpen && PKB_HOOK.sheetOpen()) {
+    const st = PKB_HOOK.closeSheet();
+    if (st) history.pushState(st, "", location.pathname + location.search);
+    return;
+  }
   const tab = e.state && e.state.tab;
   if (!tab) return;
   // Packs B: Back / Forward close / reopen a pack's window.
@@ -12429,6 +12500,7 @@ const PACKS_OPEN = new Set((() => { try { const v = JSON.parse(sessionStorage.ge
 let PKB_HOOK = null;
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || TAB !== "packs" || document.querySelector(".pk-sheet-back")) return;
+  if (PKB_HOOK && PKB_HOOK.sheetOpen && PKB_HOOK.sheetOpen()) { e.stopImmediatePropagation(); PKB_HOOK.closeSheet(); return; }
   const dp = document.getElementById("pkbDpSheet");
   if (dp && !dp.hidden) { dp.hidden = true; return; }
   if (PKB_HOOK && document.querySelector("[data-pkbsheet]")) { PKB_HOOK.closeUi(); return; }
@@ -13282,7 +13354,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=f4cfe6f27d",
   scan: "scan.min.js?v=086eac4674",
-  packs: "packs.min.js?v=73b2f9f6f3",
+  packs: "packs.min.js?v=54160b3acd",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
   budgets: "budgets.min.js?v=9bf072187a",
@@ -14646,6 +14718,19 @@ function tlAutoIcon(u, expImg) {
   if (u.table === "vip") return "icons/quick/vip.png";
   return "";
 }
+// New Gen packs' Schedule (owner, 30 Nov 2026; step 143): the new heroes'
+// start days (sorted Dates) and the Gen number of one, for display only.
+function packStateDates() {
+  const base = newGenBaseDay();
+  return base ? newGenStarts(base, 10).filter(Boolean) : [];
+}
+// The Gen number of a new-heroes start day (from packStateDates("gen")), or null.
+function packStateGenOf(d) {
+  const cur = newGenGen(), ds = packStateDates("gen"), t0 = packStartOfToday();
+  if (!cur || !d) return null;
+  const i = ds.findIndex((x) => x.getTime() === d.getTime()), past = ds.filter((x) => x <= t0).length;
+  return i < 0 ? null : cur + i - (past - 1);
+}
 async function renderStateTimelinePage() {
   const seq = RENDER_SEQ;
   const [heroes] = await Promise.all([
@@ -14786,7 +14871,8 @@ function gameEventStarts(ev, from, to) {
 // Hero wheels between two days: [{ day, ev, start }], in order.
 function heroWheels(from, to) {
   const out = [];
-  GAME_EVENTS.forEach((ev) => gameEventStarts(ev, new Date(from.getTime() - 7 * 86400000), to).forEach((st) => {
+  // Only events that have a wheel (SvS and KOI; owner, 30 Nov 2026).
+  GAME_EVENTS.filter((ev) => Number(ev.wheelDay) > 0 && Number(ev.wheelDays) > 0).forEach((ev) => gameEventStarts(ev, new Date(from.getTime() - 7 * 86400000), to).forEach((st) => {
     const day = new Date(st.getTime() + (ev.wheelDay - 1) * 86400000);
     if (day >= from && day <= to) out.push({ day, ev, start: st });
   }));
