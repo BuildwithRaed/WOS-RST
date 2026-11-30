@@ -4996,6 +4996,20 @@ input,select,textarea{
   .pkb-cm{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px; line-height:1.25; }
   .pkb-cm b{ display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; font-size:13.5px; overflow-wrap:anywhere; }
   .pkb-evc .pkb-cm b{ color:var(--ice); }
+  .pkb-bdg{ display:inline-block; align-self:flex-start; margin:2px 0 1px; padding:0 6px; border:1px solid rgba(232,162,60,.75); border-radius:7px; color:var(--amber); font-style:normal; font-size:11.5px; font-weight:700; line-height:17px; white-space:nowrap; }
+  .pkb-stk{ position:relative; display:block; width:44px; height:42px; }
+  .pkb-stk > span{ position:absolute; display:flex; align-items:center; justify-content:center; width:30px; height:30px; border:1px solid var(--line); border-radius:8px; background:var(--panel); overflow:hidden; }
+  .pkb-stk > span:nth-child(1){ top:0; left:0; }
+  .pkb-stk > span:nth-child(2){ top:6px; left:7px; }
+  .pkb-stk > span:nth-child(3){ top:12px; left:14px; }
+  .pkb-stk img{ width:22px; height:22px; object-fit:contain; }
+  .pkb-stk .pk-tmw{ transform:scale(.8); }
+  .pkb-opc .pkb-evtk small{ display:none; }
+  .pkb-evn{ display:block; color:var(--ice) !important; }
+  .pkb-evn i{ font-style:normal; }
+  .pkb-evc.open{ border-color:var(--ice); }
+  .pkb-evkids{ grid-column:1 / -1; display:grid; grid-template-columns:inherit; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; padding:8px; margin-top:-2px; border:1px dashed rgba(111,211,242,.45); border-radius:12px; }
+  @media (min-width: 701px){ .pkb-evkids{ grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); } }
   .pkb-cp{ font-size:12.5px; font-weight:700; color:var(--frost); overflow-wrap:anywhere; }
   .pkb-cm small{ font-size:12px; color:var(--muted); }
   .pkb-cm small.on{ color:var(--good); font-weight:700; }
@@ -5121,6 +5135,7 @@ input,select,textarea{
   .pwn-ic{ display:flex; align-items:center; justify-content:center; width:100%; height:44%; }
   .pwn-ic > img, .pwn-ic .pk-tmw{ width:30px; height:30px; object-fit:contain; }
   .pwn-ic .pk-tmw img{ width:26px; height:26px; }
+  .pwn-ic .pk-tm{ top:-3px; bottom:auto; }
   .pwn-ic .pkd-cn{ font-size:10px; line-height:1.15; text-align:center; overflow-wrap:anywhere; }
   .pwn-bx > b{ font-size:13.5px; font-weight:800; white-space:nowrap; }
   .pwn-rt{ position:absolute; top:-1px; left:50%; transform:translateX(-50%); padding:0 5px; border-radius:6px; background:var(--amber); color:#1a1a1a; font-size:10px; font-weight:800; line-height:14px; white-space:nowrap; }
