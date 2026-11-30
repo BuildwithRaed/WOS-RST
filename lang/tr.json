@@ -3491,5 +3491,7 @@
 "t:pkw_pick_each_over":"Her adımda {n} seç · her seçim {m} adım boyunca",
 "t:pkw_you_get_game":"Her adımda bunlardan {n} tane alırsın (seçim oyunda)",
 "t:pkw_t_note_both":"Bir seçeneğin iki fiyatını da alırsan toplamlar. Plan daha azını alabilir.",
-"t:pkw_t_note":"Plan daha az adım alabilir."
+"t:pkw_t_note":"Plan daha az adım alabilir.",
+"t:cs_page":"Şehir görünümü",
+"t:cs_used_note":"Şehir görünümü: burada işaretlenen paketler, Parlayan Şehir için seçtiğin şehir görünümlerini öder (Şanlı Ciltler)."
 }

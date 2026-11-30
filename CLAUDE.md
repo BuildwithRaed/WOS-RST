@@ -807,6 +807,8 @@ Built on branch `claude/youthful-einstein-n9eoau`, now live. What it contains:
 
 **Translations for steps 133–136 (30 Nov 2026; step 137):** the pack window (`pkw_*`), list badge (`pkb_pick_n`), owner views (`pkv_*`) and new-pack window (`mpn_*`) texts translated into all 16 lang files (151 added: 79 first, then 72 more for the texts the redone windows added, incl. "+ step" `mpn_add_step*`); 65 texts no longer used removed from T and every lang file (the old 3-step new-pack texts, the old details sheet's `pkd_*`, and the Σ Total window's `pkw_*`). `LANG_FILES_VERSION` 144.
 
+**City Skin in Used for (owner approved the mock-up, 30 Nov 2026; step 138):** Budgets' "Shining City" page (calcKey `shining_skins`) is named "City Skin" (`packPageLabel`, its window title, T key `cs_page`) and is a "Used for" page of its own (`PACK_PAGE_GROUPS` key `shining_skins`, chip "City Skin" with a grey line under the chips `cs_used_note`, `.pks-cs-note`): only packs with City Skin ticked are planned for the skins (before: every Islands pack giving Glorious Tomes, special case in `packTableServesPage`, removed). Live data the same day (owner's OK): the Shining City Pack (`11c20fcd-…`) pages = islands + shining_skins in owner `packs_links`; backup owner calc_state `backup_packs_links_20261130b` (undo: copy it back). The Islands-side name "Shining City" (`isl_sc_name`) is unchanged. `LANG_FILES_VERSION` 145.
+
 ## Restore point before the big jump (owner, 7 Nov 2026)
 The owner is starting a big change. Everything up to PR #144 is the last known-good site: if the big change goes wrong, go back to the `main` commit that merged PR #144 (`git log origin/main --merges -1 --grep "#144"`) with a revert PR (never force-push `main`).
 - Code: index.html + app.css + app.js + admin.js, sw.js cache `wosrst-v2`, `LANG_FILES_VERSION` 73; run `node tools/stamp.js` after any app.js / app.css / admin.js edit (since Speed plan Step 5 it also writes the .min copies the site loads).
@@ -1034,4 +1036,5 @@ The owner is starting a big change. Everything up to PR #144 is the last known-g
 - Translations for steps 125–127: Best upgrades groups, combined card and Best next bar in all 16 languages (step 128, LANG_FILES_VERSION 142)
 - Chief Gear: Troops Deployment Capacity (march) per piece: new `progression_rows.march` (filled live for levels 1–150), Admin column, a row on the Chief Gear page and its piece window, "+N march" on Best upgrades' Chief Gear steps (step 129)
 - Translations for step 129: the 8 Chief Gear march capacity texts in all 16 languages (step 132, LANG_FILES_VERSION 143)
+- Budgets "Shining City" page renamed City Skin, with its own "City Skin" Used for chip (step 138, LANG_FILES_VERSION 145)
 - Packs redesign: pack window with Σ All (step 133), owner settings + Edit items (step 134), option packs as one card + new categories (step 135), My packs new pack in two pages with the Any price kind (step 136), translations (step 137, LANG_FILES_VERSION 144)

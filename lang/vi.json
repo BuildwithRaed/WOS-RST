@@ -3491,5 +3491,7 @@
 "t:pkw_pick_each_over":"Chọn {n} mỗi bậc · mỗi lựa chọn qua {m} bậc",
 "t:pkw_you_get_game":"Bạn nhận {n} trong số này mỗi bậc (chọn trong game)",
 "t:pkw_t_note_both":"Tổng nếu bạn mua cả hai giá của một lựa chọn. Kế hoạch có thể mua ít hơn.",
-"t:pkw_t_note":"Kế hoạch có thể mua ít bậc hơn."
+"t:pkw_t_note":"Kế hoạch có thể mua ít bậc hơn.",
+"t:cs_page":"Giao diện thành phố",
+"t:cs_used_note":"Giao diện thành phố: các gói được chọn ở đây trả cho giao diện thành phố bạn chọn cho Thành Phố Rực Sáng (Sách Vinh Quang)."
 }
