@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "37abe300fd";
+window.PACKS_BUILD = "54160b3acd";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -3295,7 +3295,10 @@ async function renderPacksPageMain() {
     const order = categoryOrder();
     const groups = [];
     // Event sheet (own dates): events (packs that lead others) first, then single packs.
-    const evItems = ev ? items.filter((x) => pkvEvtFols(x.v).length) : [];
+    // Real events only (owner, 30 Nov 2026): a leader counts when at least one
+    // follower isn't a table of its own option set (Artisans Trove, Dawn Market …).
+    const evReal = (v) => { const ls = packLinkSetOf(v); return pkvEvtFols(v).some((f) => !ls || packLinkSetOf(f.id) !== ls); };
+    const evItems = ev ? items.filter((x) => evReal(x.v)) : [];
     const single = ev ? items.filter((x) => !evItems.includes(x) && !packDateLeaderShown(x.v)) : items;
     single.forEach((x) => { let g = groups.find((y) => y.k === x.g); if (!g) { g = { k: x.g, list: [] }; groups.push(g); } g.list.push(x); });
     groups.sort((a, b) => { const ia = order.indexOf(a.k), ib = order.indexOf(b.k); return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib); });
