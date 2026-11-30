@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "55167b2d59";
+window.PACKS_BUILD = "a897e4c2d9";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -2381,12 +2381,15 @@ async function renderPacksPageMain() {
     // option chips above the prices for pick-one sets (Benefit Card) and 2-side sets
     const tabsFirst = u.opt && (u.free || u.tbs.length === 2);
     if (tabsFirst) body += tabs;
-    // the step / price row
+    // the step / price row: Σ Total first (opens the Σ Total window), then the steps / prices
+    const sumAll = stepRows.reduce((a, x) => a + pkbPriceOf(m, x), 0);
+    const sigChip = (p) => `<button type="button" class="pwn-ch sum" data-pkwtot aria-label="${esc(t("pkw_total_tip"))}" title="${esc(t("pkw_total_tip"))}"><b>&Sigma; ${esc(t("pkw_total"))}</b><small>${p > 0 ? esc(pkbMoneyL(p, lk)) : esc(t("pkb_free"))}</small></button>`;
+    if (st && rows.length) body += `<div class="pwn-chs" role="group">${sigChip(pkbPriceOf(m, rows[0]))}${pkbWChip(0, esc(t("pkw_one_card")), esc(pkbMoneyL(pkbPriceOf(m, rows[0]), lk)), "", true)}</div>`;
     if (!st && rows.length) {
-      let chips = "";
+      let chips = one ? "" : sigChip(k >= 0 ? pkbLocal(tb, lk, k) : sumAll);
       if (one) chips = pkbWChip(0, `${esc(t("pkw_one_price"))} &middot; ${esc(pkbMoneyL(pkbPriceOf(m, stepRows[0]), lk))}`, "", "full", true);
       else {
-        chips = stepRows.map((x, i) => {
+        chips += stepRows.map((x, i) => {
           const p = pkbPriceOf(m, x), raw = parseNum(String(x.r.cells[lk.priceCol || 0]));
           if (seq) return pkbWChip(i, esc(t("pkd_step").replace("{n}", i + 1)), p > 0 ? pkbBare(p) : esc(t("pkb_free")), "", step === i);
           const sub = trig && trig.levels[x.ri] ? esc(`Lv ${trig.levels[x.ri]}`) : packLocalCode(lk.currency) !== String(lk.currency || "USD") && raw > 0 ? esc(packFmtMoney(raw, lk.currency)) : "";
@@ -2397,7 +2400,6 @@ async function renderPacksPageMain() {
       body += `<div class="pwn-chs" role="group">${chips}</div>`;
     }
     if (u.opt && !tabsFirst) body += tabs;
-    const sumAll = stepRows.reduce((a, x) => a + pkbPriceOf(m, x), 0);
     if (k >= 0) {
       const own = pkbLocal(tb, lk, k), pct = sumAll > 0 ? Math.round((1 - own / sumAll) * 100) : 0;
       body += `<div class="pwn-save"><span>${esc(t("pkw_n_prices").replace("{n}", stepRows.length))} = <s>${esc(pkbMoneyL(sumAll, lk))}</s></span><span>${esc(t("pkw_buy_all"))} = <b>${esc(pkbMoneyL(own, lk))}${pct > 0 ? ` &middot; ${esc(t("pkw_save_pct").replace("{p}", pct))}` : ""}</b></span></div>`;
@@ -2444,11 +2446,10 @@ async function renderPacksPageMain() {
     const sw = u.opt ? pkbEvTickHtml(u.tbs, true) : pkbSwitchHtml(tb);
     const foot = `<span class="pwn-pr"><small>${esc(priceLab)}</small><b>${price > 0 ? esc(pkbMoneyL(price, lk)) : esc(t("pkb_free"))}</b></span>${sw}`;
     const gear = IS_OWNER ? `<button type="button" class="pwn-hb pwn-set" data-pkbopen="${esc(String(tb.id))}" aria-label="${esc(t("pkw_settings"))}" title="${esc(t("pkw_settings"))}"><span>&#9881;</span><small>${esc(t("pkw_settings_s"))}</small></button>` : "";
-    const sig = rows.length ? `<button type="button" class="pwn-hb pwn-sig" data-pkwtot aria-label="${esc(t("pkw_total_tip"))}" title="${esc(t("pkw_total_tip"))}"><span>&Sigma;</span><small>${esc(t("pkw_total"))}</small></button>` : "";
     const when = pkbWinWhen(tb, lk);
     const tot = PKB_W.tot ? pkbTotHtml(m) : "";
     return `<div class="pkb-ov pkb-dov" data-pkbinfoov><div class="pkd pkwin" role="dialog" aria-modal="true" aria-label="${esc(m.title)}" tabindex="-1">
-      <div class="pwn-h"><span class="pwn-t"><small>${pkbWinSub(tb, lk, u, m.nOpt)}</small><b>${esc(m.title)}</b>${when ? `<span class="pwn-when">&#9201; ${when}</span>` : ""}</span><span class="pwn-hbs">${gear}${sig}${closeXHtml("data-pkbiclose", "pwn-hb pwn-x")}</span></div>
+      <div class="pwn-h"><span class="pwn-t"><small>${pkbWinSub(tb, lk, u, m.nOpt)}</small><b>${esc(m.title)}</b>${when ? `<span class="pwn-when">&#9201; ${when}</span>` : ""}</span><span class="pwn-hbs">${gear}${closeXHtml("data-pkbiclose", "pwn-hb pwn-x")}</span></div>
       <div class="pkd-b pwn-b">${body}</div><div class="pwn-f">${foot}</div></div>${tot}</div>`;
   }
   // ---- Σ Total (final_4): every step (ticked) added up, as rows.
