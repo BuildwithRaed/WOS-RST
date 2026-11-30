@@ -5323,6 +5323,20 @@ try {
   mq.onchange = () => { if (!mq.matches && MB_OPEN) { mBarClose(); mBarDraw(); } };
 } catch (e) { /* old browser */ }
 
+// Pages shown / hidden once the settings and sign-in load (owner pages, Planning …):
+// a Menu or bottom-bar sheet already open is drawn again, so it doesn't stay short.
+try {
+  let mmRe = 0;
+  new MutationObserver(() => {
+    if (mmRe) return;
+    mmRe = requestAnimationFrame(() => {
+      mmRe = 0;
+      const ov = document.getElementById("mobileMenuOverlay");
+      if (ov && ov.classList.contains("open")) renderMobileMenu();
+      if (MB_OPEN && MB_OPEN !== "me") mBarOpen(MB_OPEN);
+    });
+  }).observe(document.getElementById("topnavGroups"), { attributes: true, attributeFilter: ["style"], subtree: true });
+} catch (e) { /* old browser */ }
 function openMobileMenu() {
   renderMobileMenu();
   document.getElementById("mobileMenuOverlay").classList.add("open");
