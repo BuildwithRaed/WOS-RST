@@ -3461,6 +3461,9 @@ const T = {
   mpn_pvnote_wishful: { en: "You pick the items at each step; prices go in order." },
   mpn_pvnote_mix: { en: "You pick the items; buy any price, in any order." },
   mpn_pvnote_card: { en: "One price you can buy any time." },
+  mpn_add_step: { en: "Add a step" },
+  mpn_add_step_note: { en: "Pick any game price not used yet. Steps stay in price order, lowest first." },
+  mpn_add_step_ok: { en: "Add step" },
   mpn_step_l: { en: "step" },
   mpn_step_price: { en: "Step {n} price" },
   mpn_gems_step: { en: "Gems in this step" },
@@ -13215,7 +13218,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=f4cfe6f27d",
   scan: "scan.min.js?v=086eac4674",
-  packs: "packs.min.js?v=1b74e3e058",
+  packs: "packs.min.js?v=c6f447563b",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
   budgets: "budgets.min.js?v=91829430ab",
