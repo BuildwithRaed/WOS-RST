@@ -4,15 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-<<<<<<< HEAD
-window.PACKS_BUILD = "c1130d9a7f";
-=======
-<<<<<<< HEAD
-window.PACKS_BUILD = "785a36b844";
-=======
-window.PACKS_BUILD = "94f879ccf4";
->>>>>>> ccr-41bc4d90-fokvur-step135
->>>>>>> ccr-41bc4d90-fokvur-step134
+window.PACKS_BUILD = "816ff4ac29";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
