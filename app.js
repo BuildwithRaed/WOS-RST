@@ -16,6 +16,11 @@
   let USER_ID = null;
   let CURRENT_SESSION = null;
   let IS_OWNER = false;
+  // "View as visitor" (owner only): the site boots as if the owner weren't the owner.
+  // The switch reloads the page with a one-time sessionStorage flag, so every page
+  // and kept copy is a real visitor one; Exit or a plain reload ends it.
+  let REAL_OWNER = false;
+  const VIEW_AS_VISITOR = (() => { try { const v = sessionStorage.getItem("view_as_visitor_once") === "1"; sessionStorage.removeItem("view_as_visitor_once"); return v; } catch (e) { return false; } })();
 
   // Keeps CURRENT_SESSION in sync with supabase-js's own auto-refreshed token,
   // so a long-open tab never ends up sending a stale/expired access_token.
@@ -25,7 +30,8 @@
     if (session) {
       CURRENT_SESSION = session;
       USER_ID = session.user.id;
-      IS_OWNER = session.user.id === PROGRESSION_OWNER_ID;
+      REAL_OWNER = session.user.id === PROGRESSION_OWNER_ID;
+      IS_OWNER = REAL_OWNER && !VIEW_AS_VISITOR;
     }
   });
 
@@ -65,7 +71,8 @@
       CURRENT_SESSION = data.session;
     }
     USER_ID = CURRENT_SESSION.user.id;
-    IS_OWNER = CURRENT_SESSION.user.id === PROGRESSION_OWNER_ID;
+    REAL_OWNER = CURRENT_SESSION.user.id === PROGRESSION_OWNER_ID;
+    IS_OWNER = REAL_OWNER && !VIEW_AS_VISITOR;
   }
 
   // Thin wrapper around the Supabase REST (PostgREST) API. Uses the current
@@ -3425,6 +3432,10 @@ const T = {
   mpk_vis_pick_d: { en: "Switched off: visitors don't see that kind in New pack." },
   mpk_vis_saved: { en: "Saved for visitors" },
   pkv_dup_done: { en: "Copy made: {t}" },
+  vav_switch: { en: "View as visitor" },
+  vav_switch_d: { en: "See the site like a visitor, without signing out" },
+  vav_bar: { en: "Viewing as visitor" },
+  vav_exit: { en: "Exit" },
   mpn_new_tag: { en: "new" },
   mpn_ladder_p1: { en: "Steps bought in order" },
   mpn_ladder_p2: { en: "Each step costs more and gives more" },
@@ -5264,8 +5275,32 @@ function mbMeHtml() {
     <div class="me-lst">${li("&#127760;", t("language"), `<span class="me-v">${esc(lang ? lang.name : LANG)}</span>${chev}`, `data-melangopen aria-expanded="${MB_LANG_OPEN}"`)}${langs}
       <div class="me-li me-row"><span class="me-ic">&#9776;</span><span class="me-l">${esc(t("ms_title"))}</span>${seg}</div></div>
     ${admin}
+    ${REAL_OWNER ? `<div class="me-lst">${vavRowHtml("me")}</div>` : ""}
     <div class="me-lst">${li(`<img src="icons/logo-64.webp" alt="" />`, t("about_title"), chev, `data-tab="aboutpage"`)}${li("&#9993;", t("contact_link"), chev, `data-tab="contactpage"`)}<a class="me-li" href="privacy.html"><span class="me-ic">&#128274;</span><span class="me-l">${esc(t("privacy_link"))}</span>${chev}</a></div>
     ${user ? `<div class="me-lst">${li("&#8617;", t("log_out"), "", "data-melogout", "out")}</div>` : ""}`;
+}
+// "View as visitor": the switch row (account panel / Me) and the bar at the top while it's on.
+function vavRowHtml(where) {
+  return `<label class="vav-row${where === "me" ? " me-li me-row" : ""}"><span class="vav-l"><b>&#128065; ${esc(t("vav_switch"))}</b><small>${esc(t("vav_switch_d"))}</small></span><input type="checkbox" class="pkv-sw" data-vavsw ${VIEW_AS_VISITOR ? "checked" : ""} aria-label="${esc(t("vav_switch"))}" /></label>`;
+}
+function viewAsVisitorSet(on) {
+  try {
+    if (on) { sessionStorage.setItem("view_as_visitor_once", "1"); if (localStorage.getItem("last_tab") === "adminpage") localStorage.setItem("last_tab", "overview"); }
+    else sessionStorage.removeItem("view_as_visitor_once");
+  } catch (e) { /* storage blocked: nothing to switch */ }
+  location.reload();
+}
+document.addEventListener("change", (e) => { const sw = e.target.closest && e.target.closest("[data-vavsw]"); if (sw && REAL_OWNER) viewAsVisitorSet(sw.checked); });
+document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-vavexit]")) viewAsVisitorSet(false); });
+function vavBarDraw() {
+  if (!VIEW_AS_VISITOR || !REAL_OWNER || document.getElementById("vavBar")) return;
+  document.documentElement.classList.add("vav");
+  document.body.insertAdjacentHTML("afterbegin", `<div id="vavBar" role="status"><span>&#128065; ${esc(t("vav_bar"))}</span><button type="button" class="vav-exit" data-vavexit>${esc(t("vav_exit"))}</button></div>`);
+  // the page starts exactly under the bar: its real height (it wraps on narrow phones)
+  const bar = document.getElementById("vavBar");
+  const fit = () => { if (bar.isConnected) document.documentElement.style.setProperty("--vavh", Math.ceil(bar.getBoundingClientRect().height) + "px"); };
+  fit();
+  try { new ResizeObserver(fit).observe(bar); } catch (e) { window.addEventListener("resize", fit); }
 }
 function isHiddenAdminBtn() {
   const g = document.getElementById("adminNavGroup");
@@ -30394,6 +30429,7 @@ document.addEventListener("click", (e) => {
 // email/password to unlock Admin. Everyone else stays on their automatic
 // anonymous session and never sees anything beyond a "Owner login" link.
 function renderOwnerLoginUI() {
+  vavBarDraw();
   const el = document.getElementById("ownerLoginArea");
   document.getElementById("adminNavGroup").style.display = IS_OWNER ? "block" : "none";
   // Backpack and Budgets are owner-only pages.
@@ -30409,7 +30445,7 @@ function renderOwnerLoginUI() {
     el.innerHTML = `
       ${user.email_confirmed_at || user.confirmed_at ? "" : `<div class="meta" style="font-size:10.5px; color:var(--amber); margin-bottom:10px;">${esc(t("confirm_email_hint"))}</div>`}
     `;
-    if (outEl) outEl.innerHTML = `<button class="btn ghost small" id="ownerLogoutBtn" style="width:100%;">${esc(t("log_out"))}</button>`;
+    if (outEl) outEl.innerHTML = `${REAL_OWNER ? vavRowHtml() : ""}<button class="btn ghost small" id="ownerLogoutBtn" style="width:100%;">${esc(t("log_out"))}</button>`;
     document.getElementById("ownerLogoutBtn").addEventListener("click", async () => {
       await supabaseClient.auth.signOut();
       // Every cached calculator state belongs to the account that just left:
