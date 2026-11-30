@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "92c81eacb2";
+window.PACKS_BUILD = "a9031b18a5";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -173,11 +173,11 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
     const names = mpItemCols(tb.columns, link).map((ci) => eff[ci] || String(tb.columns[ci] || ""));
     return mpRowHtml({ id: String(tb.id), title: tb.title, names, link, used: mpPagesUsed(link), price: mpPriceText(tb.rows, link), inB: packInBudgets(tb.id) });
   }).join("");
-  const tplHtml = templates.map((tb) => {
-    const link = packLinkForBase(tb.id), eff = packEffectiveCols(tb);
-    const names = mpItemCols(tb.columns, link).map((ci) => eff[ci] || String(tb.columns[ci] || ""));
-    return `<div class="mpk-tpl-r"><span class="pkb-ic">${mpRowIcon(names)}</span>
-      <span class="pkb-m"><b>${esc(mpKindName(link))}</b><small>${esc(tb.title)} · ${esc(mpKindText(link))}</small></span>
+  // Every kind of the New pack window (Card only for the owner), each with the template it starts from.
+  const tplKinds = templates.length ? mpnKinds().map((kd) => ({ kd, tb: templates.find((tb) => packTemplateKind(packLinkForBase(tb.id)) === kd.tpl) || templates.find((tb) => packTemplateKind(packLinkForBase(tb.id)) === "regular") || templates[0] })) : [];
+  const tplHtml = tplKinds.map(({ kd, tb }) => {
+    return `<div class="mpk-tpl-r"><span class="pkb-ic mpk-kic">${kd.ic}</span>
+      <span class="pkb-m"><b>${esc(t("mpn_k_" + kd.k))}</b><small>${esc(t("mpk_starts_from").replace("{t}", tb.title))}</small></span>
       <span class="mpk-tpl-b">${own
         ? `<button type="button" class="btn small ghost" data-mpaedit>${esc(t("pk_edit"))}</button><button type="button" class="btn small ghost" data-mpadup="${esc(tb.id)}">${esc(t("mp_duplicate"))}</button>`
         : `<button type="button" class="btn small ghost" data-mpdup="${esc(tb.id)}" ${full ? "disabled" : ""}>${esc(t("mp_duplicate"))}</button>`}</span></div>`;
@@ -194,13 +194,14 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
     <div class="mpk-h"><span>${esc(t("mpk_your_packs"))}</span>${used ? `<span>${esc(t("pk_in_budgets"))}</span>` : ""}</div>
     ${used ? `<div class="pkb-cat open mpk-list">${rowsHtml}</div><div class="meta mpk-tap">${esc(t(own ? "mpk_tap_admin" : "mpk_tap"))}</div>` : `<div class="empty mpk-empty">${esc(t("mpk_empty"))}</div>`}
     <details class="pkb-cat mpk-fold" data-mpktpl${tplOpen ? " open" : ""}>
-      <summary class="pkb-cat-h"><span class="pkb-n">${templates.length}</span><span class="pkb-cat-t"><b>${esc(t("mpk_kinds"))}</b><small>${esc(own ? t("mp_template_note") : t("mpk_kinds_d"))}</small></span><span class="pkb-caret" aria-hidden="true">&#9656;</span></summary>
+      <summary class="pkb-cat-h"><span class="pkb-n">${tplKinds.length}</span><span class="pkb-cat-t"><b>${esc(t("mpk_kinds"))}</b><small>${esc(own ? t("mp_template_note") : t("mpk_kinds_d"))}</small></span><span class="pkb-caret" aria-hidden="true">&#9656;</span></summary>
       ${tplHtml || `<div class="meta pkb-note">${esc(t("mp_no_templates"))}</div>`}
       ${own ? `<div class="meta pkb-note">${esc(t("mp_template_edit_hint"))}</div>` : ""}
     </details>
     ${own ? `<details class="pkb-cat mpk-fold">
       <summary class="pkb-cat-h"><span class="pkb-n">&#9881;</span><span class="pkb-cat-t"><b>${esc(t("mp_admin_settings"))}</b><small>${esc(t("mp_limit_label"))}: ${limit}</small></span><span class="pkb-caret" aria-hidden="true">&#9656;</span></summary>
       <div class="mpk-adm"><label class="pkb-budrow"><span>${esc(t("mp_limit_label"))}</span><input type="number" min="0" max="50" step="1" class="keep-w" data-mplimit value="${limit}" /></label><div class="meta">${esc(t("mp_admin_desc"))}</div></div>
+      <div class="mpk-adm mpk-kpick"><div class="mpk-kph">${esc(t("mpk_vis_pick"))}</div>${MPN_KINDS.map((kd) => `<label class="pkb-budrow"><span><span class="mpk-kic">${kd.ic}</span> ${esc(t("mpn_k_" + kd.k))}</span><input type="checkbox" class="pkv-sw" data-mpkind="${kd.k}" ${mpnKindsOff().includes(kd.k) ? "" : "checked"} /></label>`).join("")}<div class="meta">${esc(t("mpk_vis_pick_d"))}</div></div>
     </details>` : ""}
     ${used ? `<div class="mpk-speed">&#9201; ${esc(t("mpk_speed"))}</div>` : ""}
     ${MPW_OPEN ? mpWindowHtml(packMineFind(MPW_OPEN)) : ""}
@@ -446,6 +447,12 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
       await savePackLinks();
       toast(t("mp_limit_saved"));
     });
+    el.querySelectorAll("[data-mpkind]").forEach((cb) => cb.addEventListener("change", async () => {
+      const off = [...el.querySelectorAll("[data-mpkind]")].filter((x) => !x.checked).map((x) => x.dataset.mpkind);
+      PACK_LINKS.__settings = { ...(PACK_LINKS.__settings || {}), kindsOff: off };
+      await savePackLinks();
+      toast(t("mpk_vis_saved"));
+    }));
     // Templates are not listed on the Packs page; Edit opens just them there.
     el.querySelectorAll("[data-mpaedit]").forEach((b) => b.addEventListener("click", () => { try { localStorage.setItem("packs_filter", "cat:" + PACK_TEMPLATE_GROUP); } catch (e) {} goToTab("packs"); }));
     el.querySelectorAll("[data-mpadup]").forEach((b) => b.addEventListener("click", async () => {
@@ -646,7 +653,13 @@ const MPN_KINDS = [
   { k: "mix", tpl: "mixmatch", seq: false, pick: true, ic: "&#128256;" },
   { k: "card", tpl: "regular", seq: false, card: true, ownerOnly: true, ic: "&#128179;" },
 ];
-const mpnKinds = () => MPN_KINDS.filter((x) => !x.ownerOnly || IS_OWNER);
+// Kinds visitors can pick: owner's switches in My packs › admin settings (PACK_LINKS.__settings.kindsOff,
+// missing = Card off); the owner always sees all 5.
+function mpnKindsOff() {
+  const v = PACK_LINKS && PACK_LINKS.__settings ? PACK_LINKS.__settings.kindsOff : null;
+  return Array.isArray(v) ? v.map(String) : MPN_KINDS.filter((x) => x.ownerOnly).map((x) => x.k);
+}
+const mpnKinds = () => (IS_OWNER ? MPN_KINDS.slice() : MPN_KINDS.filter((x) => !mpnKindsOff().includes(x.k)));
 const mpnCur = () => (typeof DISPLAY_CURRENCY === "string" && DISPLAY_CURRENCY) || "USD";
 // A draft from the kind's template: items, prices (in the shown currency), gems.
 function mpnDraftFrom(kind, tb) {
