@@ -2788,7 +2788,7 @@ async function renderPacksPageMain() {
       st.open = true;
       st.querySelectorAll(".pks-notes").forEach((n) => n.classList.add("pkb-hide"));
       const head = [...st.querySelectorAll(".bset-sec")].find((x) => x.textContent.trim() === t("pk_sec_columns"));
-      if (head) { head.classList.add("pkb-hide"); let n = head.nextElementSibling; while (n && !n.classList.contains("bset-sec")) { n.classList.add("pkb-hide"); n = n.nextElementSibling; } }
+      if (head) { head.classList.add("pkb-hide"); let n = head.nextElementSibling; while (n && !n.classList.contains("bset-sec") && !n.querySelector(":scope > .bset-sec")) { n.classList.add("pkb-hide"); n = n.nextElementSibling; } }
       const own = st.querySelector("[data-pkownwrap]");
       if (own) own.classList.add("pkb-hide2");
       const q = (sel) => st.querySelector(sel) || body.querySelector(sel);
