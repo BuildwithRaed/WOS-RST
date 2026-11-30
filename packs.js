@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "da9dd584b0";
+window.PACKS_BUILD = "4c77c30360";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -3135,7 +3135,8 @@ async function renderPacksPageMain() {
     const raw = (PACK_LINKS || {})[PKF.id] || {}, f = packFollowOf(raw), t0 = packStartOfToday(), D = 86400000;
     if (PKF.tab === "ev") {
       const end = new Date(t0.getTime() + 120 * D), rows = [];
-      GAME_EVENTS.forEach((ev) => gameEventStarts(ev, t0, end).forEach((s) => rows.push({ ev, s })));
+      // each event once, with its next start
+      GAME_EVENTS.forEach((ev) => { const s = gameEventStarts(ev, t0, end)[0]; if (s) rows.push({ ev, s }); });
       rows.sort((a, b) => a.s - b.s);
       let lit = false;
       const h = rows.map((r) => { const on = !lit && f && f.ev && f.ev.key === r.ev.key; if (on) lit = true; return pkfRow(`data-pkfev="${esc(r.ev.key)}"`, pkfEvIc(r.ev), esc(r.ev.name), "", pkfMd(r.s), on); }).join("");

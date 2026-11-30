@@ -3533,7 +3533,6 @@ const T = {
   pkf_tap: { en: "Tap a day" },
   pkf_tl_none: { en: "Nothing to pick: switched off in Admin." },
   pkf_g_gen: { en: "New heroes" },
-  pkf_g_hall: { en: "Hall of Heroes hero" },
   pkf_g_experts: { en: "Experts" },
   pkf_g_pets: { en: "Pets" },
   pkf_g_research: { en: "Research" },
@@ -13346,7 +13345,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=480c19131f",
   scan: "scan.min.js?v=086eac4674",
-  packs: "packs.min.js?v=da9dd584b0",
+  packs: "packs.min.js?v=4c77c30360",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
   budgets: "budgets.min.js?v=9bf072187a",
@@ -14717,7 +14716,7 @@ function tlAutoIcon(u, expImg) {
 // person's own state). The stops offered are the State Timeline's own, minus
 // the ones the owner switched off in Admin → Rules & Timeline (site_config
 // pack_tl_choices = { off: [keys] }; missing = all on).
-const PACK_TL_GROUPS = ["gen", "hall", "experts", "pets", "research", "gear", "level", "later"];
+const PACK_TL_GROUPS = ["gen", "experts", "pets", "research", "gear", "level", "later"];
 const PACK_TL_GROUP_IC = { gen: "&#11088;", hall: "&#127963;", experts: "&#127891;", pets: "&#128062;", research: "&#128300;", gear: "&#128737;", level: "&#128200;", later: "&#8987;" };
 function packTlOff() {
   const o = typeof siteConfig === "function" ? siteConfig("pack_tl_choices", null) : null;
@@ -14731,8 +14730,6 @@ function packTlStops() {
   STATE_GEN_DAYS.forEach((gd, i) => {
     const g = i + 1, d = genDay(g);
     out.push({ grp: "gen", key: `gen:${g}`, name: t("pkf_gen_new").replace("{n}", g), ic: "&#11088;", day: d, gen: g });
-    const hall = HALL_OF_HEROES_HERO[g];
-    if (hall) out.push({ grp: "hall", key: `hall:${g}`, name: dataName(hall), img: TL_HERO_IMG[hall] || HERO_IMG_BY_NAME[hall] || "", ic: "&#127963;", day: d, gen: g });
   });
   const grpOf = (u) => (u.kind === "experts" ? "experts" : u.kind === "pets" ? "pets" : u.kind === "page" || u.kind === "lab" ? "research" : u.kind === "gear" ? "gear" : u.kind === "level" ? "level" : null);
   const keyOf = (u) => (u.kind === "level" ? `level:${u.table}:${u.level}` : `${u.kind}:${stateKeyNorm(u.key || u.name)}`);
