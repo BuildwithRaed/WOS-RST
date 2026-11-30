@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "e003bd34f4";
+window.PACKS_BUILD = "0a62dd80e8";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -2650,7 +2650,7 @@ async function renderPacksPageMain() {
     const gear = IS_OWNER ? `<button type="button" class="pwn-hb pwn-set" data-pkbopen="${esc(String(tb.id))}" aria-label="${esc(t("pkw_settings"))}" title="${esc(t("pkw_settings"))}"><span>&#9881;</span></button>` : "";
     const when = pkbWinWhen(tb, lk);
     return `<div class="pkb-ov pkb-dov" data-pkbinfoov><div class="pkd pkwin" role="dialog" aria-modal="true" aria-label="${esc(m.title)}" tabindex="-1">
-      <div class="pwn-h"><span class="pwn-t"><small>${pkbWinSub(tb, lk, u, m.nOpt)}</small><b>${esc(m.title)}</b>${when ? `<span class="pwn-when">&#9201; ${when}</span>` : ""}</span><span class="pwn-hbs">${gear}${closeXHtml("data-pkbiclose", "pwn-hb pwn-x")}</span></div>
+      <div class="pwn-h"><span class="pwn-t"><small>${pkbWinSub(tb, lk, u, m.nOpt)}</small><b>${esc(m.title)}</b><span class="pwn-pls">${when ? `<span class="pwn-when">&#9201; ${when}</span>` : ""}<span class="pwn-when pwn-cur" title="${esc(t("pkb_prices_in").replace("{cur}", packLocalCode(lk.currency)))}">&#128177; ${esc(packLocalCode(lk.currency))}</span></span></span><span class="pwn-hbs">${gear}${closeXHtml("data-pkbiclose", "pwn-hb pwn-x")}</span></div>
       <div class="pkd-b pwn-b">${body}</div><div class="pwn-f">${foot}</div></div></div>`;
   }
   // Triggered packs: "Appears when Cyrille reaches Lv 20, 40 and 60".
