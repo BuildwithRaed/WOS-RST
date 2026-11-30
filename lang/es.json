@@ -3399,5 +3399,13 @@
 "t:adv_bn_lead":"Mejor siguiente",
 "t:adv_bn_lead_set":"Mejor siguiente · {set}",
 "t:adv_bn_maxed":"Máx.",
-"t:adv_bn_hg_note":"Los Conjuntos 2–3 no cuentan en las estadísticas del Panel."
+"t:adv_bn_hg_note":"Los Conjuntos 2–3 no cuentan en las estadísticas del Panel.",
+"t:admpl_march":"marcha {n}",
+"t:admpl_march_hint":"Por pieza · cada una de las 6 piezas da esto. Vacío = sin valor.",
+"t:cgw_march":"Capacidad de marcha",
+"t:cg_march":"Capacidad de despliegue de tropas",
+"t:cg_march_tip":"Las 6 piezas: ahora / en tus objetivos",
+"t:adv_march_tag":"+{n} de marcha",
+"t:adv_march_line":"Capacidad de despliegue de tropas (marcha)",
+"t:adv_march_note":"Solo un extra: se clasifica por su % como cada paso del Equipo del Jefe."
 }

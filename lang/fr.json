@@ -3399,5 +3399,13 @@
 "t:adv_bn_lead":"Meilleur suivant",
 "t:adv_bn_lead_set":"Meilleur suivant · {set}",
 "t:adv_bn_maxed":"Max",
-"t:adv_bn_hg_note":"Les ensembles 2–3 ne comptent pas dans les stats du Tableau de bord."
+"t:adv_bn_hg_note":"Les ensembles 2–3 ne comptent pas dans les stats du Tableau de bord.",
+"t:admpl_march":"marche {n}",
+"t:admpl_march_hint":"Par pièce · chacune des 6 pièces donne autant. Vide = aucune valeur.",
+"t:cgw_march":"Capacité de marche",
+"t:cg_march":"Capacité de déploiement des troupes",
+"t:cg_march_tip":"Les 6 pièces : maintenant / à vos objectifs",
+"t:adv_march_tag":"+{n} de marche",
+"t:adv_march_line":"Capacité de déploiement des troupes (marche)",
+"t:adv_march_note":"Bonus en plus seulement : classé par son % comme chaque étape de l’Équipement du chef."
 }

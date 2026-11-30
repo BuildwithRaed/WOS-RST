@@ -3399,5 +3399,13 @@
 "t:adv_bn_lead":"最佳下一步",
 "t:adv_bn_lead_set":"最佳下一步 · {set}",
 "t:adv_bn_maxed":"已满级",
-"t:adv_bn_hg_note":"套装 2–3 不计入总览属性。"
+"t:adv_bn_hg_note":"套装 2–3 不计入总览属性。",
+"t:admpl_march":"行军 {n}",
+"t:admpl_march_hint":"每件 · 6 件各给这么多。空 = 无数值。",
+"t:cgw_march":"行军容量",
+"t:cg_march":"部队出征容量",
+"t:cg_march_tip":"全部 6 件：现在 / 达到目标时",
+"t:adv_march_tag":"行军 +{n}",
+"t:adv_march_line":"部队出征容量（行军）",
+"t:adv_march_note":"仅为额外加成：与每个领主装备步骤一样按 % 排名。"
 }

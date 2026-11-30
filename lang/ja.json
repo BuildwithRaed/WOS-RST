@@ -3399,5 +3399,13 @@
 "t:adv_bn_lead":"次のおすすめ",
 "t:adv_bn_lead_set":"次のおすすめ · {set}",
 "t:adv_bn_maxed":"最大",
-"t:adv_bn_hg_note":"セット 2–3 はダッシュボードのステータスに含まれません。"
+"t:adv_bn_hg_note":"セット 2–3 はダッシュボードのステータスに含まれません。",
+"t:admpl_march":"行軍 {n}",
+"t:admpl_march_hint":"部位ごと · 6部位それぞれがこの値を与えます。空欄 = 値なし。",
+"t:cgw_march":"行軍容量",
+"t:cg_march":"部隊派遣容量",
+"t:cg_march_tip":"6部位すべて：現在 / 目標時",
+"t:adv_march_tag":"行軍 +{n}",
+"t:adv_march_line":"部隊派遣容量（行軍）",
+"t:adv_march_note":"おまけのみ：他の領主装備の段階と同じく%で順位付けします。"
 }

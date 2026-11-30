@@ -3397,5 +3397,13 @@
 "t:adv_bn_lead":"En iyi sonraki",
 "t:adv_bn_lead_set":"En iyi sonraki · {set}",
 "t:adv_bn_maxed":"Maks",
-"t:adv_bn_hg_note":"Set 2–3 Panel istatistiklerinde yok."
+"t:adv_bn_hg_note":"Set 2–3 Panel istatistiklerinde yok.",
+"t:admpl_march":"yürüyüş {n}",
+"t:admpl_march_hint":"Parça başına · 6 parçanın her biri bu kadar verir. Boş = değer yok.",
+"t:cgw_march":"Yürüyüş kapasitesi",
+"t:cg_march":"Birlik Konuşlandırma Kapasitesi",
+"t:cg_march_tip":"6 parçanın tümü: şimdi / hedeflerinde",
+"t:adv_march_tag":"+{n} yürüyüş",
+"t:adv_march_line":"Birlik Konuşlandırma Kapasitesi (yürüyüş)",
+"t:adv_march_note":"Yalnızca ek: her Şef Ekipmanı adımı gibi %'sine göre sıralanır."
 }

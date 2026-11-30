@@ -3397,5 +3397,13 @@
 "t:adv_bn_lead":"最佳下一步",
 "t:adv_bn_lead_set":"最佳下一步 · {set}",
 "t:adv_bn_maxed":"已滿級",
-"t:adv_bn_hg_note":"套裝 2–3 不計入總覽數據。"
+"t:adv_bn_hg_note":"套裝 2–3 不計入總覽數據。",
+"t:admpl_march":"行軍 {n}",
+"t:admpl_march_hint":"每件 · 6 件各給這麼多。空 = 無數值。",
+"t:cgw_march":"行軍容量",
+"t:cg_march":"部隊出征容量",
+"t:cg_march_tip":"全部 6 件：現在 / 達到目標時",
+"t:adv_march_tag":"行軍 +{n}",
+"t:adv_march_line":"部隊出征容量（行軍）",
+"t:adv_march_note":"僅為額外加成：與每個領主裝備步驟一樣按 % 排名。"
 }

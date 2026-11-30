@@ -1310,7 +1310,7 @@ let LANG = localStorage.getItem("lang") || "en";
 // "ui:<text>", "w:<word>", "p:<pattern>") plus the admin's changes in
 // site_config "lang_<code>" (Admin → Languages & Texts). Missing texts show
 // in English.
-const LANG_FILES_VERSION = 142; // bump when a lang/*.json file changes (the offline cache keeps old links)
+const LANG_FILES_VERSION = 143; // bump when a lang/*.json file changes (the offline cache keeps old links)
 // The game's other languages start hidden;
 // the admin shows each one in Admin → Languages & Texts once checked.
 const LANG_BUILTIN = [
@@ -2241,6 +2241,8 @@ const T = {
   admpl_released: { en: "Released to" },
   admpl_unsaved: { en: "Unsaved" },
   admpl_rows: { en: "{n} rows" },
+  admpl_march: { en: "march {n}" },
+  admpl_march_hint: { en: "Per piece · each of the 6 pieces gives this much. Empty = no value." },
   rl_auto_sub: { en: "auto · from Upcoming" },
   vup_see: { en: "Visitors see upcoming" },
   vup_new: { en: "NEW" },
@@ -3609,6 +3611,9 @@ const T = {
   hg_needs_this: { en: "Needs for this piece" },
   cg_trades: { en: "Trades" },
   cgw_needs: { en: "This piece needs" },
+  cgw_march: { en: "March capacity" },
+  cg_march: { en: "Troops Deployment Capacity" },
+  cg_march_tip: { en: "All 6 pieces: now / at your targets" },
   cgw_have: { en: "have {n}" },
   cgw_short: { en: "{n} short" },
   cgw_stage: { en: "Stage" },
@@ -3909,6 +3914,9 @@ const T = {
   adv_next: { en: "Next" },
   adv_lv: { en: "Lv {n}" },
   adv_what_does: { en: "What it does" },
+  adv_march_tag: { en: "+{n} march" },
+  adv_march_line: { en: "Troops Deployment Capacity (march)" },
+  adv_march_note: { en: "Extra only: ranked by its % like every Chief Gear step." },
   adv_always_on: { en: "always on" },
   adv_enemy_does: { en: "Lowers the {stat} of every enemy you fight by {v}% more." },
   adv_price: { en: "Price" },
@@ -8260,8 +8268,10 @@ async function advStepsChiefGear(out) {
       const d6 = computeChiefGearSetBonus(lift).sixBonus - b0.sixBonus;
       if (d6 > 0) { advGain(g, "all", ["Attack"], d6 / short.length); setPct += (d6 / short.length) * PLX_TROOPS.length; setInfo.push({ k: 6, v: d6, n: short.length, stat: "Attack", tier: tierLab, names: short.map((q) => pieceDisplayName(q.name)) }); notes.push(short.length > 1 ? t("adv_n_set6_share").split("{n}").join(short.length).replace("{v}", d6) : t("adv_n_set6").replace("{v}", d6)); }
     }
+    // Troops Deployment Capacity this step adds (both rows known; none when 0).
+    const mA = rows[lo].march, mB = rows[hi].march, march = mA != null && mB != null && Number(mB) - Number(mA) > 0 ? Number(mB) - Number(mA) : 0;
     out.push({ id: `cg|${p.key}|${hi}`, track: `cg|${p.key}`, nth, page: "chief_gear", type: "chief_gear", base: `${troopDisplayName(p.troop)} ${pieceDisplayName(p.name)}`, la: cgBadge(rows[lo]), lb: cgBadge(rows[hi]), hi, tgt: Math.min(cap, Math.max(base[p.key].from, Number(CHIEF_GEAR_STATE[p.key].to) || 0)), name: `${troopDisplayName(p.troop)} ${pieceDisplayName(p.name)} ${cgBadge(rows[lo])} → ${cgBadge(rows[hi])}`,
-      img: chiefGearIcon(p.key, lo), items, gain: g, kind: "buy", note: notes.join(" · "), setPct, setInfo });
+      img: chiefGearIcon(p.key, lo), items, gain: g, kind: "buy", note: notes.join(" · "), setPct, setInfo, ...(march ? { march } : {}) });
   }));
 }
 async function advStepsCharm(out) {
@@ -8709,7 +8719,7 @@ function advRowHtml(r, o = {}) {
   const sub = [o.rank ? `#${r.rank}` : "", r.sub || "", o.page ? advTypeName(r.type) : "", r.enemy ? advEnemyGainTxt(r) : `+${(Math.round(r.g * 10) / 10).toLocaleString("en-US")}% ${advGainStats(r)}`.trim(), advSetTxt(r), r.usdTxt && r.page === "skins" ? r.usdTxt.replace(/ \(\$[^)]*\)/, "") : grp ? t("adv_each") : ""].filter(Boolean).join(" · ");
   const why = ADV_SET.mode !== "pure" && o.rank ? advWhyTxt(r) : "";
   const subHtml = o.rank && r.move ? esc(sub).replace(`#${r.rank}`, `#${r.rank}${advMoveHtml(r)}`) : esc(sub);
-  return `<details class="pca-pk"><summary data-advrow="${esc(r.id)}">${advPic(r.img, r.page)}<span class="pca-mid"><span class="pca-nm">${esc(r.name)}</span><span class="pca-sb">${subHtml}</span>${r.enemy ? `<span class="pca-sb adv-en">${esc(advEnemyLine(r.enemy))}</span>` : ""}${why ? `<span class="adv-why">${esc(why)}</span>` : ""}</span>${advCcHtml(advMoney(r.usd), per, false)}</summary></details>`;
+  return `<details class="pca-pk"><summary data-advrow="${esc(r.id)}">${advPic(r.img, r.page)}<span class="pca-mid"><span class="pca-nm">${esc(r.name)}</span><span class="pca-sb">${subHtml}${advMarchTag(r.march)}</span>${r.enemy ? `<span class="pca-sb adv-en">${esc(advEnemyLine(r.enemy))}</span>` : ""}${why ? `<span class="adv-why">${esc(why)}</span>` : ""}</span>${advCcHtml(advMoney(r.usd), per, false)}</summary></details>`;
 }
 // ---- Groups (Your path, Ranked upgrades): neighbouring rows of the same page and kind
 // (same type, same levels from → to) whose $ per 1% is within 1% of the group's first row
@@ -8808,6 +8818,8 @@ function advSlimGain(r, extra) {
   const g = r.enemy ? advEnemyGainTxt(r) : `+${(Math.round(r.g * 10) / 10).toLocaleString("en-US")}% ${advGainStats(r)}`.trim();
   return [g, ...(extra || [])].filter(Boolean).join(" · ");
 }
+// "+28 march": a Chief Gear step's Troops Deployment Capacity (an extra; ranking unchanged).
+const advMarchTag = (n) => (n > 0 ? ` · <span class="adv-mtag">${esc(t("adv_march_tag").replace("{n}", Math.round(n).toLocaleString("en-US")))}</span>` : "");
 function advSlimRowHtml(r) {
   const per = advPer(r);
   let name = r.name, extra = [advSetTxt(r)];
@@ -8816,7 +8828,7 @@ function advSlimRowHtml(r) {
     if (!grp) name = t("adv_buy_name").replace("{name}", r.base || r.name);
     extra = [grp ? `${price} ${t("adv_each")}` : price];
   }
-  return `<details class="pca-pk adv-sl"><summary data-advrow="${esc(r.id)}">${advPic(r.img, r.page)}<span class="pca-mid"><span class="pca-nm">${esc(name)}</span><span class="pca-sb">${esc(advSlimGain(r, extra))}</span></span>${advCcHtml(advMoney(r.usd), per, false)}</summary></details>`;
+  return `<details class="pca-pk adv-sl"><summary data-advrow="${esc(r.id)}">${advPic(r.img, r.page)}<span class="pca-mid"><span class="pca-nm">${esc(name)}</span><span class="pca-sb">${esc(advSlimGain(r, extra))}${advMarchTag(r.march)}</span></span>${advCcHtml(advMoney(r.usd), per, false)}</summary></details>`;
 }
 // The Ranked upgrades list (each track's next step), grouped.
 function advSlimListHtml(list) {
@@ -8835,7 +8847,7 @@ function advSlimListHtml(list) {
     const gain = {}; G.forEach((x) => Object.entries(x.gain || {}).forEach(([k, v]) => { gain[k] = (gain[k] || 0) + v; }));
     const g = G.reduce((a, x) => a + x.g, 0), range = f.la || f.lb ? `${f.la} → ${f.lb}` : "";
     const nm = `${advJoinNames(G.map((x) => x.base || x.name))}${range ? ` · ${range}` : ""}`;
-    const line2 = `<b class="adv-gn">${esc(advGrpCount(f.type, G.length))}</b> · ${esc(advSlimGain({ g, gain }))}`;
+    const line2 = `<b class="adv-gn">${esc(advGrpCount(f.type, G.length))}</b> · ${esc(advSlimGain({ g, gain }))}${advMarchTag(G.reduce((a, x) => a + (x.march || 0), 0))}`;
     return `<div class="adv-grp-r adv-sl" data-advgrp="${esc(gk)}" role="button" tabindex="0" aria-haspopup="dialog">${advGrpPic(G.map((x) => x.img), f.page, G.length)}<span class="pca-mid"><span class="pca-nm">${esc(nm)}</span><span class="pca-sb">${line2}</span></span>${advCcHtml(advMoney(usd), per, false)}${ADV_GRP_ARROW}</div>`;
   }).join("");
 }
@@ -9303,6 +9315,7 @@ function advOpenSheet(r, opts) {
     ${o.part ? `<p class="pca-sb adv-part">${esc(o.part)}</p>` : ""}
     ${nowNext}
     ${what}
+    ${r.march > 0 ? `<div class="adv-mc"><span aria-hidden="true">${CG_MARCH_IC}</span> <b>+${esc(Math.round(r.march).toLocaleString("en-US"))}</b> ${esc(t("adv_march_line"))}</div><p class="pca-sb" style="margin:4px 0 0;">${esc(t("adv_march_note"))}</p>` : ""}
     ${price}
     ${perBox}
     ${members}
@@ -10116,8 +10129,9 @@ function advPathRunRow(run) {
   const st = run.steps, f = st[0], l = st[st.length - 1];
   if (st.length === 1) { const x = advFind(f.id); if (x) return x; }
   const gain = {}, items = {};
-  let genGain = null, fixed = 0, setPct = 0;
+  let genGain = null, fixed = 0, setPct = 0, march = 0;
   st.forEach((x) => {
+    march += x.march || 0;
     Object.entries(x.gain || {}).forEach(([k, v]) => { gain[k] = (gain[k] || 0) + v; });
     if (x.genGain) { genGain = genGain || {}; Object.entries(x.genGain).forEach(([k, v]) => { genGain[k] = (genGain[k] || 0) + v; }); }
     advAddItems(items, x.items || {});
@@ -10126,7 +10140,7 @@ function advPathRunRow(run) {
   // A run with genGain on only some steps: the others count with their plain gain.
   if (genGain) st.forEach((x) => { if (!x.genGain) Object.entries(x.gain || {}).forEach(([k, v]) => { genGain[k] = (genGain[k] || 0) + v; }); });
   const enemy = f.enemy && l.enemy ? { k: f.enemy.k, a: f.enemy.a, b: l.enemy.b } : f.enemy || null;
-  const row = { ...f, la: f.la, lb: l.lb, gain, items, fixed, setPct, setInfo: st.flatMap((x) => x.setInfo || []), enemy, lastNth: l.nth, rank: null, move: 0, prank: null, yrank: null, orank: null, grank: null };
+  const row = { ...f, la: f.la, lb: l.lb, gain, items, fixed, setPct, setInfo: st.flatMap((x) => x.setInfo || []), enemy, march, lastNth: l.nth, rank: null, move: 0, prank: null, yrank: null, orank: null, grank: null };
   if (genGain) row.genGain = genGain; else delete row.genGain;
   const W = advWeights(), SW = advStatWF(), WM = advStatWMaxF(), sc = advScoreOf(row, W, SW, WM), usd = advUsd(row);
   return { ...row, usd, ...sc, pp: sc.gG > 0 ? usd / sc.gG : Infinity, ypp: sc.yg > 0 ? usd / sc.yg : Infinity, wpp: sc.wg > 0 ? usd / sc.wg : Infinity };
@@ -13128,7 +13142,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 // running mismatched code; if it still doesn't match, the promise fails with
 // err.stale and the caller says so.
 const CODE_FILES = {
-  admin: "admin.min.js?v=ce6ffa64d5",
+  admin: "admin.min.js?v=f4cfe6f27d",
   scan: "scan.min.js?v=086eac4674",
   packs: "packs.min.js?v=d2637dc092",
   gallery: "gallery.min.js?v=28a7717641",
@@ -22532,7 +22546,7 @@ async function loadChiefGearRows() {
   // The table and its rows in one request (they used to be two, one after
   // the other).
   let [[table]] = await Promise.all([
-    sb(`progression_tables?name=eq.Chief Gear&user_id=eq.${PROGRESSION_OWNER_ID}&select=id,progression_rows(id,tier,stars,stage,materials,stat,power,display_label,hardened_alloy,polishing_solution,design_plan,amber)&progression_rows.order=sort_order.asc`),
+    sb(`progression_tables?name=eq.Chief Gear&user_id=eq.${PROGRESSION_OWNER_ID}&select=id,progression_rows(id,tier,stars,stage,materials,stat,power,display_label,hardened_alloy,polishing_solution,design_plan,amber,march)&progression_rows.order=sort_order.asc`),
     setBonusPromise,
     ensureStateAge(),
     ensureUiVisibility(),
@@ -22836,6 +22850,12 @@ async function renderChiefGearCalc() {
         return `<div class="cgw-nb${need[n] > 0 && sh > 0 ? " bad" : need[n] > 0 ? " ok" : ""}" title="${esc(materialDisplayName(n))}">${ic ? `<img src="${esc(ic)}" alt="" />` : ""}<b>${bidiNum(big(need[n]))}</b><small>${esc(t("cgw_have").replace("{n}", small(h)))}</small><span>${need[n] > 0 ? (sh > 0 ? esc(t("cgw_short").replace("{n}", small(sh))) : "&#10003;") : "&#10003;"}</span></div>`;
       }).join("")}</div>`;
     };
+    // "March capacity 1,490 → 1,780 (+290)"; nothing when the piece has none.
+    const marchHtml = (from, to) => {
+      const a = cgMarchAt(rows, from), b = cgMarchAt(rows, to);
+      if (!a && !b) return "";
+      return `<div class="cgw-mc"><span aria-hidden="true">${CG_MARCH_IC}</span> ${esc(t("cgw_march"))} <b>${bidiNum(a.toLocaleString())}${b !== a ? ` &rarr; ${bidiNum(b.toLocaleString())}` : ""}</b>${b > a ? ` <em>${bidiNum(`(+${(b - a).toLocaleString()})`)}</em>` : ""}</div>`;
+    };
     const draw = () => {
       const p = pieceOf(key), st = CHIEF_GEAR_STATE[p.key], cap = chiefGearCapIdx();
       const from = Math.min(st.from, rows.length - 1), to = Math.min(Math.max(from, st.to ?? from), rows.length - 1);
@@ -22848,6 +22868,7 @@ async function renderChiefGearCalc() {
           <div class="meta">ATK &amp; DEF <span style="color:var(--good);">${pctShort(pct(from))}</span>${to > from ? ` &rarr; <span style="color:var(--ice);">${pctShort(pct(to))}</span>` : ""}</div></div></div></div>
         ${block("from", from, 0, cap)}
         ${block("to", to, from, cap)}
+        ${marchHtml(from, to)}
         ${mkCanHtml("chiefgear", p.key)}
         ${needsHtml(from, to)}
       </div>`;
@@ -23741,6 +23762,23 @@ function cgAllMax() {
 // Chief Gear's Troops Stats: the 3 troops'
 // ATK & DEF boxes; the set bonus (3-piece / 6-piece, all troops) as 2 small
 // chips on the card's title line.
+// Troops Deployment Capacity (march) of one Chief Gear piece at row i: the
+// row's own value, or the last known value below it (rows without one = none).
+function cgMarchAt(rows, i) {
+  for (let k = Math.min(i, rows.length - 1); k >= 0; k--) { const v = rows[k] && rows[k].march; if (v != null && v !== "") return Number(v) || 0; }
+  return 0;
+}
+// All 6 pieces: { now, tgt }.
+function cgMarchSums(rows, state) {
+  let now = 0, tgt = 0;
+  CHIEF_GEAR_PIECES.forEach((p) => {
+    const st = state[p.key]; if (!st) return;
+    const from = Math.min(st.from || 0, rows.length - 1), to = Math.min(Math.max(from, st.to ?? from), rows.length - 1);
+    now += cgMarchAt(rows, from); tgt += cgMarchAt(rows, to);
+  });
+  return { now, tgt };
+}
+const CG_MARCH_IC = "&#9978;";
 function updateChiefGearCurrentStats() {
   const el = document.getElementById("gearCurrentStats");
   if (!el || !CHIEF_GEAR_ROWS) return;
@@ -23748,7 +23786,9 @@ function updateChiefGearCurrentStats() {
   const maxByTroop = computeChiefGearRawStat(maxedChiefGearState());
   const { threeBonus, sixBonus } = computeChiefGearSetBonus(CHIEF_GEAR_STATE);
   const chip = (label, full, v, stat) => `<span class="cg-sxc" title="${esc(`${full} · ${t("cg_set_all_troops")}`)}"><i>${esc(label)}</i>${v ? `<b>${bidiNum(`+${v}%`)} ${stat}</b>` : `<b class="off">${esc(t("not_active"))}</b>`}</span>`;
-  el.innerHTML = plxStatBoxesHtml(PLX_TROOPS.map((tr) => ({ label: troopDisplayName(tr), val: (statByTroop[tr] || {}).Attack || 0, max: (maxByTroop[tr] || {}).Attack || 0, dp: 2 })), true);
+  const mc = cgMarchSums(CHIEF_GEAR_ROWS, CHIEF_GEAR_STATE);
+  const mRow = mc.now || mc.tgt ? `<div class="cg-mr" title="${esc(t("cg_march_tip"))}"><span class="cg-mr-ic" aria-hidden="true">${CG_MARCH_IC}</span><span class="cg-mr-l">${esc(t("cg_march"))}</span><span class="cg-mr-v"><b>${bidiNum(mc.now.toLocaleString())}</b>${mc.tgt > mc.now ? ` / ${bidiNum(mc.tgt.toLocaleString())}` : ""}</span></div>` : "";
+  el.innerHTML = plxStatBoxesHtml(PLX_TROOPS.map((tr) => ({ label: troopDisplayName(tr), val: (statByTroop[tr] || {}).Attack || 0, max: (maxByTroop[tr] || {}).Attack || 0, dp: 2 })), true) + mRow;
   const sx = document.getElementById("cgSets");
   if (sx) sx.innerHTML = chip(t("cg_set3_short"), t("cg_set3"), threeBonus, "DEF") + chip(t("cg_set6_short"), t("cg_set6"), sixBonus, "ATK");
 }
