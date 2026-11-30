@@ -5266,6 +5266,90 @@ input,select,textarea{
   .pkv-chips{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
   .pkv-chip{ margin:0; padding:4px 10px; border:1px solid var(--line); border-radius:14px; background:none; color:#93a1b5; font:inherit; font-size:12px; cursor:pointer; }
   .pkv-chip.on{ background:#2f5e86; border-color:#7cc4ff; color:var(--frost); }
+  /* Pack settings in three tabs (step 143, owner picked "Tabs" 30 Nov 2026) */
+  .pkv-seg{ display:flex; gap:2px; margin:0 0 10px; padding:3px; border-radius:11px; background:#1c2636; }
+  .pkv-seg button{ flex:1 1 0; min-height:34px; margin:0; padding:6px 4px; border:0; border-radius:8px; background:none; color:#93a1b5; font:inherit; font-size:13.5px; font-weight:600; cursor:pointer; }
+  .pkv-seg button.on{ background:#1f4f6e; color:#fff; font-weight:700; }
+  .pkv-tabc{ display:none; }
+  .pkv-tabc.on{ display:block; }
+  .pkv-tabc > .pkv-b{ border-top:0; padding:2px 12px 6px; }
+  .pkv-tabc .bset-row{ padding:7px 0; }
+  .pkv-tabc .bset-l.pkv-il{ display:flex; flex-direction:row; align-items:center; justify-content:flex-start; text-align:start; }
+  .pkv-tabc .bset-l .cg-tip small{ display:block; font-size:12px; color:inherit; }
+  .pkv-tabc .pkb-budrow{ min-height:0; padding:7px 0; border-top:1px solid var(--line); }
+  .pkv-tabc .pkv-b > .pkb-sec{ border-top:1px solid var(--line); }
+  .pkv-tabc .pkv-b > .pkb-sec .pkb-budrow{ border-top:0; }
+  .pkv-tabc [data-pkvisitorwrap] > label.bset-row:first-of-type{ border-top:0; }
+  .mku-v{ display:inline-flex; align-items:center; gap:6px; min-height:34px; max-width:220px; margin:0; padding:4px 10px; border:1px solid rgba(124,196,255,.45); border-radius:9px; background:#222d40; color:var(--frost); font:inherit; font-size:13px; font-weight:700; white-space:nowrap; text-align:start; cursor:pointer; }
+  .mku-v span:not(.car):not(.mku-n){ overflow:hidden; text-overflow:ellipsis; }
+  .mku-v img{ flex:none; width:20px; height:20px; object-fit:contain; }
+  .mku-v .mku-n{ color:#7cc4ff; }
+  .mku-v .car{ color:#93a1b5; margin-inline-start:2px; }
+  .pkv-dash{ margin:0; padding:5px 9px; border:1px dashed var(--line); border-radius:8px; background:none; color:#7cc4ff; font:inherit; font-size:12.5px; white-space:nowrap; cursor:pointer; }
+  .pkv-lnk{ margin:0; padding:4px 0; border:0; background:none; color:#7cc4ff; font:inherit; font-size:13px; white-space:nowrap; cursor:pointer; }
+  /* Next on: the date button, what it follows */
+  .dk-d{ display:inline-flex; align-items:center; gap:5px; max-width:240px; min-height:34px; margin:0; padding:5px 10px; border:1px solid rgba(124,196,255,.55); border-radius:9px; background:#222d40; color:var(--frost); font:inherit; font-size:14px; white-space:nowrap; cursor:pointer; }
+  .dk-d b{ font-weight:700; }
+  .dk-d small{ display:inline-flex; align-items:center; gap:3px; min-width:0; overflow:hidden; text-overflow:ellipsis; font-size:11.5px; font-weight:600; color:#facc15; }
+  .dk-d small img{ width:15px; height:15px; object-fit:contain; border-radius:3px; }
+  .dk-d .car{ color:#93a1b5; font-size:11px; }
+  .pkf-gold{ padding:0 0 7px; font-size:11.5px; font-weight:600; color:#facc15; text-align:end; }
+  .pkf-prev{ padding:6px 0 7px; border-top:1px solid var(--line); font-size:12px; color:#93a1b5; }
+  .pkf-prev small{ display:block; font-size:11px; }
+  /* the two small sheets (Used for, Next on) */
+  .pkx-ov{ align-items:flex-end; justify-content:center; padding:0; }
+  .pkx-sh{ width:100%; max-width:440px; max-height:80vh; margin:0; padding:6px 16px 14px; border:1px solid var(--line); border-bottom:0; border-radius:18px 18px 0 0; background:#161f2d; box-sizing:border-box; display:flex; flex-direction:column; overflow:hidden; }
+  @media (min-width: 701px){ .pkx-ov{ align-items:center; } .pkx-sh{ border-bottom:1px solid var(--line); border-radius:16px; } }
+  .pkx-gr{ flex:none; width:38px; height:4px; margin:2px auto 10px; border-radius:3px; background:#3a4658; }
+  .pkx-h{ flex:none; display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; }
+  .pkx-h b{ font-size:16px; color:#fff; }
+  .pkx-h .pkx-x{ flex:none; width:32px; height:32px; margin:0; padding:0; border:1px solid var(--line); border-radius:9px; background:#1c2636; color:#c9d4e3; font-size:15px; cursor:pointer; }
+  .pkv-tabc .pkb-sec, .pkv-tabc .pkb-budrow{ background:none !important; border-radius:0 !important; }
+  .pkx-s{ margin:0 0 8px; font-size:12px; color:#93a1b5; line-height:1.4; }
+  .pkx-l{ flex:1 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; }
+  .pkx-r{ display:flex; align-items:center; gap:11px; padding:7px 2px; border-top:1px solid var(--line); font-size:14px; color:#dbe4ef; cursor:pointer; }
+  .pkx-r img, .pkx-ph{ flex:none; width:30px; height:30px; object-fit:contain; }
+  .pkx-r span{ flex:1 1 auto; }
+  .pkx-r input{ width:20px; height:20px; margin:0; accent-color:#3b82f6; }
+  .pkx-r.on span{ color:#fff; font-weight:700; }
+  .pkx-done{ flex:none; width:100%; min-height:40px; margin-top:10px; border:0; border-radius:10px; background:linear-gradient(#3d7fbf,#2a6097); color:#fff; font:inherit; font-size:14px; font-weight:700; cursor:pointer; }
+  .dk-sh{ max-width:440px; }
+  .dk-sw{ flex:none; display:flex; margin-bottom:6px; padding:3px; border-radius:9px; background:#1c2636; }
+  .dk-sw button{ flex:1 1 0; margin:0; padding:6px 0; border:0; border-radius:7px; background:none; color:#93a1b5; font:inherit; font-size:13px; cursor:pointer; }
+  .dk-sw button.on{ background:#1f4f6e; color:#fff; font-weight:700; }
+  .dk-sh .dk-l{ flex:1 1 auto; min-height:0; max-height:260px; overflow:auto; overscroll-behavior:contain; }
+  .dk-h{ position:sticky; top:0; z-index:1; padding:6px 4px 3px; background:#161f2d; font-size:10.5px; font-weight:700; letter-spacing:.6px; text-transform:uppercase; color:#93a1b5; }
+  .dk-r{ display:flex; align-items:center; gap:8px; width:100%; min-height:32px; margin:0; padding:3px 6px; border:0; border-radius:7px; background:none; color:#dbe4ef; font:inherit; font-size:13px; text-align:start; cursor:pointer; }
+  .dk-r.on{ background:rgba(124,196,255,.12); color:#fff; font-weight:700; }
+  .dk-r.off{ opacity:.5; cursor:default; }
+  .dk-i{ flex:none; display:inline-flex; justify-content:center; width:18px; font-size:12px; }
+  .dk-i i{ display:block; width:8px; height:8px; border-radius:50%; }
+  .dk-im{ flex:none; width:22px; height:22px; object-fit:contain; border-radius:4px; }
+  .dk-n{ flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dk-n small{ font-size:11px; font-weight:500; color:#8a98a7; }
+  .dk-w{ flex:none; font-size:11px; font-weight:500; color:#8a98a7; white-space:nowrap; }
+  .dk-ok{ flex:none; width:12px; color:#4ade80; font-size:12px; }
+  .dk-note{ padding:5px 6px 6px; font-size:11.5px; line-height:1.35; color:#8a98a7; }
+  .dk-pick{ flex:none; display:block; width:100%; margin:0; padding:9px 2px 0; border:0; border-top:1px solid var(--line); background:none; color:#7cc4ff; font:inherit; font-size:13px; text-align:start; cursor:pointer; }
+  .pkf-cal .gbp-grid button.on{ border-color:#7cc4ff; background:rgba(124,196,255,.2); }
+  .pkf-cal .gbp-grid button.today b{ color:#facc15; }
+  /* Admin: Pack dates · Timeline choices (step 143) */
+  .ptl-sh .pkx-h b{ display:flex; align-items:center; gap:8px; font-size:15px; }
+  .ptl-g{ margin:0 0 8px; border:1px solid var(--line); border-radius:12px; background:#1a2333; overflow:hidden; }
+  .ptl-gh{ display:flex; align-items:center; gap:10px; padding:7px 10px; }
+  .ptl-ic{ flex:none; display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:7px; background:#222d40; font-size:13px; }
+  .ptl-gt{ flex:1 1 auto; min-width:0; margin:0; padding:0; border:0; background:none; color:var(--frost); font:inherit; text-align:start; cursor:pointer; }
+  .ptl-gt b{ display:block; font-size:13.5px; }
+  .ptl-gt small{ display:block; font-size:11px; color:#93a1b5; }
+  .ptl-car{ flex:none; width:22px; margin:0; padding:0; border:0; background:none; color:#93a1b5; font-size:12px; cursor:pointer; }
+  .ptl-items{ border-top:1px solid var(--line); padding:2px 10px 4px 46px; }
+  .ptl-i{ display:flex; align-items:center; gap:9px; padding:5px 0; font-size:13px; color:#dbe4ef; }
+  .ptl-i + .ptl-i{ border-top:1px solid rgba(255,255,255,.05); }
+  .ptl-i img{ flex:none; width:22px; height:22px; object-fit:contain; border-radius:4px; }
+  .ptl-n{ flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ptl-i small{ flex:none; font-size:11px; color:#93a1b5; }
+  .ptl-btns{ flex:none; display:flex; gap:10px; padding-top:10px; }
+  .ptl-btns .btn{ flex:1 1 0; }
   .pkv-edit{ display:block; box-sizing:border-box; width:100%; block-size:42px; margin:10px 0 8px; border:1px solid rgba(124,196,255,.5); border-radius:12px; background:linear-gradient(180deg,#3a74a6,#2f5e86); color:var(--frost); font:inherit; font-size:14px; font-weight:700; cursor:pointer; }
   .pkv-tbtn{ display:flex; gap:8px; }
   .pkv-b2{ flex:1 1 0; block-size:40px; margin:0; border:1px solid var(--line); border-radius:12px; background:#1a2333; color:var(--frost); font:inherit; font-size:13px; font-weight:700; cursor:pointer; }

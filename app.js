@@ -3494,6 +3494,62 @@ const T = {
   mpn_used_sub: { en: "none ticked = all pages" },
   mpn_back_sub: { en: "Weekly · Every 2 weeks · Every 4 weeks · Daily · Once" },
   pkv_used: { en: "Used for" },
+  pkv_tab_basics: { en: "Basics" },
+  pkv_tab_sched: { en: "Schedule" },
+  pkv_tab_more: { en: "More" },
+  pkv_used_all: { en: "All pages" },
+  pkv_used_info: { en: "Which pages' plans can buy this pack. None ticked = every page." },
+  pkv_done: { en: "Done" },
+  pk_group_new: { en: "New group…" },
+  pkv_daily: { en: "Daily rewards" },
+  pkv_daily_none: { en: "None · Add ›" },
+  pkv_daily_n: { en: "{n} a day · Edit ›" },
+  pkv_add_t: { en: "+ add table" },
+  pkv_evt: { en: "Packs with this event" },
+  pkv_evt_add: { en: "+ Add packs" },
+  pkf_pick: { en: "Pick a date" },
+  pkf_events: { en: "Events" },
+  pkf_timeline: { en: "Timeline" },
+  pkf_pick_other: { en: "Pick another date" },
+  pkf_none_ev: { en: "No game events in the next 4 months." },
+  pkf_open: { en: "open" },
+  pkf_day: { en: "day {n}" },
+  pkf_opens: { en: "{name} opens" },
+  pkf_gen_new: { en: "Gen {n} · new heroes" },
+  pkf_hall: { en: "{name} · Hall of Heroes" },
+  pkf_with: { en: "With {e}" },
+  pkf_starts: { en: "Starts" },
+  pkf_after: { en: "days after {e} starts" },
+  pkf_prev: { en: "Next: {a} · then {b}" },
+  pkf_prev1: { en: "Next: {a}" },
+  pkf_prev_note: { en: "({e} lasts {n} days; this pack {m})" },
+  pkf_follows: { en: "Follows: {what} · day {n} of each state" },
+  pkf_follows_nd: { en: "Follows: {what}" },
+  pkf_tl_hint: { en: "Pick any stop of the State Timeline" },
+  pkf_no_state: { en: "Set your state age on the Dashboard to see these dates." },
+  pkf_back: { en: "Back" },
+  pkf_use: { en: "Use {d}" },
+  pkf_tap: { en: "Tap a day" },
+  pkf_tl_none: { en: "Nothing to pick: switched off in Admin." },
+  pkf_g_gen: { en: "New heroes" },
+  pkf_g_hall: { en: "Hall of Heroes hero" },
+  pkf_g_experts: { en: "Experts" },
+  pkf_g_pets: { en: "Pets" },
+  pkf_g_research: { en: "Research" },
+  pkf_g_gear: { en: "Gear & Charm" },
+  pkf_g_level: { en: "Level unlocks" },
+  pkf_g_later: { en: "Coming later" },
+  ptl_row: { en: "Pack dates: Timeline choices" },
+  ptl_on: { en: "{a} of {b} on" },
+  ptl_title: { en: "Choose what Timeline shows" },
+  ptl_sub: { en: "Saved for everyone. Switched off = not offered in pack dates." },
+  ptl_cancel: { en: "Cancel" },
+  ptl_save: { en: "Save" },
+  ptl_none: { en: "none yet" },
+  ptl_no_day: { en: "no day yet" },
+  ptl_saved: { en: "Saved" },
+  ptl_off: { en: "off" },
+  ptl_info: { en: "Which State Timeline stops a pack's Next on date can follow (Pack settings → Schedule → Next on → Timeline)." },
   pkv_used_sub: { en: "which pages' plans can buy it" },
   pkv_how: { en: "How it's bought" },
   pkv_sched: { en: "Schedule" },
@@ -13280,9 +13336,9 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 // running mismatched code; if it still doesn't match, the promise fails with
 // err.stale and the caller says so.
 const CODE_FILES = {
-  admin: "admin.min.js?v=f4cfe6f27d",
+  admin: "admin.min.js?v=480c19131f",
   scan: "scan.min.js?v=086eac4674",
-  packs: "packs.min.js?v=73b2f9f6f3",
+  packs: "packs.min.js?v=59096883da",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
   budgets: "budgets.min.js?v=9bf072187a",
@@ -14646,6 +14702,78 @@ function tlAutoIcon(u, expImg) {
   if (u.table === "vip") return "icons/quick/vip.png";
   return "";
 }
+// ---- Pack dates that follow the game (owner, 30 Nov 2026; step 143) ----
+// A pack's "Next on" can follow a game event (link.follow = { ev, after }:
+// comes with every <event>, N days after it starts) or a State Timeline stop
+// (link.follow = { tl: <stop key> }: one time, on that state day in the
+// person's own state). The stops offered are the State Timeline's own, minus
+// the ones the owner switched off in Admin → Rules & Timeline (site_config
+// pack_tl_choices = { off: [keys] }; missing = all on).
+const PACK_TL_GROUPS = ["gen", "hall", "experts", "pets", "research", "gear", "level", "later"];
+const PACK_TL_GROUP_IC = { gen: "&#11088;", hall: "&#127963;", experts: "&#127891;", pets: "&#128062;", research: "&#128300;", gear: "&#128737;", level: "&#128200;", later: "&#8987;" };
+function packTlOff() {
+  const o = typeof siteConfig === "function" ? siteConfig("pack_tl_choices", null) : null;
+  return new Set(o && Array.isArray(o.off) ? o.off.map(String) : []);
+}
+// Every stop: { grp, key, name, img, ic, day (state day or null) }.
+function packTlStops() {
+  const out = [];
+  const expImg = {}; (EXPERTS_LIST || []).forEach((e) => { expImg[e.key] = e.img; });
+  const genDay = (g) => { const nx = stateAgeDay() != null ? heroGenNotOut(g) : null; return nx && nx.day != null ? nx.day : STATE_GEN_DAYS[g - 1]; };
+  STATE_GEN_DAYS.forEach((gd, i) => {
+    const g = i + 1, d = genDay(g);
+    out.push({ grp: "gen", key: `gen:${g}`, name: t("pkf_gen_new").replace("{n}", g), ic: "&#11088;", day: d, gen: g });
+    const hall = HALL_OF_HEROES_HERO[g];
+    if (hall) out.push({ grp: "hall", key: `hall:${g}`, name: dataName(hall), img: TL_HERO_IMG[hall] || HERO_IMG_BY_NAME[hall] || "", ic: "&#127963;", day: d, gen: g });
+  });
+  const grpOf = (u) => (u.kind === "experts" ? "experts" : u.kind === "pets" ? "pets" : u.kind === "page" || u.kind === "lab" ? "research" : u.kind === "gear" ? "gear" : u.kind === "level" ? "level" : null);
+  const keyOf = (u) => (u.kind === "level" ? `level:${u.table}:${u.level}` : `${u.kind}:${stateKeyNorm(u.key || u.name)}`);
+  const imgOf = (u) => { const k = String(u.key || u.name || "").toLowerCase(); return u.kind === "pets" ? (petImage(u.name) || petImage(String(u.name).replace(/-/g, "")) || "") : u.kind === "experts" ? (expImg[u.name] || "") : TL_ICONS[k] || (u.auto ? tlAutoIcon(u, expImg) : ""); };
+  STATE_UNLOCKS.forEach((u) => {
+    const grp = grpOf(u);
+    if (!grp || u.day == null || !(u.day >= 0) || !unlockShown(u)) return;
+    out.push({ grp, key: keyOf(u), name: u.kind === "pets" || u.kind === "experts" ? dataName(u.name) : dataName(u.label || u.name), img: imgOf(u), ic: PACK_TL_GROUP_IC[grp], day: Number(u.day) });
+  });
+  STATE_UNLOCKS_WAIT.filter(unlockShown).forEach((u) => out.push({ grp: "later", key: `later:${keyOf(u)}`, name: dataName(u.label || u.name), img: imgOf(u), ic: PACK_TL_GROUP_IC.later, day: null }));
+  return out;
+}
+// What the stops' pictures and dates need: state age, experts roster, heroes.
+const TL_HERO_IMG = {};
+function packTlLoad() {
+  return Promise.all([
+    ensureStateAge().catch(() => {}), ensureExpertsRosterGlobal().catch(() => {}),
+    dashCached("heroes", () => sb(`heroes?select=id,name,image_url,troop_type,generation,rarity,exp_attack,exp_defense,widget_lethality,widget_health&order=generation.desc.nullslast,name.asc`)).then((hs) => (hs || []).forEach((h) => { if (h && h.name && h.image_url) TL_HERO_IMG[h.name] = h.image_url; })).catch(() => {}),
+  ]);
+}
+// The date a stop falls on in the person's state (Date), or null.
+function packTlStopDate(s) {
+  if (!s) return null;
+  if (s.grp === "gen" || s.grp === "hall") { const nx = heroGenNotOut(s.gen); if (nx && nx.date) return nx.date; }
+  return s.day != null ? stateDateOfDay(s.day) : null;
+}
+function packTlStopOf(key) { return packTlStops().find((s) => s.key === String(key)) || null; }
+// The follow setting of a raw link, checked: { ev, after } / { tl } or null.
+function packFollowOf(l) {
+  const f = l && l.follow;
+  if (!f || typeof f !== "object") return null;
+  if (f.ev) { const ev = GAME_EVENTS.find((e) => e.key === f.ev); return ev ? { ev, after: Math.max(0, Math.round(Number(f.after) || 0)) } : null; }
+  if (f.tl) return { tl: String(f.tl) };
+  return null;
+}
+// The planner's reset / start day / window for a followed pack, or null.
+// Event: every <event> cycle, from its start + N days, lasting the pack's own
+// "Lasts" (empty = as long as the event). Stop: one time, on that day.
+function packFollowDates(l) {
+  const f = packFollowOf(l);
+  if (!f) return null;
+  if (f.ev) {
+    const a = packParseDay(gameEventAnchor(f.ev));
+    if (!a) return null;
+    return { reset: f.ev.every, resetDay: packDayKey(new Date(a.getTime() + f.after * 86400000)), window: Math.max(0, Math.round(Number(l.window) || 0)) || f.ev.days };
+  }
+  const d = packTlStopDate(packTlStopOf(f.tl));
+  return { reset: 3000, resetDay: d ? packDayKey(d) : packValidDay(l.resetDay), window: Math.max(0, Math.round(Number(l.window) || 0)) };
+}
 async function renderStateTimelinePage() {
   const seq = RENDER_SEQ;
   const [heroes] = await Promise.all([
@@ -15515,6 +15643,11 @@ function packLinkForBase(tableId, own) {
     // Admin: table not shown to (or planned for) visitors.
     hideVisitors: l.hideVisitors === true,
   };
+  // Follows a game event or a State Timeline stop (link.follow, see packFollowDates).
+  if (!mine && !trig && !template && !out.newGen && l.reset !== "stack") {
+    const fd = packFollowDates(l);
+    if (fd) { out.follow = l.follow; out.reset = fd.reset; out.resetDay = fd.resetDay; out.resetDayDefault = fd.resetDay; out.window = fd.window; }
+  }
   // "Same dates as": the leader's start day (its own date, or the viewer's
   // own date for it), its reset period and how long it lasts; this pack keeps
   // its own limits.

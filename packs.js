@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "73b2f9f6f3";
+window.PACKS_BUILD = "59096883da";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -1337,6 +1337,7 @@ const PKB_MORE = new Set();
 const PKB_EV_OPEN = new Set(); // event cards opened on the list (for the visit)
 const PKB_VIEW = new Map(); // owner: pack window view per pack, "set" | "items" (for the visit)
 const PKV_SHUT = new Set(); // owner: settings cards folded shut (for the visit)
+const PKV_TAB = new Map(); // owner: Pack settings tab per pack, "b" | "s" | "m" (for the visit)
 // The owner's "Arrange" fold (its category key, null = none), kept for the visit.
 let PKB_ARRANGE_CAT = null;
 // The owner's own order of rows in a fold / inside an event card, saved for
@@ -1513,6 +1514,12 @@ async function renderPacksPageMain() {
       if (tg) tg.click();
       return;
     }
+    const vtb = e.target.closest("[data-pkvtab]");
+    if (vtb) { const pnl = vtb.closest(".pkb-panel"), k = vtb.dataset.pkvtab; if (pnl) { PKV_TAB.set(String(pnl.dataset.pkid), k); pnl.querySelectorAll("[data-pkvtab]").forEach((x) => { x.classList.toggle("on", x === vtb); x.setAttribute("aria-selected", String(x === vtb)); }); pnl.querySelectorAll(".pkv-tabc").forEach((c) => c.classList.toggle("on", c.dataset.pkvt === k)); } return; }
+    const vus = e.target.closest("[data-pkvused]");
+    if (vus) { pkvUsedOpen(vus.closest(".pkb-panel")); return; }
+    const fpk = e.target.closest("[data-pkfpick]");
+    if (fpk) { const pnl = fpk.closest("[data-packtable]"); if (pnl) pkfOpen(pnl.dataset.pkid || pnl.dataset.packtable); return; }
     const vf = e.target.closest("[data-pkvfold]");
     if (vf) { const k = vf.dataset.pkvfold, c = vf.closest(".pkv-card"); if (PKV_SHUT.has(k)) PKV_SHUT.delete(k); else PKV_SHUT.add(k); if (c) { c.classList.toggle("shut", PKV_SHUT.has(k)); vf.setAttribute("aria-expanded", String(!PKV_SHUT.has(k))); } return; }
     const vm = e.target.closest("[data-pkvmenu]");
@@ -3026,6 +3033,210 @@ async function renderPacksPageMain() {
   // change an item, amount boxes, the step's Max, + Item / + Step). The
   // step cards type into the table's own boxes, so every save, fill-in and
   // total works as before. View kept per pack for the visit (PKB_VIEW).
+  // ---- Pack settings: Used for sheet (owner, 30 Nov 2026; step 143) ----
+  const PKV_PAGE_PIC = { chief_gear: "chiefgear", charm: "charmscalc", hero_gear: "herogearcalc", pets: "petsdata", pets_refine: "refinepage", experts_group: "expertspage", research_group: "researchcenter", islands: "islandgallery", shining_skins: "skingallery" };
+  const pkvPagePic = (k) => (k === "hero_shards" ? (materialIconSrc("Mythic General Hero Shard") || "") : QUICK_ICONS[PKV_PAGE_PIC[k]] || "");
+  function pkvUsedPages(panel) {
+    return [...panel.querySelectorAll("input[data-packgroup]")].map((i) => ({ k: i.dataset.packgroup, on: i.checked, n: (i.parentElement.querySelector("span") || {}).textContent || i.dataset.packgroup, el: i }));
+  }
+  function pkvUsedSync(panel) {
+    const b = panel && panel.querySelector("[data-pkvused]");
+    if (!b) return;
+    const on = pkvUsedPages(panel).filter((x) => x.on), pic = on[0] ? pkvPagePic(on[0].k) : "";
+    b.innerHTML = `${pic ? `<img src="${esc(pic)}" alt="" />` : ""}<span>${esc(on.length ? on[0].n : t("pkv_used_all"))}</span>${on.length > 1 ? `<span class="mku-n">+${on.length - 1}</span>` : ""}<span class="car" aria-hidden="true">&#8250;</span>`;
+  }
+  function pkvUsedClose() { const o = document.getElementById("pkvUsedSheet"); if (o) o.remove(); }
+  function pkvUsedOpen(panel) {
+    pkvUsedClose();
+    const pages = pkvUsedPages(panel);
+    const ov = document.createElement("div");
+    ov.id = "pkvUsedSheet";
+    ov.className = "modal-overlay pkx-ov";
+    ov.innerHTML = `<div class="modal-box pkx-sh" role="dialog" aria-label="${esc(t("pkv_used"))}"><div class="pkx-gr"></div><div class="pkx-h"><b>${esc(t("pkv_used"))}</b>${closeXHtml("data-pkvuclose", "pkx-x")}</div><p class="pkx-s">${esc(t("pkv_used_info"))} ${esc(t("cs_used_note"))}</p>
+      <div class="pkx-l">${pages.map((x) => { const pic = pkvPagePic(x.k); return `<label class="pkx-r${x.on ? " on" : ""}">${pic ? `<img src="${esc(pic)}" alt="" />` : `<span class="pkx-ph"></span>`}<span>${esc(x.n)}</span><input type="checkbox" data-pkvug="${esc(x.k)}" ${x.on ? "checked" : ""} /></label>`; }).join("")}</div>
+      <button type="button" class="pkx-done" data-pkvuclose>${esc(t("pkv_done"))}</button></div>`;
+    document.body.appendChild(ov);
+    ov.addEventListener("click", (e) => { if (e.target === ov || e.target.closest("[data-pkvuclose]")) pkvUsedClose(); });
+    ov.addEventListener("change", (e) => {
+      const cb = e.target.closest("[data-pkvug]");
+      if (!cb) return;
+      const real = pages.find((x) => x.k === cb.dataset.pkvug);
+      if (real && real.el.isConnected) { real.el.checked = cb.checked; real.el.dispatchEvent(new Event("change", { bubbles: true })); }
+      cb.closest(".pkx-r").classList.toggle("on", cb.checked);
+      pkvUsedSync(panel);
+      const gs = grpRow.querySelector("[data-pkvgrpsel]");
+      if (gs) gs.addEventListener("change", () => {
+        let v = gs.value;
+        if (v === "__new") { v = (prompt(t("pk_group_new")) || "").trim(); if (!v) { gs.value = grp; return; } }
+        const o = body.querySelector("[data-pt-group]");
+        if (o) { o.value = v; o.dispatchEvent(new Event("change", { bubbles: true })); }
+      });
+    });
+  }
+  // ---- "Next on": follow a game event or a State Timeline stop ----
+  const pkfMd = (d) => { try { return d.toLocaleDateString(LANG === "en" ? undefined : LANG, { month: "short", day: "numeric", timeZone: "UTC" }); } catch (e) { return packDayKey(d); } };
+  const PKF_EVIC = { svs: "&#9876;&#65039;", koi: "&#128081;" };
+  const pkfEvIc = (ev) => (PKF_EVIC[ev.key] ? `<span class="dk-i">${PKF_EVIC[ev.key]}</span>` : `<span class="dk-i"><i style="background:${gameEventColor(ev.key)}"></i></span>`);
+  // The next windows of a pack that follows an event: [{ s, e }] (Dates).
+  function pkfEvWins(ev, after, win, n) {
+    const t0 = packStartOfToday(), D = 86400000, w = win || ev.days;
+    return gameEventStarts(ev, new Date(t0.getTime() - (after + w + ev.days) * D), new Date(t0.getTime() + ev.every * (n + 2) * D))
+      .map((s) => ({ s: new Date(s.getTime() + after * D), e: new Date(s.getTime() + (after + w - 1) * D) })).filter((x) => x.e >= t0).slice(0, n);
+  }
+  // The Next on button: the date and what it follows.
+  function pkfBtnHtml(id, link, shown) {
+    const raw = (PACK_LINKS || {})[String(id)] || {}, f = packFollowOf(raw);
+    let date = link.resetDay ? packParseDay(link.resetDay) : null, tag = "";
+    if (f && f.ev) { const w = pkfEvWins(f.ev, f.after, link.window, 1)[0]; if (w) date = w.s; tag = `${PKF_EVIC[f.ev.key] || "&#9679;"} ${esc(f.ev.name)}`; }
+    else if (f && f.tl) { const s = packTlStopOf(f.tl); if (s) tag = `${s.img ? `<img src="${esc(s.img)}" alt="" />` : s.ic} ${esc(s.grp === "gen" ? `Gen ${s.gen}` : s.name)}${s.day != null && s.grp !== "gen" ? ` (${esc(t("pkf_day").replace("{n}", s.day))})` : ""}`; }
+    return `<button type="button" class="dk-d" data-pkfpick style="${shown ? "" : "display:none;"}"><b>${esc(date ? pkfMd(date) : t("pkf_pick"))}</b>${tag ? `<small>&middot; ${tag}</small>` : ""}<span class="car" aria-hidden="true">&#9662;</span></button>`;
+  }
+  // Under Next on (a stop) / under Lasts (an event): what it follows.
+  function pkfNotesHtml(id, link) {
+    const raw = (PACK_LINKS || {})[String(id)] || {}, f = packFollowOf(raw);
+    if (!f) return { after: "", note: "", prev: "" };
+    if (f.ev) {
+      const ws = pkfEvWins(f.ev, f.after, link.window, 2), rng = (w) => `${pkfMd(w.s)} – ${pkfMd(w.e)}`;
+      const own = Math.max(0, Math.round(Number(raw.window) || 0));
+      return {
+        after: `<div class="bset-row" data-pkfafterrow><span class="bset-l">${esc(t("pkf_starts"))}</span><span class="bset-c"><input type="number" min="0" step="1" class="keep-w" data-pkfafter value="${f.after}" style="width:56px;" /><span class="meta">${esc(t("pkf_after").replace("{e}", f.ev.name))}</span></span></div>`,
+        note: "",
+        prev: ws.length ? `<div class="pkf-prev" data-pkfprev>${esc(ws[1] ? t("pkf_prev").replace("{a}", rng(ws[0])).replace("{b}", rng(ws[1])) : t("pkf_prev1").replace("{a}", rng(ws[0])))}<small>${esc(t("pkf_prev_note").replace("{e}", f.ev.name).replace("{n}", f.ev.days).replace("{m}", own || f.ev.days))}</small></div>` : "",
+      };
+    }
+    const s = packTlStopOf(f.tl);
+    const what = s ? (s.grp === "gen" ? s.name : s.grp === "hall" ? t("pkf_hall").replace("{name}", s.name) : t("pkf_opens").replace("{name}", s.name)) : f.tl;
+    return { after: "", prev: "", note: `<div class="pkf-gold" data-pkfnote>${esc(s && s.day != null ? t("pkf_follows").replace("{what}", what).replace("{n}", s.day) : t("pkf_follows_nd").replace("{what}", what))}</div>` };
+  }
+  let PKF = null; // { id, tab: "ev" | "tl", cal: null | { m, sel } }
+  function pkfClose() { const o = document.getElementById("pkfSheet"); if (o) o.remove(); PKF = null; }
+  function pkfOpen(id) {
+    const raw = (PACK_LINKS || {})[String(id)] || {}, f = packFollowOf(raw);
+    PKF = { id: String(id), tab: f && f.tl ? "tl" : "ev", cal: null };
+    pkfDraw(true);
+    packTlLoad().then(() => { if (PKF && PKF.id === String(id)) pkfDraw(true); });
+  }
+  function pkfRow(attr, icon, name, sub, when, on, off) {
+    return `<button type="button" class="dk-r${on ? " on" : ""}${off ? " off" : ""}" ${attr}${off ? " disabled" : ""}>${icon}<span class="dk-n">${name}${sub ? ` <small>&middot; ${esc(sub)}</small>` : ""}</span><span class="dk-w">${esc(when)}</span><span class="dk-ok">${on ? "&#10003;" : ""}</span></button>`;
+  }
+  function pkfListHtml() {
+    const raw = (PACK_LINKS || {})[PKF.id] || {}, f = packFollowOf(raw), t0 = packStartOfToday(), D = 86400000;
+    if (PKF.tab === "ev") {
+      const end = new Date(t0.getTime() + 120 * D), rows = [];
+      GAME_EVENTS.forEach((ev) => gameEventStarts(ev, t0, end).forEach((s) => rows.push({ ev, s })));
+      rows.sort((a, b) => a.s - b.s);
+      let lit = false;
+      const h = rows.map((r) => { const on = !lit && f && f.ev && f.ev.key === r.ev.key; if (on) lit = true; return pkfRow(`data-pkfev="${esc(r.ev.key)}"`, pkfEvIc(r.ev), esc(r.ev.name), "", pkfMd(r.s), on); }).join("");
+      return h || `<div class="dk-note">${esc(t("pkf_none_ev"))}</div>`;
+    }
+    const off = packTlOff(), stops = packTlStops().filter((s) => !off.has(s.key));
+    const noAge = stateAgeDay() == null;
+    let h = `<div class="dk-note top">${esc(t("pkf_tl_hint"))}</div>${noAge ? `<div class="dk-note">${esc(t("pkf_no_state"))}</div>` : ""}`;
+    PACK_TL_GROUPS.forEach((g) => {
+      const list = stops.filter((s) => s.grp === g).sort((a, b) => (a.day == null) - (b.day == null) || (a.day || 0) - (b.day || 0));
+      if (!list.length) return;
+      h += `<div class="dk-h">${esc(t("pkf_g_" + g))} &middot; ${list.length}</div>` + list.map((s) => {
+        const d = packTlStopDate(s), ic = s.img ? `<img class="dk-im" src="${esc(s.img)}" alt="" loading="lazy" />` : `<span class="dk-i">${s.ic}</span>`;
+        const name = s.grp === "gen" ? esc(s.name) : esc((s.grp === "hall" ? t("pkf_hall") : t("pkf_opens")).replace("{name}", s.name));
+        const when = s.day == null ? t("ptl_no_day") : d ? (d < t0 ? t("pkf_open") : pkfMd(d)) : "";
+        return pkfRow(`data-pkftl="${esc(s.key)}"`, ic, name, s.day != null && g !== "gen" ? t("pkf_day").replace("{n}", s.day) : "", when, f && f.tl === s.key, s.day == null);
+      }).join("");
+    });
+    return stops.length ? h : `${h}<div class="dk-note">${esc(t("pkf_tl_none"))}</div>`;
+  }
+  function pkfCalHtml() {
+    const C = PKF.cal, D = 86400000, t0 = packStartOfToday(), loc = LANG === "en" ? undefined : LANG;
+    const [y, m] = C.m.split("-").map(Number), first = new Date(Date.UTC(y, m - 1, 1));
+    const start = new Date(first.getTime() - ((first.getUTCDay() + 6) % 7) * D), cells = [];
+    const evs = [];
+    GAME_EVENTS.forEach((ev) => gameEventStarts(ev, start, new Date(start.getTime() + 42 * D)).forEach((s) => evs.push({ a: s, b: new Date(s.getTime() + (ev.days - 1) * D), col: gameEventColor(ev.key) })));
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(start.getTime() + i * D), key = packDayKey(d);
+      if (i >= 35 && d.getUTCMonth() !== m - 1) break;
+      const dots = evs.filter((e) => d >= e.a && d <= e.b).slice(0, 3).map((e) => `<i style="background:${e.col}"></i>`).join("");
+      const cls = [d.getUTCMonth() !== m - 1 ? "out" : "", d.getTime() === t0.getTime() ? "today" : "", C.sel === key ? "on" : ""].filter(Boolean).join(" ");
+      cells.push(`<button type="button" class="${cls}" data-pkfday="${key}"><b>${d.getUTCDate()}</b><span>${dots}</span></button>`);
+    }
+    const wk = [0, 1, 2, 3, 4, 5, 6].map((i) => new Date(Date.UTC(2024, 0, 1 + i)).toLocaleDateString(loc, { weekday: "narrow", timeZone: "UTC" }));
+    const mon = first.toLocaleDateString(loc, { month: "long", year: "numeric", timeZone: "UTC" }), sd = C.sel ? packParseDay(C.sel) : null;
+    return `<div class="pkf-cal"><div class="gbp-ch"><button type="button" class="gbp-back" data-pkfback>&#8249; ${esc(t("pkf_back"))}</button></div>
+      <div class="gbp-mh"><button type="button" data-pkfmon="-1" aria-label="&#8249;">&#8249;</button><b>${esc(mon)}</b><button type="button" data-pkfmon="1" aria-label="&#8250;">&#8250;</button></div>
+      <div class="gbp-grid">${wk.map((w) => `<em>${esc(w)}</em>`).join("")}${cells.join("")}</div>
+      <div class="gbp-use"><span>${esc(sd ? pkfMd(sd) : t("pkf_tap"))}</span><button type="button" class="btn small" data-pkfuse ${sd ? "" : "disabled"}>${esc(sd ? t("pkf_use").replace("{d}", pkfMd(sd)) : t("pkf_tap"))}</button></div></div>`;
+  }
+  function pkfDraw(first) {
+    if (!PKF) return;
+    let ov = document.getElementById("pkfSheet");
+    const keepTop = ov && ov.querySelector(".dk-l") ? ov.querySelector(".dk-l").scrollTop : 0;
+    if (!ov) {
+      ov = document.createElement("div");
+      ov.id = "pkfSheet";
+      ov.className = "modal-overlay pkx-ov";
+      document.body.appendChild(ov);
+      ov.addEventListener("click", pkfClick);
+    }
+    const tb = (tab, k) => `<button type="button" role="tab" data-pkftab="${tab}" class="${PKF.tab === tab ? "on" : ""}" aria-selected="${PKF.tab === tab}">${esc(t(k))}</button>`;
+    ov.innerHTML = `<div class="modal-box pkx-sh dk-sh" role="dialog" aria-label="${esc(t("pack_next_on"))}"><div class="pkx-gr"></div><div class="pkx-h"><b>${esc(t("pack_next_on"))}</b>${closeXHtml("data-pkfclose", "pkx-x")}</div>
+      ${PKF.cal ? pkfCalHtml() : `<div class="dk-sw" role="tablist">${tb("ev", "pkf_events")}${tb("tl", "pkf_timeline")}</div><div class="dk-l">${pkfListHtml()}</div><button type="button" class="dk-pick" data-pkfcal>&#128197; ${esc(t("pkf_pick_other"))}</button>`}</div>`;
+    const l = ov.querySelector(".dk-l");
+    if (l) { if (first) { const on = l.querySelector(".dk-r.on"); if (on) l.scrollTop = Math.max(0, on.offsetTop - l.offsetTop - 40); } else l.scrollTop = keepTop; }
+  }
+  function pkfClick(e) {
+    const ov = document.getElementById("pkfSheet");
+    if (!PKF) return;
+    if (e.target === ov || e.target.closest("[data-pkfclose]")) { pkfClose(); return; }
+    const tb = e.target.closest("[data-pkftab]");
+    if (tb) { PKF.tab = tb.dataset.pkftab; pkfDraw(true); return; }
+    const ev = e.target.closest("[data-pkfev]");
+    if (ev) { pkfApply(PKF.id, { ev: ev.dataset.pkfev }); return; }
+    const tl = e.target.closest("[data-pkftl]");
+    if (tl) { pkfApply(PKF.id, { tl: tl.dataset.pkftl }); return; }
+    if (e.target.closest("[data-pkfcal]")) { const cur = ((PACK_LINKS || {})[PKF.id] || {}).resetDay; const sel = packValidDay(cur) && packParseDay(cur) >= packStartOfToday() ? cur : null; PKF.cal = { m: (sel || packDayKey(packStartOfToday())).slice(0, 7), sel }; pkfDraw(); return; }
+    if (e.target.closest("[data-pkfback]")) { PKF.cal = null; pkfDraw(true); return; }
+    const mo = e.target.closest("[data-pkfmon]");
+    if (mo) { const [y, m] = PKF.cal.m.split("-").map(Number); PKF.cal.m = packDayKey(new Date(Date.UTC(y, m - 1 + Number(mo.dataset.pkfmon), 1))).slice(0, 7); pkfDraw(); return; }
+    const dy = e.target.closest("[data-pkfday]");
+    if (dy) { PKF.cal.sel = dy.dataset.pkfday; pkfDraw(); return; }
+    if (e.target.closest("[data-pkfuse]") && PKF.cal.sel) pkfApply(PKF.id, { day: PKF.cal.sel });
+  }
+  // Saves a follow / plain date and draws the pack window again.
+  function pkfApply(id, ch) {
+    const l = (PACK_LINKS[id] = PACK_LINKS[id] || { pages: [], priceCol: 0, cols: {} });
+    if (ch.ev) {
+      const ev = GAME_EVENTS.find((x) => x.key === ch.ev);
+      if (!ev) return;
+      const was = packFollowOf(l);
+      l.follow = { ev: ev.key, after: was && was.ev && was.ev.key === ev.key ? was.after : 0 };
+      l.reset = ev.every;
+      delete l.trigger;
+      l.resetDay = packFollowDates(l).resetDay;
+    } else if (ch.tl) {
+      l.follow = { tl: ch.tl };
+      l.reset = 3000;
+      delete l.trigger;
+      const d = packTlStopDate(packTlStopOf(ch.tl));
+      if (d) l.resetDay = packDayKey(d);
+    } else if (ch.day) {
+      const was = packFollowOf(l);
+      delete l.follow;
+      if (was && was.ev) l.reset = was.ev.every;
+      if (typeof l.reset !== "number") l.reset = 7;
+      l.resetDay = ch.day;
+    } else if (ch.after != null) {
+      if (!l.follow || !l.follow.ev) return;
+      l.follow = { ev: l.follow.ev, after: Math.max(0, Math.round(Number(ch.after) || 0)) };
+      l.resetDay = packFollowDates(l).resetDay;
+    }
+    PACK_PLAN_CACHE.clear(); PACK_EARLIEST_CACHE.clear(); PACK_TABLES_CACHE = PACK_TABLES_STASH = null;
+    if (typeof budgetInvalidate === "function") budgetInvalidate();
+    savePackLinks();
+    pkfClose();
+    setTimeout(() => {
+      renderAll();
+      const s = listEl.querySelector(".pkb-panel [data-pkanchorrow]");
+      if (s) s.scrollIntoView({ block: "center" });
+    }, 0);
+  }
   function pkbOwnerViews(panel, tb, lk) {
     const body = panel.querySelector(".pk-body");
     if (!body) return;
@@ -3046,39 +3257,65 @@ async function renderPacksPageMain() {
       const own = st.querySelector("[data-pkownwrap]");
       if (own) own.classList.add("pkb-hide2");
       const q = (sel) => st.querySelector(sel) || body.querySelector(sel);
-      const card = (key, ic, title, sub, nodes) => {
-        const els = nodes.map((s) => (typeof s === "string" ? q(s) : s)).filter(Boolean);
-        if (!els.length) return;
+      // Three tabs (owner picked "Tabs", 30 Nov 2026; step 143): Basics |
+      // Schedule | More, one shown at a time (kept for the visit, PKV_TAB).
+      const tabNow = PKV_TAB.get(id) || "b";
+      st.insertAdjacentHTML("beforeend", `<div class="pkv-seg" role="tablist">${[["b", "pkv_tab_basics"], ["s", "pkv_tab_sched"], ["m", "pkv_tab_more"]].map(([k, tk]) => `<button type="button" role="tab" data-pkvtab="${k}" class="${k === tabNow ? "on" : ""}" aria-selected="${k === tabNow}">${esc(t(tk))}</button>`).join("")}</div>`);
+      const tab = (k, nodes) => {
         const sec = document.createElement("section");
-        sec.className = `pkv-card${PKV_SHUT.has(key) ? " shut" : ""}`;
-        sec.dataset.pkv = key;
-        sec.innerHTML = `<button type="button" class="pkv-h" data-pkvfold="${key}" aria-expanded="${!PKV_SHUT.has(key)}"><span class="pkv-ic">${ic}</span><span class="pkv-t"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span><span class="pkv-car" aria-hidden="true">&#9662;</span></button><div class="pkv-b"></div>`;
-        const b = sec.querySelector(".pkv-b");
-        els.forEach((el) => b.appendChild(el));
+        sec.className = `pkv-card pkv-tabc${k === tabNow ? " on" : ""}`;
+        sec.dataset.pkvt = k;
+        const b = document.createElement("div");
+        b.className = "pkv-b";
+        sec.appendChild(b);
+        nodes.map((s) => (typeof s === "string" ? q(s) : s)).filter(Boolean).forEach((el) => b.appendChild(el));
         st.appendChild(sec);
+        return sec;
       };
-      card("used", pkbIcon(tb, lk) || "&#127873;", t("pkv_used"), t("pkv_used_sub"), [".pks-chips"]);
-      card("how", "&#128722;", t("pkv_how"), "", ["[data-pkhowwrap]"]);
-      card("sched", "&#128197;", t("pkv_sched"), "", ["[data-pkresetrow]", "[data-pkanchorrow]", "[data-pkwindowrow]", "[data-pkngafterrow]", "[data-packbuyswrap]", "[data-pktrigwrap]", "[data-packstackhint]", ".pkdw-row", "[data-pkdwnote]", ".pkb-evb", ".pkb-evl"]);
-      card("vis", "&#128065;", t("pkv_vis"), "", ["[data-pkvisitorwrap]"]);
+      const row = (cls, label, info, right) => {
+        const d = document.createElement("div");
+        d.className = `bset-row ${cls}`;
+        d.innerHTML = `<span class="bset-l">${esc(label)}${info ? `<small>${esc(info)}</small>` : ""}</span><span class="bset-c">${right}</span>`;
+        return d;
+      };
+      // Basics: Used for is one row; its ticks open in a sheet (pkvUsedOpen).
+      const chips = st.querySelector(".pks-chips");
+      if (chips) chips.classList.add("pkb-hide2");
+      const usedRow = row("pkv-urow", t("pkv_used"), t("pkv_used_info"), `<button type="button" class="mku-v" data-pkvused></button>`);
+      const bud = body.querySelector(".pkb-budrow");
+      const groups = categoryOrder().filter((g) => g !== PACK_TEMPLATE_GROUP);
+      const grp = String(lk.group || "");
+      if (grp && !groups.includes(grp)) groups.push(grp);
+      const grpRow = row("pkv-grow", t("pk_group"), "", `<select class="keep-w" data-pkvgrpsel>${grp ? "" : `<option value="" selected>&mdash;</option>`}${groups.map((g) => `<option value="${esc(g)}" ${g === grp ? "selected" : ""}>${esc(g)}</option>`).join("")}<option value="__new">+ ${esc(t("pk_group_new"))}</option></select>`);
+      tab("b", [usedRow, chips, "[data-pkhowwrap]", bud ? bud.closest(".pkb-sec") : null, grpRow]);
+      pkvUsedSync(panel);
+      // Schedule
+      tab("s", ["[data-pkresetrow]", "[data-pkfafterrow]", "[data-pkanchorrow]", "[data-pkfnote]", "[data-pkwindowrow]", "[data-pkfprev]", "[data-pkngafterrow]", "[data-packbuyswrap]", "[data-pktrigwrap]", "[data-packstackhint]", ".pkdw-row", "[data-pkdwnote]", ".pkb-evb", ".pkb-evl"]);
+      // More: Visitors switches, Same pack (several tables), Daily rewards.
       const same = st.querySelector("[data-pksamewrap]");
-      if (same) { same.open = true; same.classList.add("pkv-same"); }
-      card("same", "&#128279;", t("pkv_same"), t("pkv_same_sub"), [same]);
+      let sameRow = null;
       if (same) {
-        const list = same.querySelector("[data-pksame]") && same.querySelector("[data-pksame]").closest("div");
-        if (list && !same.querySelector("[data-pkvsameall]")) list.insertAdjacentHTML("afterend", `<button type="button" class="pkv-addt" data-pkvsameall>+ ${esc(t("pkv_add_table"))}</button>`);
+        same.open = true;
+        same.classList.add("pkv-same");
+        const dsc = same.querySelector(":scope > p.desc");
+        sameRow = row("pkv-mrow", t("pk_same_title"), dsc ? dsc.textContent.trim() : "", `<button type="button" class="pkv-dash" data-pkvsameall>${esc(t("pkv_add_t"))}</button>`);
       }
-      // Buys per reset: each step's "Buys per run" in Edit items says it now;
-      // Daily rewards: their own card in Edit items (owner, 30 Nov 2026).
-      // Both stay in the settings box (hidden) so their own code still runs.
+      const dw = st.querySelector("[data-pkdailywrap]");
+      let dayRow = null;
+      if (dw) {
+        dw.classList.add("pkb-hide2");
+        const n = dw.querySelectorAll("[data-pkdailycol]:checked").length;
+        dayRow = row("pkv-mrow", t("pkv_daily"), t("pk_daily_desc"), `<button type="button" class="pkv-lnk" data-pkbview="items">${esc(n ? t("pkv_daily_n").replace("{n}", n) : t("pkv_daily_none"))}</button>`);
+      }
+      tab("m", ["[data-pkvisitorwrap]", sameRow, same, dayRow]);
+      // Buys per reset: each step's "Buys per run" in Edit items says it now.
       const bw = st.querySelector("[data-packbuyswrap]");
       if (bw) bw.classList.add("pkb-hide2");
-      const dw = st.querySelector("[data-pkdailywrap]");
-      if (dw) dw.classList.add("pkb-hide2");
-      const bud = body.querySelector(".pkb-budrow");
-      card("bud", "&#129518;", t("pkv_budgets"), "", [bud ? bud.closest(".pkb-sec") : null]);
-      // the old section headings are replaced by the cards' own
+      // the old section headings go; help lines move behind an (i)
       st.querySelectorAll(":scope > .bset-sec, :scope > .pks-info").forEach((x) => x.classList.add("pkb-hide"));
+      st.querySelectorAll(".pkv-tabc .bset-l").forEach((l) => { const sm = l.querySelector(":scope > small"); if (sm && sm.textContent.trim()) { l.classList.add("pkv-il"); infoAttach(l, sm); } });
+      const evl = st.querySelector(".pkb-evl > .pkb-k");
+      if (evl && !evl.classList.contains("has-info")) { const n = evl.parentElement.querySelector(".pkb-evl-n"); if (n) infoAttach(evl, n); }
     }
     // the views' heads and the Table card
     if (!body.querySelector(".pkb-vhd")) {
@@ -3087,12 +3324,6 @@ async function renderPacksPageMain() {
         <div class="pkb-vhd pkb-vi"><button type="button" class="pwn-hb pkv-back" data-pkbview="set" aria-label="${esc(t("pkw_settings"))}">&#8249;</button><span class="pkb-vt"><small>&#9881; ${esc(t("pkv_owner_only"))} &middot; ${esc(t("pkv_edit_items"))}</small><input class="pkv-title keep-w" data-pkbpx="title" value="${esc(tb.title)}" aria-label="${esc(t("pkv_title"))}" /></span><button type="button" class="pwn-hb" data-pkbproxy="[data-pkarrange]" aria-label="${esc(t("pk_arrange"))}" title="${esc(t("pk_arrange"))}">&#8645;</button><button type="button" class="pwn-hb" data-pkvmenu aria-label="${esc(t("pkv_menu"))}" aria-expanded="false">&#8943;</button><div class="pkv-menu" hidden><label class="pkv-mi"><span><b>${esc(t("pkv_fill"))}</b><small>${esc(t("pkv_fill_sub"))}</small></span><input type="checkbox" class="pkv-sw" data-pkvfill /></label>${hasRestore ? `<button type="button" class="pkv-mi" data-pkbproxy="[data-pt-restore]"><span><b>&#8634; ${esc(t("pkv_restore"))}</b><small>${esc(t("pkv_restore_sub"))}</small></span></button>` : ""}</div></div>
         <div class="pkv-acts pkb-vs"><button type="button" class="pkv-edit" data-pkbview="items">&#9998; ${esc(t("pkv_edit_items"))} &#8250;</button>
         <div class="pkv-tbtn"><button type="button" class="pkv-b2" data-pkbproxy="[data-pt-duplicate]">&#10697; ${esc(t("pkv_dup"))}</button><button type="button" class="pkv-b2 pkv-delb" data-pkbproxy="[data-pt-delete]">&times; ${esc(t("pk_delete_table"))}</button></div></div>`);
-      const groups = categoryOrder().filter((g) => g !== PACK_TEMPLATE_GROUP);
-      const grp = String(lk.group || "");
-      body.insertAdjacentHTML("beforeend", `<div class="pkv-k pkb-vs">${esc(t("pkv_table"))}</div><div class="pkb-sec pkb-vs pkb-tact pkv-card pkv-table"><div class="pkv-row"><span>${esc(t("pk_group"))}</span><input class="keep-w pkv-grp" data-pkbgrp list="packGroupNames" value="${esc(grp)}" /></div><div class="pkv-chips">${groups.map((g) => `<button type="button" class="pkv-chip${g === grp ? " on" : ""}" data-pkvgrpc="${esc(g)}">${esc(g)}</button>`).join("")}</div></div>
-`);
-      const g = body.querySelector("[data-pkbgrp]");
-      if (g) g.addEventListener("change", () => { const o = body.querySelector("[data-pt-group]"); if (o) { o.value = g.value; o.dispatchEvent(new Event("change", { bubbles: true })); } });
       const sc = body.querySelector("[data-pt-scaletoggle]"), fill = body.querySelector("[data-pkvfill]");
       if (fill) { fill.checked = !!(sc && sc.checked); fill.addEventListener("change", () => { if (sc && sc.checked !== fill.checked) sc.click(); }); }
     }
@@ -3566,7 +3797,8 @@ async function renderPacksPageMain() {
         })()}
         ${(() => {
           const r = link.reset;
-          const preset = link.trigger ? "trigger" : packStackInfo(r) ? "stack" : typeof r === "number" ? (PACK_RESET_PRESETS.find((p) => p.days === r) || { key: "custom" }).key : r;
+          const fol = IS_OWNER ? packFollowOf((PACK_LINKS || {})[String(tb.id)]) : null, fn = fol ? pkfNotesHtml(tb.id, link) : { after: "", note: "", prev: "" };
+          const preset = fol ? "follow" : link.trigger ? "trigger" : packStackInfo(r) ? "stack" : typeof r === "number" ? (PACK_RESET_PRESETS.find((p) => p.days === r) || { key: "custom" }).key : r;
           return `
         <div class="bset-sec"><b>${esc(t("pk_sec_schedule"))} ${info("reset")}</b></div>
         ${infoText("reset", esc(t("pack_reset_desc")))}
@@ -3581,6 +3813,7 @@ async function renderPacksPageMain() {
             <select data-packreset>
               ${preset === "unlimited" ? `<option value="unlimited" selected>${esc(t("pack_reset_unlimited"))}</option>` : ""}
               ${preset === "once" ? `<option value="once" selected>${esc(t("pack_reset_once"))}</option>` : ""}
+              ${preset === "follow" ? `<option value="follow" selected>${esc(fol.ev ? t("pkf_with").replace("{e}", fol.ev.name) : t("pack_reset_once"))}</option>` : ""}
               ${PACK_RESET_PRESETS.map((p) => `<option value="${p.key}" ${preset === p.key ? "selected" : ""}>${esc(t("pack_reset_" + p.key))}</option>`).join("")}
               <option value="custom" ${preset === "custom" ? "selected" : ""}>${esc(t("pack_reset_custom"))}</option>
               <option value="stack" ${preset === "stack" ? "selected" : ""}>${esc(t("pack_reset_stack"))}</option>
@@ -3591,8 +3824,11 @@ async function renderPacksPageMain() {
             <input type="number" min="1" step="1" class="keep-w" data-packresetdays value="${typeof r === "number" ? r : 7}" style="width:56px; font-size:12px; padding:3px 6px; ${preset === "custom" ? "" : "display:none;"}" />
             <span class="meta" data-packresetdayslabel style="font-size:11px; ${preset === "custom" ? "" : "display:none;"}">${esc(t("pack_days_short_long"))}</span>
         </span></div>
-        <div class="bset-row pks-opt" data-pkanchorrow ${packDateLeaderShown(tb.id) ? "hidden" : ""}><span class="bset-l" data-packanchorlabel style="${typeof r === "number" ? "" : "display:none;"}">${esc(t("pack_next_on"))}</span><span class="bset-c"><input type="date" data-packanchor value="${esc(link.resetDay || "")}" style="${typeof r === "number" ? "" : "display:none;"}" /></span></div>
+        ${fn.after}
+        <div class="bset-row pks-opt" data-pkanchorrow ${packDateLeaderShown(tb.id) ? "hidden" : ""}><span class="bset-l" data-packanchorlabel style="${typeof r === "number" ? "" : "display:none;"}">${esc(t("pack_next_on"))}</span><span class="bset-c"><span ${IS_OWNER ? "hidden" : ""}><input type="date" data-packanchor value="${esc(link.resetDay || "")}" style="${typeof r === "number" ? "" : "display:none;"}" /></span>${IS_OWNER ? pkfBtnHtml(tb.id, link, typeof r === "number") : ""}</span></div>
+        ${fn.note}
         <div class="bset-row pks-opt pks-nw" data-pkwindowrow ${packDateLeaderShown(tb.id) ? "hidden" : ""}><span class="bset-l" data-packwindowlabel style="${typeof r === "number" ? "" : "display:none;"}">${esc(cap(t("pack_lasts_label")))}<small>${esc(t("pack_lasts_hint"))}</small></span><span class="bset-c"><input type="number" min="0" step="1" class="keep-w" data-packwindow value="${link.window || ""}" placeholder="0" title="${esc(t("pack_lasts_hint"))}" style="width:64px; ${typeof r === "number" ? "" : "display:none;"}" /><span class="meta" data-packwindowlabel2 style="${typeof r === "number" ? "" : "display:none;"}">${esc(t("pack_lasts_days"))}</span></span></div>
+        ${fn.prev}
         <label class="bset-row" style="${typeof r === "number" && !link.sequential && link.buys > 1 ? "" : "display:none;"}" data-packbuyswrap>
             <span class="bset-l">${esc(t("pack_buys_per_reset"))}</span>
             <span class="bset-c"><input type="number" min="1" step="1" data-packbuys value="${link.buys}" style="width:64px;" /></span>
@@ -3804,11 +4040,12 @@ async function renderPacksPageMain() {
         const custom = resetSel.value === "custom";
         resetDays.style.display = custom ? "" : "none";
         resetDaysLabel.style.display = custom ? "" : "none";
-        const isNumberReset = custom || PACK_RESET_PRESETS.some((p) => p.key === resetSel.value);
+        const isNumberReset = custom || resetSel.value === "follow" || PACK_RESET_PRESETS.some((p) => p.key === resetSel.value);
         anchorIn.style.display = isNumberReset ? "" : "none";
+        const fpb = box.querySelector("[data-pkfpick]"); if (fpb) fpb.style.display = isNumberReset ? "" : "none";
         anchorLabel.style.display = isNumberReset ? "" : "none";
         [box.querySelector("[data-packwindow]"), box.querySelector("[data-packwindowlabel]"), box.querySelector("[data-packwindowlabel2]")].forEach((el) => { if (el) el.style.display = isNumberReset ? "" : "none"; });
-        const isNumber = custom || PACK_RESET_PRESETS.some((p) => p.key === resetSel.value);
+        const isNumber = custom || resetSel.value === "follow" || PACK_RESET_PRESETS.some((p) => p.key === resetSel.value);
         // "Buys per reset" was retired (always 1; the Max column covers repeats).
         // It only still shows on a table that already has more than 1.
         buysWrap.style.display = isNumber && !isLadderKind() && Number(buysIn.value) > 1 ? "" : "none";
@@ -3818,6 +4055,16 @@ async function renderPacksPageMain() {
         const l = current();
         const v = resetSel.value;
         const trigWrap = box.querySelector("[data-pktrigwrap]");
+        // Follows an event / a Timeline stop: only "Lasts" is saved here.
+        if (v === "follow") {
+          const wi = box.querySelector("[data-packwindow]"), wv = wi ? Math.max(0, Math.round(Number(wi.value) || 0)) : 0;
+          if (wv > 0) l.window = wv; else delete l.window;
+          syncResetUi();
+          await savePackLinks();
+          if (box.closest(".pkb-panel") && packFollowOf(l) && packFollowOf(l).ev) pkfApply(String(id), { after: packFollowOf(l).after });
+          return;
+        }
+        delete l.follow;
         if (v === "trigger") {
           l.reset = "once";
           const levels = {};
@@ -3855,6 +4102,8 @@ async function renderPacksPageMain() {
       const windowIn = box.querySelector("[data-packwindow]");
       if (windowIn) windowIn.addEventListener("change", saveReset);
       if (stackCapIn) stackCapIn.addEventListener("change", saveReset);
+      const fAfterIn = box.querySelector("input[data-pkfafter]");
+      if (fAfterIn) fAfterIn.addEventListener("change", () => pkfApply(String(id), { after: fAfterIn.value }));
       // New Gen pack: "Starts N days after the new heroes" (`ngAfter`).
       const ngAfterIn = box.querySelector("input[data-pkngafter]");
       if (ngAfterIn) ngAfterIn.addEventListener("change", async () => {
