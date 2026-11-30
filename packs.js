@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "816ff4ac29";
+window.PACKS_BUILD = "1359291dca";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -2170,14 +2170,14 @@ async function renderPacksPageMain() {
     }
     // An event ("Same dates as", mock-up fpage): a card that folds open on the
     // list into a box across both columns with its packs as cards.
-    const open = (PKB_EV_OPEN.has(id) || !!PKB_QUERY.trim()) && !arr;
+    const open = false; // owner, 30 Nov 2026: event cards stay closed; a tap opens the pack window
     const pics = all.slice(0, 3).map((x) => `<span>${pkbIcon(x.tb, packLinkFor(x.tb.id)) || "&#127873;"}</span>`).join("");
     if (open) {
       const ids = all.filter((x) => !packLinkFor(x.tb.id).template), on = ids.filter((x) => packInBudgets(x.tb.id)).length;
       const nx = w.done ? w.doneText : w.on ? t("pkb_on_now") : w.next ? t("pkb_next").replace("{date}", w.next) : "";
       return `<div class="pkb-evx" data-pkbev="${esc(id)}"><button type="button" class="pkb-evx-h" data-pkbevfold="${esc(id)}" aria-expanded="true"><b>&#128279; ${esc(u.evName)}</b><small>${esc(t("pkb_ev_packs").replace("{n}", all.length))} &middot; &#10003; ${on}/${ids.length}${nx ? ` &middot; ${esc(nx)}` : ""} &#9652;</small></button><div class="pkb-evx-g">${all.map((x) => pkbCardHtml(x.tb, x.ti, false, u.evNames)).join("")}</div></div>`;
     }
-    return `<div class="pkb-card pkb-evc${off ? " pkb-off" : ""}" data-pkbev="${esc(id)}" data-pkbevfold="${esc(id)}" role="button" tabindex="0" aria-expanded="false">
+    return `<div class="pkb-card pkb-evc${off ? " pkb-off" : ""}" data-pkbev="${esc(id)}" data-pkbevtap="${esc(id)}" role="button" tabindex="0">
       ${arr ? dsHandleHtml("data-pkbdrag") : ""}<span class="pkb-cl"><span class="pkb-stk">${pics}</span>${pkbEvTickHtml(all.map((x) => x.tb))}</span>
       <span class="pkb-cm"><b>&#128279; ${esc(u.evName)}</b><em class="pkb-bdg">${esc(t("pkb_ev_packs").replace("{n}", all.length))}</em><span class="pkb-cp">${esc(pkbEvPrice(all.map((x) => x.tb), true))}</span>${st}</span>
     </div>`;
