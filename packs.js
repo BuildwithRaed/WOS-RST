@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "4c77c30360";
+window.PACKS_BUILD = "aaa5320aa3";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -3086,7 +3086,7 @@ async function renderPacksPageMain() {
   }
   // ---- "Next on": follow a game event or a State Timeline stop ----
   const pkfMd = (d) => { try { return d.toLocaleDateString(LANG === "en" ? undefined : LANG, { month: "short", day: "numeric", timeZone: "UTC" }); } catch (e) { return packDayKey(d); } };
-  const PKF_EVIC = { svs: "&#9876;&#65039;", koi: "&#128081;" };
+  const PKF_EVIC = { svs: "&#9876;&#65039;", koi: "&#128081;", __wheel: "&#127905;" };
   const pkfEvIc = (ev) => (PKF_EVIC[ev.key] ? `<span class="dk-i">${PKF_EVIC[ev.key]}</span>` : `<span class="dk-i"><i style="background:${gameEventColor(ev.key)}"></i></span>`);
   // The next windows of a pack that follows an event: [{ s, e }] (Dates).
   function pkfEvWins(ev, after, win, n) {
@@ -3110,7 +3110,7 @@ async function renderPacksPageMain() {
       const ws = pkfEvWins(f.ev, f.after, link.window, 2), rng = (w) => `${pkfMd(w.s)} – ${pkfMd(w.e)}`;
       const own = Math.max(0, Math.round(Number(raw.window) || 0));
       return {
-        after: `<div class="bset-row" data-pkfafterrow><span class="bset-l">${esc(t("pkf_starts"))}</span><span class="bset-c"><input type="number" min="0" step="1" class="keep-w" data-pkfafter value="${f.after}" style="width:56px;" /><span class="meta">${esc(t("pkf_after").replace("{e}", f.ev.name))}</span></span></div>`,
+        after: `<div class="bset-row" data-pkfafterrow><span class="bset-l">${esc(t("pkf_starts"))}</span><span class="bset-c"><input type="number" min="0" step="1" class="keep-w" data-pkfafter value="${f.after}" style="width:56px;" /><span class="meta">${esc(f.wheel ? t("pkf_after_wheel") : t("pkf_after").replace("{e}", f.ev.name))}</span></span></div>`,
         note: "",
         prev: ws.length ? `<div class="pkf-prev" data-pkfprev>${esc(ws[1] ? t("pkf_prev").replace("{a}", rng(ws[0])).replace("{b}", rng(ws[1])) : t("pkf_prev1").replace("{a}", rng(ws[0])))}<small>${esc(t("pkf_prev_note").replace("{e}", f.ev.name).replace("{n}", f.ev.days).replace("{m}", own || f.ev.days))}</small></div>` : "",
       };
@@ -3137,9 +3137,12 @@ async function renderPacksPageMain() {
       const end = new Date(t0.getTime() + 120 * D), rows = [];
       // each event once, with its next start
       GAME_EVENTS.forEach((ev) => { const s = gameEventStarts(ev, t0, end)[0]; if (s) rows.push({ ev, s }); });
-      rows.sort((a, b) => a.s - b.s);
       let lit = false;
-      const h = rows.map((r) => { const on = !lit && f && f.ev && f.ev.key === r.ev.key; if (on) lit = true; return pkfRow(`data-pkfev="${esc(r.ev.key)}"`, pkfEvIc(r.ev), esc(r.ev.name), "", pkfMd(r.s), on); }).join("");
+      // every Lucky Wheel as one row (follows all of them), by its next wheel
+      const wh = packWheelEvent(), ww = wh && pkfEvWins(wh, 0, wh.days, 1)[0];
+      if (ww) rows.push({ ev: wh, s: ww.s });
+      rows.sort((a, b) => a.s - b.s);
+      const h = rows.map((r) => { const on = !lit && f && f.ev && f.ev.key === r.ev.key; if (on) lit = true; return r.ev.wheel ? pkfRow(`data-pkfwheel`, pkfEvIc(r.ev), esc(r.ev.name), t("pkf_wheel_sub").replace("{e}", r.ev.of), pkfMd(r.s), on) : pkfRow(`data-pkfev="${esc(r.ev.key)}"`, pkfEvIc(r.ev), esc(r.ev.name), "", pkfMd(r.s), on); }).join("");
       return h || `<div class="dk-note">${esc(t("pkf_none_ev"))}</div>`;
     }
     const off = packTlOff(), stops = packTlStops().filter((s) => !off.has(s.key));
@@ -3202,6 +3205,7 @@ async function renderPacksPageMain() {
     if (tb) { PKF.tab = tb.dataset.pkftab; pkfDraw(true); return; }
     const ev = e.target.closest("[data-pkfev]");
     if (ev) { pkfApply(PKF.id, { ev: ev.dataset.pkfev }); return; }
+    if (e.target.closest("[data-pkfwheel]")) { pkfApply(PKF.id, { wheel: true }); return; }
     const tl = e.target.closest("[data-pkftl]");
     if (tl) { pkfApply(PKF.id, { tl: tl.dataset.pkftl }); return; }
     if (e.target.closest("[data-pkfcal]")) { const cur = ((PACK_LINKS || {})[PKF.id] || {}).resetDay; const sel = packValidDay(cur) && packParseDay(cur) >= packStartOfToday() ? cur : null; PKF.cal = { m: (sel || packDayKey(packStartOfToday())).slice(0, 7), sel }; pkfDraw(); return; }
@@ -3215,7 +3219,15 @@ async function renderPacksPageMain() {
   // Saves a follow / plain date and draws the pack window again.
   function pkfApply(id, ch) {
     const l = (PACK_LINKS[id] = PACK_LINKS[id] || { pages: [], priceCol: 0, cols: {} });
-    if (ch.ev) {
+    if (ch.wheel) {
+      const ev = packWheelEvent();
+      if (!ev) return;
+      const was = packFollowOf(l);
+      l.follow = { wheel: true, after: was && was.wheel ? was.after : 0 };
+      l.reset = ev.every;
+      delete l.trigger;
+      l.resetDay = packFollowDates(l).resetDay;
+    } else if (ch.ev) {
       const ev = GAME_EVENTS.find((x) => x.key === ch.ev);
       if (!ev) return;
       const was = packFollowOf(l);
@@ -3236,8 +3248,9 @@ async function renderPacksPageMain() {
       if (typeof l.reset !== "number") l.reset = 7;
       l.resetDay = ch.day;
     } else if (ch.after != null) {
-      if (!l.follow || !l.follow.ev) return;
-      l.follow = { ev: l.follow.ev, after: Math.max(0, Math.round(Number(ch.after) || 0)) };
+      if (!l.follow || !(l.follow.ev || l.follow.wheel)) return;
+      const n = Math.max(0, Math.round(Number(ch.after) || 0));
+      l.follow = l.follow.wheel ? { wheel: true, after: n } : { ev: l.follow.ev, after: n };
       l.resetDay = packFollowDates(l).resetDay;
     }
     PACK_PLAN_CACHE.clear(); PACK_EARLIEST_CACHE.clear(); PACK_TABLES_CACHE = PACK_TABLES_STASH = null;
@@ -3841,7 +3854,7 @@ async function renderPacksPageMain() {
             <select data-packreset>
               ${preset === "unlimited" ? `<option value="unlimited" selected>${esc(t("pack_reset_unlimited"))}</option>` : ""}
               ${preset === "once" ? `<option value="once" selected>${esc(t("pack_reset_once"))}</option>` : ""}
-              ${preset === "follow" ? `<option value="follow" selected>${esc(fol.ev ? t("pkf_with").replace("{e}", fol.ev.name) : t("pack_reset_once"))}</option>` : ""}
+              ${preset === "follow" ? `<option value="follow" selected>${esc(fol.wheel ? t("pkf_with_wheel") : fol.ev ? t("pkf_with").replace("{e}", fol.ev.name) : t("pack_reset_once"))}</option>` : ""}
               ${PACK_RESET_PRESETS.map((p) => `<option value="${p.key}" ${preset === p.key ? "selected" : ""}>${esc(t("pack_reset_" + p.key))}</option>`).join("")}
               <option value="custom" ${preset === "custom" ? "selected" : ""}>${esc(t("pack_reset_custom"))}</option>
               <option value="stack" ${preset === "stack" ? "selected" : ""}>${esc(t("pack_reset_stack"))}</option>

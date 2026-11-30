@@ -3519,6 +3519,10 @@ const T = {
   pkf_gen_new: { en: "Gen {n} · new heroes" },
   pkf_hall: { en: "{name} · Hall of Heroes" },
   pkf_with: { en: "With {e}" },
+  pkf_wheel: { en: "Lucky Wheel" },
+  pkf_with_wheel: { en: "With the Lucky Wheel" },
+  pkf_after_wheel: { en: "days after the wheel opens" },
+  pkf_wheel_sub: { en: "every wheel · {e}" },
   pkf_starts: { en: "Starts" },
   pkf_after: { en: "days after {e} starts" },
   pkf_prev: { en: "Next: {a} · then {b}" },
@@ -13345,7 +13349,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=480c19131f",
   scan: "scan.min.js?v=086eac4674",
-  packs: "packs.min.js?v=4c77c30360",
+  packs: "packs.min.js?v=aaa5320aa3",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
   budgets: "budgets.min.js?v=9bf072187a",
@@ -14761,6 +14765,7 @@ function packTlStopOf(key) { return packTlStops().find((s) => s.key === String(k
 function packFollowOf(l) {
   const f = l && l.follow;
   if (!f || typeof f !== "object") return null;
+  if (f.wheel) { const ev = packWheelEvent(); return ev ? { ev, wheel: true, after: Math.max(0, Math.round(Number(f.after) || 0)) } : null; }
   if (f.ev) { const ev = GAME_EVENTS.find((e) => e.key === f.ev); return ev ? { ev, after: Math.max(0, Math.round(Number(f.after) || 0)) } : null; }
   if (f.tl) return { tl: String(f.tl) };
   return null;
@@ -14924,6 +14929,36 @@ function heroWheels(from, to) {
     if (day >= from && day <= to) out.push({ day, ev, start: st });
   }));
   return out.sort((a, b) => a.day - b.day);
+}
+// "Next on: Lucky Wheel" (owner, 30 Nov 2026): a pack can follow EVERY Lucky
+// Wheel (link.follow = { wheel: true, after }). The wheels of all events with
+// one (wheelDay / wheelDays set) are read as one cycle, an event-like object
+// { key: "__wheel", anchor: a wheel's first day, every: gap, days: wheelDays }
+// the event code (packFollowDates, the Next on sheet) uses as it is. SvS and
+// KOI alternate, so the wheels open every 14 days. Wheels not evenly spaced:
+// the average gap over one full round of all events (`even` false).
+const PACK_WHEEL_MEMO = { k: null, v: null };
+function packWheelEvent() {
+  const evs = GAME_EVENTS.filter((e) => Number(e.wheelDay) > 0 && Number(e.wheelDays) > 0 && Number(e.every) > 0 && packParseDay(gameEventAnchor(e)));
+  const k = LANG + JSON.stringify(evs.map((e) => [e.key, e.name, gameEventAnchor(e), e.every, e.wheelDay, e.wheelDays]));
+  if (PACK_WHEEL_MEMO.k === k) return PACK_WHEEL_MEMO.v;
+  let v = null;
+  if (evs.length) {
+    const D = 86400000, gcd = (a, b) => (b ? gcd(b, a % b) : a);
+    let P = evs.reduce((a, e) => (a * e.every) / gcd(a, e.every), 1);
+    if (P > 364) P = Math.max(...evs.map((e) => e.every));
+    const base = Math.min(...evs.map((e) => packParseDay(gameEventAnchor(e)).getTime() + (e.wheelDay - 1) * D));
+    const days = new Set();
+    evs.forEach((e) => {
+      const a = packParseDay(gameEventAnchor(e)).getTime() + (e.wheelDay - 1) * D;
+      for (let d = a; d < base + P * D; d += e.every * D) if (d >= base) days.add(Math.round((d - base) / D));
+    });
+    const ds = [...days].sort((a, b) => a - b), gaps = ds.map((d, i) => (i + 1 < ds.length ? ds[i + 1] : ds[0] + P) - d);
+    const even = gaps.every((g) => g === gaps[0]), every = even ? gaps[0] : Math.max(1, Math.round(P / ds.length));
+    v = { key: "__wheel", name: t("pkf_wheel"), wheel: true, even, of: evs.map((e) => e.name).join(" · "), anchor: packDayKey(new Date(base)), every, days: Math.max(...evs.map((e) => Number(e.wheelDays))) };
+  }
+  PACK_WHEEL_MEMO.k = k; PACK_WHEEL_MEMO.v = v;
+  return v;
 }
 // New Gen Heroes: a generation lasts at least 80 days AND until 5 Lucky
 // Wheels (SvS or KOI) including 3 SvS ones have opened; the new heroes come
