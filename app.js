@@ -3424,6 +3424,7 @@ const T = {
   mpk_vis_pick: { en: "Visitors can pick" },
   mpk_vis_pick_d: { en: "Switched off: visitors don't see that kind in New pack." },
   mpk_vis_saved: { en: "Saved for visitors" },
+  pkv_dup_done: { en: "Copy made: {t}" },
   mpn_new_tag: { en: "new" },
   mpn_ladder_p1: { en: "Steps bought in order" },
   mpn_ladder_p2: { en: "Each step costs more and gives more" },
@@ -13246,7 +13247,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=f4cfe6f27d",
   scan: "scan.min.js?v=086eac4674",
-  packs: "packs.min.js?v=a9031b18a5",
+  packs: "packs.min.js?v=73b2f9f6f3",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
   budgets: "budgets.min.js?v=9bf072187a",

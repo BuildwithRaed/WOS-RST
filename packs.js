@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "a9031b18a5";
+window.PACKS_BUILD = "73b2f9f6f3";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -3084,13 +3084,13 @@ async function renderPacksPageMain() {
     if (!body.querySelector(".pkb-vhd")) {
       const hasRestore = !!body.querySelector("[data-pt-restore]");
       body.insertAdjacentHTML("afterbegin", `<div class="pkb-vhd pkb-vs"><span class="pkb-vt"><small>&#9881; ${esc(tb.title)} <em class="pkv-tag">${esc(t("pkv_owner_only"))}</em></small><b>${esc(t("pkw_settings"))}</b></span>${closeXHtml("data-pkbclose", "pwn-hb pwn-x")}</div>
-        <div class="pkb-vhd pkb-vi"><button type="button" class="pwn-hb pkv-back" data-pkbview="set" aria-label="${esc(t("pkw_settings"))}">&#8249;</button><span class="pkb-vt"><small>&#9881; ${esc(t("pkv_owner_only"))} &middot; ${esc(t("pkv_edit_items"))}</small><input class="pkv-title keep-w" data-pkbpx="title" value="${esc(tb.title)}" aria-label="${esc(t("pkv_title"))}" /></span><button type="button" class="pwn-hb" data-pkbproxy="[data-pkarrange]" aria-label="${esc(t("pk_arrange"))}" title="${esc(t("pk_arrange"))}">&#8645;</button><button type="button" class="pwn-hb" data-pkvmenu aria-label="${esc(t("pkv_menu"))}" aria-expanded="false">&#8943;</button><div class="pkv-menu" hidden><label class="pkv-mi"><span><b>${esc(t("pkv_fill"))}</b><small>${esc(t("pkv_fill_sub"))}</small></span><input type="checkbox" class="pkv-sw" data-pkvfill /></label>${hasRestore ? `<button type="button" class="pkv-mi" data-pkbproxy="[data-pt-restore]"><span><b>&#8634; ${esc(t("pkv_restore"))}</b><small>${esc(t("pkv_restore_sub"))}</small></span></button>` : ""}</div></div>`);
+        <div class="pkb-vhd pkb-vi"><button type="button" class="pwn-hb pkv-back" data-pkbview="set" aria-label="${esc(t("pkw_settings"))}">&#8249;</button><span class="pkb-vt"><small>&#9881; ${esc(t("pkv_owner_only"))} &middot; ${esc(t("pkv_edit_items"))}</small><input class="pkv-title keep-w" data-pkbpx="title" value="${esc(tb.title)}" aria-label="${esc(t("pkv_title"))}" /></span><button type="button" class="pwn-hb" data-pkbproxy="[data-pkarrange]" aria-label="${esc(t("pk_arrange"))}" title="${esc(t("pk_arrange"))}">&#8645;</button><button type="button" class="pwn-hb" data-pkvmenu aria-label="${esc(t("pkv_menu"))}" aria-expanded="false">&#8943;</button><div class="pkv-menu" hidden><label class="pkv-mi"><span><b>${esc(t("pkv_fill"))}</b><small>${esc(t("pkv_fill_sub"))}</small></span><input type="checkbox" class="pkv-sw" data-pkvfill /></label>${hasRestore ? `<button type="button" class="pkv-mi" data-pkbproxy="[data-pt-restore]"><span><b>&#8634; ${esc(t("pkv_restore"))}</b><small>${esc(t("pkv_restore_sub"))}</small></span></button>` : ""}</div></div>
+        <div class="pkv-acts pkb-vs"><button type="button" class="pkv-edit" data-pkbview="items">&#9998; ${esc(t("pkv_edit_items"))} &#8250;</button>
+        <div class="pkv-tbtn"><button type="button" class="pkv-b2" data-pkbproxy="[data-pt-duplicate]">&#10697; ${esc(t("pkv_dup"))}</button><button type="button" class="pkv-b2 pkv-delb" data-pkbproxy="[data-pt-delete]">&times; ${esc(t("pk_delete_table"))}</button></div></div>`);
       const groups = categoryOrder().filter((g) => g !== PACK_TEMPLATE_GROUP);
       const grp = String(lk.group || "");
       body.insertAdjacentHTML("beforeend", `<div class="pkv-k pkb-vs">${esc(t("pkv_table"))}</div><div class="pkb-sec pkb-vs pkb-tact pkv-card pkv-table"><div class="pkv-row"><span>${esc(t("pk_group"))}</span><input class="keep-w pkv-grp" data-pkbgrp list="packGroupNames" value="${esc(grp)}" /></div><div class="pkv-chips">${groups.map((g) => `<button type="button" class="pkv-chip${g === grp ? " on" : ""}" data-pkvgrpc="${esc(g)}">${esc(g)}</button>`).join("")}</div></div>
-        <button type="button" class="pkv-edit pkb-vs" data-pkbview="items">&#9998; ${esc(t("pkv_edit_items"))} &#8250;</button>
-        <div class="pkv-tbtn pkb-vs"><button type="button" class="pkv-b2" data-pkbproxy="[data-pkarrange]">&#8645; ${esc(t("pk_arrange"))}</button><button type="button" class="pkv-b2" data-pkbproxy="[data-pt-duplicate]">&#10697; ${esc(t("pkv_dup"))}</button></div>
-        <button type="button" class="pkv-del pkb-vs" data-pkbproxy="[data-pt-delete]">&times; ${esc(t("pk_delete_table"))}</button>`);
+`);
       const g = body.querySelector("[data-pkbgrp]");
       if (g) g.addEventListener("change", () => { const o = body.querySelector("[data-pt-group]"); if (o) { o.value = g.value; o.dispatchEvent(new Event("change", { bubbles: true })); } });
       const sc = body.querySelector("[data-pt-scaletoggle]"), fill = body.querySelector("[data-pkvfill]");
@@ -4256,7 +4256,16 @@ async function renderPacksPageMain() {
         tables.splice(ti + 1, 0, { ...payload, id: saved.id });
         tables.forEach((tb, i) => { tb.sort_order = i; });
         PACK_TABLES_CACHE = PACK_TABLES_STASH = null;
+        // the owner window moves to the copy (its Pack settings); its category fold opens behind
+        if (IS_OWNER && PACKS_OPEN.has(String(t.id))) {
+          const nid = String(saved.id);
+          PKB_OPEN.add(String((PACK_LINKS[nid] && PACK_LINKS[nid].group) || "")); pkbOpenSave();
+          PKB_VIEW.set(nid, "set");
+          PACKS_OPEN.clear(); PACKS_OPEN.add(nid);
+          if (history.state && history.state.tab === "packs" && history.state.pkb) history.replaceState({ ...history.state, pkb: nid }, "", location.pathname + location.search);
+        }
         renderAll();
+        toast(window.t("pkv_dup_done").replace("{t}", payload.title));
         await Promise.all(tables.filter((tb) => !String(tb.id).startsWith("new-")).map((tb) => sb(`pack_tables?id=eq.${tb.id}`, { method: "PATCH", body: JSON.stringify({ sort_order: tb.sort_order }) }).catch(() => null)));
       });
       panel.querySelector("[data-pt-delete]").addEventListener("click", async () => {
