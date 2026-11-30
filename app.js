@@ -5296,6 +5296,11 @@ function vavBarDraw() {
   if (!VIEW_AS_VISITOR || !REAL_OWNER || document.getElementById("vavBar")) return;
   document.documentElement.classList.add("vav");
   document.body.insertAdjacentHTML("afterbegin", `<div id="vavBar" role="status"><span>&#128065; ${esc(t("vav_bar"))}</span><button type="button" class="vav-exit" data-vavexit>${esc(t("vav_exit"))}</button></div>`);
+  // the page starts exactly under the bar: its real height (it wraps on narrow phones)
+  const bar = document.getElementById("vavBar");
+  const fit = () => { if (bar.isConnected) document.documentElement.style.setProperty("--vavh", Math.ceil(bar.getBoundingClientRect().height) + "px"); };
+  fit();
+  try { new ResizeObserver(fit).observe(bar); } catch (e) { window.addEventListener("resize", fit); }
 }
 function isHiddenAdminBtn() {
   const g = document.getElementById("adminNavGroup");

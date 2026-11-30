@@ -6628,11 +6628,16 @@ span.mk.mk svg{flex:none}
   .pkb-vitems .pkv-acts{ display:none !important; }
   #vavBar{ position:fixed; top:0; left:0; right:0; z-index:2147483000; display:flex; align-items:center; justify-content:center; gap:10px; min-height:34px; padding:4px 12px; background:#2a2414; border-bottom:1px solid #e0b25a; color:#e0b25a; font-size:13px; font-weight:700; }
   #vavBar .vav-exit{ min-height:26px; padding:0 12px; border:1px solid #e0b25a; border-radius:8px; background:transparent; color:#e0b25a; font:inherit; font-size:12.5px; cursor:pointer; }
-  html.vav body{ padding-top:34px; }
-  html.vav #mobileMenuOverlay, html.vav #mBarOv{ top:34px; }
+  html.vav body{ padding-top:var(--vavh, 34px); }
+  html.vav #mobileMenuOverlay, html.vav #mBarOv{ top:var(--vavh, 34px); }
   .vav-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 10px; cursor:pointer; }
   .vav-row .vav-l{ display:flex; flex-direction:column; min-width:0; text-align:start; }
   .vav-row .vav-l b{ font-size:13px; color:var(--frost); }
   .vav-row .vav-l small{ font-size:11.5px; color:var(--muted); }
   .vav-row.me-li{ margin:0; padding:10px 14px; }
-  html.vav nav.topnav{ top:34px; }
+
+  /* one switch look everywhere (42 x 24, knob at the end when on); never stretched by the row it sits in */
+  input.pkv-sw, .pkv .bset-sw, .pkv .pkb-budrow input, .pwn-f .pkd-sw input{ flex:0 0 42px !important; inline-size:42px !important; min-inline-size:42px !important; max-inline-size:42px !important; block-size:24px !important; min-block-size:24px !important; max-block-size:24px !important; padding:0 !important; box-sizing:border-box; }
+  input.pkv-sw:checked::after, .pkv .bset-sw:checked::after, .pkv .pkb-budrow input:checked::after, .pwn-f .pkd-sw input:checked::after{ left:auto; inset-inline-start:21px; }
+  input.pkv-sw::after, .pkv .bset-sw::after, .pkv .pkb-budrow input::after, .pwn-f .pkd-sw input::after{ left:auto; inset-inline-start:3px; }
+  input.pkv-sw:checked::after, .pkv .bset-sw:checked::after, .pkv .pkb-budrow input:checked::after, .pwn-f .pkd-sw input:checked::after{ inset-inline-start:21px; }
