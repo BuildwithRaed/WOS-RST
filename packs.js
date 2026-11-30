@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "01a08e39d9";
+window.PACKS_BUILD = "37abe300fd";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -1530,6 +1530,10 @@ async function renderPacksPageMain() {
     if (!e.target.closest(".pkv-menu")) listEl.querySelectorAll(".pkv-menu:not([hidden])").forEach((m) => { m.hidden = true; });
     const vgc = e.target.closest("[data-pkvgrpc]");
     if (vgc) { const pnl = vgc.closest(".pkb-panel"), g = pnl && pnl.querySelector("[data-pkbgrp]"); if (g) { g.value = vgc.dataset.pkvgrpc; g.dispatchEvent(new Event("change", { bubbles: true })); pnl.querySelectorAll("[data-pkvgrpc]").forEach((x) => x.classList.toggle("on", x === vgc)); } return; }
+    const vet = e.target.closest("[data-pkvevt]");
+    if (vet) { pkvEvtOpen(vet.closest(".pkb-panel")); return; }
+    const vop = e.target.closest("[data-pkvopt]");
+    if (vop) { const ov = vop.closest(".pkb-panel") && vop.closest(".pkb-panel").querySelector(".pkv-opov"); if (ov) { PKX_STATE = history.state; ov.hidden = false; } return; }
     const vpk = e.target.closest("[data-pkvpick]");
     if (vpk) { if (vpk._pkvEl) pkvPickOpen(vpk._pkvEl); return; }
     const vsa = e.target.closest("[data-pkvsameall]");
@@ -3050,6 +3054,84 @@ async function renderPacksPageMain() {
     const on = pkvUsedPages(panel).filter((x) => x.on), pic = on[0] ? pkvPagePic(on[0].k) : "";
     b.innerHTML = `${pic ? `<img src="${esc(pic)}" alt="" />` : ""}<span>${esc(on.length ? on[0].n : t("pkv_used_all"))}</span>${on.length > 1 ? `<span class="mku-n">+${on.length - 1}</span>` : ""}<span class="car" aria-hidden="true">&#8250;</span>`;
   }
+  // Options of one pack: the row's value (pictures + short names).
+  function pkvOptSync(panel) {
+    const b = panel && panel.querySelector("[data-pkvopt]");
+    if (!b) return;
+    const me = tables.find((x) => String(x.id) === String(panel.dataset.pkid));
+    const picked = [...panel.querySelectorAll("input[data-pksame]:checked")].map((c) => tables.find((x) => String(x.id) === String(c.dataset.pksame))).filter(Boolean);
+    if (!picked.length || !me) { b.innerHTML = `<span class="pkv-obn">${esc(t("pkvo_none"))}</span>`; return; }
+    const all = [me, ...picked].sort((a, c) => pkbOrder(a.title, c.title));
+    const short = (x) => String(x.title || "").split(":").pop().trim();
+    const pics = all.slice(0, 3).map((x) => `<span class="pkv-obi">${pkbIcon(x, packLinkFor(x.id)) || "&#127873;"}</span>`).join("");
+    b.innerHTML = `<span class="pkv-obp">${pics}</span><span class="pkv-obt"><b>${esc(t("pkvo_n").replace("{n}", all.length))}</b> &middot; ${esc(all.map(short).join(" · "))}</span><span class="car" aria-hidden="true">&#8250;</span>`;
+  }
+  // Event: which event this pack is in. mode "f" = follows lead, "l" = leads, "o" = own dates.
+  function pkvEvtFols(leadId) { const L = String(leadId); return tables.filter((x) => String(x.id) !== L && String(packDateLeaderShown(x.id)) === L).sort((a, c) => pkbOrder(a.title, c.title)); }
+  function pkvEvtInfo(tb) {
+    const id = String(tb.id), lead = String(packDateLeaderShown(id) || "");
+    const leadTb = lead && lead !== id ? tables.find((x) => String(x.id) === lead) : null;
+    if (leadTb) return { mode: "f", lead: leadTb, fols: pkvEvtFols(lead) };
+    const fols = pkvEvtFols(id);
+    return fols.length ? { mode: "l", lead: tb, fols } : { mode: "o" };
+  }
+  const pkvEvery = (lk) => { const r = Number(lk.reset); return r > 0 && r < PACK_ONE_TIME_DAYS ? packEveryText(r, lk.resetDay) : ""; };
+  function pkvEvtSync(panel) {
+    const b = panel && panel.querySelector("[data-pkvevt]");
+    if (!b) return;
+    const tb = tables.find((x) => String(x.id) === String(panel.dataset.pkid));
+    if (!tb) return;
+    const inf = pkvEvtInfo(tb), sub = panel.querySelector(".pkv-evtsub");
+    if (inf.mode === "o") {
+      b.innerHTML = `<span>&#128197; ${esc(t("pkve_own"))}</span><span class="car" aria-hidden="true">&#8250;</span>`;
+      if (sub) sub.hidden = true;
+      return;
+    }
+    const name = packEventName(inf.lead, tables), n = inf.fols.length + 1;
+    b.innerHTML = `<span>&#128279; ${esc(inf.mode === "f" ? t("pkb_ev_part").replace("{name}", name) : name)} &middot; <em>${esc(t("pkve_packs").replace("{n}", n))}</em></span><span class="car" aria-hidden="true">&#8250;</span>`;
+    if (sub) {
+      const ll = packLinkFor(inf.lead.id);
+      const bits = [pkvEvery(ll), ll.window > 0 ? t("pkve_lasts").replace("{n}", ll.window) : ""].filter(Boolean);
+      sub.innerHTML = inf.mode === "f" ? `${t("pkve_from").replace("{pack}", `<b>${esc(inf.lead.title || "")}</b>`)}${bits.length ? ` &middot; ${esc(bits.join(" · "))}` : ""}` : esc(bits.join(" · "));
+      sub.hidden = !sub.textContent.trim();
+    }
+  }
+  function pkvEvtOpen(panel) {
+    const tb = panel && tables.find((x) => String(x.id) === String(panel.dataset.pkid));
+    if (!tb) return;
+    pkvPickClose();
+    PKX_STATE = history.state;
+    const sel = panel.querySelector("select[data-pkdatewith]") || null, inf = pkvEvtInfo(tb);
+    PKV_PICK = { el: sel, q: "", open: null, more: new Set(), ev: { tb, panel, inf } };
+    const ov = pkvSheet("pkvPickSheet", t("pkve_row"), "");
+    ov.classList.add("pkve-ov");
+    if (inf.mode === "o") pkvPickDraw(); else pkvEvtInDraw();
+    pkvPickEvents(ov);
+  }
+  // The sheet for a pack that is in an event: name, its packs, add, leave.
+  function pkvEvtInDraw() {
+    const st = PKV_PICK, ov = document.getElementById("pkvPickSheet");
+    if (!st || !ov || !st.ev) return;
+    const { tb, inf } = st.ev, L = inf.lead, me = String(tb.id);
+    const def = packEventDefault(L, packEventFollowers(L, tables));
+    const own = String(((PACK_LINKS || {})[String(L.id)] || {}).eventName || "");
+    const row = (x, isLead) => {
+      const xl = packLinkFor(x.id), mine = String(x.id) === me;
+      const sub = isLead ? [pkvEvery(xl), xl.window > 0 ? t("pkve_lasts").replace("{n}", xl.window) : ""].filter(Boolean).join(" · ") : t("pkve_same_as").replace("{pack}", L.title || "");
+      const tag = isLead ? `<em class="pkve-tg lead">${esc(t("pkve_leads"))}</em>` : mine ? `<em class="pkve-tg">${esc(t("pkve_this"))}</em>` : "";
+      return `<button type="button" class="pkvp-r pkvp-pk${mine ? " on" : ""}" ${mine ? "" : `data-pkvevgo="${esc(String(x.id))}"`}><span class="pkvp-ic">${pkbIcon(x, xl) || "&#127873;"}</span><span class="pkvp-t"><b>${esc(x.title || "")}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>${tag || (mine ? "" : `<span class="pkvp-ck" aria-hidden="true">&#8250;</span>`)}</button>`;
+    };
+    const canAdd = pkbCanLead(L);
+    ov.querySelector(".pkvp-l").innerHTML = `<div class="pkve-k">${esc(t("pkve_name"))}</div>
+      <label class="pkvp-q pkve-nm"><span aria-hidden="true">&#128279;</span><input type="text" data-pkvevname value="${esc(own)}" placeholder="${esc(def)}" maxlength="80" autocomplete="off" /></label>
+      <p class="pkve-tip">${esc(t("pkve_name_hint"))}</p>
+      <div class="pkve-k">${esc(t("pkve_in"))} <small>${inf.fols.length + 1}</small></div>
+      ${row(L, true)}${inf.fols.map((x) => row(x, false)).join("")}
+      ${canAdd ? `<button type="button" class="pkve-add" data-pkvevadd>+ ${esc(t("pkv_ev_add"))}</button>` : ""}
+      <p class="pkve-tip">${esc(inf.mode === "f" ? t("pkve_set_on").replace("{pack}", L.title || "") : t("pkve_set_here"))}</p>
+      <button type="button" class="pkve-leave" data-pkvevleave>${esc(t("pkve_leave"))}</button>
+      <p class="pkve-tip c">${esc(inf.mode === "f" ? t("pkve_leave_f").replace("{pack}", tb.title || "") : t("pkve_leave_l"))}</p>`;
+  }
   function pkvUsedClose() { const o = document.getElementById("pkvUsedSheet"); if (o) o.remove(); }
   // The small sheets over the owner window (Used for, Packs with this event):
   // Esc / phone Back close only the sheet (PKB_HOOK.sheetOpen / closeSheet).
@@ -3156,6 +3238,7 @@ async function renderPacksPageMain() {
       if (e.target === ov || e.target.closest("[data-pkvpclose]")) { pkvPickClose(); return; }
       const st = PKV_PICK;
       if (!st) return;
+      if (st.ev && pkvEvtClick(e, st.ev)) return;
       const r = e.target.closest("[data-pkvpv]");
       if (r) { pkvPickSet(st.el, r.dataset.pkvpv); return; }
       const g = e.target.closest("[data-pkvpg]");
@@ -3163,35 +3246,80 @@ async function renderPacksPageMain() {
       const m = e.target.closest("[data-pkvpm]");
       if (m) { st.more.add(m.dataset.pkvpm); pkvPickDraw(); }
     });
+    ov.addEventListener("change", (e) => { if (e.target.matches("[data-pkvevname]") && PKV_PICK && PKV_PICK.ev) pkvEvtName(e.target, PKV_PICK.ev); });
+    ov.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("[data-pkvevname]")) { e.preventDefault(); e.target.blur(); } });
     ov.addEventListener("input", (e) => {
       if (!e.target.matches("[data-pkvpq]") || !PKV_PICK) return;
       PKV_PICK.q = e.target.value;
       pkvPickDraw(true);
     });
   }
+  // Event sheet buttons: open a pack, add packs, leave the event, the name box.
+  function pkvEvtClick(e, ev) {
+    const go = e.target.closest("[data-pkvevgo]");
+    if (go) { pkvPickClose(); pkbOpen(go.dataset.pkvevgo); return true; }
+    if (e.target.closest("[data-pkvevadd]")) { const L = ev.inf.mode === "o" ? ev.tb : ev.inf.lead; pkvPickClose(); pkbEvAddSheet(L); return true; }
+    if (e.target.closest("[data-pkvevleave]")) { pkvPickClose(); pkvEvtLeave(ev); return true; }
+    return false;
+  }
+  function pkvEvtLeave(ev) {
+    const sel = ev.panel && ev.panel.querySelector("select[data-pkdatewith]");
+    if (ev.inf.mode === "f" && sel) { sel.value = ""; sel.dispatchEvent(new Event("change", { bubbles: true })); return; }
+    // A leader: the packs that follow it go back to their own dates (as unticking
+    // them all in "+ Add packs" did).
+    const L = String(ev.inf.lead.id);
+    if (ev.inf.mode === "f") { const id = String(ev.tb.id); if (PACK_LINKS[id]) delete PACK_LINKS[id].dateWith; }
+    else Object.keys(PACK_LINKS || {}).forEach((k) => { const y = PACK_LINKS[k]; if (k !== L && y && String(y.dateWith || "") === L) delete y.dateWith; });
+    PACK_PLAN_CACHE.clear(); PACK_EARLIEST_CACHE.clear(); PACK_TABLES_CACHE = PACK_TABLES_STASH = null;
+    savePackLinks();
+    renderAll();
+  }
+  function pkvEvtName(input, ev) {
+    const L = String(ev.inf.lead.id), v = input.value.trim().replace(/\s+/g, " ");
+    PACK_LINKS[L] = PACK_LINKS[L] || { pages: [], priceCol: 0, cols: {} };
+    if (!v || v === input.placeholder) delete PACK_LINKS[L].eventName; else PACK_LINKS[L].eventName = v;
+    input.value = PACK_LINKS[L].eventName || "";
+    renderMyPackDates(document.getElementById("packsMyDates"), tables);
+    savePackLinks();
+    pkvEvtSync(ev.panel);
+  }
   // Same dates as: search, "— Its own dates" first, packs by category.
   function pkvPickDraw(keepQ) {
     const st = PKV_PICK, ov = document.getElementById("pkvPickSheet");
     if (!st || !ov) return;
-    const el = st.el, cur = el.value, q = String(st.q || "").trim().toLowerCase();
-    const opts = [...el.options].filter((o) => o.value);
+    const el = st.el, cur = el ? el.value : "", q = String(st.q || "").trim().toLowerCase();
+    const ev = st.ev || null;
+    const opts = el ? [...el.options].filter((o) => o.value) : [];
     const items = opts.map((o) => { const tb = tables.find((x) => String(x.id) === o.value), lk = tb ? packLinkFor(tb.id) : {}; return { v: o.value, n: o.textContent.trim(), tb, lk, g: String(lk.group || "") || t("packs_filter_none") }; })
       .filter((x) => !q || x.n.toLowerCase().includes(q) || (x.tb && typeof pkbMatch === "function" && pkbMatch(x.tb, q)));
     const order = categoryOrder();
     const groups = [];
-    items.forEach((x) => { let g = groups.find((y) => y.k === x.g); if (!g) { g = { k: x.g, list: [] }; groups.push(g); } g.list.push(x); });
+    // Event sheet (own dates): events (packs that lead others) first, then single packs.
+    const evItems = ev ? items.filter((x) => pkvEvtFols(x.v).length) : [];
+    const single = ev ? items.filter((x) => !evItems.includes(x) && !packDateLeaderShown(x.v)) : items;
+    single.forEach((x) => { let g = groups.find((y) => y.k === x.g); if (!g) { g = { k: x.g, list: [] }; groups.push(g); } g.list.push(x); });
     groups.sort((a, b) => { const ia = order.indexOf(a.k), ib = order.indexOf(b.k); return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib); });
-    if (!st.open) { st.open = new Set(groups.slice(0, 3).map((g) => g.k)); const sel = items.find((x) => x.v === cur); if (sel) st.open.add(sel.g); }
+    if (!st.open) { st.open = new Set(ev ? ["__ev"] : groups.slice(0, 3).map((g) => g.k)); const sel = items.find((x) => x.v === cur); if (sel) st.open.add(sel.g); }
     const sub = (x) => { const r = Number(x.lk.reset); return r > 0 && r < PACK_ONE_TIME_DAYS ? packEveryText(r, x.lk.resetDay) : ""; };
     const row = (v, pic, n, sm, on) => `<button type="button" class="pkvp-r pkvp-pk${on ? " on" : ""}" data-pkvpv="${esc(v)}"><span class="pkvp-ic">${pic}</span><span class="pkvp-t"><b>${esc(n)}</b>${sm ? `<small>${esc(sm)}</small>` : ""}</span><span class="pkvp-ck" aria-hidden="true">${on ? "&#10003;" : ""}</span></button>`;
-    let h = q ? "" : row("", "&#128197;", t("pkvp_own_dates"), t("pkvp_own_dates_sub"), !cur);
+    let h = q || ev ? "" : row("", "&#128197;", t("pkvp_own_dates"), t("pkvp_own_dates_sub"), !cur);
+    if (ev && evItems.length) {
+      const open = q || st.open.has("__ev");
+      h += `<button type="button" class="pkvp-gh" data-pkvpg="__ev" aria-expanded="${open ? "true" : "false"}"><span>${esc(t("pkve_events"))}</span><small>${evItems.length}</small><i aria-hidden="true">${open ? "&#9662;" : "&#9656;"}</i></button>`;
+      if (open) h += evItems.map((x) => { const n = pkvEvtFols(x.v).length + 1, bits = [t("pkve_packs").replace("{n}", n), sub(x), t("pkve_led_by").replace("{pack}", x.n)].filter(Boolean).join(" \u00b7 "); return row(x.v, (x.tb && pkbIcon(x.tb, x.lk)) || "&#127873;", `\u{1F517} ${x.tb ? packEventName(x.tb, tables) : x.n}`, bits, false); }).join("");
+    }
+    if (ev && groups.length) h += `<div class="pkve-k pkve-or">${esc(t("pkve_or_follow"))}</div>`;
     h += groups.map((g) => {
       const open = q || st.open.has(g.k), all = q || st.more.has(g.k), show = all ? g.list : g.list.slice(0, 4);
       return `<button type="button" class="pkvp-gh" data-pkvpg="${esc(g.k)}" aria-expanded="${open ? "true" : "false"}"><span>${esc(g.k)}</span><small>${g.list.length}</small><i aria-hidden="true">${open ? "&#9662;" : "&#9656;"}</i></button>${open ? show.map((x) => row(x.v, (x.tb && pkbIcon(x.tb, x.lk)) || "&#127873;", x.n, sub(x), x.v === cur)).join("") + (show.length < g.list.length ? `<button type="button" class="pkvp-more" data-pkvpm="${esc(g.k)}">${esc(t("pkb_show_more").replace("{n}", g.list.length - show.length))}</button>` : "") : ""}`;
-    }).join("") || `<p class="pkvp-tip">${esc(t("pkvp_none"))}</p>`;
+    }).join("");
+    if (!h) h = `<p class="pkvp-tip">${esc(t("pkvp_none"))}</p>`;
+    if (ev && !q && pkbCanLead(ev.tb)) h += `<div class="pkve-start"><b>${esc(t("pkve_start"))}</b><small>${esc(t("pkve_start_sub").replace("{pack}", ev.tb.title || ""))}</small><button type="button" class="btn" data-pkvevadd>+ ${esc(t("pkv_ev_add"))}</button></div>`;
     const l = ov.querySelector(".pkvp-l");
+    const top = ev ? (() => { const lk = packLinkFor(ev.tb.id); return `<div class="pkve-own">&#128197; <b>${esc(t("pkve_own"))}</b>${pkvEvery(lk) ? ` &middot; ${esc(pkvEvery(lk))}` : ""} &middot; ${esc(t("pkve_set_above"))}</div><div class="pkve-k">${esc(t("pkve_join"))}</div><p class="pkve-tip">${esc(t("pkve_join_sub"))}</p>`; })() : "";
     if (!keepQ || !ov.querySelector("[data-pkvpq]")) {
-      l.innerHTML = `<label class="pkvp-q"><span aria-hidden="true">&#128269;</span><input type="search" data-pkvpq placeholder="${esc(t("pkvp_search"))}" value="${esc(st.q || "")}" /></label><div class="pkvp-list">${h}</div>`;
+      if (ev && !el) { l.innerHTML = top + `<div class="pkvp-list">${h}</div>`; return; }
+      l.innerHTML = top + `<label class="pkvp-q"><span aria-hidden="true">&#128269;</span><input type="search" data-pkvpq placeholder="${esc(t("pkvp_search"))}" value="${esc(st.q || "")}" /></label><div class="pkvp-list">${h}</div>`;
     } else l.querySelector(".pkvp-list").innerHTML = h;
   }
   // Next on: a month calendar like the Pack calendar (events, Lucky Wheel, new Gen).
@@ -3314,7 +3442,24 @@ async function renderPacksPageMain() {
       const grp = String(lk.group || "");
       if (grp && !groups.includes(grp)) groups.push(grp);
       const grpRow = row("pkv-grow", t("pk_group"), "", `<select class="keep-w" data-pkvgrpsel>${grp ? "" : `<option value="" selected>&mdash;</option>`}${groups.map((g) => `<option value="${esc(g)}" ${g === grp ? "selected" : ""}>${esc(g)}</option>`).join("")}<option value="__new">+ ${esc(t("pk_group_new"))}</option></select>`);
-      tab("b", [usedRow, chips, "[data-pkhowwrap]", bud ? bud.closest(".pkb-sec") : null, grpRow]);
+      // Options of one pack (was "Same pack, several tables" under More): a row
+      // under How it's bought; its ticks / switches open in a sheet.
+      const same = st.querySelector("[data-pksamewrap]");
+      let optRow = null;
+      if (same) {
+        same.open = true;
+        same.classList.add("pkv-same");
+        optRow = row("pkv-orow", t("pkvo_row"), t("pk_same_desc"), `<button type="button" class="mku-v pkv-ob" data-pkvopt></button>`);
+        const ov = document.createElement("div");
+        ov.className = "modal-overlay pkx-ov pkv-evov pkv-opov";
+        ov.hidden = true;
+        ov.innerHTML = `<div class="modal-box pkx-sh" role="dialog" aria-label="${esc(t("pkvo_row"))}"><div class="pkx-gr"></div><div class="pkx-h"><b>${esc(t("pkvo_row"))}</b>${closeXHtml("data-pkvevclose", "pkx-x")}</div><p class="pkx-s">${esc(t("pk_same_desc"))}</p><div class="pkx-l pkv-opbox"><button type="button" class="pkv-dash pkv-opadd" data-pkvsameall>${esc(t("pkv_add_t"))}</button></div><button type="button" class="pkx-done" data-pkvevclose>${esc(t("pkv_done"))}</button></div>`;
+        ov.querySelector(".pkv-opbox").appendChild(same);
+        st.appendChild(ov);
+        ov.addEventListener("change", () => setTimeout(() => pkvOptSync(panel), 0));
+      }
+      tab("b", [usedRow, chips, "[data-pkhowwrap]", optRow, bud ? bud.closest(".pkb-sec") : null, grpRow]);
+      pkvOptSync(panel);
       const gs = grpRow.querySelector("[data-pkvgrpsel]");
       if (gs) gs.addEventListener("change", () => {
         let v = gs.value;
@@ -3339,16 +3484,18 @@ async function renderPacksPageMain() {
         ov.querySelector(".pkv-evbox").appendChild(evl);
         panel.appendChild(ov);
       }
-      tab("s", ["[data-pkresetrow]", "[data-pkngafterrow]", "[data-pkanchorrow]", "[data-pkwindowrow]", "[data-pkfprev]", "[data-packbuyswrap]", "[data-pktrigwrap]", "[data-packstackhint]", ".pkdw-row", "[data-pkdwnote]", ".pkb-evb", evRow]);
-      // More: Visitors switches, Same pack (several tables), Daily rewards.
-      const same = st.querySelector("[data-pksamewrap]");
-      let sameRow = null;
-      if (same) {
-        same.open = true;
-        same.classList.add("pkv-same");
-        const dsc = same.querySelector(":scope > p.desc");
-        sameRow = row("pkv-mrow", t("pk_same_title"), dsc ? dsc.textContent.trim() : "", `<button type="button" class="pkv-dash" data-pkvsameall>${esc(t("pkv_add_t"))}</button>`);
+      // Event (owner approved mock-up, 30 Nov 2026; step 143): one row for
+      // "Same dates as" + "Packs with this event"; both open one sheet.
+      void evRow;
+      const dwRow = st.querySelector(".pkdw-row"), evb = body.querySelector(".pkb-evb"), dwNote = st.querySelector("[data-pkdwnote]");
+      [dwRow, evb, dwNote].forEach((x) => { if (x) x.classList.add("pkb-hide2"); });
+      let evtRow = null;
+      if (dwRow || pkvEvtInfo(tb).mode !== "o") {
+        evtRow = row("pkv-evtrow", t("pkve_row"), "", `<button type="button" class="mku-v pkv-evtb" data-pkvevt></button>`);
+        evtRow.insertAdjacentHTML("beforeend", `<div class="pkv-evtsub" hidden></div>`);
       }
+      tab("s", ["[data-pkresetrow]", "[data-pkngafterrow]", "[data-pkanchorrow]", "[data-pkwindowrow]", "[data-pkfprev]", "[data-packbuyswrap]", "[data-pktrigwrap]", "[data-packstackhint]", dwRow, dwNote, evb, evtRow]);
+      pkvEvtSync(panel);
       const dw = st.querySelector("[data-pkdailywrap]");
       let dayRow = null;
       if (dw) {
@@ -3356,7 +3503,7 @@ async function renderPacksPageMain() {
         const n = dw.querySelectorAll("[data-pkdailycol]:checked").length;
         dayRow = row("pkv-mrow", t("pkv_daily"), t("pk_daily_desc"), `<button type="button" class="pkv-lnk" data-pkbview="items" data-pkbdayadd>${esc(n ? t("pkv_daily_n").replace("{n}", n) : t("pkv_daily_none"))}</button>`);
       }
-      tab("m", ["[data-pkvisitorwrap]", sameRow, same, dayRow]);
+      tab("m", ["[data-pkvisitorwrap]", dayRow]);
       // Buys per reset: each step's "Buys per run" in Edit items says it now.
       const bw = st.querySelector("[data-packbuyswrap]");
       if (bw) bw.classList.add("pkb-hide2");
