@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "7256505d68";
+window.PACKS_BUILD = "6e14ca6c7b";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -2370,27 +2370,27 @@ async function renderPacksPageMain() {
     const isAll = step === "all";
     if (st && rows.length) {
       const p0 = pkbPriceOf(m, rows[0]);
-      body += `<div class="pwn-chs" role="group">${daily ? pkbWChip("all", `&Sigma; ${esc(t("pkw_n_days").replace("{n}", dd))}`, esc(pkbMoneyL(p0, lk)), "sum wide", isAll) + pkbWChip(0, esc(t("pkw_day_by_day")), esc(t("pkw_one_card")), "wide", !isAll) : pkbWChip(0, `${esc(t("pkw_one_card"))} &middot; ${esc(pkbMoneyL(p0, lk))}`, "", "full", true)}</div>`;
+      body += `<div class="pwn-chs" role="group">${daily ? pkbWChip("all", `&Sigma; ${esc(t("pkw_n_days").replace("{n}", dd))}`, esc(pkbBare(p0)), "sum wide", isAll) + pkbWChip(0, esc(t("pkw_day_by_day")), esc(t("pkw_one_card")), "wide", !isAll) : pkbWChip(0, `${esc(t("pkw_one_card"))} &middot; ${esc(pkbBare(p0))}`, "", "full", true)}</div>`;
     }
     if (!st && rows.length) {
       let chips = "";
-      if (one) chips = pkbWChip(0, `${esc(t("pkw_one_price"))} &middot; ${esc(pkbMoneyL(pkbPriceOf(m, stepRows[0]), lk))}`, "", "full", true);
+      if (one) chips = pkbWChip(0, `${esc(t("pkw_one_price"))} &middot; ${esc(pkbBare(pkbPriceOf(m, stepRows[0])))}`, "", "full", true);
       else {
-        if (k < 0) chips += pkbWChip("all", `&Sigma; ${esc(t("pkw_all"))}`, sumAll > 0 ? esc(pkbMoneyL(sumAll, lk)) : esc(t("pkb_free")), "sum", isAll);
+        if (k < 0) chips += pkbWChip("all", `&Sigma; ${esc(t("pkw_all"))}`, sumAll > 0 ? esc(pkbBare(sumAll)) : esc(t("pkb_free")), "sum", isAll);
         chips += stepRows.map((x, i) => {
           const p = pkbPriceOf(m, x), raw = parseNum(String(x.r.cells[lk.priceCol || 0]));
           if (seq) return pkbWChip(i, esc(t("pkd_step").replace("{n}", i + 1)), p > 0 ? pkbBare(p) : esc(t("pkb_free")), "", step === i);
           const sub = trig && trig.levels[x.ri] ? esc(`Lv ${trig.levels[x.ri]}`) : packLocalCode(lk.currency) !== String(lk.currency || "USD") && raw > 0 ? esc(packFmtMoney(raw, lk.currency)) : "";
-          return pkbWChip(i, p > 0 ? esc(pkbMoneyL(p, lk)) : esc(t("pkb_free")), sub, u.free ? "wide" : "", step === i);
+          return pkbWChip(i, p > 0 ? esc(pkbBare(p)) : esc(t("pkb_free")), sub, u.free ? "wide" : "", step === i);
         }).join("");
-        if (k >= 0) chips += pkbWChip("buyall", esc(t("pkw_buy_all")), esc(pkbMoneyL(pkbLocal(tb, lk, k), lk)), "gold", step === "buyall");
+        if (k >= 0) chips += pkbWChip("buyall", esc(t("pkw_buy_all")), esc(pkbBare(pkbLocal(tb, lk, k))), "gold", step === "buyall");
       }
       body += `<div class="pwn-chs" role="group">${chips}</div>`;
     }
     if (u.opt && !tabsFirst) body += tabs;
     if (k >= 0) {
       const own = pkbLocal(tb, lk, k), pct = sumAll > 0 ? Math.round((1 - own / sumAll) * 100) : 0;
-      body += `<div class="pwn-save"><span>${esc(t("pkw_n_prices").replace("{n}", stepRows.length))} = <s>${esc(pkbMoneyL(sumAll, lk))}</s></span><span>${esc(t("pkw_buy_all"))} = <b>${esc(pkbMoneyL(own, lk))}${pct > 0 ? ` &middot; ${esc(t("pkw_save_pct").replace("{p}", pct))}` : ""}</b></span></div>`;
+      body += `<div class="pwn-save"><span>${esc(t("pkw_n_prices").replace("{n}", stepRows.length))} = <s>${esc(pkbBare(sumAll))}</s></span><span>${esc(t("pkw_buy_all"))} = <b>${esc(pkbBare(own))}${pct > 0 ? ` &middot; ${esc(t("pkw_save_pct").replace("{p}", pct))}` : ""}</b></span></div>`;
     }
     // the items
     let priceLab = "", price = 0, note = "";
@@ -2422,7 +2422,7 @@ async function renderPacksPageMain() {
       const x = step === "buyall" ? rows.find((y) => y.ri === k) : stepRows[step];
       const sg = pkbSplitGems(pkbItemsOf(tb, lk, x.ri));
       body += pkbGemStrip(sg.gems);
-      if (k >= 0) body += `<div class="pwn-lab">${esc(t("pkw_gives").replace("{p}", pkbMoneyL(pkbPriceOf(m, x), lk)))}</div>`;
+      if (k >= 0) body += `<div class="pwn-lab">${esc(t("pkw_gives").replace("{p}", pkbBare(pkbPriceOf(m, x))))}</div>`;
       if (pickN) {
         body += `<div class="pwn-lab b"><b>${esc(t("pkw_pick_of").replace("{n}", pickN).replace("{m}", sg.items.length))}</b> <small>${esc(t("pkw_step_amounts").replace("{n}", step + 1))}</small></div>`;
         body += pkbBoxes5(sg.items);
@@ -2431,7 +2431,7 @@ async function renderPacksPageMain() {
       if (k >= 0) { priceLab = t("pkw_shown_price"); note = t("pkw_daily_note"); }
       else if (one) priceLab = lk.reset === "once" || (typeof lk.reset === "number" && lk.reset >= PACK_ONE_TIME_DAYS) || packIsNewGen(lk) ? t("pkw_one_step_once") : t("pkw_one_price");
       else if (trig && trig.levels[x.ri]) priceLab = t("pkw_lv_price").replace("{n}", trig.levels[x.ri]);
-      else if (u.free) priceLab = `${u.short(tb) || tb.title} · ${pkbMoneyL(price, lk)}`;
+      else if (u.free) priceLab = `${u.short(tb) || tb.title} · ${pkbBare(price)}`;
       else if (seq) priceLab = t("pkw_step_price").replace("{n}", step + 1);
       else priceLab = t("pkw_price");
       if (u.free) note = t("pkw_free_note");
@@ -2442,7 +2442,7 @@ async function renderPacksPageMain() {
     if (u.evList.length) body += `<div class="pwn-also"><span>&#128279; ${esc(t("pkw_also"))}</span>${u.evList.map((x) => `<button type="button" class="pwn-al" data-pkwgo="${esc(String(x.id))}"><span class="pwn-ali">${pkbIcon(x, packLinkFor(x.id)) || "&#127873;"}</span>${esc(u.short(x) || x.title)} &#8250;</button>`).join("")}</div>`;
     body += pkbNgSheetHtml(tb.id);
     const sw = u.opt ? pkbEvTickHtml(u.tbs, true) : pkbSwitchHtml(tb);
-    const foot = `<span class="pwn-pr"><small>${esc(priceLab)}</small><b>${price > 0 ? esc(pkbMoneyL(price, lk)) : esc(t("pkb_free"))}</b></span>${sw}`;
+    const foot = `<span class="pwn-pr"><small>${esc(priceLab)}</small><b>${price > 0 ? esc(pkbBare(price)) : esc(t("pkb_free"))}</b></span>${sw}`;
     const gear = IS_OWNER ? `<button type="button" class="pwn-hb pwn-set" data-pkbopen="${esc(String(tb.id))}" aria-label="${esc(t("pkw_settings"))}" title="${esc(t("pkw_settings"))}"><span>&#9881;</span></button>` : "";
     const when = pkbWinWhen(tb, lk);
     return `<div class="pkb-ov pkb-dov" data-pkbinfoov><div class="pkd pkwin" role="dialog" aria-modal="true" aria-label="${esc(m.title)}" tabindex="-1">
