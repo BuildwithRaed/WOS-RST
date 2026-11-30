@@ -3462,6 +3462,7 @@ const T = {
   pkd_open: { en: "Open pack" },
   pkd_count: { en: "Count in Budgets" },
   pkw_all: { en: "All" },
+  pkb_pick_n: { en: "pick {n}" },
   pkw_buy_all: { en: "Buy all" },
   pkw_one_price: { en: "One price" },
   pkw_both_prices: { en: "Both prices" },
@@ -13187,7 +13188,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=f4cfe6f27d",
   scan: "scan.min.js?v=086eac4674",
-  packs: "packs.min.js?v=99a1159fba",
+  packs: "packs.min.js?v=e1ad40616a",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
   budgets: "budgets.min.js?v=91829430ab",

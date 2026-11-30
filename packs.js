@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "99a1159fba";
+window.PACKS_BUILD = "e1ad40616a";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -1143,6 +1143,7 @@ function packOpenOnPacks(id) {
 // outside the page (Back button, ⚙ in Pack dates, My Purchases' weekly cards).
 let PKB_QUERY = "";
 const PKB_MORE = new Set();
+const PKB_EV_OPEN = new Set(); // event cards opened on the list (for the visit)
 // The owner's "Arrange" fold (its category key, null = none), kept for the visit.
 let PKB_ARRANGE_CAT = null;
 // The owner's own order of rows in a fold / inside an event card, saved for
@@ -1299,14 +1300,15 @@ async function renderPacksPageMain() {
       ids.forEach((id) => pkbSyncBudget(id));
       return;
     }
+    const evFold = e.target.closest("[data-pkbevfold]");
+    if (evFold) { if (!evFold.closest(".pkb-arranging")) { const k = evFold.dataset.pkbevfold; if (PKB_EV_OPEN.has(k)) PKB_EV_OPEN.delete(k); else PKB_EV_OPEN.add(k); renderAll(); } return; }
     const evTap = e.target.closest("[data-pkbevtap]");
     if (evTap) { if (!evTap.closest(".pkb-arranging")) pkbInfoOpen("ev:" + evTap.dataset.pkbevtap); return; }
     const fold = e.target.closest("[data-pkbfold]");
     if (fold) {
       const k = fold.dataset.pkbfold, wasOpen = fold.closest(".pkb-cat").classList.contains("open"), top0 = fold.getBoundingClientRect().top;
-      PKB_ARRANGE_CAT = null;
-      packsFilter = wasOpen ? "closed" : (k ? "cat:" + k : "none");
-      try { localStorage.setItem("packs_filter", packsFilter); } catch (err) { /* blocked */ }
+      if (wasOpen) { PKB_OPEN.delete(k); if (PKB_ARRANGE_CAT === k) PKB_ARRANGE_CAT = null; } else PKB_OPEN.add(k);
+      pkbOpenSave();
       renderAll();
       // keep the tapped heading where it was on the screen
       const again = listEl.querySelector(`[data-pkbfold="${window.CSS.escape(k)}"]`);
@@ -1323,7 +1325,7 @@ async function renderPacksPageMain() {
   });
   listEl.addEventListener("keydown", (e) => {
     if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("[data-pkrowid]")) { e.preventDefault(); if (!e.target.closest(".pkb-arranging")) pkbInfoOpen("t:" + e.target.dataset.pkrowid); }
-    if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("[data-pkbevtap]")) { e.preventDefault(); e.target.click(); }
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("[data-pkbevtap],[data-pkbevfold]")) { e.preventDefault(); e.target.click(); }
   });
   // "How it's bought" dropdown in the window sets the same radio buttons as before.
   listEl.addEventListener("change", (e) => {
@@ -1633,12 +1635,23 @@ async function renderPacksPageMain() {
   // Packs page, e.g. "Weekly/Monthly Calendar Packs"; tables without a
   // category sit under "Not assigned".
   let packsFilter = localStorage.getItem("packs_filter") || "all";
+  // Several category folds can be open at once (mock-up B, 30 Nov 2026): the
+  // open ones are kept in localStorage packs_open_cats ([group names], "" =
+  // Not assigned). A request from another page (packs_filter "cat:<name>")
+  // opens that fold too, once. Nothing saved yet: the old packs_filter says
+  // which one ("all" = the first).
+  let PKB_OPEN = null, PKB_OPEN_FIRST = false;
+  try { const v = JSON.parse(localStorage.getItem("packs_open_cats") || "null"); if (Array.isArray(v)) PKB_OPEN = new Set(v.map(String)); } catch (e) { /* blocked */ }
+  if (!PKB_OPEN) { PKB_OPEN = new Set(); if (packsFilter === "none") PKB_OPEN.add(""); else if (packsFilter.startsWith("cat:")) PKB_OPEN.add(packsFilter.slice(4)); else if (packsFilter !== "closed") PKB_OPEN_FIRST = true; }
+  else if (packsFilter.startsWith("cat:")) PKB_OPEN.add(packsFilter.slice(4));
+  const pkbOpenSave = () => { try { localStorage.setItem("packs_open_cats", JSON.stringify([...PKB_OPEN])); localStorage.removeItem("packs_filter"); } catch (e) { /* blocked */ } };
+  if (packsFilter.startsWith("cat:") || PKB_OPEN.size) pkbOpenSave();
   const categoryOf = (tb) => packLinkFor(tb.id).group;
   // Category order: saved by the owner (PACK_LINKS.__order.categories);
   // categories not in that list follow in order of first appearance.
   // Pack templates live on the My packs page: here they
   // show only when "Edit" there opens their category.
-  const tplOpen = () => packsFilter === "cat:" + PACK_TEMPLATE_GROUP;
+  const tplOpen = () => PKB_OPEN.has(PACK_TEMPLATE_GROUP);
   const isTpl = (tb) => !!packLinkFor(tb.id).template;
   function categoryOrder() {
     const seen = [];
@@ -1840,7 +1853,7 @@ async function renderPacksPageMain() {
     if (!nums.length) return free ? t("pkb_free") : "—";
     const lo = Math.min(...nums), hi = Math.max(...nums), plain = (x) => String(x).replace(/[⁦-⁩]/g, "");
     let txt = bare ? Number(packConvert(lo, lk.currency).n).toLocaleString(pkbLoc, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : plain(packFmtMoney(lo, lk.currency));
-    if (hi > lo) { const c = packConvert(hi, lk.currency); txt += `–${Number(c.n).toLocaleString(pkbLoc, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; }
+    if (hi > lo) { const c = packConvert(hi, lk.currency); txt += `${bare ? " – " : "–"}${Number(c.n).toLocaleString(pkbLoc, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; }
     return bidiNum(free ? `${t("pkb_free")} + ${txt}` : txt);
   }
   // The row's picture: the first item the pack gives (not its price or Gems).
@@ -1878,7 +1891,7 @@ async function renderPacksPageMain() {
     });
     if (!lo) return free ? t("pkb_free") : "—";
     let txt = bare ? lo.c.toLocaleString(pkbLoc, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : String(packFmtMoney(lo.n, lo.cur)).replace(/[⁦-⁩]/g, "");
-    if (hi.c > lo.c) txt += `–${hi.c.toLocaleString(pkbLoc, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    if (hi.c > lo.c) txt += `${bare ? " – " : "–"}${hi.c.toLocaleString(pkbLoc, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     return bidiNum(free ? `${t("pkb_free")} + ${txt}` : txt);
   }
   // One tick for the whole event: ✓ all counted, – some, empty none; "2/3" under it.
@@ -1924,30 +1937,65 @@ async function renderPacksPageMain() {
   // is one card with its pictures 2 × 2 and one tick for all ("3/3").
   // Tapping a card opens its details sheet (pkbInfoHtml); "Open pack ›"
   // there opens the pack window as before.
-  const pkbCurCode = () => packConvert(4.99, "USD").code;
   // "4 weeks", "1 week", "5 days": 7 days or a multiple of 7 are said in weeks.
   function pkbDur(n) {
     n = Math.round(Number(n)) || 0;
     if (n > 0 && n % 7 === 0) return n === 7 ? t("pkd_1week") : t("pkd_weeks").replace("{n}", n / 7);
     return n === 1 ? t("pkd_1day") : t("pkd_days").replace("{n}", n);
   }
-  function pkbCardHtml(tb, ti, arr) {
+  function pkbCardHtml(tb, ti, arr, evNames) {
     const lk = packLinkFor(tb.id), inB = packInBudgets(tb.id), w = pkbWhen(lk, tb.id), hid = IS_OWNER && lk.hideVisitors;
+    const nm = evNames ? packEventShort(tb.title, evNames) : tb.title;
+    const badge = lk.pickCols > 0 ? `<em class="pkb-bdg">${esc(t("pkb_pick_n").replace("{n}", lk.pickCols))}</em>` : "";
     const st = w.done ? `<small>${esc(w.doneText)}</small>` : w.on ? `<small class="on">&#9679; ${esc(t("pkb_on_now"))}</small>` : w.next ? `<small>${esc(t("pkb_next").replace("{date}", w.next))}</small>` : "";
     return `<div class="pkb-card${inB || lk.template ? "" : " pkb-off"}${hid ? " pkb-hidv" : ""}" data-pkrow="${ti}" data-pkrowid="${esc(String(tb.id))}" role="button" tabindex="0">
       ${arr ? dsHandleHtml("data-pkbdrag") : ""}<span class="pkb-cl"><span class="pkb-ic">${pkbIcon(tb, lk) || "&#127873;"}</span>${lk.template ? "" : `<label class="pkb-tk" title="${esc(t("pk_in_budgets_hint"))}"><input type="checkbox" data-pkbudrow="${esc(String(tb.id))}" ${inB ? "checked" : ""} aria-label="${esc(t("pk_in_budgets"))}" /></label>`}</span>
-      <span class="pkb-cm"><b>${esc(tb.title)}</b><span class="pkb-cp">${esc(pkbPrice(tb, lk, true))}</span>${st}${hid ? `<small class="pkb-hid">${esc(t("pk_hidden_tag"))}</small>` : ""}</span>
+      <span class="pkb-cm"><b>${esc(nm)}</b>${badge}<span class="pkb-cp">${esc(pkbPrice(tb, lk, true))}</span>${st}${hid ? `<small class="pkb-hid">${esc(t("pk_hidden_tag"))}</small>` : ""}</span>
     </div>`;
   }
   function pkbEvCardHtml(u, arr) {
     const lt = u.lead.tb, w = pkbWhen(packLinkFor(lt.id), lt.id), id = String(lt.id), all = u.all;
-    const pics = all.slice(0, 4).map((x) => `<span>${pkbIcon(x.tb, packLinkFor(x.tb.id)) || "&#127873;"}</span>`).join("");
     const st = w.done ? `<small>${esc(w.doneText)}</small>` : w.on ? `<small class="on">&#9679; ${esc(t("pkb_on_now"))}</small>` : w.next ? `<small>${esc(t("pkb_next").replace("{date}", w.next))}</small>` : "";
     const off = all.every((x) => !packInBudgets(x.tb.id) && !packLinkFor(x.tb.id).template);
-    return `<div class="pkb-card pkb-evc${off ? " pkb-off" : ""}" data-pkbev="${esc(id)}" data-pkbevtap="${esc(id)}" role="button" tabindex="0">
-      ${arr ? dsHandleHtml("data-pkbdrag") : ""}<span class="pkb-cl"><span class="pkb-ev-st">${pics}</span>${pkbEvTickHtml(all.map((x) => x.tb))}</span>
-      <span class="pkb-cm"><b>&#128279; ${esc(u.evName)}</b><span class="pkb-cp">${esc(pkbEvPrice(all.map((x) => x.tb), true))}</span>${st}</span>
+    if (u.opt) {
+      // One pack with options: pictures stacked, a gold "3 options" badge.
+      const pics = all.slice(0, 3).map((x) => `<span>${pkbIcon(x.tb, packLinkFor(x.tb.id)) || "&#127873;"}</span>`).join("");
+      const badge = `<em class="pkb-bdg">${esc(all.length === 2 ? t("pkd_sides") : t("pkd_options").replace("{n}", all.length))}</em>`;
+      return `<div class="pkb-card pkb-opc${off ? " pkb-off" : ""}" data-pkbev="${esc(id)}" data-pkbevtap="${esc(id)}" role="button" tabindex="0">
+      ${arr ? dsHandleHtml("data-pkbdrag") : ""}<span class="pkb-cl"><span class="pkb-stk">${pics}</span>${pkbEvTickHtml(all.map((x) => x.tb))}</span>
+      <span class="pkb-cm"><b>${esc(u.evName)}</b>${badge}<span class="pkb-cp">${esc(pkbEvPrice(all.map((x) => x.tb), true))}</span>${st}</span>
     </div>`;
+    }
+    // An event ("Same dates as", mock-up fpage): a card that folds open on the
+    // list into a box across both columns with its packs as cards.
+    const open = false; // owner, 30 Nov 2026: event cards stay closed; a tap opens the pack window
+    const pics = all.slice(0, 3).map((x) => `<span>${pkbIcon(x.tb, packLinkFor(x.tb.id)) || "&#127873;"}</span>`).join("");
+    if (open) {
+      const ids = all.filter((x) => !packLinkFor(x.tb.id).template), on = ids.filter((x) => packInBudgets(x.tb.id)).length;
+      const nx = w.done ? w.doneText : w.on ? t("pkb_on_now") : w.next ? t("pkb_next").replace("{date}", w.next) : "";
+      return `<div class="pkb-evx" data-pkbev="${esc(id)}"><button type="button" class="pkb-evx-h" data-pkbevfold="${esc(id)}" aria-expanded="true"><b>&#128279; ${esc(u.evName)}</b><small>${esc(t("pkb_ev_packs").replace("{n}", all.length))} &middot; &#10003; ${on}/${ids.length}${nx ? ` &middot; ${esc(nx)}` : ""} &#9652;</small></button><div class="pkb-evx-g">${all.map((x) => pkbCardHtml(x.tb, x.ti, false, u.evNames)).join("")}</div></div>`;
+    }
+    return `<div class="pkb-card pkb-evc${off ? " pkb-off" : ""}" data-pkbev="${esc(id)}" data-pkbevtap="${esc(id)}" role="button" tabindex="0">
+      ${arr ? dsHandleHtml("data-pkbdrag") : ""}<span class="pkb-cl"><span class="pkb-stk">${pics}</span>${pkbEvTickHtml(all.map((x) => x.tb))}</span>
+      <span class="pkb-cm"><b>&#128279; ${esc(u.evName)}</b><em class="pkb-bdg">${esc(t("pkb_ev_packs").replace("{n}", all.length))}</em><span class="pkb-cp">${esc(pkbEvPrice(all.map((x) => x.tb), true))}</span>${st}</span>
+    </div>`;
+  }
+  // Is this set of tables one pack with options (same prices, one linkSet)?
+  function pkbIsOptSet(all) {
+    if (all.length < 2) return false;
+    const l0 = packLinkFor(all[0].id), r0 = pkbRowsOf(all[0], l0);
+    return all.every((x) => { const l = packLinkFor(x.id), rs = pkbRowsOf(x, l); return l.option && l.linkSet && l.linkSet === l0.linkSet && rs.length === r0.length && rs.every((y, i) => parseNum(String(y.r.cells[l.priceCol || 0])) === parseNum(String(r0[i].r.cells[l0.priceCol || 0]))); });
+  }
+  // The words every title ends with ("Benefit Card"), "" when none.
+  function pkbCommonTail(titles) {
+    const ws = titles.map((x) => x.trim().split(/\s+/));
+    const out = [];
+    for (let k = 1; ; k++) {
+      const w = ws[0][ws[0].length - k];
+      if (!w || ws.some((a) => a.length <= k || a[a.length - k].toLowerCase() !== w.toLowerCase())) break;
+      out.unshift(w);
+    }
+    return out.join(" ");
   }
   // ---- The details sheet. PKB_INFO = "t:<id>" (a pack) or "ev:<leader id>"
   // (an event card), kept while the list redraws; it has its own browser
@@ -2086,16 +2134,15 @@ async function renderPacksPageMain() {
     return `<div class="pkd-lab">${esc(t("pkb_ng_made").replace("{gen}", ng.gen))}</div><div class="pkd-ngl">${ng.items.map((h) => `<div><span class="pkb-ngh-f">${h.img ? `<img src="${esc(h.img)}" alt="" loading="lazy" />` : esc(h.name.charAt(0))}</span><span class="pkd-ngn"><b>${esc(h.name)}</b><small>${esc(h.amt)} · ${esc(h.price)}</small></span></div>`).join("")}</div>`;
   }
   const pkbSwitchHtml = (tb) => (packLinkFor(tb.id).template ? "" : `<label class="pkd-sw"><input type="checkbox" data-pkbudrow="${esc(String(tb.id))}" ${packInBudgets(tb.id) ? "checked" : ""} /><span>${esc(t("pkd_count"))}</span></label>`);
-  // ---- The pack window (owner's design, 29 Nov 2026; redone to the mock-ups
-  // 30 Nov 2026): a centred window that opens on Step 1 (or the only price).
-  // The chips change the view only; option sets have a tab per option. Items
-  // are boxes (Backpack tile look, no names; a tap shows the name, the full
-  // amount and what a chest holds). "Σ Total" opens a second window with
-  // every step added up as rows (pkbTotHtml). Count in Budgets is the only
-  // control; the owner's ⚙ Settings opens the pack's editor and settings.
-  // PKB_W = what the window shows: step (a position in the rows, or "buyall"
-  // on Daily Deals), option tab, tot = the Σ window open, sel = the steps
-  // ticked in it (null = all).
+  // ---- The pack window (owner's design, 29 Nov 2026; redone to the agreed
+  // mock-ups 30 Nov 2026): a centred window that opens on "Σ All" (every step
+  // added up, shown here in the same boxes as a step). The chips change the
+  // view only; option sets have a tab per option. Items are boxes (Backpack
+  // tile look, no names; a tap shows the name, the full amount and what a
+  // chest holds). Count in Budgets is the only control; the owner's ⚙ opens
+  // the pack's editor and settings.
+  // PKB_W = what the window shows: step ("all", a position in the rows, or
+  // "buyall" on Daily Deals) and the option tab.
   const pkbDays = (n) => (Math.round(n) === 1 ? t("pkd_1day") : t("pkd_days").replace("{n}", Math.round(n)));
   const PKB_W0 = () => ({ step: "all", opt: 0 });
   let PKB_W = PKB_W0();
@@ -2121,8 +2168,8 @@ async function renderPacksPageMain() {
     if (!u) return null;
     const all = u.all.map((x) => x.tb), lt = u.lead.tb, llk = packLinkFor(lt.id), rowsL = pkbRowsOf(lt, llk), pc = (x) => packLinkFor(x.id).priceCol || 0;
     const opt = all.length > 1 && all.every((x) => { const l = packLinkFor(x.id), rs = pkbRowsOf(x, l); return l.option && l.linkSet && l.linkSet === llk.linkSet && rs.length === rowsL.length && rs.every((y, i) => parseNum(String(y.r.cells[pc(x)])) === parseNum(String(rowsL[i].r.cells[llk.priceCol || 0]))); });
-    const short = (x) => (u.sfx && u.sfx[String(x.id)]) || packEventShort(x.title, u.evNames);
-    if (opt) return { tbs: all, opt: true, short, evList: [], evName: u.evName, evNames: u.evNames, title: u.evName, free: !!llk.freeSteps };
+    const short = (x) => (u.sfx ? String(x.title || "").replace(new RegExp("\\s*" + u.sfx.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*$", "i"), "").trim() || x.title : packEventShort(x.title, u.evNames));
+    if (opt) return { tbs: all, opt: true, short, evList: [], evName: u.evName, evNames: u.evNames, title: u.evName, free: !!llk.freeSteps || !!(llk.linkSet && packLinkFor(llk.linkSet).freeSteps) };
     if (all.length > 1) return { tbs: all, opt: false, ev: true, start: 0, short, evList: [], evName: u.evName, evNames: u.evNames };
     return { tbs: [lt], opt: false, short, evList: [], evName: u.evName, evNames: u.evNames };
   }
@@ -2491,11 +2538,26 @@ async function renderPacksPageMain() {
     // fold is one unit where the leader sorts; followers aren't listed apart.
     pkbCats.forEach((g) => {
       const ids = new Set(g.list.map((x) => String(x.tb.id))), fol = new Map(), taken = new Set();
+      // Option sets (one price ladder, a table per option: Benefit Card,
+      // Artisans Trove …) are one card even without "Same dates as".
+      const setLead = new Map();
       g.list.forEach((x) => {
-        const lead = packLinkFor(x.tb.id).dateWith;
+        const l = packLinkFor(x.tb.id);
+        if (!l.option || !l.linkSet) return;
+        const mates = g.list.filter((y) => { const m = packLinkFor(y.tb.id); return m.option && m.linkSet === l.linkSet; });
+        if (mates.length < 2) return;
+        const byDate = mates.find((y) => !packLinkFor(y.tb.id).dateWith || !ids.has(String(packLinkFor(y.tb.id).dateWith)));
+        const lead = ids.has(String(l.linkSet)) && !packLinkFor(l.linkSet).dateWith ? String(l.linkSet) : String((byDate || mates[0]).tb.id);
+        if (String(x.tb.id) !== lead) setLead.set(String(x.tb.id), lead);
+      });
+      g.list.forEach((x) => {
+        const lead = setLead.get(String(x.tb.id)) || (setLead.has(String(packLinkFor(x.tb.id).dateWith)) ? setLead.get(String(packLinkFor(x.tb.id).dateWith)) : packLinkFor(x.tb.id).dateWith);
         if (lead && ids.has(String(lead))) { if (!fol.has(String(lead))) fol.set(String(lead), []); fol.get(String(lead)).push(x); taken.add(String(x.tb.id)); }
       });
       g.units = pkbByOrder(g.list.filter((x) => !taken.has(String(x.tb.id))).map((x) => ({ lead: x, fol: fol.get(String(x.tb.id)) || [] })), rowOrd[g.key], (u) => u.lead.tb.id);
+      // an option set is one pack: counted once in the fold's numbers
+      g.count = g.list.filter((x) => !setLead.has(String(x.tb.id)));
+      g.units.forEach((u) => { u.setOnly = u.fol.length > 0 && u.fol.every((f) => setLead.has(String(f.tb.id))); });
     });
     PKB_UNITS.clear();
     const unitHtml = (u, arr) => {
@@ -2503,27 +2565,36 @@ async function renderPacksPageMain() {
       const lt = u.lead.tb, id = String(lt.id);
       u.evName = packEventName(lt, tables);
       u.evNames = [u.evName, packEventDefault(lt, packEventFollowers(lt, tables))];
+      const allTb = [u.lead, ...u.fol].map((x) => x.tb);
+      u.opt = pkbIsOptSet(allTb);
+      // An option set without a shared "Name:" part (Building / Pets … Benefit
+      // Card): its name is the words every title ends with.
+      const own = String(((PACK_LINKS || {})[id] || {}).eventName || "").trim();
+      if (u.opt && !own && allTb.some((x) => !String(x.title || "").includes(":"))) {
+        const sfx = pkbCommonTail(allTb.map((x) => String(x.title || "")));
+        if (sfx) { u.evName = sfx; u.sfx = sfx; }
+      }
       u.all = pkbByOrder([u.lead, ...u.fol].sort((a, b) => pkbOrder(a.tb.title, b.tb.title)), rowOrd["ev:" + id], (x) => x.tb.id);
       PKB_UNITS.set(id, u);
       return pkbEvCardHtml(u, arr);
     };
-    const openKey = packsFilter === "none" ? "" : packsFilter.startsWith("cat:") ? packsFilter.slice(4) : packsFilter === "closed" ? null : (pkbCats[0] ? pkbCats[0].key : null);
+    if (PKB_OPEN_FIRST && pkbCats[0]) { PKB_OPEN_FIRST = false; PKB_OPEN.add(pkbCats[0].key); pkbOpenSave(); }
     const html = pkbCats.map((g) => {
-      const open = !!q || g.key === openKey;
+      const open = !!q || PKB_OPEN.has(g.key);
       const arr = open && PKB_ARRANGE_CAT === g.key;
       const shownU = q || arr || PKB_MORE.has(g.key) ? g.units.length : Math.min(4, g.units.length);
-      const shown = g.units.slice(0, shownU).reduce((n, u) => n + 1 + u.fol.length, 0);
+      const shown = g.units.slice(0, shownU).reduce((n, u) => n + 1 + (u.setOnly ? 0 : u.fol.length), 0);
       // Owner: "Arrange" on the open fold's heading (not while searching).
       const arrBtn = open && IS_OWNER && !q ? `<button type="button" class="pkb-arr-btn${arr ? " on" : ""}" data-pkbarr="${esc(g.key)}" aria-pressed="${arr}">${arr ? esc(t("pkb_arrange_done")) : `&#8645; ${esc(t("pkb_arrange"))}`}</button>` : "";
       const hasSaved = arr && (Array.isArray(rowOrd[g.key]) || g.units.some((u) => u.fol.length && Array.isArray(rowOrd["ev:" + String(u.lead.tb.id)])));
       const arrBar = arr ? `<div class="pkb-arr-bar"><span>${esc(t("pkb_arrange_hint"))}</span>${hasSaved ? `<button type="button" class="pkb-arr-reset" data-pkbarrreset="${esc(g.key)}">${esc(t("pkb_arrange_reset"))}</button>` : ""}</div>` : "";
-      return `<section class="pkb-cat${open ? " open" : ""}${arrBtn ? ` pkb-own${arr ? " pkb-arranging" : ""}` : ""}" data-pkbcat="${esc(g.key)}">${arrBtn}
+      return `<section class="pkb-cat${open ? " open" : ""}${arrBtn ? ` pkb-cat-own${arr ? " pkb-arranging" : ""}` : ""}" data-pkbcat="${esc(g.key)}">${arrBtn}
         <button type="button" class="pkb-cat-h" data-pkbfold="${esc(g.key)}" aria-expanded="${open}">
-          <span class="pkb-n">${g.list.length}</span>
-          <span class="pkb-cat-t"><b>${esc(g.label)}</b><small data-pkbcatsub>${esc(pkbCatSub(g.list, g.key))}</small></span>
+          <span class="pkb-n">${g.count.length}</span>
+          <span class="pkb-cat-t"><b>${esc(g.label)}</b><small data-pkbcatsub>${esc(pkbCatSub(g.count, g.key))}</small></span>
           <span class="pkb-caret" aria-hidden="true">${open ? "&#9662;" : "&#9656;"}</span>
         </button>
-        ${open ? `${g.key === PACK_MINE_GROUP && IS_OWNER ? `<div class="meta pkb-note">${esc(t("mp_admin_mine_note"))}</div>` : ""}${arrBar}<div class="pkb-cur">${esc(t("pkb_prices_in").replace("{cur}", pkbCurCode()))}</div><div class="pkb-grid">${g.units.slice(0, shownU).map((u) => unitHtml(u, arr)).join("")}</div>${shown < g.list.length ? `<button type="button" class="pkb-more" data-pkbmore="${esc(g.key)}">${esc(t("pkb_show_more").replace("{n}", g.list.length - shown))} &#9662;</button>` : ""}` : ""}
+        ${open ? `${g.key === PACK_MINE_GROUP && IS_OWNER ? `<div class="meta pkb-note">${esc(t("mp_admin_mine_note"))}</div>` : ""}${arrBar}<div class="pkb-grid">${g.units.slice(0, shownU).map((u) => unitHtml(u, arr)).join("")}</div>${shown < g.count.length ? `<button type="button" class="pkb-more" data-pkbmore="${esc(g.key)}">${esc(t("pkb_show_more").replace("{n}", g.count.length - shown))} &#9662;</button>` : ""}` : ""}
       </section>`;
     }).join("");
     const openId = [...PACKS_OPEN][0];
@@ -2541,7 +2612,7 @@ async function renderPacksPageMain() {
   // order for everyone (packs_links.__rowOrder) and draws the list again.
   const pkbArrItem = (h) => h.closest(".pkb-card");
   const pkbArrList = (el) => [...el.parentElement.children].filter((x) => x.matches(".pkb-card"));
-  const pkbArrId = (el) => (el.matches(".pkb-evc") ? el.dataset.pkbev : el.dataset.pkrowid);
+  const pkbArrId = (el) => el.dataset.pkbev || el.dataset.pkrowid;
   function pkbSaveRowOrder(change) {
     const o = { ...pkbRowOrder() };
     change(o);
@@ -2566,7 +2637,7 @@ async function renderPacksPageMain() {
         pkbSaveRowOrder((o) => { o[key] = ids; });
       },
       refocus: (el) => {
-        const id = pkbArrId(el), sel = el.matches(".pkb-evc") ? `.pkb-arranging [data-pkbev="${window.CSS.escape(id)}"] > .ds-h` : `.pkb-arranging [data-pkrowid="${window.CSS.escape(id)}"] > .ds-h`;
+        const id = pkbArrId(el), sel = el.dataset.pkbev ? `.pkb-arranging [data-pkbev="${window.CSS.escape(id)}"] > .ds-h` : `.pkb-arranging [data-pkrowid="${window.CSS.escape(id)}"] > .ds-h`;
         const nh = listEl.querySelector(sel);
         if (nh) nh.focus();
       },
@@ -2591,10 +2662,10 @@ async function renderPacksPageMain() {
       tmp.innerHTML = pkbEvTickHtml(ids.map((x) => tables.find((tb) => String(tb.id) === x)).filter(Boolean), b.hasAttribute("data-pkbevlbl"));
       if (tmp.firstElementChild) b.replaceWith(tmp.firstElementChild);
     });
-    listEl.querySelectorAll(".pkb-evc").forEach((c) => { const b = c.querySelector("[data-pkbevall]"); if (b) c.classList.toggle("pkb-off", b.classList.contains("none")); });
+    listEl.querySelectorAll(".pkb-evc, .pkb-opc").forEach((c) => { const b = c.querySelector("[data-pkbevall]"); if (b) c.classList.toggle("pkb-off", b.classList.contains("none")); });
     pkbCats.forEach((g) => {
       const sub = listEl.querySelector(`[data-pkbcat="${window.CSS.escape(g.key)}"] [data-pkbcatsub]`);
-      if (sub) sub.textContent = pkbCatSub(g.list, g.key);
+      if (sub) sub.textContent = pkbCatSub(g.count || g.list, g.key);
     });
   }
   function pkbSheetHtml(ti) {
@@ -4076,7 +4147,7 @@ function setPacksPageCurrency(code) {
 const PACK_PRESET_TABLES = (() => {
   const ladder5 = (cols) => cols.map((c, i) => ({ cells: [["4.99", "9.99", "19.99", "49.99", "99.99"][i], ...c.map(String)] }));
   const W = { reset: 7 };
-  const benefit = "Weekly Benefit Card", cards = "Weekly/Monthly Cards", cal = "Weekly/Monthly Calendar Packs";
+  const benefit = "Cards", cards = "Cards", cal = "Calendar packs";
   return [
     // ---- Weekly benefit cards (two independent tiers, weekly) ----
     { title: "Building Benefit Card", group: benefit, columns: ["$", "Speedup 1h", "Steel", "Gems"], rows: [{ cells: ["4.99", "47", "40000", "2500"] }, { cells: ["9.99", "107", "100000", "5000"] }], link: { ...W, pages: ["research_center", "t11_helios", "t12_research"] } },
