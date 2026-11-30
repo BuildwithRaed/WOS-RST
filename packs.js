@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "27c198f3fc";
+window.PACKS_BUILD = "7256505d68";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -1272,6 +1272,8 @@ async function renderPacksPageMain() {
     if (wst) { const v = wst.dataset.pkwstep; PKB_W.step = v === "buyall" || v === "all" ? v : Number(v); pkbInfoDraw(); return; }
     const wop = e.target.closest("[data-pkwopt]");
     if (wop) { PKB_W.opt = Number(wop.dataset.pkwopt) || 0; pkbInfoDraw(); return; }
+    const wev = e.target.closest("[data-pkwev]");
+    if (wev) { PKB_W = { ...PKB_W0(), ev: Number(wev.dataset.pkwev) || 0 }; pkbInfoDraw(); return; }
     const wgo = e.target.closest("[data-pkwgo]");
     if (wgo) { pkbInfoSwap("t:" + wgo.dataset.pkwgo); return; }
     if (e.target.closest("[data-pkbiclose]") || (e.target.matches && e.target.matches("[data-pkbinfoov]"))) { pkbInfoClose(false); return; }
@@ -2156,6 +2158,10 @@ async function renderPacksPageMain() {
       const lk = packLinkFor(tb.id), leadId = lk.dateWith ? String(lk.dateWith) : String(tb.id);
       const u = PKB_UNITS.get(leadId);
       const evList = u ? u.all.map((x) => x.tb).filter((x) => String(x.id) !== String(tb.id)) : [];
+      if (u && evList.length) {
+        const all = u.all.map((x) => x.tb);
+        return { tbs: all, opt: false, ev: true, start: Math.max(0, all.findIndex((x) => String(x.id) === String(tb.id))), short: (x) => packEventShort(x.title, u.evNames), evList: [], evName: u.evName, evNames: u.evNames };
+      }
       return { tbs: [tb], opt: false, short: () => "", evList, evName: u ? u.evName : "", evNames: u ? u.evNames : null };
     }
     const u = PKB_UNITS.get(key.slice(3));
@@ -2164,7 +2170,8 @@ async function renderPacksPageMain() {
     const opt = all.length > 1 && all.every((x) => { const l = packLinkFor(x.id), rs = pkbRowsOf(x, l); return l.option && l.linkSet && l.linkSet === llk.linkSet && rs.length === rowsL.length && rs.every((y, i) => parseNum(String(y.r.cells[pc(x)])) === parseNum(String(rowsL[i].r.cells[llk.priceCol || 0]))); });
     const short = (x) => (u.sfx ? String(x.title || "").replace(new RegExp("\\s*" + u.sfx.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*$", "i"), "").trim() || x.title : packEventShort(x.title, u.evNames));
     if (opt) return { tbs: all, opt: true, short, evList: [], evName: u.evName, evNames: u.evNames, title: u.evName, free: !!llk.freeSteps || !!(llk.linkSet && packLinkFor(llk.linkSet).freeSteps) };
-    return { tbs: [lt], opt: false, short, evList: all.filter((x) => String(x.id) !== String(lt.id)), evName: u.evName, evNames: u.evNames };
+    if (all.length > 1) return { tbs: all, opt: false, ev: true, start: 0, short, evList: [], evName: u.evName, evNames: u.evNames };
+    return { tbs: [lt], opt: false, short, evList: [], evName: u.evName, evNames: u.evNames };
   }
   // Items of one row, Gems apart: { gems, items }.
   function pkbSplitGems(items) {
@@ -2276,6 +2283,7 @@ async function renderPacksPageMain() {
   // The line over the title: how often · what kind of pack.
   function pkbWinSub(tb, lk, u, nOpt) {
     const st = packStackInfo(lk.reset), trig = packTriggerOf(lk), parts = [];
+    if (u.ev) return `&#128279; ${esc(u.evName)} &middot; ${esc(t("pkb_ev_packs").replace("{n}", nOpt))}`;
     if (u.evName && !u.opt && (u.evList.length || lk.dateWith)) return `&#128279; ${esc(u.evName)}${lk.sequential && pkbRowsOf(tb, lk).length > 1 && !trig ? ` &middot; ${esc(t("pkw_in_steps"))}` : ""}`;
     if (trig) return esc(t("pkw_triggered"));
     if (st) parts.push(esc(st.days === 7 ? t("pkw_weekly_card") : pkbOften(tb, lk)), esc(t("pkw_stacks")));
@@ -2321,13 +2329,13 @@ async function renderPacksPageMain() {
   function pkbWinModel(key) {
     const u = pkbWinUnit(key);
     if (!u) return null;
-    const oi = Math.min(Math.max(0, PKB_W.opt || 0), u.tbs.length - 1);
+    const oi = Math.min(Math.max(0, u.ev ? (PKB_W.ev != null ? PKB_W.ev : u.start) : PKB_W.opt || 0), u.tbs.length - 1);
     const tb = u.tbs[oi], lk = packLinkFor(tb.id), rows = pkbRowsOf(tb, lk), st = packStackInfo(lk.reset), trig = packTriggerOf(lk);
     const k = lk.choice ? pkbBuyAll(tb, lk, rows) : -1;
     const stepRows = k >= 0 ? rows.filter((x) => x.ri !== k) : rows;
     const daily = st && lk.daily && Array.isArray(lk.daily.cols) && lk.daily.cols.length ? lk.daily : null;
     const seq = !trig && (lk.sequential || u.opt || lk.pickCols > 0) && !u.free;
-    return { u, oi, tb, lk, rows, st, trig, k, stepRows, daily, seq, one: !st && stepRows.length === 1 && k < 0, title: u.opt ? u.title : u.evName && (u.evList.length || lk.dateWith) ? packEventShort(tb.title, u.evNames) || tb.title : tb.title, nOpt: u.opt ? u.tbs.length : 1 };
+    return { u, oi, tb, lk, rows, st, trig, k, stepRows, daily, seq, one: !st && stepRows.length === 1 && k < 0, title: u.ev ? u.evName : u.opt ? u.title : u.evName && (u.evList.length || lk.dateWith) ? packEventShort(tb.title, u.evNames) || tb.title : tb.title, nOpt: u.opt || u.ev ? u.tbs.length : 1 };
   }
   const pkbPriceOf = (m, x) => pkbLocal(m.tb, m.lk, x.ri);
   // Option tabs: equal segments for 3 or fewer short names, else a chip row.
@@ -2350,6 +2358,7 @@ async function renderPacksPageMain() {
     if (step === "all" && st && !daily) step = 0;
     const tabs = pkbOptTabs(m);
     let body = "";
+    if (u.ev) body += `<div class="pwn-evt" role="tablist">${u.tbs.map((x, i) => `<button type="button" role="tab" class="pwn-evb${i === m.oi ? " on" : ""}" data-pkwev="${i}" aria-selected="${i === m.oi ? "true" : "false"}"><span class="pwn-evi">${pkbIcon(x, packLinkFor(x.id)) || "&#127873;"}</span><span class="pwn-evn">${esc(u.short(x) || x.title)}</span></button>`).join("")}</div>`;
     if (trig) body += pkbTrigLine(tb, lk, trig, rows);
     // option chips above the prices for pick-one sets (Benefit Card) and 2-side sets
     const tabsFirst = u.opt && (u.free || u.tbs.length === 2);
