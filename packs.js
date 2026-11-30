@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "ac7716f0aa";
+window.PACKS_BUILD = "e3657b8a53";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -2138,7 +2138,16 @@ async function renderPacksPageMain() {
     const i = PKB_WITEMS.length, k = pkbChestKind(x.name);
     PKB_WITEMS.push(x);
     const ic = pkbItemIc(x.name), label = materialDisplayName(x.name) || x.name;
-    return `<button type="button" class="pwn-bx${k === "random" ? " rnd" : ""}" data-pkwbx="${i}" aria-label="${esc(label)}: ${esc(pkbAmt(x.name, x.n))}">${k === "random" ? `<span class="pwn-rt">${esc(t("pkd_random"))}</span>` : ""}${k === "known" || k === "choice" ? '<span class="pwn-kn" aria-hidden="true">&#9662;</span>' : ""}<span class="pwn-ic">${ic || `<i class="pkd-cn">${esc(label)}</i>`}</span><b>${esc(pkbAmt(x.name, x.n))}</b></button>`;
+    return `<button type="button" class="pwn-bx${k === "random" ? " rnd" : ""}" data-pkwbx="${i}" aria-label="${esc(label)}: ${esc(pkbAmt(x.name, x.n))}${pkbSpdDays(x) ? " (" + esc(pkbSpdDays(x).replace(/<[^>]+>/g, "")) + ")" : ""}">${k === "random" ? `<span class="pwn-rt">${esc(t("pkd_random"))}</span>` : ""}${k === "known" || k === "choice" ? '<span class="pwn-kn" aria-hidden="true">&#9662;</span>' : ""}<span class="pwn-ic">${ic || `<i class="pkd-cn">${esc(label)}</i>`}</span><b>${esc(pkbAmt(x.name, x.n))}</b>${pkbSpdDays(x)}</button>`;
+  }
+  // Speedups counted in pieces: their total time under the amount ("61d 17h").
+  function pkbSpdDays(x) {
+    if (pkbIsMin(x.name)) return "";
+    const per = itemMinutes(x.name);
+    if (!(per > 0) || !(x.n > 0)) return "";
+    const tot = Math.round(per * x.n), d = Math.floor(tot / 1440), h = Math.floor((tot % 1440) / 60), m = tot % 60;
+    const txt = d ? (h ? `${d}d ${h}h` : `${d}d`) : h ? (m ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
+    return `<small class="pwn-dy">${esc(txt)}</small>`;
   }
   const pkbBoxes5 = (items) => (items.length ? `<div class="pwn-bxs">${items.map(pkbBox).join("")}</div>` : "");
   const pkbGemStrip = (n) => (n > 0 ? `<div class="pwn-gem"><img src="${esc(MATERIAL_ICONS.gems)}" alt="" loading="lazy" /><b>${esc(Math.round(n).toLocaleString(pkbLoc))}</b></div>` : "");
