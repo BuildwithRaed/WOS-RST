@@ -3375,17 +3375,8 @@ const T = {
   pkb_ng_made: { en: "Made by itself for each new hero (Gen {gen})" },
   pkb_prices_in: { en: "Prices in {cur}" },
   pkd_back: { en: "Comes back" },
-  pkd_total: { en: "Total" },
-  pkd_tot_aria: { en: "Totals of every step" },
   pkd_tot_all: { en: "All {n} steps" },
-  pkd_tot_one: { en: "1 step" },
-  pkd_tot_sub: { en: "{name} · if you buy every step" },
-  pkd_tot_note: { en: "Totals if you buy every step. The plan may buy fewer." },
-  pkd_tot_rand: { en: "Random chests aren't opened in totals." },
-  pkd_opened: { en: "Chests opened →" },
-  pkd_pick_one: { en: "you pick one" },
   pkd_random: { en: "random" },
-  pkd_rand_tip: { en: "random chest, not opened" },
   pkd_days_k: { en: "Days" },
   pkd_now_k: { en: "Now" },
   pkd_buys_k: { en: "Buys" },
@@ -3470,6 +3461,36 @@ const T = {
   pkd_part_of: { en: "Part of {name}" },
   pkd_open: { en: "Open pack" },
   pkd_count: { en: "Count in Budgets" },
+  pkw_all: { en: "All" },
+  pkw_both: { en: "Both" },
+  pkw_buy_all: { en: "Buy all" },
+  pkw_one_price: { en: "One price" },
+  pkw_both_prices: { en: "Both prices" },
+  pkw_one_day_all: { en: "One day · Buy all" },
+  pkw_step_price: { en: "Step {n} price" },
+  pkw_price: { en: "Price" },
+  pkw_n_prices: { en: "{n} prices" },
+  pkw_save_pct: { en: "save {p}%" },
+  pkw_chest: { en: "Chest" },
+  pkw_pop_each: { en: "Each opens to" },
+  pkw_pop_avg: { en: "avg" },
+  pkw_pop_closed: { en: "Random: not opened in totals" },
+  pkw_pop_choice: { en: "Opens to one of:" },
+  pkw_stacks: { en: "stacks" },
+  pkw_pick_step: { en: "pick {n} a step" },
+  pkw_n_days: { en: "{n} days" },
+  pkw_day_by_day: { en: "Day by day" },
+  pkw_one_card: { en: "1 card" },
+  pkw_buy_now: { en: "Buy now" },
+  pkw_every_day: { en: "Every day for {n} days · per day" },
+  pkw_total_days: { en: "Total for {n} days" },
+  pkw_per_card: { en: "Per card · stacks up to {d}" },
+  pkw_pick_each: { en: "Pick {n} each step" },
+  pkw_each_over: { en: "each choice over all {n} steps" },
+  pkw_pick_of: { en: "Pick {n} of these {m}" },
+  pkw_you_get: { en: "You get {n} of these each step" },
+  pkw_also: { en: "Also in this event:" },
+  pkw_settings: { en: "Pack settings" },
   pk_active_label: { en: "Reward days left" },
   pk_active_hint: { en: "on cards you already bought" },
   pk_days_unit: { en: "days" },
@@ -4793,7 +4814,7 @@ window.addEventListener("popstate", (e) => {
   const tab = e.state && e.state.tab;
   if (!tab) return;
   // Packs B: Back / Forward close / reopen a pack's window.
-  if (tab === "packs" && TAB === "packs" && PKB_HOOK) { PKB_HOOK.history(e.state.pkb || null, e.state.pkbi || null, e.state.pkbt || null); return; }
+  if (tab === "packs" && TAB === "packs" && PKB_HOOK) { PKB_HOOK.history(e.state.pkb || null, e.state.pkbi || null); return; }
   // My packs: Back / Forward close / reopen a pack's window (visitors).
   if (tab === "mypacks" && TAB === "mypacks" && MPW_HOOK) { MPW_HOOK.history(e.state.mpw || null); return; }
   // Admin sections: Back / Forward between the Admin home and its sections.
@@ -12293,7 +12314,6 @@ document.addEventListener("keydown", (e) => {
   const dp = document.getElementById("pkbDpSheet");
   if (dp && !dp.hidden) { dp.hidden = true; return; }
   if (PKB_HOOK && document.querySelector("[data-pkbsheet]")) { PKB_HOOK.closeUi(); return; }
-  if (PKB_HOOK && PKB_HOOK.totOpen && PKB_HOOK.totOpen()) { PKB_HOOK.closeTot(); return; }
   if (PKB_HOOK && PKB_HOOK.infoOpen()) PKB_HOOK.closeInfo();
 });
 // Close any open pack ⋯ menu that a tap landed outside of.
@@ -13144,7 +13164,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=f4cfe6f27d",
   scan: "scan.min.js?v=086eac4674",
-  packs: "packs.min.js?v=d2637dc092",
+  packs: "packs.min.js?v=3d560f71c4",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
   budgets: "budgets.min.js?v=91829430ab",
