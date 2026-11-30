@@ -5397,7 +5397,6 @@ input,select,textarea{
   .pwn-hb{ display:flex; flex-direction:column; align-items:center; justify-content:center; box-sizing:border-box; inline-size:36px; block-size:36px; margin:0; padding:0; border:1px solid var(--line); border-radius:10px; background:rgba(0,0,0,.35); color:var(--frost); font:inherit; line-height:1; cursor:pointer; }
   .pwn-hb > span{ font-size:15px; font-weight:800; }
   .pwn-hb > small{ margin-top:1px; font-size:8.5px; font-weight:700; }
-  .pwn-sig{ border-color:#e0b25a; background:rgba(224,178,90,.15); color:#e0b25a; }
   .pwn-set{ border:1px dashed #e0b25a; color:#e0b25a; background:rgba(224,178,90,.06); }
   .pwn-x{ font-size:18px; }
   .pwn-b{ padding:0 12px 2px; overflow:visible; }
@@ -5407,6 +5406,8 @@ input,select,textarea{
   .pwn-ch small{ font-size:11px; color:#93a1b5; white-space:nowrap; }
   .pwn-ch.on{ background:#2f5e86; border-color:#7cc4ff; }
   .pwn-ch.on small{ color:var(--frost); }
+  .pwn-ch.sum{ border-color:#e0b25a; background:rgba(224,178,90,.15); }
+  .pwn-ch.sum b, .pwn-ch.sum small{ color:#e0b25a; }
   .pwn-ch.full{ flex:1 1 100%; block-size:42px; background:linear-gradient(180deg,#3a74a6,#2f5e86); border-color:rgba(124,196,255,.5); }
   .pwn-ch.full b{ font-size:15px; font-weight:800; }
   .pwn-ch.wide{ flex:1 1 0; }
@@ -6544,7 +6545,7 @@ span.mk.mk svg{flex:none}
   .mpn-nmw span{ display:inline-flex; align-items:center; justify-content:center; inline-size:22px; block-size:22px; border-radius:6px; background:#2f5e86; font-size:12px; color:var(--frost); }
   .mpn2 .mpn-nm{ flex:1 1 auto; min-width:0; width:auto; border:0; background:none; padding:2px 0; color:var(--frost); font:inherit; font-size:19px; font-weight:800; outline:none; }
   .mpn2 .mpn-tip{ padding:7px 10px; border:1px solid #6fbff2; border-radius:10px; background:#1d2a3d; color:#6fbff2; font-size:13.5px; font-weight:600; }
-  .mpn2 .mpn-chs{ display:flex; flex-wrap:wrap; gap:8px; }
+  .mpn2 .mpn-chs{ display:flex; flex-wrap:wrap; gap:12px 10px; overflow:visible; padding:9px 9px 0 0; }
   .mpn-stw{ position:relative; display:inline-flex; }
   .mpn-stw .pwn-ch, .mpn2 .mpn-addst{ flex:0 0 auto; min-width:68px; border-style:dashed; }
   .mpn-stw .pwn-ch.on{ border-style:solid; }
@@ -6600,7 +6601,7 @@ span.mk.mk svg{flex:none}
   .mpn-gi small{ font-size:11.5px; line-height:1.15; text-align:center; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
   .mpn-gi.on{ border:2px solid #4bd38a; color:var(--frost); background:#1f3a36; }
   .mpn-gi.on::after{ content:"\2713"; position:absolute; top:-6px; inset-inline-end:-6px; inline-size:18px; block-size:18px; border-radius:50%; background:#4bd38a; color:#0d1420; font-size:11px; font-weight:900; line-height:18px; text-align:center; }
-  .mpn-amt{ display:flex; align-items:center; gap:8px; margin-top:10px; }
+  .mpn-amt{ display:flex; align-items:center; gap:8px; margin:10px 0 2px; }
   .mpn-amt span{ font-size:13px; color:var(--muted); }
   .mpn-amt .mpn-in{ flex:1 1 auto; width:auto; }
   .mpn-rmi{ flex:0 0 auto; block-size:44px; min-height:0; margin:0; padding:0 10px; border:1px solid rgba(240,110,110,.6); border-radius:12px; background:none; color:#ff7a7a; font:inherit; font-weight:700; cursor:pointer; }
