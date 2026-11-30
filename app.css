@@ -6725,3 +6725,9 @@ span.mk.mk svg{flex:none}
   input.pkv-sw:checked::after, .pkv .bset-sw:checked::after, .pkv .pkb-budrow input:checked::after, .pwn-f .pkd-sw input:checked::after{ left:auto; inset-inline-start:21px; }
   input.pkv-sw::after, .pkv .bset-sw::after, .pkv .pkb-budrow input::after, .pwn-f .pkd-sw input::after{ left:auto; inset-inline-start:3px; }
   input.pkv-sw:checked::after, .pkv .bset-sw:checked::after, .pkv .pkb-budrow input:checked::after, .pwn-f .pkd-sw input:checked::after{ inset-inline-start:21px; }
+
+  .pkv-evov[hidden]{ display:none !important; }
+  .pkv-evbox{ flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+  .pkv-evbox .pkb-evl{ margin:0; padding:0; border:0; background:none; }
+  .pkv-evbox .pkb-evl > .pkb-k{ display:none; }
+  .pkv-evbox .pkb-evl-n{ display:block; }

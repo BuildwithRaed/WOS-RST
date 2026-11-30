@@ -3353,6 +3353,7 @@ const T = {
   pkb_ev_from: { en: "Its dates come from that pack" },
   pkb_ev_lasts: { en: "Lasts {n} days" },
   pkb_ev_with: { en: "Packs with this event" },
+  pkv_ev_add: { en: "Add packs" },
   pkb_ev_name: { en: "Event name" },
   pkb_ev_name_hint: { en: "Shown on the event card; the packs show the rest of their names." },
   pkb_ev_move: { en: "Change this pack's dates and they move too." },
@@ -4947,6 +4948,12 @@ function goToTab(tab, opts = {}) {
   render();
 }
 window.addEventListener("popstate", (e) => {
+  // Packs: a small sheet over the owner window closes alone; the window stays.
+  if (TAB === "packs" && PKB_HOOK && PKB_HOOK.sheetOpen && PKB_HOOK.sheetOpen()) {
+    const st = PKB_HOOK.closeSheet();
+    if (st) history.pushState(st, "", location.pathname + location.search);
+    return;
+  }
   const tab = e.state && e.state.tab;
   if (!tab) return;
   // Packs B: Back / Forward close / reopen a pack's window.
@@ -12485,6 +12492,7 @@ const PACKS_OPEN = new Set((() => { try { const v = JSON.parse(sessionStorage.ge
 let PKB_HOOK = null;
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || TAB !== "packs" || document.querySelector(".pk-sheet-back")) return;
+  if (PKB_HOOK && PKB_HOOK.sheetOpen && PKB_HOOK.sheetOpen()) { e.stopImmediatePropagation(); PKB_HOOK.closeSheet(); return; }
   const dp = document.getElementById("pkbDpSheet");
   if (dp && !dp.hidden) { dp.hidden = true; return; }
   if (PKB_HOOK && document.querySelector("[data-pkbsheet]")) { PKB_HOOK.closeUi(); return; }
@@ -13338,7 +13346,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=480c19131f",
   scan: "scan.min.js?v=086eac4674",
-  packs: "packs.min.js?v=59096883da",
+  packs: "packs.min.js?v=da9dd584b0",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
   budgets: "budgets.min.js?v=9bf072187a",

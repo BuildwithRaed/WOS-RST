@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "59096883da";
+window.PACKS_BUILD = "da9dd584b0";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -1518,6 +1518,10 @@ async function renderPacksPageMain() {
     if (vtb) { const pnl = vtb.closest(".pkb-panel"), k = vtb.dataset.pkvtab; if (pnl) { PKV_TAB.set(String(pnl.dataset.pkid), k); pnl.querySelectorAll("[data-pkvtab]").forEach((x) => { x.classList.toggle("on", x === vtb); x.setAttribute("aria-selected", String(x === vtb)); }); pnl.querySelectorAll(".pkv-tabc").forEach((c) => c.classList.toggle("on", c.dataset.pkvt === k)); } return; }
     const vus = e.target.closest("[data-pkvused]");
     if (vus) { pkvUsedOpen(vus.closest(".pkb-panel")); return; }
+    const vev = e.target.closest("[data-pkvev]");
+    if (vev) { const ov = vev.closest(".pkb-panel") && vev.closest(".pkb-panel").querySelector(".pkv-evov"); if (ov) { PKX_STATE = history.state; ov.hidden = false; } return; }
+    const vevx = e.target.closest("[data-pkvevclose]");
+    if (vevx || (e.target.matches && e.target.matches(".pkv-evov"))) { pkvEvClose(); return; }
     const fpk = e.target.closest("[data-pkfpick]");
     if (fpk) { const pnl = fpk.closest("[data-packtable]"); if (pnl) pkfOpen(pnl.dataset.pkid || pnl.dataset.packtable); return; }
     const vf = e.target.closest("[data-pkvfold]");
@@ -3046,8 +3050,15 @@ async function renderPacksPageMain() {
     b.innerHTML = `${pic ? `<img src="${esc(pic)}" alt="" />` : ""}<span>${esc(on.length ? on[0].n : t("pkv_used_all"))}</span>${on.length > 1 ? `<span class="mku-n">+${on.length - 1}</span>` : ""}<span class="car" aria-hidden="true">&#8250;</span>`;
   }
   function pkvUsedClose() { const o = document.getElementById("pkvUsedSheet"); if (o) o.remove(); }
+  // The small sheets over the owner window (Used for, Next on, Packs with this event):
+  // Esc / phone Back close only the sheet (PKB_HOOK.sheetOpen / closeSheet).
+  let PKX_STATE = null;
+  function pkvEvClose() { listEl.querySelectorAll(".pkv-evov").forEach((o) => { o.hidden = true; }); }
+  const pkxOpen = () => !!(document.getElementById("pkvUsedSheet") || document.getElementById("pkfSheet") || listEl.querySelector(".pkv-evov:not([hidden])"));
+  function pkxCloseAll() { pkvUsedClose(); pkfClose(); pkvEvClose(); const st = PKX_STATE; PKX_STATE = null; return st; }
   function pkvUsedOpen(panel) {
     pkvUsedClose();
+    PKX_STATE = history.state;
     const pages = pkvUsedPages(panel);
     const ov = document.createElement("div");
     ov.id = "pkvUsedSheet";
@@ -3113,6 +3124,7 @@ async function renderPacksPageMain() {
   function pkfOpen(id) {
     const raw = (PACK_LINKS || {})[String(id)] || {}, f = packFollowOf(raw);
     PKF = { id: String(id), tab: f && f.tl ? "tl" : "ev", cal: null };
+    PKX_STATE = history.state;
     pkfDraw(true);
     packTlLoad().then(() => { if (PKF && PKF.id === String(id)) pkfDraw(true); });
   }
@@ -3290,7 +3302,22 @@ async function renderPacksPageMain() {
       tab("b", [usedRow, chips, "[data-pkhowwrap]", bud ? bud.closest(".pkb-sec") : null, grpRow]);
       pkvUsedSync(panel);
       // Schedule
-      tab("s", ["[data-pkresetrow]", "[data-pkfafterrow]", "[data-pkanchorrow]", "[data-pkfnote]", "[data-pkwindowrow]", "[data-pkfprev]", "[data-pkngafterrow]", "[data-packbuyswrap]", "[data-pktrigwrap]", "[data-packstackhint]", ".pkdw-row", "[data-pkdwnote]", ".pkb-evb", ".pkb-evl"]);
+      // Packs with this event: one row; the box (name, its packs, "+ Add packs") opens in a sheet.
+      const evl = body.querySelector(".pkb-evl");
+      let evRow = null;
+      if (evl) {
+        const n = evl.querySelectorAll("[data-pkbgo]").length;
+        evRow = row("pkv-evrow", t("pkb_ev_with"), "", n
+          ? `<button type="button" class="mku-v" data-pkvev><span>${esc(n === 1 ? t("pca_pack1") : t("pkb_ev_packs").replace("{n}", n))}</span><span class="car" aria-hidden="true">&#8250;</span></button>`
+          : `<button type="button" class="pkv-dash" data-pkvev>+ ${esc(t("pkv_ev_add"))}</button>`);
+        const ov = document.createElement("div");
+        ov.className = "modal-overlay pkx-ov pkv-evov";
+        ov.hidden = true;
+        ov.innerHTML = `<div class="modal-box pkx-sh" role="dialog" aria-label="${esc(t("pkb_ev_with"))}"><div class="pkx-gr"></div><div class="pkx-h"><b>${esc(t("pkb_ev_with"))}</b>${closeXHtml("data-pkvevclose", "pkx-x")}</div><div class="pkv-evbox"></div><button type="button" class="pkx-done" data-pkvevclose>${esc(t("pkv_done"))}</button></div>`;
+        ov.querySelector(".pkv-evbox").appendChild(evl);
+        panel.appendChild(ov);
+      }
+      tab("s", ["[data-pkresetrow]", "[data-pkfafterrow]", "[data-pkanchorrow]", "[data-pkfnote]", "[data-pkwindowrow]", "[data-pkfprev]", "[data-pkngafterrow]", "[data-packbuyswrap]", "[data-pktrigwrap]", "[data-packstackhint]", ".pkdw-row", "[data-pkdwnote]", ".pkb-evb", evRow]);
       // More: Visitors switches, Same pack (several tables), Daily rewards.
       const same = st.querySelector("[data-pksamewrap]");
       let sameRow = null;
@@ -3314,8 +3341,6 @@ async function renderPacksPageMain() {
       // the old section headings go; help lines move behind an (i)
       st.querySelectorAll(":scope > .bset-sec, :scope > .pks-info").forEach((x) => x.classList.add("pkb-hide"));
       st.querySelectorAll(".pkv-tabc .bset-l").forEach((l) => { const sm = l.querySelector(":scope > small"); if (sm && sm.textContent.trim()) { l.classList.add("pkv-il"); infoAttach(l, sm); } });
-      const evl = st.querySelector(".pkb-evl > .pkb-k");
-      if (evl && !evl.classList.contains("has-info")) { const n = evl.parentElement.querySelector(".pkb-evl-n"); if (n) infoAttach(evl, n); }
     }
     // the views' heads and the Table card
     if (!body.querySelector(".pkb-vhd")) {
@@ -3477,6 +3502,8 @@ async function renderPacksPageMain() {
     },
     infoOpen: () => !!PKB_INFO,
     closeInfo: () => pkbInfoClose(false),
+    sheetOpen: pkxOpen,
+    closeSheet: pkxCloseAll,
   };
   // Visitors: the tables are shown exactly as the owner set them, with every
   // editing control removed and the settings ("Used for") hidden.
