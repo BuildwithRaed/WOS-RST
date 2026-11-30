@@ -6587,3 +6587,22 @@ span.mk.mk svg{flex:none}
   .mpn2 .mpn-sc select{ min-inline-size:128px; }
 
   .pks-cs-note{ flex:1 0 100%; display:block; margin-top:4px; font-size:12px; color:var(--muted); line-height:1.35; }
+
+  /* Edit items: steppers, daily card, option tabs, save bar (owner, 30 Nov 2026) */
+  .pkv .pkb-sc .pkb-sch > b, .pkv .pkb-scm small{ white-space:nowrap; }
+  .pkv .pkb-scm{ gap:4px; }
+  .pkv .pkb-scm .pkb-scst button{ width:28px; min-height:28px; font-size:16px; }
+  .pkv .pkb-scm .pkb-scst b{ min-width:24px; font-size:14px; }
+  @media (max-width: 420px){ .pkv .pkb-scm small{ font-size:10.5px; } .pkv .pkb-sch .pkb-scp{ padding:0 6px; } .pkv .pkb-sch .pkb-scp input{ inline-size:46px; } }
+  .pkb-scday .pkb-sch b{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .pkb-dayn{ inline-size:44px; block-size:28px; padding:0; text-align:center; font-weight:700; border:1px solid var(--line); border-radius:7px; background:#222d40; color:var(--frost); }
+  .pkb-scn small{ color:var(--muted); font-weight:500; }
+  .pkb-dayno{ margin:8px 0 4px; font-size:12px; color:var(--muted); }
+  .pkb-daypick{ display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .pkb-daypick[hidden]{ display:none; }
+  .pkb-daypick .pkv-chip{ display:inline-flex; align-items:center; gap:4px; }
+  .pkb-daypick .pkv-chip img{ inline-size:18px; block-size:18px; object-fit:contain; }
+  .pkb-otabs{ margin:0 0 10px; }
+  .pkb-otabs .pwn-evb{ flex:1 0 auto; }
+  .adm-ebar.pkb-ebar{ position:sticky; bottom:8px; z-index:3; margin:12px 0 4px; }
+  .pkb-vset .pkb-ebar{ display:none !important; }

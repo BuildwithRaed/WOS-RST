@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "67728467e1";
+window.PACKS_BUILD = "92c81eacb2";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -1441,16 +1441,61 @@ async function renderPacksPageMain() {
   // Packs B: a category opens (one at a time) or folds, "Show N more", a row
   // opens its pack's window; the window's ‹ / dim edge closes it.
   listEl.addEventListener("input", (e) => { const x = e.target.closest && e.target.closest("[data-pkbpx]"); if (x) pkbStepProxy(x, false); });
-  listEl.addEventListener("change", (e) => { const x = e.target.closest && e.target.closest("[data-pkbpx]"); if (x) pkbStepProxy(x, true); });
+  listEl.addEventListener("change", (e) => {
+    const x = e.target.closest && e.target.closest("[data-pkbpx]");
+    if (x) { pkbStepProxy(x, true); return; }
+    const dy = e.target.closest && e.target.closest("[data-pkbday]");
+    if (dy) { const pnl = dy.closest(".pkb-panel"), real = pnl && pnl.querySelector("[data-pkdailydays]"); if (real) { real.value = String(Math.max(1, Math.round(Number(dy.value) || 7))); dy.value = real.value; pkbDirtyAdd(pnl, real); } }
+  });
   listEl.addEventListener("click", (e) => {
     if (e.target.closest(".pkb-tk") || e.target.closest(".pkb-cat .ds-h")) return;
     // the details sheet: ✕ / the dim edge close it, "Open pack ›" opens the
     // pack window, Shining City's Normal | First buy switch
+    const sv = e.target.closest("[data-pkbsave]");
+    if (sv) { const pnl = sv.closest(".pkb-panel"); if (pnl) pkbDirtySave(pnl); return; }
+    const ud = e.target.closest("[data-pkbundo]");
+    if (ud) { const pnl = ud.closest(".pkb-panel"); if (pnl) { PKB_DIRTY.delete(String(pnl.dataset.pkid)); renderAll(); } return; }
+    const ot = e.target.closest("[data-pkbotab]");
+    if (ot) {
+      const pnl = ot.closest(".pkb-panel"), to = ot.dataset.pkbotab;
+      if (!pnl || to === String(pnl.dataset.pkid) || !pkbDirtyOk(pnl.dataset.pkid)) return;
+      PKB_VIEW.set(to, "items");
+      PACKS_OPEN.clear(); PACKS_OPEN.add(to);
+      history.replaceState({ tab: "packs", pkb: to }, "", location.pathname + location.search);
+      renderAll();
+      return;
+    }
+    const mxb = e.target.closest("[data-pkbmx]");
+    if (mxb) {
+      const [dv, ri] = mxb.dataset.pkbmx.split("|"), sc = mxb.closest(".pkb-scm"), inp = sc && sc.querySelector("[data-pkbpx]"), nb = sc && sc.querySelector(".pkb-scst b");
+      if (!inp || !nb) return;
+      const n = Math.max(1, (Number(nb.textContent) || 1) + Number(dv));
+      nb.textContent = n; inp.value = String(n);
+      const minus = sc.querySelector('[data-pkbmx^="-1"]'); if (minus) minus.disabled = n <= 1;
+      pkbStepProxy(inp, false); pkbStepProxy(inp, true);
+      return;
+    }
+    const dmore = e.target.closest("[data-pkbdmore]");
+    if (dmore) { const pk = dmore.parentElement.querySelector(".pkb-daypick"); if (pk) pk.hidden = !pk.hidden; return; }
+    const dcol = e.target.closest("[data-pkbdcol]");
+    if (dcol) {
+      const pnl = dcol.closest(".pkb-panel"), cb = pnl && pnl.querySelector(`[data-pkdailycol="${dcol.dataset.pkbdcol}"]`);
+      if (!cb) return;
+      cb.checked = !cb.checked;
+      pkbDirtyAdd(pnl, cb);
+      pkbStepCards(pnl, tables.find((x) => String(x.id) === String(pnl.dataset.pkid)) || {}, packLinkFor(pnl.dataset.pkid));
+      return;
+    }
     const vw = e.target.closest("[data-pkbview]");
+    if (vw && vw.dataset.pkbview === "set") {
+      const pnl = vw.closest(".pkb-panel");
+      if (pnl && pkbDirtyN(pnl.dataset.pkid)) { if (!pkbDirtyOk(pnl.dataset.pkid)) return; PKB_VIEW.set(String(pnl.dataset.pkid), "set"); renderAll(); return; }
+    }
     if (vw) { const pnl = vw.closest(".pkb-panel"); if (pnl) { PKB_VIEW.set(String(pnl.dataset.pkid), vw.dataset.pkbview); pnl.classList.toggle("pkb-vset", vw.dataset.pkbview === "set"); pnl.classList.toggle("pkb-vitems", vw.dataset.pkbview === "items"); const sc = pnl.closest(".pkb-ov"); if (sc) [sc, ...sc.querySelectorAll("*")].forEach((x) => { if (x.scrollTop) x.scrollTop = 0; }); } return; }
     const px = e.target.closest("[data-pkbproxy]");
     if (px) {
       const pnl = px.closest(".pkb-panel"), tg = pnl && pnl.querySelector(px.dataset.pkbproxy);
+      if (!pkbDirtyFirst(pnl)) return;
       if (pnl && px.dataset.pkbproxy === "[data-pkarrange]") PKB_VIEW.set(String(pnl.dataset.pkid), "items");
       if (tg) tg.click();
       return;
@@ -1465,7 +1510,7 @@ async function renderPacksPageMain() {
     const vsa = e.target.closest("[data-pkvsameall]");
     if (vsa) { const w = vsa.closest(".pkv-same"); if (w) w.classList.toggle("all"); return; }
     const ppic = e.target.closest("[data-pkbpic]");
-    if (ppic) { const pnl = ppic.closest(".pkb-panel"), h = pnl && pnl.querySelector(`[data-pkhd="${ppic.dataset.pkbpic}"]`); if (h) h.click(); return; }
+    if (ppic) { if (!pkbDirtyFirst(ppic.closest(".pkb-panel"))) return; const pnl = ppic.closest(".pkb-panel"), h = pnl && pnl.querySelector(`[data-pkhd="${ppic.dataset.pkbpic}"]`); if (h) h.click(); return; }
     const clr = e.target.closest("[data-pkbclr]");
     if (clr) { const inp = clr.parentElement.querySelector("[data-pkbpx]"); if (inp) { inp.value = ""; pkbStepProxy(inp, false); pkbStepProxy(inp, true); } return; }
     const wbx = e.target.closest("[data-pkwbx]");
@@ -2972,6 +3017,7 @@ async function renderPacksPageMain() {
     const body = panel.querySelector(".pk-body");
     if (!body) return;
     const id = String(tb.id), view = PKB_VIEW.get(id) || "set";
+    PKB_DIRTY.delete(id);
     panel.classList.toggle("pkb-vset", view === "set");
     panel.classList.toggle("pkb-vitems", view === "items");
     panel.classList.add("pkv");
@@ -3009,7 +3055,13 @@ async function renderPacksPageMain() {
         const list = same.querySelector("[data-pksame]") && same.querySelector("[data-pksame]").closest("div");
         if (list && !same.querySelector("[data-pkvsameall]")) list.insertAdjacentHTML("afterend", `<button type="button" class="pkv-addt" data-pkvsameall>+ ${esc(t("pkv_add_table"))}</button>`);
       }
-      card("more", "&#9881;", t("pkv_more"), "", ["[data-pkdailywrap]"]);
+      // Buys per reset: each step's "Buys per run" in Edit items says it now;
+      // Daily rewards: their own card in Edit items (owner, 30 Nov 2026).
+      // Both stay in the settings box (hidden) so their own code still runs.
+      const bw = st.querySelector("[data-packbuyswrap]");
+      if (bw) bw.classList.add("pkb-hide2");
+      const dw = st.querySelector("[data-pkdailywrap]");
+      if (dw) dw.classList.add("pkb-hide2");
       const bud = body.querySelector(".pkb-budrow");
       card("bud", "&#129518;", t("pkv_budgets"), "", [bud ? bud.closest(".pkb-sec") : null]);
       // the old section headings are replaced by the cards' own
@@ -3044,12 +3096,92 @@ async function renderPacksPageMain() {
     const item = (ci) => pkColItem(tb, ci) || String(tb.columns[ci] || "");
     const pic = (ci) => { const n = item(ci); let ic = pkIconHtml(n); if (!ic && /hero shards?$/i.test(n)) ic = pkIconHtml("Mythic General Hero Shard"); return ic || `<b>${esc(String(materialDisplayName(n) || n || "?").slice(0, 3))}</b>`; };
     const curSym = esc(String(tb.columns[pc] || "$"));
+    // Option set (Dawn Market, Artisans Trove …): a tab per option table.
+    const tabsOld = body.querySelector(".pkb-otabs");
+    if (tabsOld) tabsOld.remove();
+    const setId = lk.option && lk.linkSet ? lk.linkSet : null;
+    const mem = setId ? packLinkSetMembers(setId).filter((x) => tables.some((y) => String(y.id) === String(x.id))) : [];
+    if (mem.length > 1) {
+      const tags = packLinkSetTags(mem);
+      box.insertAdjacentHTML("beforebegin", `<div class="pwn-evt pkb-otabs pkb-vi" role="tablist">${mem.map((x, i) => `<button type="button" role="tab" class="pwn-evb${String(x.id) === String(tb.id) ? " on" : ""}" data-pkbotab="${esc(String(x.id))}" aria-selected="${String(x.id) === String(tb.id)}"><span class="pwn-evi">${pkbIcon(x, packLinkFor(x.id)) || "&#127873;"}</span><span class="pwn-evn">${esc(tags[i])}</span></button>`).join("")}</div>`);
+    }
+    const buys0 = Math.max(1, Math.round(Number(lk.buys) || 1));
     box.innerHTML = rows.map((ri, i) => {
       const mx = panel.querySelector(`[data-pt-rowmax][data-row="${ri}"]`);
-      return `<div class="pkb-sc"><div class="pkb-sch"><b>${esc(t("pkd_step").replace("{n}", i + 1))}</b><span class="pkb-scx"></span><label class="pkb-scm"><small>${esc(t("pkv_buys_run"))}</small><input inputmode="numeric" data-pkbpx="max|${ri}" value="${esc(mx ? mx.value : "")}" placeholder="&times;" /></label><label class="pkb-scp"><small>${curSym}</small><input inputmode="decimal" data-pkbpx="cell|${ri}|${pc}" value="${esc((cell(ri, pc) || {}).value || "")}" /></label></div>
+      const n = Math.max(1, Math.round(Number(mx && mx.value) || buys0));
+      return `<div class="pkb-sc"><div class="pkb-sch"><b>${esc(t("pkd_step").replace("{n}", i + 1))}</b><span class="pkb-scx"></span><span class="pkb-scm"><small>${esc(t("pkv_buys_run"))}</small><span class="pur-step pkb-scst"><button type="button" data-pkbmx="-1|${ri}" aria-label="&minus;"${n <= 1 ? " disabled" : ""}>&minus;</button><b>${n}</b><button type="button" data-pkbmx="1|${ri}" aria-label="+">+</button></span><input type="hidden" data-pkbpx="max|${ri}" value="${esc(mx ? mx.value : "")}" /></span><label class="pkb-scp"><small>${curSym}</small><input inputmode="decimal" data-pkbpx="cell|${ri}|${pc}" value="${esc((cell(ri, pc) || {}).value || "")}" /></label></div>
         ${cols.map((ci) => `<div class="pkb-sci"><button type="button" class="pkb-scpic" data-pkbpic="${ci}" title="${esc(materialDisplayName(item(ci)) || item(ci))}">${pic(ci)}<i aria-hidden="true">&#8644;</i></button><span class="pkb-scn">${esc(dataName(item(ci)) || item(ci) || "?")}</span><input inputmode="numeric" data-pkbpx="cell|${ri}|${ci}" value="${esc((cell(ri, ci) || {}).value || "")}" /><button type="button" class="pkb-scclr" data-pkbclr="${ri}|${ci}" aria-label="${esc(t("pkv_clear"))}">&times;</button></div>`).join("")}
         <button type="button" class="pkb-scadd" data-pkbproxy="[data-pkcadd]">+ ${esc(t("pkc_item"))}</button></div>`;
-    }).join("") + `<button type="button" class="pkb-scstep" data-pkbproxy="[data-pt-addrow]">+ ${esc(t("pkv_step"))}</button>`;
+    }).join("") + `<button type="button" class="pkb-scstep" data-pkbproxy="[data-pt-addrow]">+ ${esc(t("pkv_step"))}</button>` + pkbDailyCardHtml(panel, tb, item, pic);
+    if (!body.querySelector(".pkb-ebar")) body.insertAdjacentHTML("beforeend", `<div class="adm-ebar pkb-ebar pkb-vi" hidden><span data-pkbebn></span><button type="button" class="btn small ghost" data-pkbundo>${esc(t("pkv_undo"))}</button><button type="button" class="btn small" data-pkbsave>${esc(t("pkv_save"))}</button></div>`);
+    pkbBarSync(panel);
+  }
+  // "📅 Every day for N days": the Daily rewards editor as a card under the
+  // steps; its boxes set the settings box's own (hidden) ones.
+  function pkbDailyCardHtml(panel, tb, item, pic) {
+    const dw = panel.querySelector("[data-pkdailywrap]");
+    if (!dw) return "";
+    const days = (dw.querySelector("[data-pkdailydays]") || {}).value || 7;
+    const cbs = [...dw.querySelectorAll("[data-pkdailycol]")];
+    const on = cbs.filter((c) => c.checked), off = cbs.filter((c) => !c.checked);
+    const r0 = (panel.querySelector("tbody tr[data-row]") || { dataset: { row: "0" } }).dataset.row;
+    const cell = (ci) => panel.querySelector(`[data-pt-cell][data-row="${r0}"][data-col="${ci}"]`);
+    return `<div class="pkb-sc pkb-scday"><div class="pkb-sch"><b>&#128197; ${t("pkv_every_day").replace("{n}", `<input inputmode="numeric" class="pkb-dayn" data-pkbday value="${esc(String(days))}" aria-label="${esc(t("pk_daily_days"))}" />`)}</b></div>
+      ${on.map((c) => { const ci = Number(c.dataset.pkdailycol); return `<div class="pkb-sci"><span class="pkb-scpic">${pic(ci)}</span><span class="pkb-scn">${esc(dataName(item(ci)) || item(ci) || "?")} <small>${esc(t("pk_daily_per_day"))}</small></span><input inputmode="numeric" data-pkbpx="cell|${r0}|${ci}" value="${esc((cell(ci) || {}).value || "")}" /><button type="button" class="pkb-scclr" data-pkbdcol="${ci}" aria-label="${esc(t("pkv_clear"))}">&times;</button></div>`; }).join("") || `<p class="pkb-dayno">${esc(t("pkv_every_day_none"))}</p>`}
+      ${off.length ? `<button type="button" class="pkb-scadd" data-pkbdmore>+ ${esc(t("pkc_item"))}</button><div class="pkb-daypick" hidden>${off.map((c) => { const ci = Number(c.dataset.pkdailycol); return `<button type="button" class="pkv-chip" data-pkbdcol="${ci}">${pic(ci)} ${esc(dataName(item(ci)) || item(ci) || "?")}</button>`; }).join("")}</div>` : ""}</div>`;
+  }
+  // ---- Edit items waits for Save (owner, 30 Nov 2026): typed amounts, a
+  // step's Buys per run and the daily card's changes go to the table's own
+  // boxes at once (totals and fill-ins follow), but are saved only by Save;
+  // Undo draws the table again from what was saved.
+  const PKB_DIRTY = new Map(); // pack id -> { els: Set of the table's own boxes }
+  function pkbDirtyAdd(panel, el) {
+    const id = String(panel.dataset.pkid);
+    const d = PKB_DIRTY.get(id) || { els: new Set() };
+    d.els.add(el);
+    PKB_DIRTY.set(id, d);
+    pkbBarSync(panel);
+  }
+  const pkbDirtyN = (id) => { const d = PKB_DIRTY.get(String(id)); return d ? [...d.els].filter((x) => x.isConnected).length : 0; };
+  function pkbBarSync(panel) {
+    const bar = panel.querySelector(".pkb-ebar");
+    if (!bar) return;
+    const n = pkbDirtyN(panel.dataset.pkid);
+    bar.hidden = !n;
+    const sp = bar.querySelector("[data-pkbebn]");
+    if (sp) sp.textContent = (n === 1 ? t("pkv_unsaved_1") : t("pkv_unsaved_n")).replace("{n}", n);
+  }
+  function pkbDirtySave(panel) {
+    const id = String(panel.dataset.pkid), d = PKB_DIRTY.get(id);
+    PKB_DIRTY.delete(id);
+    if (!d) return;
+    const els = [...d.els].filter((x) => x.isConnected);
+    // the table first (one save covers every box), each step's Max, then the
+    // daily rewards (they redraw the window)
+    const cellEl = els.find((x) => x.matches("[data-pt-cell], [data-pt-title]"));
+    if (cellEl) cellEl.dispatchEvent(new Event("change", { bubbles: true }));
+    els.filter((x) => x !== cellEl && x.matches("[data-pt-cell], [data-pt-title]")).forEach((x) => x.dispatchEvent(new Event("change", { bubbles: true })));
+    els.filter((x) => x.matches("[data-pt-rowmax]")).forEach((x) => x.dispatchEvent(new Event("change", { bubbles: true })));
+    const day = els.find((x) => x.matches("[data-pkdailycol], [data-pkdailydays]"));
+    pkbBarSync(panel);
+    if (day) day.dispatchEvent(new Event("change", { bubbles: true }));
+    else pkbStepCards(panel, tables.find((x) => String(x.id) === id) || {}, packLinkFor(id));
+  }
+  // Leaving / switching with changes not saved: asks first; yes = they're dropped.
+  function pkbDirtyOk(id) {
+    const n = pkbDirtyN(id);
+    if (!n) { PKB_DIRTY.delete(String(id)); return true; }
+    if (!confirm(t("pkv_unsaved_leave").replace("{n}", n))) return false;
+    PKB_DIRTY.delete(String(id));
+    return true;
+  }
+  // A change that redraws the table (+ Item, + Step, another item, Arrange …)
+  // with changes not saved: save them first, or don't go on.
+  function pkbDirtyFirst(panel) {
+    if (!panel || !pkbDirtyN(panel.dataset.pkid)) return true;
+    if (!confirm(t("pkv_save_first"))) return false;
+    pkbDirtySave(panel);
+    return true;
   }
   // a card box typed: the table's own box gets it (its listeners do the rest)
   function pkbStepProxy(inp, done) {
@@ -3059,7 +3191,9 @@ async function renderPacksPageMain() {
     const tgt = k === "title" ? panel.querySelector("[data-pt-title]") : k === "max" ? panel.querySelector(`[data-pt-rowmax][data-row="${ri}"]`) : panel.querySelector(`[data-pt-cell][data-row="${ri}"][data-col="${ci}"]`);
     if (!tgt) return;
     tgt.value = inp.value;
-    tgt.dispatchEvent(new Event(done ? "change" : "input", { bubbles: true }));
+    const wait = done && IS_OWNER && panel.classList.contains("pkb-vitems");
+    tgt.dispatchEvent(new Event(done && !wait ? "change" : "input", { bubbles: true }));
+    if (wait) pkbDirtyAdd(panel, tgt);
     // fill-ins (ratio scale, gems) changed other boxes: show them
     panel.querySelectorAll("[data-pkbpx]").forEach((x) => {
       if (x === inp || x === document.activeElement) return;
@@ -3080,6 +3214,7 @@ async function renderPacksPageMain() {
   // ✕ / ‹ / Esc go back one step in the browser history when the window has
   // its own entry (so the phone's Back closes it too).
   function pkbClose(fromHistory) {
+    if (!fromHistory && !pkbDirtyOk([...PACKS_OPEN][0])) return;
     if (!fromHistory && history.state && history.state.tab === "packs" && history.state.pkb) { history.back(); return; }
     PACKS_OPEN.clear();
     renderAll();
@@ -3089,7 +3224,11 @@ async function renderPacksPageMain() {
     closeUi: () => pkbClose(false),
     history: (id, info) => {
       if (id) { PKB_INFO = null; if (![...PACKS_OPEN].includes(String(id))) { PACKS_OPEN.clear(); PACKS_OPEN.add(String(id)); renderAll(); } return; }
-      if (PACKS_OPEN.size) { PACKS_OPEN.clear(); PKB_INFO = info || null; renderAll(); return; }
+      if (PACKS_OPEN.size) {
+        const was = [...PACKS_OPEN][0];
+        if (!pkbDirtyOk(was)) { history.pushState({ tab: "packs", pkb: was }, "", location.pathname + location.search); return; }
+        PACKS_OPEN.clear(); PKB_INFO = info || null; renderAll(); return;
+      }
       if (info) { if (PKB_INFO !== info) { PKB_INFO = info; PKB_W = PKB_W0(); pkbInfoDraw(); } } else if (PKB_INFO) pkbInfoClose(true);
     },
     infoOpen: () => !!PKB_INFO,
