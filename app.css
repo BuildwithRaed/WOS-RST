@@ -5198,6 +5198,7 @@ input,select,textarea{
   .pkv-b > :first-child, .pkv-b > :first-child .bset-row:first-child, .pkv-b > [hidden] + .bset-row{ border-top:0; }
   .pkv-card .bset-l small{ font-size:11px; color:#93a1b5; }
   .pkv-card select, .pkv-card input[type="date"], .pkv-card input[type="number"], .pkv-card input[type="text"], .pkv-card input:not([type]){ border:1px solid var(--line); border-radius:8px; background:#222d40; color:var(--frost); font-weight:700; }
+  .pkv-card .bset-c select{ font-size:13.5px; font-weight:600; max-width:190px; text-overflow:ellipsis; }
   .pkv-card .pks-chips{ display:flex; flex-wrap:wrap; gap:6px; padding:8px 0 2px; }
   .pkv-card .pks-chip span{ border-radius:14px; }
   .pkv-same > summary, .pkv-same > p.desc{ display:none; }
