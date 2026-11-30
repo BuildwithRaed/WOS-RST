@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "e1ad40616a";
+window.PACKS_BUILD = "0bf32dade3";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -1144,6 +1144,8 @@ function packOpenOnPacks(id) {
 let PKB_QUERY = "";
 const PKB_MORE = new Set();
 const PKB_EV_OPEN = new Set(); // event cards opened on the list (for the visit)
+const PKB_VIEW = new Map(); // owner: pack window view per pack, "set" | "items" (for the visit)
+const PKV_SHUT = new Set(); // owner: settings cards folded shut (for the visit)
 // The owner's "Arrange" fold (its category key, null = none), kept for the visit.
 let PKB_ARRANGE_CAT = null;
 // The owner's own order of rows in a fold / inside an event card, saved for
@@ -1260,10 +1262,34 @@ async function renderPacksPageMain() {
   });
   // Packs B: a category opens (one at a time) or folds, "Show N more", a row
   // opens its pack's window; the window's ‹ / dim edge closes it.
+  listEl.addEventListener("input", (e) => { const x = e.target.closest && e.target.closest("[data-pkbpx]"); if (x) pkbStepProxy(x, false); });
+  listEl.addEventListener("change", (e) => { const x = e.target.closest && e.target.closest("[data-pkbpx]"); if (x) pkbStepProxy(x, true); });
   listEl.addEventListener("click", (e) => {
     if (e.target.closest(".pkb-tk") || e.target.closest(".pkb-cat .ds-h")) return;
     // the details sheet: ✕ / the dim edge close it, "Open pack ›" opens the
     // pack window, Shining City's Normal | First buy switch
+    const vw = e.target.closest("[data-pkbview]");
+    if (vw) { const pnl = vw.closest(".pkb-panel"); if (pnl) { PKB_VIEW.set(String(pnl.dataset.pkid), vw.dataset.pkbview); pnl.classList.toggle("pkb-vset", vw.dataset.pkbview === "set"); pnl.classList.toggle("pkb-vitems", vw.dataset.pkbview === "items"); const sc = pnl.closest(".pkb-ov"); if (sc) [sc, ...sc.querySelectorAll("*")].forEach((x) => { if (x.scrollTop) x.scrollTop = 0; }); } return; }
+    const px = e.target.closest("[data-pkbproxy]");
+    if (px) {
+      const pnl = px.closest(".pkb-panel"), tg = pnl && pnl.querySelector(px.dataset.pkbproxy);
+      if (pnl && px.dataset.pkbproxy === "[data-pkarrange]") PKB_VIEW.set(String(pnl.dataset.pkid), "items");
+      if (tg) tg.click();
+      return;
+    }
+    const vf = e.target.closest("[data-pkvfold]");
+    if (vf) { const k = vf.dataset.pkvfold, c = vf.closest(".pkv-card"); if (PKV_SHUT.has(k)) PKV_SHUT.delete(k); else PKV_SHUT.add(k); if (c) { c.classList.toggle("shut", PKV_SHUT.has(k)); vf.setAttribute("aria-expanded", String(!PKV_SHUT.has(k))); } return; }
+    const vm = e.target.closest("[data-pkvmenu]");
+    if (vm) { const m = vm.parentElement.querySelector(".pkv-menu"); if (m) { m.hidden = !m.hidden; vm.setAttribute("aria-expanded", String(!m.hidden)); } return; }
+    if (!e.target.closest(".pkv-menu")) listEl.querySelectorAll(".pkv-menu:not([hidden])").forEach((m) => { m.hidden = true; });
+    const vgc = e.target.closest("[data-pkvgrpc]");
+    if (vgc) { const pnl = vgc.closest(".pkb-panel"), g = pnl && pnl.querySelector("[data-pkbgrp]"); if (g) { g.value = vgc.dataset.pkvgrpc; g.dispatchEvent(new Event("change", { bubbles: true })); pnl.querySelectorAll("[data-pkvgrpc]").forEach((x) => x.classList.toggle("on", x === vgc)); } return; }
+    const vsa = e.target.closest("[data-pkvsameall]");
+    if (vsa) { const w = vsa.closest(".pkv-same"); if (w) w.classList.toggle("all"); return; }
+    const ppic = e.target.closest("[data-pkbpic]");
+    if (ppic) { const pnl = ppic.closest(".pkb-panel"), h = pnl && pnl.querySelector(`[data-pkhd="${ppic.dataset.pkbpic}"]`); if (h) h.click(); return; }
+    const clr = e.target.closest("[data-pkbclr]");
+    if (clr) { const inp = clr.parentElement.querySelector("[data-pkbpx]"); if (inp) { inp.value = ""; pkbStepProxy(inp, false); pkbStepProxy(inp, true); } return; }
     const wbx = e.target.closest("[data-pkwbx]");
     if (wbx) { pkbBoxPop(wbx); return; }
     if (e.target.closest(".pwn-pop")) return;
@@ -2756,6 +2782,113 @@ async function renderPacksPageMain() {
       seg.insertAdjacentHTML("beforebegin", `<div class="bset-row pkb-howrow"><span class="bset-l">${esc(t("pkb_how"))}</span><span class="bset-c"><select data-pkbhow class="keep-w">${radios.map((r) => `<option value="${esc(r.dataset.pkhow)}" ${r.checked ? "selected" : ""}>${esc(r.parentElement.textContent.trim())}</option>`).join("")}</select></span></div>`);
       seg.classList.add("pkb-hide");
     }
+    if (IS_OWNER) pkbOwnerViews(panel, tb, lk);
+  }
+  // ---- Owner: the pack window as two views (owner's design, 29 Nov 2026):
+  // "Pack settings" (only what applies, then the table actions and
+  // "Edit items ›") and "Edit items" (one card per price step: pictures to
+  // change an item, amount boxes, the step's Max, + Item / + Step). The
+  // step cards type into the table's own boxes, so every save, fill-in and
+  // total works as before. View kept per pack for the visit (PKB_VIEW).
+  function pkbOwnerViews(panel, tb, lk) {
+    const body = panel.querySelector(".pk-body");
+    if (!body) return;
+    const id = String(tb.id), view = PKB_VIEW.get(id) || "set";
+    panel.classList.toggle("pkb-vset", view === "set");
+    panel.classList.toggle("pkb-vitems", view === "items");
+    panel.classList.add("pkv");
+    // Settings view (mock-up final_5 A / C): the settings are put into folding
+    // cards with an icon each. The nodes stay inside the settings box (its own
+    // code finds them there), only their order and wrappers change.
+    const st = body.querySelector("details[data-packlink]");
+    if (st && !st.querySelector(".pkv-card")) {
+      st.open = true;
+      st.querySelectorAll(".pks-notes").forEach((n) => n.classList.add("pkb-hide"));
+      const head = [...st.querySelectorAll(".bset-sec")].find((x) => x.textContent.trim() === t("pk_sec_columns"));
+      if (head) { head.classList.add("pkb-hide"); let n = head.nextElementSibling; while (n && !n.classList.contains("bset-sec") && !n.querySelector(":scope > .bset-sec")) { n.classList.add("pkb-hide"); n = n.nextElementSibling; } }
+      const own = st.querySelector("[data-pkownwrap]");
+      if (own) own.classList.add("pkb-hide2");
+      const q = (sel) => st.querySelector(sel) || body.querySelector(sel);
+      const card = (key, ic, title, sub, nodes) => {
+        const els = nodes.map((s) => (typeof s === "string" ? q(s) : s)).filter(Boolean);
+        if (!els.length) return;
+        const sec = document.createElement("section");
+        sec.className = `pkv-card${PKV_SHUT.has(key) ? " shut" : ""}`;
+        sec.dataset.pkv = key;
+        sec.innerHTML = `<button type="button" class="pkv-h" data-pkvfold="${key}" aria-expanded="${!PKV_SHUT.has(key)}"><span class="pkv-ic">${ic}</span><span class="pkv-t"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span><span class="pkv-car" aria-hidden="true">&#9662;</span></button><div class="pkv-b"></div>`;
+        const b = sec.querySelector(".pkv-b");
+        els.forEach((el) => b.appendChild(el));
+        st.appendChild(sec);
+      };
+      card("used", pkbIcon(tb, lk) || "&#127873;", t("pkv_used"), t("pkv_used_sub"), [".pks-chips"]);
+      card("how", "&#128722;", t("pkv_how"), "", ["[data-pkhowwrap]"]);
+      card("sched", "&#128197;", t("pkv_sched"), "", ["[data-pkresetrow]", "[data-pkanchorrow]", "[data-pkwindowrow]", "[data-pkngafterrow]", "[data-packbuyswrap]", "[data-pktrigwrap]", "[data-packstackhint]", ".pkdw-row", "[data-pkdwnote]", ".pkb-evb", ".pkb-evl"]);
+      card("vis", "&#128065;", t("pkv_vis"), "", ["[data-pkvisitorwrap]"]);
+      const same = st.querySelector("[data-pksamewrap]");
+      if (same) { same.open = true; same.classList.add("pkv-same"); }
+      card("same", "&#128279;", t("pkv_same"), t("pkv_same_sub"), [same]);
+      if (same) {
+        const list = same.querySelector("[data-pksame]") && same.querySelector("[data-pksame]").closest("div");
+        if (list && !same.querySelector("[data-pkvsameall]")) list.insertAdjacentHTML("afterend", `<button type="button" class="pkv-addt" data-pkvsameall>+ ${esc(t("pkv_add_table"))}</button>`);
+      }
+      card("more", "&#9881;", t("pkv_more"), "", ["[data-pkdailywrap]"]);
+      const bud = body.querySelector(".pkb-budrow");
+      card("bud", "&#129518;", t("pkv_budgets"), "", [bud ? bud.closest(".pkb-sec") : null]);
+      // the old section headings are replaced by the cards' own
+      st.querySelectorAll(":scope > .bset-sec, :scope > .pks-info").forEach((x) => x.classList.add("pkb-hide"));
+    }
+    // the views' heads and the Table card
+    if (!body.querySelector(".pkb-vhd")) {
+      const hasRestore = !!body.querySelector("[data-pt-restore]");
+      body.insertAdjacentHTML("afterbegin", `<div class="pkb-vhd pkb-vs"><span class="pkb-vt"><small>&#9881; ${esc(tb.title)} <em class="pkv-tag">${esc(t("pkv_owner_only"))}</em></small><b>${esc(t("pkw_settings"))}</b></span>${closeXHtml("data-pkbclose", "pwn-hb pwn-x")}</div>
+        <div class="pkb-vhd pkb-vi"><button type="button" class="pwn-hb pkv-back" data-pkbview="set" aria-label="${esc(t("pkw_settings"))}">&#8249;</button><span class="pkb-vt"><small>&#9881; ${esc(t("pkv_owner_only"))} &middot; ${esc(t("pkv_edit_items"))}</small><input class="pkv-title keep-w" data-pkbpx="title" value="${esc(tb.title)}" aria-label="${esc(t("pkv_title"))}" /></span><button type="button" class="pwn-hb" data-pkbproxy="[data-pkarrange]" aria-label="${esc(t("pk_arrange"))}" title="${esc(t("pk_arrange"))}">&#8645;</button><button type="button" class="pwn-hb" data-pkvmenu aria-label="${esc(t("pkv_menu"))}" aria-expanded="false">&#8943;</button><div class="pkv-menu" hidden><label class="pkv-mi"><span><b>${esc(t("pkv_fill"))}</b><small>${esc(t("pkv_fill_sub"))}</small></span><input type="checkbox" class="pkv-sw" data-pkvfill /></label>${hasRestore ? `<button type="button" class="pkv-mi" data-pkbproxy="[data-pt-restore]"><span><b>&#8634; ${esc(t("pkv_restore"))}</b><small>${esc(t("pkv_restore_sub"))}</small></span></button>` : ""}</div></div>`);
+      const groups = categoryOrder().filter((g) => g !== PACK_TEMPLATE_GROUP);
+      const grp = String(lk.group || "");
+      body.insertAdjacentHTML("beforeend", `<div class="pkv-k pkb-vs">${esc(t("pkv_table"))}</div><div class="pkb-sec pkb-vs pkb-tact pkv-card pkv-table"><div class="pkv-row"><span>${esc(t("pk_group"))}</span><input class="keep-w pkv-grp" data-pkbgrp list="packGroupNames" value="${esc(grp)}" /></div><div class="pkv-chips">${groups.map((g) => `<button type="button" class="pkv-chip${g === grp ? " on" : ""}" data-pkvgrpc="${esc(g)}">${esc(g)}</button>`).join("")}</div></div>
+        <button type="button" class="pkv-edit pkb-vs" data-pkbview="items">&#9998; ${esc(t("pkv_edit_items"))} &#8250;</button>
+        <div class="pkv-tbtn pkb-vs"><button type="button" class="pkv-b2" data-pkbproxy="[data-pkarrange]">&#8645; ${esc(t("pk_arrange"))}</button><button type="button" class="pkv-b2" data-pkbproxy="[data-pt-duplicate]">&#10697; ${esc(t("pkv_dup"))}</button></div>
+        <button type="button" class="pkv-del pkb-vs" data-pkbproxy="[data-pt-delete]">&times; ${esc(t("pk_delete_table"))}</button>`);
+      const g = body.querySelector("[data-pkbgrp]");
+      if (g) g.addEventListener("change", () => { const o = body.querySelector("[data-pt-group]"); if (o) { o.value = g.value; o.dispatchEvent(new Event("change", { bubbles: true })); } });
+      const sc = body.querySelector("[data-pt-scaletoggle]"), fill = body.querySelector("[data-pkvfill]");
+      if (fill) { fill.checked = !!(sc && sc.checked); fill.addEventListener("change", () => { if (sc && sc.checked !== fill.checked) sc.click(); }); }
+    }
+    pkbStepCards(panel, tb, lk);
+  }
+  // The step cards of the Edit items view (mock-up final_5 B / D).
+  function pkbStepCards(panel, tb, lk) {
+    const body = panel.querySelector(".pk-body");
+    let box = body.querySelector(".pkb-steps2");
+    if (!box) { const wrap = body.querySelector(".pk-tbl-wrap"); if (!wrap) return; wrap.insertAdjacentHTML("beforebegin", `<div class="pkb-steps2 pkb-vi"></div>`); box = body.querySelector(".pkb-steps2"); }
+    const pc = priceColOf(tb), cell = (ri, ci) => panel.querySelector(`[data-pt-cell][data-row="${ri}"][data-col="${ci}"]`);
+    const rows = [...panel.querySelectorAll("tbody tr[data-row]")].map((tr) => Number(tr.dataset.row));
+    const cols = tb.columns.map((_, ci) => ci).filter((ci) => ci !== pc);
+    const item = (ci) => pkColItem(tb, ci) || String(tb.columns[ci] || "");
+    const pic = (ci) => { const n = item(ci); let ic = pkIconHtml(n); if (!ic && /hero shards?$/i.test(n)) ic = pkIconHtml("Mythic General Hero Shard"); return ic || `<b>${esc(String(materialDisplayName(n) || n || "?").slice(0, 3))}</b>`; };
+    const curSym = esc(String(tb.columns[pc] || "$"));
+    box.innerHTML = rows.map((ri, i) => {
+      const mx = panel.querySelector(`[data-pt-rowmax][data-row="${ri}"]`);
+      return `<div class="pkb-sc"><div class="pkb-sch"><b>${esc(t("pkd_step").replace("{n}", i + 1))}</b><span class="pkb-scx"></span><label class="pkb-scm"><small>${esc(t("pkv_buys_run"))}</small><input inputmode="numeric" data-pkbpx="max|${ri}" value="${esc(mx ? mx.value : "")}" placeholder="&times;" /></label><label class="pkb-scp"><small>${curSym}</small><input inputmode="decimal" data-pkbpx="cell|${ri}|${pc}" value="${esc((cell(ri, pc) || {}).value || "")}" /></label></div>
+        ${cols.map((ci) => `<div class="pkb-sci"><button type="button" class="pkb-scpic" data-pkbpic="${ci}" title="${esc(materialDisplayName(item(ci)) || item(ci))}">${pic(ci)}<i aria-hidden="true">&#8644;</i></button><span class="pkb-scn">${esc(dataName(item(ci)) || item(ci) || "?")}</span><input inputmode="numeric" data-pkbpx="cell|${ri}|${ci}" value="${esc((cell(ri, ci) || {}).value || "")}" /><button type="button" class="pkb-scclr" data-pkbclr="${ri}|${ci}" aria-label="${esc(t("pkv_clear"))}">&times;</button></div>`).join("")}
+        <button type="button" class="pkb-scadd" data-pkbproxy="[data-pkcadd]">+ ${esc(t("pkc_item"))}</button></div>`;
+    }).join("") + `<button type="button" class="pkb-scstep" data-pkbproxy="[data-pt-addrow]">+ ${esc(t("pkv_step"))}</button>`;
+  }
+  // a card box typed: the table's own box gets it (its listeners do the rest)
+  function pkbStepProxy(inp, done) {
+    const panel = inp.closest(".pkb-panel");
+    if (!panel) return;
+    const [k, ri, ci] = inp.dataset.pkbpx.split("|");
+    const tgt = k === "title" ? panel.querySelector("[data-pt-title]") : k === "max" ? panel.querySelector(`[data-pt-rowmax][data-row="${ri}"]`) : panel.querySelector(`[data-pt-cell][data-row="${ri}"][data-col="${ci}"]`);
+    if (!tgt) return;
+    tgt.value = inp.value;
+    tgt.dispatchEvent(new Event(done ? "change" : "input", { bubbles: true }));
+    // fill-ins (ratio scale, gems) changed other boxes: show them
+    panel.querySelectorAll("[data-pkbpx]").forEach((x) => {
+      if (x === inp || x === document.activeElement) return;
+      const [k2, r2, c2] = x.dataset.pkbpx.split("|");
+      const s = k2 === "title" ? panel.querySelector("[data-pt-title]") : k2 === "max" ? panel.querySelector(`[data-pt-rowmax][data-row="${r2}"]`) : panel.querySelector(`[data-pt-cell][data-row="${r2}"][data-col="${c2}"]`);
+      if (s && x.value !== s.value) x.value = s.value;
+    });
   }
   function pkbOpen(id) {
     id = String(id);
