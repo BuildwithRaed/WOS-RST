@@ -4936,8 +4936,8 @@ input,select,textarea{
   .pkb-eas-foot .btn{ min-height:40px; min-width:96px; }
   .pkb-evn-v{ margin:0 0 4px; font-size:14px; font-weight:700; color:var(--ice); }
   /* Packs B: the owner's Arrange (rows in their own order) */
-  .pkb-own{ position:relative; }
-  .pkb-own .pkb-cat-h{ padding-inline-end:118px; }
+  .pkb-cat-own{ position:relative; }
+  .pkb-cat-own .pkb-cat-h{ padding-inline-end:118px; }
   .pkb-arr-btn{ position:absolute; z-index:2; top:14px; inset-inline-end:12px; box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; gap:5px; height:30px; min-height:30px; margin:0; padding:0 11px; border:1px solid var(--line); border-radius:10px; background:var(--panel-2); color:var(--frost); font:inherit; font-size:12.5px; font-weight:700; line-height:1; white-space:nowrap; cursor:pointer; }
   .pkb-arr-btn.on{ border-color:var(--ice); background:rgba(111,211,242,.10); color:var(--ice); }
   .pkb-arr-bar{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 12px; border-top:1px solid var(--line); font-size:12px; color:var(--muted); }
@@ -4948,7 +4948,7 @@ input,select,textarea{
   .pkb-arranging .pkb-ev.ds-lift{ background:var(--panel-2); }
   @media (max-width: 900px){
     .pkb-arr-btn{ top:9px; height:40px; min-height:40px; padding:0 13px; }
-    .pkb-own .pkb-cat-h{ padding-inline-end:128px; }
+    .pkb-cat-own .pkb-cat-h{ padding-inline-end:128px; }
   }
   @media (max-width: 700px){
     .pkb-arr-btn{ top:6px; }
@@ -5018,6 +5018,54 @@ input,select,textarea{
   .pkb-hidv .pkb-ic{ border-style:dashed; }
   .pkb-arranging .pkb-card{ cursor:default; padding-inline-end:36px; }
   .pkb-arranging .pkb-card > .ds-h{ position:absolute; top:2px; inset-inline-end:0; min-width:36px; }
+  /* Packs list = mock-up final_1 (30 Nov 2026): folds open several at a
+     time, dark cards, green tick squares, event cards that open into a box. */
+  .pkb-cats{ gap:10px; }
+  .pkb-cat{ border:1px solid var(--line); border-radius:14px; background:#1a2333; color:var(--frost); }
+  .pkb-cat.open{ border-color:rgba(124,196,255,.35); }
+  .pkb-cat-h{ gap:12px; min-height:0; block-size:auto; min-block-size:52px; padding:8px 12px; }
+  .pkb-cat.open .pkb-cat-h{ background:rgba(124,196,255,.07); }
+  .pkb-n{ min-width:34px; inline-size:34px; block-size:34px; padding:0; border:0; border-radius:9px; background:#222d40; color:var(--frost); font-size:14px; }
+  .pkb-cat.open .pkb-n{ background:#2f5e86; }
+  .pkb-cat-t b{ font-size:14px; color:var(--frost); }
+  .pkb-cat.open .pkb-cat-t b{ color:#7cc4ff; }
+  .pkb-cat-t small{ font-size:11px; color:#93a1b5; }
+  .pkb-cat .pkb-caret{ color:#93a1b5; }
+  .pkb-cat.open .pkb-caret{ color:#7cc4ff; }
+  .pkb-grid{ gap:6px; padding:8px 10px 10px; }
+  .pkb-card{ gap:8px; padding:7px 6px 7px 7px; border:1px solid var(--line); border-radius:12px; background:#222d40; color:var(--frost); }
+  .pkb-card .pkb-ic{ inline-size:40px; block-size:40px; border:0; border-radius:9px; background:#141c29; }
+  .pkb-card .pkb-ic img{ width:28px; height:28px; }
+  .pkb-card .pkb-tk{ inline-size:24px; block-size:24px; margin:4px 0 0; }
+  .pkb-card .pkb-tk input{ -webkit-appearance:none; appearance:none; position:relative; width:18px; height:18px; margin:0; border:2px solid #5a6a80; border-radius:5px; background:none; cursor:pointer; }
+  .pkb-card .pkb-tk input:checked{ border:0; background:var(--good); }
+  .pkb-card .pkb-tk input:checked::after{ content:"\2713"; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#05080f; font-size:12px; font-weight:900; line-height:18px; text-align:center; }
+  .pkb-card .pkb-evtk{ inline-size:24px; min-height:0; margin-top:4px; padding:0; }
+  .pkb-card .pkb-evtk small{ display:none; }
+  .pkb-card .pkb-evtk-b{ width:18px; height:18px; font-size:12px; border-radius:5px; }
+  .pkb-card .pkb-evtk.all .pkb-evtk-b{ background:var(--good); color:#05080f; }
+  .pkb-card .pkb-evtk.none .pkb-evtk-b{ border:2px solid #5a6a80; }
+  .pkb-cm{ gap:2px; }
+  .pkb-cm b{ font-size:13px; line-height:1.25; color:var(--frost); }
+  .pkb-cp{ font-size:12px; font-weight:400; color:var(--frost); }
+  .pkb-cm small{ font-size:11px; color:#93a1b5; }
+  .pkb-cm small.on{ color:var(--good); font-weight:400; }
+  .pkb-bdg{ margin:2px 0 0; padding:0 5px; border:1px solid rgba(224,178,90,.6); border-radius:6px; color:#e0b25a; font-size:10.5px; line-height:16px; }
+  .pkb-stk{ inline-size:40px; block-size:40px; }
+  .pkb-stk > span{ width:24px; height:24px; border:1px solid var(--line); border-radius:6px; background:#141c29; }
+  .pkb-stk > span:nth-child(1){ top:0; left:0; }
+  .pkb-stk > span:nth-child(2){ top:4px; left:16px; }
+  .pkb-stk > span:nth-child(3){ top:16px; left:6px; }
+  .pkb-stk img{ width:20px; height:20px; }
+  .pkb-evc{ border-color:rgba(124,196,255,.45); background:rgba(124,196,255,.06); }
+  .pkb-evc .pkb-cm b{ color:#7cc4ff; }
+  .pkb-evx{ grid-column:1 / -1; padding:8px; border:1px solid rgba(124,196,255,.55); border-radius:12px; background:rgba(124,196,255,.06); }
+  .pkb-evx-h{ display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; width:100%; margin:0 0 6px; padding:0; border:0; background:none; color:#7cc4ff; font:inherit; text-align:start; cursor:pointer; }
+  .pkb-evx-h b{ font-size:13px; font-weight:800; }
+  .pkb-evx-h small{ margin-inline-start:auto; font-size:11px; color:#93a1b5; }
+  .pkb-evx-g{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px; }
+  @media (min-width: 701px){ .pkb-evx-g{ grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); } }
+  .pkb-more{ min-height:0; block-size:auto; padding:2px 0 10px; border:0; font-size:12.5px; font-weight:600; color:#7cc4ff; }
   .pkb-dov{ align-items:flex-end; }
   .pkd{ box-sizing:border-box; width:100%; max-width:620px; max-height:88vh; display:flex; flex-direction:column; padding:6px 14px 12px; border:1px solid var(--line); border-bottom:0; border-radius:18px 18px 0 0; background:var(--panel); box-shadow:0 -10px 30px rgba(0,0,0,.45); }
   .pkd::before{ content:""; align-self:center; width:40px; height:4px; border-radius:4px; background:var(--line); margin-bottom:2px; }
