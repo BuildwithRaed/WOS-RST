@@ -3899,6 +3899,26 @@ const T = {
   adv_ord_unlocks_sub: { en: "T12 Troop Unlock · Troop Skill · T11 Helios + Training" },
   adv_ord_march_sub: { en: "Solar Supremacy · Regimental Expansion · Flame Squad" },
   adv_ord_first: { en: "always first" },
+  wpc_btn: { en: "Σ Cost / 1%" },
+  wpc_title: { en: "Whole page: cost per 1%" },
+  wpc_owner: { en: "Owner only · a reference" },
+  wpc_zero: { en: "From 0" },
+  wpc_cur: { en: "My levels → max" },
+  wpc_desc_zero: { en: "Each page from level 0 to its max. Stats = what one troop gets. $ per 1% = per 1% on one troop." },
+  wpc_desc_cur: { en: "What is left from your levels to the max (average of your 3 troops). Stats = what one troop gets. $ per 1% = per 1% on one troop." },
+  wpc_h_left: { en: "Page · cost · stats per troop" },
+  wpc_h_right: { en: "$ per 1%" },
+  wpc_working: { en: "Working out…" },
+  wpc_maxed: { en: "Maxed" },
+  wpc_total: { en: "Total · all pages" },
+  wpc_n_pages: { en: "{n} pages" },
+  wpc_maxed_out: { en: "maxed pages not counted" },
+  wpc_set_in: { en: "set bonus in" },
+  wpc_one_set: { en: "1 set" },
+  wpc_switch_off: { en: "switch is off" },
+  wpc_left_out: { en: "no price: {list}" },
+  wpc_lighthouses: { en: "Lighthouses" },
+  wpc_note: { en: "Prices at your pack values (USD), stats from the Dashboard. Pet Refine: average Marks at your refine rates (it is luck), upcoming pets left out. Islands: the Mythic Attack / Defense buildings by shards. Skin Gallery: only skins with a known price (City Skin, Frame, Teleport Skin; never Globe Level skins)." },
   adv_bn_tag: { en: "Best next" },
   adv_path_btn_pg: { en: "Your path \u00b7 {page} \u00b7 {n} steps" },
   adv_path_btn_pg1: { en: "Your path \u00b7 {page} \u00b7 1 step" },
@@ -6474,6 +6494,28 @@ async function renderOverview(opts = {}) {
   // averages across all 12 stat lines, for the top metric row
   const allStats = [];
   for (const t of TROOP_TYPES) for (const s of STATS) allStats.push({ troop: t.key, stat: s.key, ...statFor(t.key, s.key), ...(opts.withMax ? { max: maxStatFor(t.key, s.key) } : {}) });
+  // withSources: each source's { cur, max } per troop + stat, read as the breakdown pop-up reads them
+  // (the Best upgrades "Whole page" window).
+  if (opts.withSources) {
+    allStats.forEach((x) => {
+      const row = rows.find((r) => r.name.toLowerCase() === `${x.troop} ${x.stat}`.toLowerCase()), src = {};
+      const put = (k, c, m) => { if (!src[k]) src[k] = { cur: 0, max: 0 }; if (c != null) src[k].cur = c; if (m != null) src[k].max = m; };
+      if (row) for (const c of row.buff_cells) {
+        if (c.value == null) continue;
+        const k = colById[c.column_id] || "Other";
+        if (!ALLOWED_STAT_CATEGORIES.has(k)) continue;
+        put(k, ((src[k] && src[k].cur) || 0) + Number(c.value), ((src[k] && src[k].max) || 0) + Number(c.value));
+      }
+      LIVE_CALC_KEYS.forEach((k) => {
+        try {
+          const c = liveCalcValue(k, x.troop, x.stat, false), m = liveCalcValue(k, x.troop, x.stat, true);
+          if (c != null) put(k, c, null);
+          if (m != null) put(k, null, m);
+        } catch (e) { /* the breakdown skips it too */ }
+      });
+      x.src = src;
+    });
+  }
   // The Budgets page only needs the numbers, not the page.
   if (opts.computeOnly) return allStats;
   if (seq !== RENDER_SEQ) return;
@@ -9156,7 +9198,7 @@ function advPageHtml(steps) {
       ${advRsOffHtml()}
       <p class="pca-sb" style="margin:10px 0 0;">${esc(t("adv_legend"))}</p>
     </div>`;
-  return `<div class="page-head"><div><h2>${esc(t("adv_title"))}</h2><p class="desc">${esc(t("adv_desc"))}</p></div></div>${advTypesBtnHtml()}${advGapHtml()}${advRankCardHtml()}${card}`;
+  return `<div class="page-head"><div><h2>${esc(t("adv_title"))}</h2><p class="desc">${esc(t("adv_desc"))}</p></div>${wpcBtnHtml()}</div>${advTypesBtnHtml()}${advGapHtml()}${advRankCardHtml()}${card}`;
 }
 // "Price by upgrade type · reference": a slim button right under the title; the list opens in
 // its window (advOpenTypesSheet).
@@ -9665,6 +9707,275 @@ async function advOpenTypesSheet() {
     <div style="display:flex; gap:8px; margin-top:14px;"><button type="button" class="btn ghost" style="flex:1;" data-advclose>${esc(t("close_button"))}</button></div>
   </div>`;
   advWireSheet(m);
+}
+// ---- Whole page: cost per 1% (owner only, a reference) ----
+// Every page's price to max (From 0, or from your levels) at the pack values (advVal), against
+// the stats one troop gets, as the Dashboard's breakdown counts them (average of the 3 troops).
+// Islands (Mythic Attack / Defense buildings by shards), Lighthouses, Skin Gallery (priced skins
+// only) and Experts Research (also when its Count switch is off) are worked out here.
+let WPC = null;          // { seq, p }
+let WPC_VIEW = "zero";   // "zero" | "cur"
+const WPC_SHORT = { Attack: "ATK", Defense: "DEF", Lethality: "LETH", Health: "HP" };
+const WPC_DASH = { ATT: "Attack", DEF: "Defense", DMG: "Lethality", HP: "Health" };
+function wpcCost(items) { return Object.entries(items || {}).reduce((a, [n, q]) => a + (Number(q) || 0) * advVal(n), 0); }
+function wpcAdd(a, b) { Object.entries(b || {}).forEach(([k, v]) => { a[k] = (a[k] || 0) + (Number(v) || 0); }); return a; }
+// "Infantry|Attack" gains → per-troop average of each stat.
+function wpcPerTroop(g) { const o = {}; Object.entries(g || {}).forEach(([k, v]) => { const st = k.split("|")[1]; if (WPC_SHORT[st]) o[st] = (o[st] || 0) + (Number(v) || 0) / PLX_TROOPS.length; }); return o; }
+async function wpcCompute() {
+  await advOwnValues().catch(() => null);
+  const dash = await renderOverview({ computeOnly: true, withMax: true, withSources: true });
+  const dashStats = (keys) => {
+    const z = {}, c = {};
+    (dash || []).forEach((x) => {
+      const st = WPC_DASH[x.stat];
+      if (!st || !x.src) return;
+      keys.forEach((k) => { const s = x.src[k]; if (!s) return; z[st] = (z[st] || 0) + (Number(s.max) || 0) / 3; c[st] = (c[st] || 0) + Math.max(0, (Number(s.max) || 0) - (Number(s.cur) || 0)) / 3; });
+    });
+    return { z, c };
+  };
+  const pages = [];
+  const add = (key, name, img, zc, cc, st, o = {}) => pages.push({ key, name, img, zc, cc, zs: st.z, cs: st.c, ...o });
+  const safe = async (f) => { try { await f(); } catch (e) { console.warn("whole page", e); } };
+  // Chief Gear (set bonus stats included)
+  await safe(async () => {
+    const rows = await loadChiefGearRows(), cap = chiefGearCapIdx(), cols = [["hardened_alloy", "Hardened Alloy"], ["polishing_solution", "Polishing Solution"], ["design_plan", "Design Plan"], ["amber", "Amber"]];
+    const run = (from) => { let u = 0; for (let i = from + 1; i <= cap; i++) cols.forEach(([col, n]) => { u += (Number(rows[i] && rows[i][col]) || 0) * advVal(n); }); return u; };
+    let zc = 0, cc = 0;
+    CHIEF_GEAR_PIECES.forEach((p) => { zc += run(0); cc += run(Math.min(Number(CHIEF_GEAR_STATE[p.key].from) || 0, cap)); });
+    add("chief_gear", navLabel("chiefgear"), QUICK_ICONS.chiefgear, zc, cc, dashStats(["Chief", "Chief Bonus"]), { sub: t("wpc_set_in") });
+  });
+  // Chief Charm
+  await safe(async () => {
+    await Promise.all([ensureCharmData(), ensureCharmLevelsData()]);
+    const cap = charmCapIdx(), L = CHARM_LEVELS.map(String);
+    const run = (from) => { let u = 0; for (let i = from + 1; i <= cap; i++) { const c = CHARM_STEP_COST[L[i]] || [0, 0, 0]; u += wpcCost({ "Charm Guides": c[0], "Charm Designs": c[1], "Jewel Secrets": c[2] }); } return u; };
+    let zc = 0, cc = 0;
+    CHARM_PIECES.forEach((p) => (CHARM_CALC_STATE[p.key] || []).forEach((s) => { zc += run(0); cc += run(Math.max(0, L.indexOf(String(s.current)))); }));
+    add("charm", navLabel("charmscalc"), QUICK_ICONS.charmscalc, zc, cc, dashStats(["Charm"]));
+  });
+  // T12 (every research, unlocks and march included)
+  await safe(async () => {
+    await Promise.all([ensureT12NodesData(), ensureT12StateData(), ensureResearchSpeedData()]);
+    const costOf = (def, lv) => { const r = (T12_NODES_CACHE[def.tier] || {})[lv] || {}; return wpcCost({ Steel: Number(r.steel) || 0, "Refined FC": Number(r.refined_fc) || 0, "FC Shard": Number(r.fc_shard) || 0, "Research Speedups (minutes)": applyResearchPct(Number(r.time_hours) || 0) * 60 }); };
+    let zc = 0, cc = 0;
+    T12_TROOPS.forEach((troop) => { const st = (T12_STATE && T12_STATE[troop]) || {}; T12_ITEM_DEFS.forEach((def) => { const top = t12Rel(def), cur = Math.min(Number(st[def.key]) || 0, top); for (let lv = 1; lv <= top; lv++) { const c = costOf(def, lv); zc += c; if (lv > cur) cc += c; } }); });
+    add("t12", navLabel("t12research"), QUICK_ICONS.t12research, zc, cc, dashStats(["T12 Research"]));
+  });
+  // T11, Research Center, Heroes Gears (Set 1), Pets Level
+  await safe(async () => {
+    await Promise.all([ensureT11StateData(), ensureRCData(), ensureResearchSpeedData(), ensureHeroGearData(), ensurePetsData()].map((p) => p.catch(() => null)));
+    const rt = (r) => ({ Steel: Number(r.steel) || 0, "Refined FC": Number(r.refined_fc) || 0, "FC Shard": Number(r.fc_shard) || 0, "Research Speedups (minutes)": applyResearchPct(Number(r.time_hours) || 0) * 60 });
+    let zc = 0, cc = 0;
+    T11_TROOPS.forEach((troop) => Object.entries((T11_NODES_CACHE && T11_NODES_CACHE[troop]) || {}).forEach(([track, rows]) => {
+      const at = new Map(rows.map((r) => [Number(r.level), r])), top = t11Len(troop, track), cur = Number(T11_STATE && T11_STATE[troop] && T11_STATE[troop][track]) || 0;
+      for (let l = 1; l <= top; l++) { const c = wpcCost(rt(at.get(l) || {})); zc += c; if (l > cur) cc += c; }
+    }));
+    add("t11", navLabel("t11helios"), QUICK_ICONS.t11helios, zc, cc, dashStats(["T11 Helios Research"]));
+    zc = 0; cc = 0;
+    const seen = new Set();
+    RC_TIERS.forEach((tier) => Object.values(RC_BASE_CATEGORIES).forEach((list) => list.forEach((base) => {
+      const track = `${base} ${tier}`;
+      if (seen.has(track)) return;
+      seen.add(track);
+      const rows = (RC_NODES_CACHE && RC_NODES_CACHE[track]) || [], at = new Map(rows.map((r) => [Number(r.level), r])), top = rcLen(track), cur = Number(RC_STATE && RC_STATE[track]) || 0;
+      for (let l = 1; l <= top; l++) { const r = at.get(l) || {}, c = wpcCost({ Steel: Number(r.steel) || 0, "Research Speedups (minutes)": applyResearchPct(Number(r.time_hours) || 0) * 60 }); zc += c; if (l > cur) cc += c; }
+    })));
+    add("rc", navLabel("researchcenter"), QUICK_ICONS.researchcenter, zc, cc, dashStats(["Research Center"]));
+    zc = 0; cc = 0;
+    const st1 = HERO_GEAR_SETS && HERO_GEAR_SETS["Set 1"];
+    if (st1 && HERO_GEAR_TABLES_CACHE) heroGearReachTracks(st1).forEach((tr) => {
+      const top = Math.max(0, heroTrackCapIdx(tr.id.split("|")[2]));
+      for (let i = 1; i <= top; i++) { const c = wpcCost(tr.cost(i) || {}); zc += c; if (i > tr.from) cc += c; }
+    });
+    add("hero_gear", navLabel("herogearcalc"), QUICK_ICONS.herogearcalc, zc, cc, dashStats(["Hero Gears"]), { sub: t("wpc_one_set") });
+    zc = 0; cc = 0;
+    advPetTracks(false).filter((tr) => !petIsUpcoming(tr.id)).forEach((tr) => {
+      for (let i = 0; i <= tr.top; i++) { const c = wpcCost(tr.cost(i) || {}); zc += c; if (i > tr.from) cc += c; }
+    });
+    add("pets", navLabel("petsdata"), QUICK_ICONS.petsdata, zc, cc, dashStats(["Pets Level"]));
+  });
+  // Pet Refine: average Common Marks at your refine rates; a Common Mark valued from the Custom Pet Chest.
+  await safe(async () => {
+    await Promise.all([ensurePetsData(), ensurePetMarksState()]);
+    const typed = (await loadCalcState("pet_refine_typed").catch(() => null)) || {};
+    const tbs = (await packTablesRows().catch(() => [])) || [];
+    let mark = 0;
+    const tb = tbs.find((x) => /Custom Pet Chest/i.test(String(x.title || "")));
+    if (tb && tb.rows && tb.rows[0]) {
+      const cols = (tb.columns || []).map((c) => String((c && (c.name || c.label)) || c || "")), cells = tb.rows[0].cells || [];
+      const num = (n) => { const i = cols.indexOf(n); return i < 0 ? 0 : Number(String(cells[i] || "").replace(/,/g, "")) || 0; };
+      const common = num("Common Marks");
+      if (common > 0) mark = Math.max(0, (num("$") - num("Food") * advVal("Food") - num("Pet Chest") * advVal("Pet Chest") - num("Gems") * ADV_GEM_USD) / common);
+    }
+    if (!(mark > 0)) mark = 500 * ADV_GEM_USD;
+    const pct1 = (raw) => Math.round(Number(raw) * 10000) / 100, rates = PET_MARKS_STATE.rates || {}, adj = 1 + (PET_MARKS_STATE.adjust || 0) / 100;
+    const K = [["il", "infantry_lethality_pct"], ["ih", "infantry_health_pct"], ["ll", "lancer_lethality_pct"], ["lh", "lancer_health_pct"], ["ml", "marksman_lethality_pct"], ["mh", "marksman_health_pct"]];
+    let z = 0, c = 0;
+    Object.keys(PET_REFINE_CACHE || {}).forEach((pet) => {
+      if (petIsUpcoming(pet) || hiddenForVisitor("pets", pet)) return;
+      const rows = PET_REFINE_CACHE[pet] || [], s = typed[pet] || {};
+      K.forEach(([k, mk]) => { const f = (cur) => { let m = 0, prev = 0; rows.forEach((r) => { const sm = pct1(r[mk]), lo = Math.max(prev, cur); if (sm > lo) m += (sm - lo) * (Number(rates[r.stage]) || 0); prev = Math.max(prev, sm); }); return m; }; z += f(0); c += f(Number(s[k]) || 0); });
+    });
+    add("pets_refine", navLabel("refinepage"), QUICK_ICONS.refinepage || QUICK_ICONS.petsdata, z * adj * mark, c * adj * mark, dashStats(["Pets Refine"]));
+  });
+  // Experts Level (levels + skills with a troop stat, as Best upgrades counts them)
+  await safe(async () => {
+    const [, , loaded, skillRows, affinityRows] = await Promise.all([ensureExpertsRosterGlobal(), ensureUiVisibility(), loadCalcState("experts"), loadExpertNodes("skill"), loadExpertNodes("affinity")]);
+    const saved = JSON.parse(JSON.stringify(renameExpertSkills(loaded || {}))), kit = expertKit(skillRows, affinityRows, saved);
+    const types = (x) => String(x || "").split(",").map((k) => k.trim()).filter((k) => ADV_STATS.includes(k) || isEnemyStat(k));
+    let zc = 0, cc = 0;
+    EXPERTS_LIST.filter((e) => !hiddenForVisitor("experts", e.key)).forEach((e) => {
+      const hero = e.key, hs = saved[hero] || { current: 0, skills: {} }, SIG = `${hero} Sigils`;
+      let curLv = Number(hs.current) || 0;
+      if (!saved.__advLevels && curLv > 0 && curLv === Math.floor(curLv) && kit.heroSigilLevel(hero, curLv)) curLv += 0.1;
+      const pos = [];
+      for (let n = 0; n <= kit.heroTopLevel(hero); n++) { pos.push(n); if (n > 0 && kit.heroSigilLevel(hero, n)) pos.push(n + 0.1); }
+      const idxOf = (v) => { const k = pos.findIndex((x) => Math.abs(x - (Number(v) || 0)) < 0.05); return k < 0 ? 0 : k; };
+      const top = idxOf(kit.heroMaxLevelValue(hero)), ci = idxOf(curLv);
+      let banked = kit.heroAffinityHave(hero);
+      for (let i = 0; i < top; i++) {
+        const c = kit.heroCost(hero, pos[i], pos[i + 1]);
+        zc += wpcCost({ Affinity: c.affinity, [SIG]: c.sigil });
+        if (i >= ci) { const a = Math.max(0, c.affinity - banked); banked = Math.max(0, banked - c.affinity); cc += wpcCost({ Affinity: a, [SIG]: c.sigil }); }
+      }
+      (e.skills || []).forEach((sk) => {
+        const srows = kit.SKILL_CACHE[`${hero}|${sk}`] || [];
+        if (!srows.some((r) => types(r.stat_type).length)) return;
+        const st = (hs.skills || {})[sk] || { current: 0 }, mx = kit.skillMaxLevel(hero, sk), cur = Number(st.current) || 0;
+        let xp = kit.skillExpHave(st);
+        for (let b = 0; b < mx; b++) {
+          const c = kit.skillCost(hero, sk, b, b + 1);
+          zc += wpcCost({ "Books of Knowledge": c.book, "Expert Speedups (minutes)": c.exp / 60 });
+          if (b >= cur) { const ex = Math.max(0, c.exp - xp); xp = Math.max(0, xp - c.exp); cc += wpcCost({ "Books of Knowledge": c.book, "Expert Speedups (minutes)": ex / 60 }); }
+        }
+      });
+    });
+    add("experts", navLabel("expertspage"), QUICK_ICONS.expertspage, zc, cc, dashStats(["Experts"]));
+  });
+  // Experts Research (worked out here, so it counts even with its Count switch off)
+  await safe(async () => {
+    const [, , st0, un0] = await Promise.all([ensureExpertsResearchDataGlobal(), ensureUiVisibility(), loadCalcState("experts_research"), loadCalcState("experts_research_unlocked")]);
+    const saved = st0 || {}, RAW = { ATK: "Attack", DEF: "Defense", DMG: "Lethality", HP: "Health" };
+    let zc = 0, cc = 0;
+    const gz = {}, gc = {};
+    EXPERTS_IN_ORDER_GLOBAL.filter((e) => !hiddenForVisitor("experts", e)).forEach((expert) => {
+      const troop = expertTroopKey(expert);
+      expertsResearchPathNumbersGlobal(expert).forEach((p) => {
+        const prow = ((EXPERTS_RESEARCH_NODES_GLOBAL[expert] || {})[p] || []).slice().sort((a, b) => Number(a.level) - Number(b.level));
+        const ri = releasedLastIdx("expert_research_nodes", prow), top = ri >= prow.length - 1 ? 200 : ri < 0 ? 0 : Number(prow[ri].level) || 0;
+        const cur = Math.min(top, Math.max(0, Number(((saved[expert] || {})[p] || {}).current) || 0));
+        zc += wpcCost({ [`${expert} Sigils`]: expertPathSigils(prow, 0, top) });
+        cc += wpcCost({ [`${expert} Sigils`]: expertPathSigils(prow, cur, top) });
+        const g = (lo, into) => Object.entries(expertsResearchPathCostGlobal(expert, p, lo, top)).forEach(([k, v]) => { if (RAW[k]) advGain(into, troop ? reachTroopKey(troop) : "all", [RAW[k]], v); });
+        g(0, gz); g(cur, gc);
+      });
+    });
+    add("experts_research", navLabel("expertsresearchpage"), QUICK_ICONS.expertsresearchpage || QUICK_ICONS.expertspage, zc, cc, { z: wpcPerTroop(gz), c: wpcPerTroop(gc) }, { off: !rsCountOn(un0) });
+  });
+  // Islands (Mythic Attack / Defense buildings, copies with Mythic Island Shards) and Lighthouses
+  await safe(async () => {
+    const [cats, isl0] = await Promise.all([islandCatRows(), loadCalcState("island_shards").catch(() => null)]);
+    const catList = [...new Set((cats.length ? cats.map((c) => c.category) : ["Island"]).concat([ISL_LIGHT_CAT]))];
+    const rows = await keptRows("skins", `skins?user_id=eq.${USER_ID}&category=in.(${catList.map((c) => encodeURIComponent(c)).join(",")})&select=id,category,name,image_url,bonus_type,bonus_value,bonus_level1,bonus_type2,bonus_value2,bonus_level2,bonus_type3,bonus_value3,bonus_level3,bonus_type4,bonus_value4,bonus_level4,display_group,owned,current_level,max_level&order=sort_order.asc`);
+    const light = ((isl0 && isl0.light) || {}), per = Number(ISL_RULES.perCopy) || 10, shard = advVal("Mythic Island Shards"), ct = advVal("Construction Contract");
+    const gainOf = (s, lo, hi, mx) => { const g = {}; ADV_SLOTS.forEach(([tk, vk]) => { const bs = cdaBonusStat(s[tk]), v = Number(s[vk]); if (bs && v) advGain(g, bs.troop, [bs.stat], (v * (hi - lo)) / mx); }); return g; };
+    let iz = 0, ic = 0, lz = 0, lc = 0;
+    const igz = {}, igc = {}, lgz = {}, lgc = {};
+    rows.forEach((s) => {
+      const mx = Number(s.max_level ?? 10) || 10;
+      if (s.category === ISL_LIGHT_CAT) {
+        const rec = light[s.id], cur = Math.min(mx, rec && rec.now != null ? Number(rec.now) || 0 : Number(s.current_level) || 0);
+        lz += islLightCost(0, mx).ct * ct; lc += islLightCost(cur, mx).ct * ct;
+        wpcAdd(lgz, gainOf(s, 0, mx, mx)); wpcAdd(lgc, gainOf(s, cur, mx, mx));
+        return;
+      }
+      if (!islCatTracked(s.category) || s.category === ISL_SHOP_CAT || ISL_SKIP_NAMES.includes(s.name) || !islIsMythic(s)) return;
+      const src = islSource(s.name, true);
+      if (src.kind !== "shop") return;
+      const bs = cdaBonusStat(s.bonus_type);
+      if (!bs || !["Attack", "Defense"].includes(bs.stat)) return;
+      const cur = Math.min(mx, Number(s.current_level) || 0);
+      for (let l = 1; l <= mx; l++) { const c = islCopiesAt(l, src.each) * per * shard; iz += c; if (l > cur) ic += c; }
+      wpcAdd(igz, gainOf(s, 0, mx, mx)); wpcAdd(igc, gainOf(s, cur, mx, mx));
+    });
+    add("islands", navLabel("islandgallery"), "icons/island-shard.png", iz, ic, { z: wpcPerTroop(igz), c: wpcPerTroop(igc) });
+    add("lighthouses", t("wpc_lighthouses"), "icons/lighthouse-blueprint.png", lz, lc, { z: wpcPerTroop(lgz), c: wpcPerTroop(lgc) });
+  });
+  // Skin Gallery: skins with a known price only (City Skin $240 or Shining City Tomes, Frame, Teleport Skin); never Globe Level skins.
+  await safe(async () => {
+    const [rows0, gcats] = await Promise.all([keptRows("skins", skinGalleryPath()), dashCached("gallery_cats", () => sb(`skin_page_categories?page=eq.gallery&select=category,sort_order&order=sort_order.asc`)).catch(() => [])]);
+    const inGal = new Set((gcats || []).map((c) => c.category)), rows = (rows0 || []).filter((r) => !inGal.size || inGal.has(r.category));
+    const tome = shiningTomesPer() * advVal("Glorious Tome"), left = new Set();
+    let zc = 0, cc = 0;
+    const gz = {}, gc = {};
+    rows.forEach((r) => {
+      if (advIsGlobe(r.name)) return;
+      const g = {};
+      ADV_SLOTS.forEach(([tk, vk]) => { const bs = cdaBonusStat(r[tk]); if (bs && r[vk] != null) advGain(g, bs.troop, [bs.stat], Number(r[vk]) || 0); });
+      if (!Object.values(g).some((v) => v > 1e-9)) return;
+      let price = null;
+      if (r.category === SHINING_SKIN_CAT) price = shiningPickable(r.name) ? tome : ADV_FIXED_PRICES["City Skin"];
+      else if (ADV_FIXED_PRICES[r.category] != null) price = ADV_FIXED_PRICES[r.category];
+      if (price == null) { left.add(dataName(r.category)); return; }
+      zc += price; wpcAdd(gz, g);
+      if (!r.owned) { cc += price; wpcAdd(gc, g); }
+    });
+    add("skins", navLabel("skingallery"), QUICK_ICONS.skingallery, zc, cc, { z: wpcPerTroop(gz), c: wpcPerTroop(gc) }, { left: [...left] });
+  });
+  return pages;
+}
+function wpcData() {
+  if (WPC && WPC.seq === CALC_SAVE_SEQ) return WPC.p;
+  const p = wpcCompute();
+  WPC = { seq: CALC_SAVE_SEQ, p };
+  p.catch(() => { WPC = null; });
+  return p;
+}
+function wpcBtnHtml() {
+  return IS_OWNER ? `<button type="button" class="hd-btn" data-wpcopen title="${esc(t("wpc_title"))}">${esc(t("wpc_btn"))}</button>` : "";
+}
+function wpcListHtml(pages) {
+  const zero = WPC_VIEW === "zero", f0 = (v) => Math.round(v).toLocaleString("en-US");
+  const rows = [], done = [];
+  pages.forEach((p) => {
+    const cost = zero ? p.zc : p.cc, st = zero ? p.zs : p.cs, sum = Object.values(st || {}).reduce((a, v) => a + (Number(v) || 0), 0);
+    if (!zero && (!(cost > 0.5) || !(sum > 0.05))) { done.push(p); return; }
+    if (!(sum > 0.05)) return;
+    rows.push({ p, cost, st, per: cost / sum });
+  });
+  rows.sort((a, b) => a.per - b.per);
+  const hi = rows.length ? rows[rows.length - 1].per : 1, col = (v) => (v < 15 ? "var(--good)" : v <= 50 ? "var(--amber)" : "var(--bad, #ff6b6b)");
+  const order = ["Attack", "Defense", "Lethality", "Health"];
+  const subOf = (p) => [p.off ? t("wpc_switch_off") : "", p.sub || "", p.left && p.left.length ? t("wpc_left_out").replace("{list}", p.left.join(", ")) : ""].filter(Boolean).join(" · ");
+  let h = rows.map((r, i) => {
+    const s = subOf(r.p), chips = order.filter((k) => (r.st[k] || 0) > 0.05).map((k) => `<span>${WPC_SHORT[k]} +${bidiNum(`${f0(r.st[k])}%`)}</span>`).join("");
+    return `<div class="wpc-r"><span class="wpc-n">${i + 1}</span>${advPic(r.p.img)}<div class="wpc-m"><div class="wpc-nm">${esc(r.p.name)}</div><div class="wpc-sb">${esc(s ? `${s} · ` : "")}${bidiNum(`$${f0(r.cost)}`)}</div><div class="wpc-st">${chips}</div><div class="wpc-bar"><i style="width:${Math.max(4, (100 * r.per) / hi).toFixed(0)}%;background:${col(r.per)}"></i></div></div><b class="wpc-pr" style="color:${col(r.per)}">${bidiNum(`$${r.per.toFixed(2)}`)}</b></div>`;
+  }).join("");
+  h += done.map((p) => `<div class="wpc-r wpc-done"><span class="wpc-n">–</span>${advPic(p.img)}<div class="wpc-m"><div class="wpc-nm">${esc(p.name)}</div></div><b class="wpc-ok">✓ ${esc(t("wpc_maxed"))}</b></div>`).join("");
+  const total = rows.reduce((a, r) => a + r.cost, 0);
+  h += `<div class="wpc-r wpc-tot"><span class="wpc-n">Σ</span><span></span><div class="wpc-m"><div class="wpc-nm">${esc(t("wpc_total"))}</div><div class="wpc-sb">${esc(t("wpc_n_pages").replace("{n}", rows.length))}${zero ? "" : ` · ${esc(t("wpc_maxed_out"))}`}</div></div><b class="wpc-pr wpc-tv">${bidiNum(`$${f0(total)}`)}</b></div>`;
+  return h;
+}
+async function wpcOpen() {
+  const m = gearSheetEl();
+  const draw = (pages) => {
+    const zero = WPC_VIEW === "zero";
+    m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw wpc" role="dialog" aria-modal="true" aria-label="${esc(t("wpc_title"))}">
+      <div class="cgw-top" data-cgwgrab><div class="cgw-grab"></div>
+      <div class="gs-head"><span class="pca-pic" style="font-size:20px;">Σ</span><div style="flex:1; min-width:0;"><b>${esc(t("wpc_title"))}</b><div class="meta">${esc(t("wpc_owner"))}</div></div>${closeXHtml("data-advclose")}</div></div>
+      <span class="seg wpc-seg"><button type="button" data-wpcview="zero" class="${zero ? "active" : ""}">${esc(t("wpc_zero"))}</button><button type="button" data-wpcview="cur" class="${zero ? "" : "active"}">${esc(t("wpc_cur"))}</button></span>
+      <p class="pca-sb" style="margin:8px 0;">${esc(t(zero ? "wpc_desc_zero" : "wpc_desc_cur"))}</p>
+      <div class="wpc-hd"><span>${esc(t("wpc_h_left"))}</span><span>${esc(t("wpc_h_right"))}</span></div>
+      ${pages ? wpcListHtml(pages) : `<div class="empty">${esc(t("wpc_working"))}</div>`}
+      <p class="pca-sb" style="margin:10px 0 0;">${esc(t("wpc_note"))}</p>
+    </div>`;
+    advWireSheet(m);
+    const prev = m.onclick;
+    m.onclick = (ev) => { const v = ev.target.closest("[data-wpcview]"); if (v) { WPC_VIEW = v.dataset.wpcview; const bx = m.querySelector(".modal-box"), y = bx ? bx.scrollTop : 0; draw(pages); const nb = m.querySelector(".modal-box"); if (nb) nb.scrollTop = y; return; } prev(ev); };
+  };
+  draw(null);
+  const pages = await wpcData().catch((e) => { console.warn("whole page", e); return []; });
+  if (m.style.display !== "none" && m.querySelector(".wpc")) draw(pages);
 }
 // ---- "Best next here" card on the planner pages (owner only) ----
 // Under the best next step, "Your path": every step to the page's targets in best order
@@ -10446,6 +10757,7 @@ document.addEventListener("click", (ev) => {
   const pr = ev.target.closest("[data-advprio]");
   if (pr) { ev.preventDefault(); advOpenPrioSheet(pr.dataset.advprio, "next"); return; }
   if (ev.target.closest("[data-advtypesmore]")) { advOpenTypesSheet().catch((e) => console.warn("value by type", e)); return; }
+  if (ev.target.closest("[data-wpcopen]")) { wpcOpen().catch((e) => console.warn("whole page", e)); return; }
   if (ev.target.closest("[data-advrkopen]")) { const f = ev.target.closest(".adv-rk")?.querySelector(".adv-wt-hd [data-g1fold]"); if (f) f.click(); return; }
   if (ev.target.closest("[data-advorder]")) { cdaOrderSheet({ weights: true, after: advDraw }); return; }
   const fp = ev.target.closest("[data-advformp]");
