@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "54160b3acd";
+window.PACKS_BUILD = "e2750dab75";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -3641,9 +3641,11 @@ async function renderPacksPageMain() {
     const tgt = k === "title" ? panel.querySelector("[data-pt-title]") : k === "max" ? panel.querySelector(`[data-pt-rowmax][data-row="${ri}"]`) : panel.querySelector(`[data-pt-cell][data-row="${ri}"][data-col="${ci}"]`);
     if (!tgt) return;
     tgt.value = inp.value;
-    const wait = done && IS_OWNER && panel.classList.contains("pkb-vitems");
+    // Edit items: the Save bar shows from the first key typed; Save sends it
+    const items = IS_OWNER && panel.classList.contains("pkb-vitems");
+    const wait = done && items;
     tgt.dispatchEvent(new Event(done && !wait ? "change" : "input", { bubbles: true }));
-    if (wait) pkbDirtyAdd(panel, tgt);
+    if (items) pkbDirtyAdd(panel, tgt);
     // fill-ins (ratio scale, gems) changed other boxes: show them
     panel.querySelectorAll("[data-pkbpx]").forEach((x) => {
       if (x === inp || x === document.activeElement) return;
