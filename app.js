@@ -1281,8 +1281,12 @@ function refineTierDisplayName(tier) {
   const map = { First: "tier_first", Second: "tier_second", Third: "tier_third" };
   return map[tier] ? t(map[tier]) : tier;
 }
+// The Backpack's Marks of Valor inside the hero shards plan (they can't buy a hero of a Gen
+// not out yet; marks gained later can). Shown everywhere as "Marks of Valor".
+const MOV_OLD = "Marks of Valor (Backpack)";
 function materialDisplayName(name) {
   if (!name) return name;
+  if (name === MOV_OLD) name = "Marks of Valor";
   const key = MATERIAL_LABEL_KEYS[String(name).toLowerCase().trim()];
   if (key) return t(key);
   // "<Expert> Sigils" - the expert's name stays as-is, the word is translated.
@@ -2743,6 +2747,27 @@ const T = {
   bw_have_need: { en: "have {h} · need {n}" },
   bw_still_full: { en: "Still needed / full" },
   bw_bp_counted: { en: "Backpack + trades counted" },
+  bw_gen_n: { en: "Gen {g}" },
+  bw_tr_today: { en: "Trade today" },
+  bw_tr_today_pill: { en: "today" },
+  bw_tr_kept_h: { en: "Kept for later" },
+  bw_tr_none_today: { en: "Nothing to trade today." },
+  bw_tr_none: { en: "No trades needed now · your Backpack covers what trades could give" },
+  bw_g_shards: { en: "Shards" },
+  bw_g_widgets: { en: "Widgets" },
+  bw_own_sh: { en: "own shards" },
+  bw_own_wd: { en: "own widgets" },
+  bw_from_shared: { en: "from shared" },
+  bw_shared_all: { en: "Shared by all {n}" },
+  bw_sh_gen_bp: { en: "Mythic General shards · Backpack" },
+  bw_sh_vip: { en: "{tier} daily shards by {d}" },
+  bw_sh_marks: { en: "Marks of Valor · Backpack (12 = 1 General shard)" },
+  bw_sh_chips: { en: "Lucky Chips · Backpack" },
+  bw_sh_mp: { en: "Mystery Points (800 = 2 widgets)" },
+  bw_sh_wc: { en: "Widget Chests" },
+  bw_sh_genw: { en: "{g} widgets" },
+  bw_hp_title: { en: "{k} · {n} heroes" },
+  bw_hp_sub: { en: "Each hero's own, and what the plan gives from the shared ones" },
   bw_share_view: { en: "This page's share · {v}" },
   bw_all_troops: { en: "All troops" },
   bw_stats_note: { en: "Counts once the upgrades are done" },
@@ -12849,6 +12874,7 @@ const BP_HERO_CURRENCIES = ["Marks of Valor", "Mystery Points", "Lucky Chip"];
 const BP_ISLAND_ITEMS = ["Life Essence", "Mythic Island Shards", "General Accessory Construction Contract", "Mark of Revival", "Glorious Tome", "Lucky Glorious Tome Chest"];
 const BP_EXTRA_ICONS = { "Life Essence": "icons/life-essence.png", "Mythic Island Shards": "icons/island-shard.png", "General Accessory Construction Contract": "icons/construction-contract.png", "Mark of Revival": "icons/mark-of-revival.png", "Glorious Tome": "icons/glorious-tome.png", "Lucky Glorious Tome Chest": "icons/lucky-glorious-tome-chest.png", "Marks of Valor": "icons/hall-marks.png", "Mystery Points": "icons/mystery-pts.png", "Lucky Chip": "icons/lucky-chip.png", "Widget Chest": "icons/hero-widgets.png", "Mythic General Hero Lucky Box": "icons/mythic-hero-lucky-box.png" };
 function bpIcon(item) {
+  if (item && item.name === MOV_OLD) item = { ...item, name: "Marks of Valor" };
   if (heroOwnShardIcon(item.name)) return heroOwnShardIcon(item.name);
   if (item.icon) return item.icon;
   const name = item.name;
@@ -13462,7 +13488,7 @@ const CODE_FILES = {
   packs: "packs.min.js?v=2003d576ac",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
-  budgets: "budgets.min.js?v=71014f2c04",
+  budgets: "budgets.min.js?v=339bfec005",
 };
 const CODE_P = {}, CODE_OK = {};
 function loadCode(name) {
@@ -20201,10 +20227,14 @@ async function heroShardBudget() {
       totals[sh] = r.need; owned[sh] = r.own + (genFree(r) ? 0 : r.fromGeneral);
       if (r.rarity === "Legendary" && !vipPackHero(r.hero.name)) {
         rule("Mythic General Hero Shard", sh, 1, 1, 0);
-        rule("Marks of Valor", sh, HERO_RULES.marksPerGeneral, 1, Math.max(1, Math.floor(HERO_RULES.marksGeneralWeekly / mythicShards.length)));
+        // Marks of Valor: the ones bought from now on ("Marks of Valor") and the ones already
+        // in the Backpack (MOV_OLD) both buy Mythic General shards and the current Gen's Hall
+        // of Heroes hero; only marks gained after a new Gen comes out buy that Gen's hero
+        // (owner, 2 Dec 2026), so MOV_OLD gets no rule for a hero not out yet.
+        [ "Marks of Valor", MOV_OLD ].forEach((m) => rule(m, sh, HERO_RULES.marksPerGeneral, 1, Math.max(1, Math.floor(HERO_RULES.marksGeneralWeekly / mythicShards.length))));
         // Only the newest Gen's Hall of Heroes hero (gold ticket on the timeline)
         // sells its own shards there (owner).
-        if (newestGen && Number(r.hero.generation) === newestGen && HALL_OF_HEROES_HERO[r.hero.generation] === r.hero.name) rule("Marks of Valor", sh, HERO_RULES.hallMarksPerShard, 1, HERO_RULES.hallWeekly);
+        if (newestGen && Number(r.hero.generation) === newestGen && HALL_OF_HEROES_HERO[r.hero.generation] === r.hero.name) [ "Marks of Valor", MOV_OLD ].forEach((m) => rule(m, sh, HERO_RULES.hallMarksPerShard, 1, HERO_RULES.hallWeekly));
         // The next Gen's Hall of Heroes hero (not out yet, planned ahead): its shards are
         // sold there from its release week (wk0), so Marks bought before are kept for then.
         else if (r.notOut && r.notOut.date && HALL_OF_HEROES_HERO[r.hero.generation] === r.hero.name) {
@@ -20249,7 +20279,7 @@ async function heroShardBudget() {
   // (30 days when none is set).
   const bpv = (n) => Number((bp || {})[n]) || 0;
   const days = budgetFreeDays();
-  owned["Marks of Valor"] = bpv("Marks of Valor");
+  owned[MOV_OLD] = bpv("Marks of Valor");
   owned["Widget Chest"] = bpv("Widget Chest");
   owned["Mystery Points"] = bpv("Mystery Points") + HERO_RULES.mysteryDaily * days;
   // The VIP Daily Free Bundle's Mythic General Hero Shards (the tier picked
@@ -23640,6 +23670,7 @@ const HERO_ITEM_ICON = {
   shard: (rarity) => BP_SHARD_ICONS[HERO_GENERAL_SHARD[rarity] || "Mythic General Hero Shard"],
 };
 function materialIconSrc(name) {
+  if (name === MOV_OLD) name = "Marks of Valor";
   if (itemRegIcon(name)) return itemRegIcon(name);
   if (heroOwnShardIcon(name)) return heroOwnShardIcon(name);
   const hm = /^(.+) (Shards|Widgets)$/.exec(String(name));
