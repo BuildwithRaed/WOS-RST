@@ -2462,11 +2462,6 @@ const T = {
   lw_info: { en: "Maxed heroes and heroes with no goal are skipped. Chips not spun are kept for the next wheel; free chips (1 a day) are counted." },
   lw_box_main: { en: "{s} shards" },
   lw_box_from: { en: "from {n} chips" },
-  lw_box_while: { en: "While wheel chests are left: ≈{r} shards a chip" },
-  lw_box_after: { en: "After {s} spins:" },
-  lw_box_rate: { en: "({r} a chip)" },
-  lw_first_b: { en: "First {s} spins are worth ~{x}× more." },
-  lw_first_note: { en: "Chests at {c} spins give {n} shards on top of the {a} a spin. Spin ×10 ({k} chips)." },
   pkw_with_wheel: { en: "With every Lucky Wheel" },
   pkw_each_a_day: { en: "one of each a day" },
   pkw_wheel_set: { en: "set by the Lucky Wheel" },
@@ -3662,7 +3657,7 @@ const T = {
   pkv_every_day: { en: "Every day for {n} days" },
   pkv_every_day_none: { en: "No daily items yet" },
   pkv_item_w: { en: "Item" },
-  pkv_gift: { en: "Free gift" },
+  pkv_gift: { en: "Free" },
   pkv_gift_info: { en: "Free items you claim without buying. Counted as owned, never as a buy." },
   pkv_gift_items: { en: "{n} items" },
   pkv_gift_day: { en: "every day" },
@@ -3677,9 +3672,13 @@ const T = {
   pkv_gift_sum_day: { en: "= one gift on each of its {d} days" },
   pkv_gift_sum_daily: { en: "= one gift every day" },
   pkv_gift_sum_run: { en: "= once · {o}" },
-  pkv_gift_saved: { en: "Free gift saved" },
-  pkw_gift_day: { en: "Free every day it's on sale:" },
-  pkw_gift_run: { en: "Free each time:" },
+  pkv_gift_saved: { en: "Saved" },
+  pkv_gift_mine: { en: "Your amounts are kept on this phone. Your plans use them." },
+  pkv_gift_edit: { en: "Change amounts" },
+  pkw_gift: { en: "Free" },
+  pkw_my_amounts: { en: "Change amounts" },
+  pkw_edit_hint: { en: "Tap a number to change it · saved on this phone" },
+  pkw_max_buy: { en: "Max buys of this step" },
   pkvp_any: { en: "Each price on its own, any order" },
   pkvp_tiers: { en: "Prices bought in order: step 1, then step 2 …" },
   pkvp_choice: { en: "All prices the same, each buy gives one of them" },
@@ -12210,6 +12209,26 @@ function packFreeGiftNorm(g) {
   Object.entries(g.items).forEach(([n, v]) => { const q = Number(v); if (n && q > 0) items[n] = q; });
   return Object.keys(items).length ? { items, when: g.when === "run" ? "run" : "day" } : null;
 }
+// A visitor's own free gift amounts (owner, 2 Dec 2026), kept in this browser like their
+// amount edits: localStorage "pack_my_gifts" = { tableId: { item: qty } } (only items the
+// owner's gift has; 0 = not counted).
+function packMyGifts() {
+  try { const v = JSON.parse(localStorage.getItem("pack_my_gifts") || "{}"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; }
+}
+function packFreeGiftMine(tableId, g) {
+  if (!g || IS_OWNER) return g;
+  const mine = packMyGifts()[String(tableId)];
+  if (!mine) return g;
+  const items = {};
+  Object.keys(g.items).forEach((n) => { const v = n in mine ? Number(mine[n]) : g.items[n]; if (v > 0) items[n] = v; });
+  return Object.keys(items).length ? { items, when: g.when } : null;
+}
+function packSaveMyGifts(all) {
+  try { localStorage.setItem("pack_my_gifts", JSON.stringify(all)); } catch (e) {}
+  PACK_PLAN_CACHE.clear();
+  PACK_TABLES_CACHE = PACK_TABLES_STASH = null;
+  if (typeof budgetInvalidate === "function") budgetInvalidate();
+}
 // How many free gifts a pack gives from today through `days` days from now: a gift
 // already claimed is in the Backpack (a run that started before today, or today when
 // the Backpack was saved today, isn't counted again).
@@ -13548,7 +13567,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=f4cfe6f27d",
   scan: "scan.min.js?v=d962a43eba",
-  packs: "packs.min.js?v=f740e2180e",
+  packs: "packs.min.js?v=481a5e59b0",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
   budgets: "budgets.min.js?v=7758d72d11",
@@ -15289,15 +15308,9 @@ function lwHeroRules(rows, heroes, order) {
 // The pack window's green box (Lucky Chip Pack): the average shards `n` chips bring
 // while the wheel's chests are left, and after the last chest.
 function lwShardsBoxHtml(n) {
-  const cs = lwChestSpins(), rate = lwShardsFor(cs) / lwChipsFor(cs), after = (LW_RULES.avg * 10) / LW_RULES.spin10;
-  const r2 = (x) => (Math.round(x * 100) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 });
-  const x = Math.round(rate / after);
-  // n chips spun in a fresh wheel (×10 spins first), chests included.
+  // n chips spun in a fresh wheel (×10 spins first), chests included. Reference only (owner, 2 Dec 2026).
   const spins = Math.floor(n / LW_RULES.spin10) * 10 + (n % LW_RULES.spin10);
-  return `<div class="lw-box"><div class="lw-bm"><img src="icons/item_icon_500220.png" alt="" /><b>&asymp; ${esc(t("lw_box_main").replace("{s}", Math.round(lwShardsFor(Math.min(lwMaxSpins(), spins))).toLocaleString()))}</b><small>${esc(t("lw_box_from").replace("{n}", n.toLocaleString()))}</small></div>
-    <div class="lw-bl">${esc(t("lw_box_while").replace("{r}", r2(rate)))}</div>
-    <div class="lw-bl">${esc(t("lw_box_after").replace("{s}", cs))} <em>&asymp; ${esc(t("lw_box_main").replace("{s}", Math.round(n * after).toLocaleString()))}</em> ${esc(t("lw_box_rate").replace("{r}", r2(after)))}</div></div>
-    <div class="pwn-note gold"><b>${esc(t("lw_first_b").replace("{s}", cs).replace("{x}", x))}</b> ${esc(t("lw_first_note").replace("{c}", LW_RULES.chests.map((c) => c[0]).join(" / ")).replace("{n}", lwChestShards()).replace("{a}", r2(LW_RULES.avg)).replace("{k}", LW_RULES.spin10))}</div>`;
+  return `<div class="lw-box"><div class="lw-bm"><img src="icons/item_icon_500220.png" alt="" /><b>&asymp; ${esc(t("lw_box_main").replace("{s}", Math.round(lwShardsFor(Math.min(lwMaxSpins(), spins))).toLocaleString()))}</b><small>${esc(t("lw_box_from").replace("{n}", n.toLocaleString()))}</small></div></div>`;
 }
 // Free chips (1 a day) from the wheels within `days` days.
 // First day whose free Lucky Chip is still to come: tomorrow when the Backpack was saved
@@ -15313,8 +15326,10 @@ function lwFreePerDay() {
   for (const id of Object.keys(L)) {
     const l = L[id];
     if (!l || l.wheel !== true) continue;
-    const g = packFreeGiftNorm(l.freeGift);
-    if (g && g.when === "day" && g.items[LW_RULES.item] > 0) return g.items[LW_RULES.item];
+    const g0 = packFreeGiftNorm(l.freeGift);
+    if (!g0 || g0.when !== "day" || !(g0.items[LW_RULES.item] > 0)) continue;
+    const g = packFreeGiftMine(id, g0);
+    return g && g.items[LW_RULES.item] > 0 ? g.items[LW_RULES.item] : 0;
   }
   return LW_RULES.freePerDay;
 }
@@ -16090,7 +16105,8 @@ function packLinkForBase(tableId, own) {
       : null,
     // Free gift (owner, 2 Dec 2026): items claimed without buying, every day the pack
     // is on sale ("day") or once each time it comes ("run"). Counted as owned, never a buy.
-    freeGift: packFreeGiftNorm(l.freeGift),
+    freeGift: packFreeGiftMine(tableId, packFreeGiftNorm(l.freeGift)),
+    freeGiftBase: packFreeGiftNorm(l.freeGift),
     // Anchor date (yyyy-mm-dd) the pack next comes on; null = not pinned.
     // A visitor's own date (their state's calendar, or when they start a
     // card) replaces it when the admin allows that for this table.
@@ -16185,7 +16201,7 @@ let PACK_TABLES_LOADING = null;
 // the visitor's own amounts / Max / prices in this browser, and the kept rows.
 function packTablesInSig() {
   let ls = "";
-  try { ls = ["pack_my_edits", "pack_my_rowmax", "my_store_prices", "packs_currency", "display_currency"].map((k) => localStorage.getItem(k)).join("|"); } catch (e) { ls = "?" + Math.random(); }
+  try { ls = ["pack_my_edits", "pack_my_rowmax", "pack_my_gifts", "my_store_prices", "packs_currency", "display_currency"].map((k) => localStorage.getItem(k)).join("|"); } catch (e) { ls = "?" + Math.random(); }
   return JSON.stringify([CALC_SAVE_SEQ, USER_ID, IS_OWNER, LANG, DISPLAY_CURRENCY, ls, PACK_LINKS || null, MY_PACKS || null]);
 }
 function packTablesRowRefs() { return Object.keys(DASH_DATA_CACHE).filter((k) => k.startsWith("pack_tables:")).sort().map((k) => DASH_DATA_CACHE[k]); }
