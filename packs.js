@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "481a5e59b0";
+window.PACKS_BUILD = "4a954a144a";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -3749,7 +3749,7 @@ async function renderPacksPageMain() {
     box.innerHTML = rows.map((ri, i) => {
       const mx = panel.querySelector(`[data-pt-rowmax][data-row="${ri}"]`);
       const n = Math.max(1, Math.round(Number(mx && mx.value) || buys0));
-      return `<div class="pkb-sc"><div class="pkb-sch"><b>${esc(t("pkd_step").replace("{n}", i + 1))}</b><span class="pkb-scx"></span><span class="pkb-scm"><small>${esc(t("pkv_buys_run"))}</small><span class="pur-step pkb-scst"><button type="button" data-pkbmx="-1|${ri}" aria-label="&minus;"${n <= 1 ? " disabled" : ""}>&minus;</button><b>${n}</b><button type="button" data-pkbmx="1|${ri}" aria-label="+">+</button></span><input type="hidden" data-pkbpx="max|${ri}" value="${esc(mx ? mx.value : "")}" /></span><label class="pkb-scp"><small>${curSym}</small><input inputmode="decimal" data-pkbpx="cell|${ri}|${pc}" value="${esc((cell(ri, pc) || {}).value || "")}" /></label></div>
+      return `<div class="pkb-sc"><div class="pkb-sch"><b>${esc(t("pkd_step").replace("{n}", i + 1))}</b>${rows.length > 1 ? `<button type="button" class="pkb-scdel" data-pkbdelstep="${ri}" aria-label="${esc(t("pkv_del_step").replace("{n}", i + 1))}" title="${esc(t("pkv_del_step").replace("{n}", i + 1))}">&#128465;</button>` : ""}<span class="pkb-scx"></span><span class="pkb-scm"><small>${esc(t("pkv_buys_run"))}</small><span class="pur-step pkb-scst"><button type="button" data-pkbmx="-1|${ri}" aria-label="&minus;"${n <= 1 ? " disabled" : ""}>&minus;</button><b>${n}</b><button type="button" data-pkbmx="1|${ri}" aria-label="+">+</button></span><input type="hidden" data-pkbpx="max|${ri}" value="${esc(mx ? mx.value : "")}" /></span><label class="pkb-scp"><small>${curSym}</small><input inputmode="decimal" data-pkbpx="cell|${ri}|${pc}" value="${esc((cell(ri, pc) || {}).value || "")}" /></label></div>
         ${gemCi != null ? `<div class="pwn-gem pkb-scgem"><button type="button" class="pkb-scpic" data-pkbpic="${gemCi}" title="${esc(dataName(item(gemCi)) || item(gemCi))}">${pic(gemCi)}<i aria-hidden="true">&#8644;</i></button><input inputmode="numeric" class="keep-w" placeholder="0" data-pkbpx="cell|${ri}|${gemCi}" value="${esc((cell(ri, gemCi) || {}).value || "")}" aria-label="${esc(dataName(item(gemCi)) || item(gemCi))}" /><small>${esc(dataName(item(gemCi)) || item(gemCi))}</small></div>` : ""}
         <div class="pkb-scg">${boxCols.map((ci) => { const nm = materialDisplayName(item(ci)) || dataName(item(ci)) || item(ci) || "?"; return `<div class="pkb-sgb"><button type="button" class="pkb-scpic" data-pkbpic="${ci}" title="${esc(nm)}" aria-label="${esc(nm)}">${pic(ci)}<i aria-hidden="true">&#8644;</i></button><input inputmode="numeric" class="keep-w" placeholder="0" data-pkbpx="cell|${ri}|${ci}" value="${esc((cell(ri, ci) || {}).value || "")}" aria-label="${esc(nm)}" /><button type="button" class="pkb-sgx" data-pkbclr="${ri}|${ci}" aria-label="${esc(t("pkv_clear"))}">&times;</button></div>`; }).join("")}<button type="button" class="pkb-sgadd" data-pkbproxy="[data-pkcadd]">+<small>${esc(t("pkv_item_w"))}</small></button></div>
         ${i === 0 ? `<p class="pkb-schint">${esc(t("pkv_box_hint"))}</p>` : ""}</div>`;
@@ -4950,6 +4950,40 @@ async function renderPacksPageMain() {
           if (l0.daily && Array.isArray(l0.daily.cols)) l0.daily.cols = l0.daily.cols.filter((n) => n !== ci).map((n) => (n > ci ? n - 1 : n));
           await savePackLinks();
         }
+        renderAll();
+        await persistTable();
+      });
+      // Delete any step (owner, 2 Dec 2026): the link's per-row settings and the owner's
+      // purchases of this pack move up with the rows after it.
+      panel.addEventListener("click", async (e) => {
+        const del = e.target.closest && e.target.closest("[data-pkbdelstep]");
+        if (!del) return;
+        e.stopPropagation();
+        if (!pkbDirtyFirst(panel)) return;
+        const ri = Number(del.dataset.pkbdelstep);
+        syncFromDom();
+        if (t.rows.length <= 1 || !(ri >= 0 && ri < t.rows.length)) return;
+        if (!confirm(window.t("pkv_del_step_q").replace("{n}", ri + 1))) return;
+        t.rows.splice(ri, 1);
+        const id = String(t.id), shift = (o) => { if (!o || typeof o !== "object") return o; const n = {}; Object.keys(o).forEach((k) => { const r = Number(k); if (!Number.isInteger(r)) { n[k] = o[k]; return; } if (r < ri) n[r] = o[k]; else if (r > ri) n[r - 1] = o[k]; }); return n; };
+        const l0 = PACK_LINKS && PACK_LINKS[id];
+        if (l0) {
+          if (l0.rowMax) l0.rowMax = shift(l0.rowMax);
+          if (Array.isArray(l0.vipRows)) l0.vipRows.splice(ri, 1);
+          if (l0.trigger && Array.isArray(l0.trigger.levels)) l0.trigger.levels.splice(ri, 1);
+          await savePackLinks();
+        }
+        const pl = (PACK_PURCHASES && PACK_PURCHASES.list) || [];
+        let moved = false;
+        const seqL = !!(l0 && l0.sequential);
+        for (let j = pl.length - 1; j >= 0; j--) {
+          const p0 = pl[j];
+          if (String(p0.table) !== id) continue;
+          // a buy of the deleted step: a ladder keeps the steps before it, anything else goes
+          if (Number(p0.row) === ri && !p0.choice) { moved = true; if (seqL && ri > 0 && !(Number(p0.from) >= ri)) p0.row = ri - 1; else { pl.splice(j, 1); continue; } }
+          ["row", "from", "extraFrom"].forEach((k) => { const v = Number(p0[k]); if (p0[k] != null && Number.isInteger(v) && v > ri) { p0[k] = v - 1; moved = true; } });
+        }
+        if (moved) saveCalcState("pack_purchases", PACK_PURCHASES);
         renderAll();
         await persistTable();
       });

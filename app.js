@@ -3548,6 +3548,8 @@ const T = {
   pkv_owner_only: { en: "Owner only" },
   pkv_edit_items: { en: "Edit items" },
   pkv_step: { en: "Step" },
+  pkv_del_step: { en: "Delete step {n}" },
+  pkv_del_step_q: { en: "Delete step {n}? The steps after it move up." },
   pkv_clear: { en: "Clear this amount" },
   mpn_tab_pack: { en: "Pack" },
   mpn_tab_set: { en: "Settings" },
@@ -13566,7 +13568,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=f4cfe6f27d",
   scan: "scan.min.js?v=d962a43eba",
-  packs: "packs.min.js?v=481a5e59b0",
+  packs: "packs.min.js?v=4a954a144a",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
   budgets: "budgets.min.js?v=7758d72d11",
