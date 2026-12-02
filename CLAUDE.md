@@ -1092,3 +1092,5 @@ The owner is starting a big change. Everything up to PR #144 is the last known-g
 - Translations for step 150: Lucky Wheel kept-chips texts in all 16 languages (step 151, LANG_FILES_VERSION 148)
 - Scan: an old Skip lesson that hid the Lucky Chip removed (live data, backup kept) (step 152)
 - Packs: Free gift setting (free items without buying, every day or once each time), counted as owned in Budgets / Pack cost; Lucky Chip, Bi-Weekly and Hero Rally moved to it (step 153)
+- Packs: "Free" in one line, visitors edit amounts / Free / Max in the pack window, General items without a chest list (PR #285)
+- Translations for steps 153–154: Free and the visitors' edit mode in all 16 languages; old Lucky Wheel box texts removed (step 155, LANG_FILES_VERSION 149)

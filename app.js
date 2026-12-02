@@ -1321,7 +1321,7 @@ let LANG = localStorage.getItem("lang") || "en";
 // "ui:<text>", "w:<word>", "p:<pattern>") plus the admin's changes in
 // site_config "lang_<code>" (Admin → Languages & Texts). Missing texts show
 // in English.
-const LANG_FILES_VERSION = 148; // bump when a lang/*.json file changes (the offline cache keeps old links)
+const LANG_FILES_VERSION = 149; // bump when a lang/*.json file changes (the offline cache keeps old links)
 // The game's other languages start hidden;
 // the admin shows each one in Admin → Languages & Texts once checked.
 const LANG_BUILTIN = [
@@ -3674,7 +3674,6 @@ const T = {
   pkv_gift_sum_run: { en: "= once · {o}" },
   pkv_gift_saved: { en: "Saved" },
   pkv_gift_mine: { en: "Your amounts are kept on this phone. Your plans use them." },
-  pkv_gift_edit: { en: "Change amounts" },
   pkw_gift: { en: "Free" },
   pkw_my_amounts: { en: "Change amounts" },
   pkw_edit_hint: { en: "Tap a number to change it · saved on this phone" },
