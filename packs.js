@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "5da03eab03";
+window.PACKS_BUILD = "5a17a58ede";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -1519,6 +1519,8 @@ async function renderPacksPageMain() {
     if (vtb) { const pnl = vtb.closest(".pkb-panel"), k = vtb.dataset.pkvtab; if (pnl) { PKV_TAB.set(String(pnl.dataset.pkid), k); pnl.querySelectorAll("[data-pkvtab]").forEach((x) => { x.classList.toggle("on", x === vtb); x.setAttribute("aria-selected", String(x === vtb)); }); pnl.querySelectorAll(".pkv-tabc").forEach((c) => c.classList.toggle("on", c.dataset.pkvt === k)); } return; }
     const vgf = e.target.closest("[data-pkvgift]");
     if (vgf) { pkvGiftOpen(vgf.dataset.pkvgift); return; }
+    const vgm = e.target.closest("[data-pkvgiftme]");
+    if (vgm) { pkvGiftOpen(vgm.dataset.pkvgiftme, true); return; }
     const vus = e.target.closest("[data-pkvused]");
     if (vus) { pkvUsedOpen(vus.closest(".pkb-panel")); return; }
     const vev = e.target.closest("[data-pkvev]");
@@ -2740,15 +2742,20 @@ async function renderPacksPageMain() {
     const when = pkbWinWhen(tb, lk);
     return `<div class="pkb-ov pkb-dov" data-pkbinfoov><div class="pkd pkwin" role="dialog" aria-modal="true" aria-label="${esc(m.title)}" tabindex="-1">
       <div class="pwn-h"><span class="pwn-t"><small>${pkbWinSub(tb, lk, u, m.nOpt)}</small><b>${esc(m.title)}</b><span class="pwn-pls">${when ? `<span class="pwn-when">&#9201; ${when}</span>` : ""}<span class="pwn-when pwn-cur" title="${esc(t("pkb_prices_in").replace("{cur}", packLocalCode(lk.currency)))}">&#128177; ${esc(packLocalCode(lk.currency))}</span></span></span><span class="pwn-hbs">${gear}${closeXHtml("data-pkbiclose", "pwn-hb pwn-x")}</span></div>
-      <div class="pkd-b pwn-b">${pkbGiftLine(lk)}${body}</div><div class="pwn-f">${foot}</div></div></div>`;
+      <div class="pkd-b pwn-b">${pkbGiftLine({ ...lk, _id: tb.id })}${body}</div><div class="pwn-f">${foot}</div></div></div>`;
   }
   // Free gift line under the window's header (owner, 2 Dec 2026).
   function pkbGiftLine(lk) {
     const g = lk && lk.freeGift;
     if (!g) return "";
-    const items = Object.entries(g.items).map(([n, v]) => ({ name: packResourceByName(n) || n, n: Number(v) }));
-    return `<div class="pwn-gift"><b>&#127873; ${esc(t(g.when === "run" ? "pkw_gift_run" : "pkw_gift_day"))}</b>${pkbBoxes5(items).replace(/<small class="pwn-dy">[^<]*<\/small>/g, "")}</div>`;
+    const me = !IS_OWNER && lk.freeGiftBase ? `<button type="button" class="pwn-gedit" data-pkvgiftme="${esc(String(lk._id || ""))}" aria-label="${esc(t("pkv_gift_edit"))}" title="${esc(t("pkv_gift_edit"))}">&#9998;</button>` : "";
+    const items = Object.entries(g.items).map(([n, v]) => {
+      const nm = packResourceByName(n) || n, ic = pkbItemIc(nm), lab = materialDisplayName(nm) || nm;
+      return `<span class="pwn-gi" title="${esc(lab)}"><span class="pwn-gic">${ic || `<i class="pkd-cn">${esc(lab)}</i>`}</span><b>${esc(pkbAmt(nm, Number(v)))}</b></span>`;
+    }).join("");
+    return `<div class="pwn-gift"><b class="pwn-gh">&#127873; ${esc(t("pkw_gift"))}</b>${items}${me}</div>`;
   }
+
   // Triggered packs: "Appears when Cyrille reaches Lv 20, 40 and 60".
   function pkbTrigLine(tb, lk, trig, rows) {
     const lvs = rows.map((x) => trig.levels[x.ri]).filter(Boolean).map((n) => `Lv ${n}`);
@@ -3232,10 +3239,11 @@ async function renderPacksPageMain() {
   }
   let PKV_GIFT = null; // { id, items: [[name, qty]], when, pick, q }
   const pkvGiftClose = () => { const o = document.getElementById("pkvGiftSheet"); if (o) o.remove(); PKV_GIFT = null; };
-  function pkvGiftOpen(id) {
+  function pkvGiftOpen(id, mine) {
     pkvGiftClose();
-    const g = packLinkFor(id).freeGift;
-    PKV_GIFT = { id: String(id), items: g ? Object.entries(g.items).map(([n, v]) => [n, v]) : [], when: g ? g.when : "day", pick: false, q: "" };
+    const lk0 = packLinkFor(id), g = mine ? lk0.freeGiftBase : lk0.freeGift;
+    const my = mine ? packMyGifts()[String(id)] || {} : null;
+    PKV_GIFT = { id: String(id), mine: !!mine, items: g ? Object.entries(g.items).map(([n, v]) => [n, my && n in my ? Number(my[n]) || 0 : v]) : [], when: g ? g.when : "day", pick: false, q: "" };
     const ov = document.createElement("div");
     ov.id = "pkvGiftSheet";
     ov.className = "modal-overlay pkx-ov pkvp-ov";
@@ -3254,6 +3262,7 @@ async function renderPacksPageMain() {
       const w = e.target.closest("[data-pkvgw]");
       if (w) { st.when = w.dataset.pkvgw; pkvGiftDraw(); return; }
       if (e.target.closest("[data-pkvgsave]")) { pkvGiftSave(); return; }
+      if (e.target.closest("[data-pkvgreset]")) { const all = packMyGifts(); delete all[st.id]; packSaveMyGifts(all); pkvGiftClose(); pkbInfoDraw(); return; }
     });
     ov.addEventListener("input", (e) => {
       const st = PKV_GIFT;
@@ -3285,13 +3294,28 @@ async function renderPacksPageMain() {
       ov.innerHTML = `<div class="modal-box pkx-sh pkvp-sh pkvg" role="dialog" aria-label="${esc(t("pkv_gift_pick"))}">${head}<input type="search" class="pkvg-s" data-pkvgsearch placeholder="${esc(t("pk_search_items"))}" autocomplete="off" /><div class="pkx-l pkvp-l pkvg-pl">${pkvGiftPickList()}</div><button type="button" class="pkx-done" data-pkvgback>${esc(t("cancel"))}</button></div>`;
       return;
     }
-    const rows = st.items.map(([n, v], i) => `<div class="pkvg-r"><span class="pkvg-ic">${pkIconHtml(n) || "&#127873;"}</span><b>${esc(dataName(n) || n)}</b><input inputmode="numeric" class="keep-w" data-pkvgq="${i}" value="${esc(String(v))}" aria-label="${esc(dataName(n) || n)}" />${closeXHtml(`data-pkvgx="${i}"`, "pkvg-x")}</div>`).join("");
+    const rows = st.items.map(([n, v], i) => `<div class="pkvg-r"><span class="pkvg-ic">${pkIconHtml(packResourceByName(n) || n) || "&#127873;"}</span><b>${esc(dataName(n) || n)}</b><input inputmode="numeric" class="keep-w" data-pkvgq="${i}" value="${esc(String(v))}" aria-label="${esc(dataName(n) || n)}" />${st.mine ? "" : closeXHtml(`data-pkvgx="${i}"`, "pkvg-x")}</div>`).join("");
+    if (st.mine) {
+      const has = !!packMyGifts()[st.id];
+      ov.innerHTML = `<div class="modal-box pkx-sh pkvp-sh pkvg" role="dialog" aria-label="${esc(t("pkv_gift"))}">${head}<div class="pkx-l pkvp-l"><p class="pkvg-d">${esc(t("pkv_gift_mine"))}</p><div class="pkvg-hd">${esc(t("pkv_gift_items_h"))}</div>${rows}<div class="pkvg-sum">${pkvGiftSum()}</div></div><div class="pkvg-f">${has ? `<button type="button" class="pkvg-b" data-pkvgreset>${esc(t("pack_my_edits_reset"))}</button>` : `<button type="button" class="pkvg-b" data-pkvgclose>${esc(t("cancel"))}</button>`}<button type="button" class="pkvg-b pkvg-sv" data-pkvgsave>${esc(t("pkv_save"))}</button></div></div>`;
+      return;
+    }
     const seg = ["day", "run"].map((k) => `<button type="button" class="${st.when === k ? "on" : ""}" data-pkvgw="${k}" aria-pressed="${st.when === k}">${st.when === k ? "&#10003; " : ""}${esc(t(k === "day" ? "pkv_gift_w_day" : "pkv_gift_w_run"))}</button>`).join("");
     ov.innerHTML = `<div class="modal-box pkx-sh pkvp-sh pkvg" role="dialog" aria-label="${esc(t("pkv_gift"))}">${head}<div class="pkx-l pkvp-l"><p class="pkvg-d">${esc(t("pkv_gift_info"))}</p><div class="pkvg-hd">${esc(t("pkv_gift_items_h"))}</div>${rows}<button type="button" class="pkvg-add" data-pkvgadd>+ ${esc(t("pkv_item_w"))}</button><div class="pkvg-hd">${esc(t("pkv_gift_when"))}</div><div class="pkvg-seg">${seg}</div><div class="pkvg-sum">${pkvGiftSum()}</div></div><div class="pkvg-f"><button type="button" class="pkvg-b" data-pkvgclose>${esc(t("cancel"))}</button><button type="button" class="pkvg-b pkvg-sv" data-pkvgsave>${esc(t("pkv_save"))}</button></div></div>`;
   }
   function pkvGiftSave() {
     const st = PKV_GIFT;
     if (!st) return;
+    if (st.mine) {
+      const all = packMyGifts(), base = packLinkFor(st.id).freeGiftBase || { items: {} }, m = {};
+      st.items.forEach(([n, v]) => { if (Number(v) !== Number(base.items[n])) m[n] = Math.max(0, Number(v) || 0); });
+      if (Object.keys(m).length) all[st.id] = m; else delete all[st.id];
+      packSaveMyGifts(all);
+      pkvGiftClose();
+      pkbInfoDraw();
+      toast(t("pkv_gift_saved"));
+      return;
+    }
     const items = {};
     st.items.forEach(([n, v]) => { if (v > 0) items[n] = v; });
     PACK_LINKS[st.id] = PACK_LINKS[st.id] || { pages: [], priceCol: 0, cols: {} };

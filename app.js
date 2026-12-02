@@ -3657,7 +3657,7 @@ const T = {
   pkv_every_day: { en: "Every day for {n} days" },
   pkv_every_day_none: { en: "No daily items yet" },
   pkv_item_w: { en: "Item" },
-  pkv_gift: { en: "Free gift" },
+  pkv_gift: { en: "Free" },
   pkv_gift_info: { en: "Free items you claim without buying. Counted as owned, never as a buy." },
   pkv_gift_items: { en: "{n} items" },
   pkv_gift_day: { en: "every day" },
@@ -3672,9 +3672,10 @@ const T = {
   pkv_gift_sum_day: { en: "= one gift on each of its {d} days" },
   pkv_gift_sum_daily: { en: "= one gift every day" },
   pkv_gift_sum_run: { en: "= once · {o}" },
-  pkv_gift_saved: { en: "Free gift saved" },
-  pkw_gift_day: { en: "Free every day it's on sale:" },
-  pkw_gift_run: { en: "Free each time:" },
+  pkv_gift_saved: { en: "Saved" },
+  pkv_gift_mine: { en: "Your amounts are kept on this phone. Your plans use them." },
+  pkv_gift_edit: { en: "Change amounts" },
+  pkw_gift: { en: "Free" },
   pkvp_any: { en: "Each price on its own, any order" },
   pkvp_tiers: { en: "Prices bought in order: step 1, then step 2 …" },
   pkvp_choice: { en: "All prices the same, each buy gives one of them" },
@@ -12205,6 +12206,26 @@ function packFreeGiftNorm(g) {
   Object.entries(g.items).forEach(([n, v]) => { const q = Number(v); if (n && q > 0) items[n] = q; });
   return Object.keys(items).length ? { items, when: g.when === "run" ? "run" : "day" } : null;
 }
+// A visitor's own free gift amounts (owner, 2 Dec 2026), kept in this browser like their
+// amount edits: localStorage "pack_my_gifts" = { tableId: { item: qty } } (only items the
+// owner's gift has; 0 = not counted).
+function packMyGifts() {
+  try { const v = JSON.parse(localStorage.getItem("pack_my_gifts") || "{}"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; }
+}
+function packFreeGiftMine(tableId, g) {
+  if (!g || IS_OWNER) return g;
+  const mine = packMyGifts()[String(tableId)];
+  if (!mine) return g;
+  const items = {};
+  Object.keys(g.items).forEach((n) => { const v = n in mine ? Number(mine[n]) : g.items[n]; if (v > 0) items[n] = v; });
+  return Object.keys(items).length ? { items, when: g.when } : null;
+}
+function packSaveMyGifts(all) {
+  try { localStorage.setItem("pack_my_gifts", JSON.stringify(all)); } catch (e) {}
+  PACK_PLAN_CACHE.clear();
+  PACK_TABLES_CACHE = PACK_TABLES_STASH = null;
+  if (typeof budgetInvalidate === "function") budgetInvalidate();
+}
 // How many free gifts a pack gives from today through `days` days from now: a gift
 // already claimed is in the Backpack (a run that started before today, or today when
 // the Backpack was saved today, isn't counted again).
@@ -13543,7 +13564,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=f4cfe6f27d",
   scan: "scan.min.js?v=d962a43eba",
-  packs: "packs.min.js?v=5da03eab03",
+  packs: "packs.min.js?v=5a17a58ede",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
   budgets: "budgets.min.js?v=7758d72d11",
@@ -15302,8 +15323,10 @@ function lwFreePerDay() {
   for (const id of Object.keys(L)) {
     const l = L[id];
     if (!l || l.wheel !== true) continue;
-    const g = packFreeGiftNorm(l.freeGift);
-    if (g && g.when === "day" && g.items[LW_RULES.item] > 0) return g.items[LW_RULES.item];
+    const g0 = packFreeGiftNorm(l.freeGift);
+    if (!g0 || g0.when !== "day" || !(g0.items[LW_RULES.item] > 0)) continue;
+    const g = packFreeGiftMine(id, g0);
+    return g && g.items[LW_RULES.item] > 0 ? g.items[LW_RULES.item] : 0;
   }
   return LW_RULES.freePerDay;
 }
@@ -16079,7 +16102,8 @@ function packLinkForBase(tableId, own) {
       : null,
     // Free gift (owner, 2 Dec 2026): items claimed without buying, every day the pack
     // is on sale ("day") or once each time it comes ("run"). Counted as owned, never a buy.
-    freeGift: packFreeGiftNorm(l.freeGift),
+    freeGift: packFreeGiftMine(tableId, packFreeGiftNorm(l.freeGift)),
+    freeGiftBase: packFreeGiftNorm(l.freeGift),
     // Anchor date (yyyy-mm-dd) the pack next comes on; null = not pinned.
     // A visitor's own date (their state's calendar, or when they start a
     // card) replaces it when the admin allows that for this table.
@@ -16174,7 +16198,7 @@ let PACK_TABLES_LOADING = null;
 // the visitor's own amounts / Max / prices in this browser, and the kept rows.
 function packTablesInSig() {
   let ls = "";
-  try { ls = ["pack_my_edits", "pack_my_rowmax", "my_store_prices", "packs_currency", "display_currency"].map((k) => localStorage.getItem(k)).join("|"); } catch (e) { ls = "?" + Math.random(); }
+  try { ls = ["pack_my_edits", "pack_my_rowmax", "pack_my_gifts", "my_store_prices", "packs_currency", "display_currency"].map((k) => localStorage.getItem(k)).join("|"); } catch (e) { ls = "?" + Math.random(); }
   return JSON.stringify([CALC_SAVE_SEQ, USER_ID, IS_OWNER, LANG, DISPLAY_CURRENCY, ls, PACK_LINKS || null, MY_PACKS || null]);
 }
 function packTablesRowRefs() { return Object.keys(DASH_DATA_CACHE).filter((k) => k.startsWith("pack_tables:")).sort().map((k) => DASH_DATA_CACHE[k]); }

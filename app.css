@@ -7125,12 +7125,11 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 .bw-ubt i{ font-style:normal; font-weight:700; color:var(--ice); }
 .lw-sf .lw-kp{color:var(--frost);font-weight:600}
 
-/* Free gift (owner, 2 Dec 2026) */
-.pwn-gift{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 10px;padding:9px 12px;border:1px solid rgba(74,222,128,.35);border-radius:12px;background:rgba(74,222,128,.08);color:var(--frost)}
-.pwn-gift > b{color:#4ade80;flex-basis:100%}
-.pwn-gift .pwn-bxs{flex-basis:100%;margin:0}
-.pwn-gi{display:inline-flex;align-items:center;gap:5px;font-weight:600}
-.pwn-gic,.pkv-gic{display:inline-flex;width:20px;height:20px;flex:0 0 auto}
+/* Free (owner, 2 Dec 2026): one line, picture + amount */
+.pwn-gift{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 10px;padding:8px 12px;border:1px solid rgba(74,222,128,.35);border-radius:12px;background:rgba(74,222,128,.08);color:var(--frost)}
+.pwn-gift > .pwn-gh{color:#4ade80}
+.pwn-gi{display:inline-flex;align-items:center;gap:5px;font-weight:700}
+.pwn-gic,.pkv-gic{display:inline-flex;width:22px;height:22px;flex:0 0 auto}
 .pwn-gic img,.pkv-gic img{width:100%;height:100%;object-fit:contain}
 .pkv-gic{vertical-align:middle;margin-inline-end:4px}
 .pkvg .pkvg-d{margin:0 0 10px;color:var(--muted);font-size:13px}
@@ -7150,3 +7149,4 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 .pkvg-b{min-height:44px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.04);color:var(--frost);font-weight:700;cursor:pointer}
 .pkvg-b.pkvg-sv{border-color:var(--ice);background:linear-gradient(180deg,#4a82b8,#33679a);color:#fff}
 .pkvg-x{flex:0 0 auto}
+.pwn-gedit{margin-inline-start:auto;min-width:36px;min-height:32px;border:1px solid rgba(74,222,128,.45);border-radius:10px;background:transparent;color:#4ade80;font-weight:700;cursor:pointer}
