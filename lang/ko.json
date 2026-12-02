@@ -3694,5 +3694,14 @@
 "t:pkw_max_buy":"이 단계 최대 구매 횟수",
 "t:bud_tr_l_gift":"무료 선물 {n}",
 "t:bw_src_gift":"무료 선물",
-"t:bw_src_gift_sub":"패키지에서, 구매 없이"
+"t:bw_src_gift_sub":"패키지에서, 구매 없이",
+"t:pkv_del_step":"{n}단계 삭제",
+"t:pkv_del_step_q":"{n}단계를 삭제할까요? 뒤의 단계가 앞으로 당겨집니다.",
+"t:pkw_edit_pack":"패키지 편집",
+"t:pkw_oe_hint":"모두에게 적용되는 편집 · 그림을 탭해 아이템 변경",
+"t:pkw_oe_unsaved":"저장 안 된 변경",
+"t:pkw_oe_saved":"변경 없음",
+"t:pkw_oe_rm":"패키지에서 {item} 제거",
+"t:pkw_oe_rm_q":"이 패키지의 모든 단계에서 {item}을(를) 제거할까요?",
+"t:pkw_save_fail":"저장하지 못했습니다. 연결을 확인하고 다시 시도하세요."
 }

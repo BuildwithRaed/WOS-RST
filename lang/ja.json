@@ -3696,5 +3696,14 @@
  "t:pkw_max_buy": "この段階の最大購入数",
  "t:bud_tr_l_gift": "無料ギフト {n}",
  "t:bw_src_gift": "無料ギフト",
- "t:bw_src_gift_sub": "パックから、購入なし"
+ "t:bw_src_gift_sub": "パックから、購入なし",
+ "t:pkv_del_step": "段階{n}を削除",
+ "t:pkv_del_step_q": "段階{n}を削除しますか?後の段階が繰り上がります。",
+ "t:pkw_edit_pack": "パックを編集",
+ "t:pkw_oe_hint": "全員向けの編集 · 画像をタップしてアイテムを変更",
+ "t:pkw_oe_unsaved": "未保存の変更",
+ "t:pkw_oe_saved": "変更なし",
+ "t:pkw_oe_rm": "パックから{item}を削除",
+ "t:pkw_oe_rm_q": "このパックのすべての段階から{item}を削除しますか?",
+ "t:pkw_save_fail": "保存できませんでした。接続を確認してもう一度お試しください。"
 }

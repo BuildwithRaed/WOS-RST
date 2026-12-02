@@ -3696,5 +3696,14 @@
  "t:pkw_max_buy": "Maks. zakupów tego etapu",
  "t:bud_tr_l_gift": "{n} darmowych prezentów",
  "t:bw_src_gift": "Darmowe prezenty",
- "t:bw_src_gift_sub": "z paczek, bez kupowania"
+ "t:bw_src_gift_sub": "z paczek, bez kupowania",
+ "t:pkv_del_step": "Usuń etap {n}",
+ "t:pkv_del_step_q": "Usunąć etap {n}? Kolejne etapy przesuną się w górę.",
+ "t:pkw_edit_pack": "Edytuj paczkę",
+ "t:pkw_oe_hint": "Edycja dla wszystkich · dotknij obrazka, aby zmienić przedmiot",
+ "t:pkw_oe_unsaved": "Niezapisane zmiany",
+ "t:pkw_oe_saved": "Brak zmian",
+ "t:pkw_oe_rm": "Usuń {item} z paczki",
+ "t:pkw_oe_rm_q": "Usunąć {item} ze wszystkich etapów tej paczki?",
+ "t:pkw_save_fail": "Nie udało się zapisać. Sprawdź połączenie i spróbuj ponownie."
 }

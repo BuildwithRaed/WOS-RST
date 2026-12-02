@@ -3694,5 +3694,14 @@
 "t:pkw_max_buy":"Bu adımın en fazla alımı",
 "t:bud_tr_l_gift":"{n} ücretsiz hediye",
 "t:bw_src_gift":"Ücretsiz hediyeler",
-"t:bw_src_gift_sub":"paketlerden, satın almadan"
+"t:bw_src_gift_sub":"paketlerden, satın almadan",
+"t:pkv_del_step":"Adım {n} sil",
+"t:pkv_del_step_q":"Adım {n} silinsin mi? Sonraki adımlar yukarı kayar.",
+"t:pkw_edit_pack":"Paketi düzenle",
+"t:pkw_oe_hint":"Herkes için düzenleme · eşyayı değiştirmek için bir resme dokun",
+"t:pkw_oe_unsaved":"Değişiklikler kaydedilmedi",
+"t:pkw_oe_saved":"Değişiklik yok",
+"t:pkw_oe_rm":"{item} paketten çıkar",
+"t:pkw_oe_rm_q":"{item} bu paketin tüm adımlarından çıkarılsın mı?",
+"t:pkw_save_fail":"Kaydedilemedi. Bağlantıyı kontrol edip tekrar dene."
 }

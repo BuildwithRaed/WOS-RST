@@ -3696,5 +3696,14 @@
  "t:pkw_max_buy": "Compras máx. de este paso",
  "t:bud_tr_l_gift": "{n} regalos gratis",
  "t:bw_src_gift": "Regalos gratis",
- "t:bw_src_gift_sub": "de packs, sin comprar"
+ "t:bw_src_gift_sub": "de packs, sin comprar",
+ "t:pkv_del_step": "Eliminar paso {n}",
+ "t:pkv_del_step_q": "¿Eliminar el paso {n}? Los pasos siguientes suben.",
+ "t:pkw_edit_pack": "Editar el pack",
+ "t:pkw_oe_hint": "Editando para todos · toca una imagen para cambiar el objeto",
+ "t:pkw_oe_unsaved": "Cambios sin guardar",
+ "t:pkw_oe_saved": "Sin cambios",
+ "t:pkw_oe_rm": "Quitar {item} del pack",
+ "t:pkw_oe_rm_q": "¿Quitar {item} de todos los pasos de este pack?",
+ "t:pkw_save_fail": "No se pudo guardar. Revisa la conexión e inténtalo de nuevo."
 }

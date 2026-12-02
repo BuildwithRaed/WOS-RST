@@ -3694,5 +3694,14 @@
 "t:pkw_max_buy":"此檔最多購買次數",
 "t:bud_tr_l_gift":"免費禮物 {n}",
 "t:bw_src_gift":"免費禮物",
-"t:bw_src_gift_sub":"來自禮包，無需購買"
+"t:bw_src_gift_sub":"來自禮包，無需購買",
+"t:pkv_del_step":"刪除第{n}檔",
+"t:pkv_del_step_q":"刪除第{n}檔？後面的檔位會上移。",
+"t:pkw_edit_pack":"編輯禮包",
+"t:pkw_oe_hint":"為所有人編輯 · 點擊圖片更換物品",
+"t:pkw_oe_unsaved":"有未儲存的變更",
+"t:pkw_oe_saved":"沒有變更",
+"t:pkw_oe_rm":"從禮包中移除{item}",
+"t:pkw_oe_rm_q":"從此禮包的每一檔中移除{item}？",
+"t:pkw_save_fail":"無法儲存。請檢查網路後重試。"
 }

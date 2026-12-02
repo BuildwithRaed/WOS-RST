@@ -3694,5 +3694,14 @@
 "t:pkw_max_buy":"Compras máx. desta etapa",
 "t:bud_tr_l_gift":"{n} presentes grátis",
 "t:bw_src_gift":"Presentes grátis",
-"t:bw_src_gift_sub":"de pacotes, sem comprar"
+"t:bw_src_gift_sub":"de pacotes, sem comprar",
+"t:pkv_del_step":"Excluir etapa {n}",
+"t:pkv_del_step_q":"Excluir a etapa {n}? As etapas seguintes sobem.",
+"t:pkw_edit_pack":"Editar o pacote",
+"t:pkw_oe_hint":"Editando para todos · toque numa imagem para trocar o item",
+"t:pkw_oe_unsaved":"Alterações não salvas",
+"t:pkw_oe_saved":"Sem alterações",
+"t:pkw_oe_rm":"Remover {item} do pacote",
+"t:pkw_oe_rm_q":"Remover {item} de todas as etapas deste pacote?",
+"t:pkw_save_fail":"Não foi possível salvar. Verifique a conexão e tente de novo."
 }

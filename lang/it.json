@@ -3696,5 +3696,14 @@
  "t:pkw_max_buy": "Acquisti max di questo livello",
  "t:bud_tr_l_gift": "{n} regali gratis",
  "t:bw_src_gift": "Regali gratis",
- "t:bw_src_gift_sub": "dai pacchetti, senza acquistare"
+ "t:bw_src_gift_sub": "dai pacchetti, senza acquistare",
+ "t:pkv_del_step": "Elimina livello {n}",
+ "t:pkv_del_step_q": "Eliminare il livello {n}? I livelli successivi salgono.",
+ "t:pkw_edit_pack": "Modifica il pacchetto",
+ "t:pkw_oe_hint": "Modifica per tutti · tocca un'immagine per cambiare l'oggetto",
+ "t:pkw_oe_unsaved": "Modifiche non salvate",
+ "t:pkw_oe_saved": "Nessuna modifica",
+ "t:pkw_oe_rm": "Rimuovi {item} dal pacchetto",
+ "t:pkw_oe_rm_q": "Rimuovere {item} da ogni livello di questo pacchetto?",
+ "t:pkw_save_fail": "Impossibile salvare. Controlla la connessione e riprova."
 }

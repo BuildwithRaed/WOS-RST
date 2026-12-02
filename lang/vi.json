@@ -3694,5 +3694,14 @@
 "t:pkw_max_buy":"Số lần mua tối đa của bậc này",
 "t:bud_tr_l_gift":"{n} quà miễn phí",
 "t:bw_src_gift":"Quà miễn phí",
-"t:bw_src_gift_sub":"từ gói, không cần mua"
+"t:bw_src_gift_sub":"từ gói, không cần mua",
+"t:pkv_del_step":"Xóa bậc {n}",
+"t:pkv_del_step_q":"Xóa bậc {n}? Các bậc sau sẽ dồn lên.",
+"t:pkw_edit_pack":"Sửa gói",
+"t:pkw_oe_hint":"Đang sửa cho mọi người · chạm vào hình để đổi vật phẩm",
+"t:pkw_oe_unsaved":"Thay đổi chưa lưu",
+"t:pkw_oe_saved":"Không có thay đổi",
+"t:pkw_oe_rm":"Bỏ {item} khỏi gói",
+"t:pkw_oe_rm_q":"Bỏ {item} khỏi mọi bậc của gói này?",
+"t:pkw_save_fail":"Không lưu được. Kiểm tra kết nối rồi thử lại."
 }

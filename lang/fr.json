@@ -3696,5 +3696,14 @@
  "t:pkw_max_buy": "Achats max. de ce palier",
  "t:bud_tr_l_gift": "{n} cadeaux gratuits",
  "t:bw_src_gift": "Cadeaux gratuits",
- "t:bw_src_gift_sub": "des packs, sans achat"
+ "t:bw_src_gift_sub": "des packs, sans achat",
+ "t:pkv_del_step": "Supprimer le palier {n}",
+ "t:pkv_del_step_q": "Supprimer le palier {n} ? Les paliers suivants remontent.",
+ "t:pkw_edit_pack": "Modifier le pack",
+ "t:pkw_oe_hint": "Modification pour tous · touche une image pour changer l'objet",
+ "t:pkw_oe_unsaved": "Modifications non enregistrées",
+ "t:pkw_oe_saved": "Aucune modification",
+ "t:pkw_oe_rm": "Retirer {item} du pack",
+ "t:pkw_oe_rm_q": "Retirer {item} de tous les paliers de ce pack ?",
+ "t:pkw_save_fail": "Enregistrement impossible. Vérifie la connexion et réessaie."
 }
