@@ -5,7 +5,7 @@
 // code and the Budgets state other pages read (My Purchases, the Menu, the Dashboard,
 // recordBudgetNeeds / budgetInvalidate, admin.js / scan.js / the planner worker) stay
 // in app.js. The site loads the packed copy budgets.min.js (tools/stamp.js).
-window.BUDGETS_BUILD = "9bf072187a";
+window.BUDGETS_BUILD = "43a7c0eedf";
 
 // Order of the Budgets page tiles (owner picked A, 22 Nov 2026): per person in
 // calc_state budget_page_order = { order: [calcKeys] }; display only. Pages
@@ -384,6 +384,11 @@ function ngFirstNoteHtml() {
   return `<div class="bud-vip bud-ngf">&#129464; ${esc(t("bud_ngf_note").replace("{h}", hs.join(", ")).replace("{w}", parts.join(" + ")))}</div>`;
 }
 let BUDGET_TR_TAB = "free";    // a page sheet's trades tab: "free" | "packs" (for the visit)
+let LW_SHEET_HTML = "";       // the Lucky Wheel card's sheet, drawn with the card (C1)
+let BUDGET_TR_TAB2 = "now";
+let BUDGET_PG_TAB = { key: "", tab: "ov" }; // a page window's view: "ov" | "pk" (the packs list), for that page this visit
+let BUDGET_MT = "m";            // the page window's Materials | Trades switch: "m" | "t" (for the visit)
+let BW_SUB = {};             // the page window's small sheets (Trades, every upgrade), drawn with the window   // Heroes / Experts windows' trades tab: "now" | "by" (for the visit)
 let BUDGET_HT_OPEN = false;     // Hero targets fold (for the visit)
 let BUDGET_HT_DONE_OPEN = false; // its "N heroes at target" line (for the visit)
 function saveBudgetGoals() {
@@ -895,6 +900,47 @@ async function renderBudgetsPageMain(opts = {}) {
     return `<details style="margin-top:4px;"><summary class="meta" style="cursor:pointer; font-size:11px;">${esc(t("budgets_packs_detail"))} (${n})</summary>
       ${groups.map((g, i) => `${g.title ? `<div class="bud-shg"><span class="bud-line-bar" style="background:${g.late ? "var(--danger)" : "var(--good)"};"></span><b>${esc(g.title)}</b><span>${packFmtLocal(whole[i], cur, true, smp)}</span></div>` : ""}${g.items.map(row).join("")}`).join("")}</details>`;
   };
+  // Page window's packs list: one block per pack (all its buys together), every run shown, packs split by a line.
+  const bwPackListHtml = (calcKey, sh, total, cur, smp) => {
+    const groups = shareGroups(calcKey, sh);
+    const val = (pc) => packShareLocal(pc.r) * pc.frac;
+    const vs = groups.map((g) => g.items.reduce((a, pc) => a + val(pc), 0)), whole = vs.map((v) => Math.floor(v));
+    let spare = total - whole.reduce((a, v) => a + v, 0);
+    vs.map((v, i) => [v - Math.floor(v), i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (spare > 0) { whole[i]++; spare--; } });
+    const when = (ds) => (!ds.length ? "" : ds[0] === ds[ds.length - 1] ? shDay(ds[0]) : `${shDay(ds[0])} → ${shDay(ds[ds.length - 1])}`);
+    const nameOf = (title) => { const full = String(title || ""); return packDisplayTitle(full, purShortName(purPackName(full, PACK_TABLES_CACHE))) || full; };
+    // A run's label: price steps (they hold an amount) and notes (everything else); the currency is left off the steps.
+    const noCur = (x) => String(x).replace(/[\u2066-\u2069\u200e\u200f]/g, "").replace(/(?:[A-Z]{2,4}\s?|[$€£¥₩]\s?)(?=\d)/g, "");
+    const split = (label) => {
+      const parts = String(label || "").split(" · ").map((x) => x.trim()).filter(Boolean);
+      const steps = [], notes = [];
+      parts.forEach((x) => { if (/\d/.test(noCur(x)) && /(?:[A-Z]{2,4}|[$€£¥₩])\s?\d/.test(x.replace(/[\u2066-\u2069\u200e\u200f]/g, ""))) steps.push(noCur(x)); else notes.push(x); });
+      return { steps, notes };
+    };
+    let nRows = 0;
+    const gHtml = groups.map((g, gi) => {
+      const byName = new Map();
+      g.items.forEach((pc) => { const n = nameOf(pc.r.title); if (!byName.has(n)) byName.set(n, []); byName.get(n).push(pc); });
+      const rows = [...byName.entries()].map(([n, pcs]) => {
+        nRows++;
+        const r0 = pcs[0].r, one = pcs.length === 1;
+        let cnt = 0, sum = 0;
+        const subs = pcs.map((pc) => {
+          const r = pc.r, all = pc.c, part = r.share < 0.995;
+          const mine = part ? Math.max(1, Math.round(all * r.share)) : all;
+          cnt += mine; sum += val(pc);
+          const of = part ? (mine < all ? t("bud_of_all").replace("{n}", qty(all)) : `${t("combined_part")} ${Math.round(r.share * 100)}%`) : "";
+          const { steps, notes } = split(r.label);
+          if (of) notes.push(of);
+          const w = when(pc.days);
+          return `<div class="bw-pks">${one ? "" : `<span class="bw-pkc">${qty(mine)}&times;</span>`}<div class="bw-pkt"><div class="bw-pkd"><b>${esc(w || "—")}</b>${notes.length ? ` · ${esc(notes.join(" · "))}` : ""}</div>${steps.length ? `<div class="bw-pkst">${esc(steps.join(" · "))}</div>` : ""}</div>${one ? "" : `<b class="bw-pkv">${packFmtLocal(val(pc), r.currency, false, r.price)}</b>`}</div>`;
+        }).join("");
+        return `<div class="bw-pkw"><div class="bw-pkr"><span class="bw-pkc">${qty(cnt)}&times;</span><span class="bw-pkn2" title="${esc(r0.title)}">${esc(n)}</span><b>${packFmtLocal(sum, r0.currency, false, r0.price)}</b></div>${subs}</div>`;
+      }).join("");
+      return `${g.title ? `<div class="bud-shg"><span class="bud-line-bar" style="background:${g.late ? "var(--danger)" : "var(--good)"};"></span><b>${esc(g.title)}</b><span>${packFmtLocal(whole[gi], cur, true, smp)}</span></div>` : ""}${rows}`;
+    }).join("");
+    return `<div class="bw-pkl">${gHtml}</div>${nRows > 5 ? `<div class="meta bw-pkmore">${esc(t("bw_pk_more").replace("{n}", nRows))}</div>` : ""}`;
+  };
   // ---- A page's details sheet: "What's being upgraded", trades (Free | From packs) ----
   const icOf = (n) => itemRegIcon(n) || (/^Research Speedups/.test(n) ? "icons/speedup-research.png" : bpIcon({ name: String(n).replace(/ \(minutes\)$/, "") }));
   const icHtml = (n) => { const ic = icOf(n); return `<span class="bud-tri">${ic ? `<img src="${esc(ic)}" alt="" loading="lazy" />` : `<i>${esc(String(materialDisplayName(n)).charAt(0))}</i>`}${heroItemMark(n)}</span>`; };
@@ -956,20 +1002,20 @@ async function renderBudgetsPageMain(opts = {}) {
     return `<details class="bud-up" open><summary>${esc(t("budgets_plan_detail"))} (${rows.length})</summary><div class="bud-upl">${rows.slice(0, CAP).map(row).join("")}${more > 0 ? `<details class="bud-upm"><summary class="meta">${esc(t("bud_up_more").replace("{n}", more))}</summary>${rows.slice(CAP).map(row).join("")}</details>` : ""}</div></details>`;
   };
   // The trades a page's plan counts, as { free, packs } lists of { from, to, giveQty, getQty }:
-  // free = made from items you own (the page's free trades; heroes: General shards and a
-  // Gen's widgets in the Backpack, the hidden rules), packs = items the packs give that are
-  // then traded. A pack-side trade whose source you partly own is split: the part your own
-  // items pay goes to free (what you own, minus what the item itself and the free trades use).
+  // free = made from items you own (the page's free trades; Epic / Rare heroes' General shards
+  // handed out before planning, the hidden rules), packs = items the packs give that are then
+  // traded. A pack-side trade whose source you partly own is split: the part your own items
+  // pay goes to free (what you own, minus what the item itself and the free trades use).
+  // Owned items count once (step 147): Legendary heroes' General shards and every Gen's widgets
+  // are traded by the planner itself (pg.trades), so their pre-planning pool isn't listed again.
   const tradeListsOf = (pg, sh) => {
     const merge = (list) => { const m = new Map(); list.forEach((x) => { if (!(x.giveQty > 0)) return; const k = x.from + "|" + x.to, e = m.get(k); if (e) { e.giveQty += x.giveQty; e.getQty += x.getQty; } else m.set(k, { from: x.from, to: x.to, giveQty: x.giveQty, getQty: x.getQty }); }); return [...m.values()]; };
     const free = [], packs = [];
     (pg.trades || []).forEach((x) => free.push(x));
     if (pg.calcKey === "hero_shards") {
       heroRows().forEach((r) => {
-        // (from the Backpack's pools, handed out before planning: not part of the page's owned amounts)
-        if (r.fromGeneral > 0) free.push({ from: HERO_GENERAL_SHARD[r.rarity] || "Mythic General Hero Shard", to: `${r.hero.name} Shards`, giveQty: r.fromGeneral, getQty: r.fromGeneral, pool: true });
-        const wg = (r.wOwn || 0) - (r.wMine || 0);
-        if (wg > 0) free.push({ from: r.gKey, to: `${r.hero.name} Widgets`, giveQty: wg, getQty: wg, pool: true });
+        // Epic / Rare heroes: General shards handed out before planning (not part of the page's owned amounts).
+        if (r.fromGeneral > 0 && r.rarity !== "Legendary") free.push({ from: HERO_GENERAL_SHARD[r.rarity] || "Mythic General Hero Shard", to: `${r.hero.name} Shards`, giveQty: r.fromGeneral, getQty: r.fromGeneral, pool: true });
       });
     }
     // Hidden rules made from what you own (General Sigils → an expert's, chests …; not the Research Lab).
@@ -1003,7 +1049,8 @@ async function renderBudgetsPageMain(opts = {}) {
     });
     return { free: merge(fr), packs: outPk.filter((x) => x.giveQty > 0) };
   };
-  const tradesHtml = (pg, sh) => {
+  // The older Free | From packs box: every page window but Heroes / Experts (until the owner approves Now | By).
+  const tradesHtmlOld = (pg, sh) => {
     const { free, packs } = tradeListsOf(pg, sh);
     if (!free.length && !packs.length) return "";
     const heroOf = new Map(heroRows().flatMap((r) => [[`${r.hero.name} Shards`, r.hero.name], [`${r.hero.name} Widgets`, r.hero.name]]));
@@ -1021,6 +1068,268 @@ async function renderBudgetsPageMain(opts = {}) {
     return `<div class="bud-tr"><div class="bud-trh">&#8644; ${esc(t("bud_tr_title"))}</div>
       <div class="bud-trsw" role="tablist"><button type="button" role="tab" data-budtrtab="free" class="${tab === "free" ? "on" : ""}" aria-selected="${tab === "free"}"${free.length ? "" : " disabled"}>${esc(t("bud_tr_free"))} (${free.length})</button><button type="button" role="tab" data-budtrtab="packs" class="${tab === "packs" ? "on" : ""}" aria-selected="${tab === "packs"}"${packs.length ? "" : " disabled"}>${esc(t("bud_tr_packs"))} (${packs.length})</button></div>
       ${pane("free", free)}${pane("packs", packs)}</div>`;
+  };
+  // Trades box = Now | By <date> (owner picked A, 2 Dec 2026; step 147). Now = the trades you
+  // can make today with what is in your Backpack (not the free income still to come, not pack
+  // items); a trade whose target isn't open yet (a hero not out, a Lucky Wheel later, a limit
+  // used) keeps the items with a "from <date>" tag. By <date> = every trade the plan makes by
+  // the target, a summary of where each traded item comes from (now · free income · packs)
+  // and a pill per row.
+  const TR_SRC = { vip: "vip", daily: "daily", wheel: "wheel", coming: "coming" };
+  const trDay = (d) => { try { return d.toLocaleDateString(LANG === "en" ? undefined : LANG, d - packStartOfToday() > 300 * 86400000 ? { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" } : { day: "numeric", month: "short", timeZone: "UTC" }); } catch { return packDayKey(d); } };
+  const TR_NEW_PAGES = new Set(["hero_shards", "experts", "experts_research"]);
+  const tradesHtml = (pg, sh) => (TR_NEW_PAGES.has(pg.calcKey) ? tradesHtmlNow(pg, sh) : tradesHtmlOld(pg, sh));
+  const tradesHtmlNow = (pg, sh, mode) => {
+    const { free, packs } = tradeListsOf(pg, sh);
+    if (!free.length && !packs.length) return "";
+    const rows = (() => { const m = new Map(); free.concat(packs).forEach((x) => { const k = x.from + "|" + x.to, e = m.get(k); if (e) { e.giveQty += x.giveQty; e.getQty += x.getQty; } else m.set(k, { ...x }); }); return [...m.values()]; })();
+    const t0 = packStartOfToday(), DAYMS = 86400000;
+    const byDays = targetDays != null ? targetDays : (combined.chosen && combined.chosen.days) || null;
+    const byDate = byDays != null ? new Date(t0.getTime() + Math.max(0, byDays) * DAYMS) : null;
+    const byTxt = byDate ? trDay(byDate) : "";
+    const hRows = heroRows();
+    const heroOf = new Map(hRows.flatMap((r) => [[`${r.hero.name} Shards`, r.hero.name], [`${r.hero.name} Widgets`, r.hero.name]]));
+    const hRowOf = new Map(hRows.map((r) => [r.hero.name, r]));
+    const full = (n) => heroOf.has(n) ? (/Widgets$/.test(n) ? t("bud_tr_widgets").replace("{h}", heroOf.get(n)) : `${heroOf.get(n)} ${t("bud_tr_shards_s")}`) : Object.values(HERO_GENERAL_SHARD).includes(n) ? t("bud_tr_general") : materialDisplayName(n);
+    // The rule behind a row, and the day it opens (null = open now).
+    const ctx = packTradeCtx(pg.calcKey, byDays != null ? Math.max(0, byDays) : 0);
+    const ruleOf = (x) => ctx && ctx.rates.find((r) => r.from === x.from && r.to === x.to);
+    const monday = (() => { const d = new Date(t0); const k = (d.getUTCDay() + 6) % 7; return new Date(d.getTime() - k * DAYMS); })();
+    const opensOf = (x) => {
+      const r = ruleOf(x), hero = heroOf.get(x.to), hr = hero && hRowOf.get(hero);
+      if (hr && hr.notOut && hr.notOut.date && hr.notOut.date > t0) return { day: hr.notOut.date, gen: hr.notOut.gen, hero };
+      if (!r) return null;
+      if (Array.isArray(r.wks)) {
+        if (r.wks.includes(0)) return null;
+        const L = LW_PLAN_LAST, w = L && (L.wheels || []).find((wh, i) => L.heroOf[i] === hero && wh.end >= t0);
+        const k = Math.min(...r.wks.filter((n) => n > 0));
+        return { day: w ? (w.day > t0 ? w.day : t0) : new Date(monday.getTime() + k * 7 * DAYMS) };
+      }
+      if (r.wk0 > 0) return { day: new Date(monday.getTime() + r.wk0 * 7 * DAYMS) };
+      return null;
+    };
+    // Today's limit of a row, in items given (Infinity = none).
+    const capNow = (x) => {
+      const r = ruleOf(x);
+      if (!r || !(r.max > 0)) return Infinity;
+      const lots = Number(r.perDay) > 0 ? Number(r.perDay) : tradeWeekCap(r, 0);
+      return lots * r.give;
+    };
+    const capNext = (x) => { const r = ruleOf(x); return r && Number(r.perDay) > 0 ? new Date(t0.getTime() + DAYMS) : new Date(monday.getTime() + 7 * DAYMS); };
+    // Where each traded item comes from: now (the Backpack), free income still to come, packs.
+    const inc = pg.income || {};
+    const incOf = (n) => (inc[n] || []).filter((e) => e.n > 0);
+    const owned = pg.owned || {}, needFull = pg.needFull || {};
+    const nowOf = (n) => Math.max(0, (Number(owned[n]) || 0) - incOf(n).reduce((a, e) => a + e.n, 0) - (Number(needFull[n]) || 0));
+    const icon = (x) => `${icHtml(x.from)}<b>${esc(qty(x.giveQty))}</b><span class="bud-tra">→</span>${icHtml(x.to)}<b>${esc(qty(x.getQty))}</b><span class="bud-trn">${heroOf.has(x.to) ? esc(heroOf.get(x.to)) : ""}</span>`;
+    const tip = (x) => `${qty(x.giveQty)} ${full(x.from)} → ${qty(x.getQty)} ${full(x.to)}`;
+    const rowHtml = (x, pill, cls) => `<div class="bud-trr" title="${esc(tip(x))}" aria-label="${esc(tip(x))}">${icon(x)}<span class="bud-trp ${cls}">${esc(pill)}</span></div>`;
+    // --- Now ---
+    const nowLeft = {}, nowRows = [], kept = new Map(), gens = new Map();
+    rows.forEach((x) => {
+      if (!(x.from in nowLeft)) nowLeft[x.from] = nowOf(x.from);
+      const have = Math.floor(Math.min(nowLeft[x.from], x.giveQty));
+      if (!(have > 0)) return;
+      nowLeft[x.from] -= have;
+      const per = x.getQty / x.giveQty;
+      // Marks of Valor at the General shard rate (12 = 1) are General shards you can buy now,
+      // whichever hero they end up with (owner, 2 Dec 2026): shown as a trade for today.
+      const genM = mode === "nowOnly" && /^Marks of Valor/.test(x.from) && Math.abs(per - 1 / HERO_RULES.marksPerGeneral) < 1e-9;
+      const op = genM ? null : opensOf(x);
+      const keep = (give, day) => {
+        const k = x.from + "|" + packDayKey(day), e = kept.get(k);
+        if (e) { e.give += give; e.rows.push({ ...x, giveQty: give, getQty: Math.floor(give * per) }); }
+        else kept.set(k, { from: x.from, day, give, rows: [{ ...x, giveQty: give, getQty: Math.floor(give * per) }] });
+      };
+      if (op) { keep(have, op.day); if (op.gen) { const g = gens.get(op.gen) || { day: op.day, heroes: new Set() }; g.heroes.add(op.hero); gens.set(op.gen, g); } return; }
+      const lim = capNow(x), give = Math.floor(Math.min(have, lim));
+      if (give > 0) {
+        const to = genM ? "Mythic General Hero Shard" : x.to, e = genM && nowRows.find((y) => y.from === x.from && y.to === to);
+        if (e) { e.giveQty += give; e.getQty = Math.floor(e.giveQty * per); } else nowRows.push({ ...x, to, giveQty: give, getQty: Math.floor(give * per) });
+      }
+      if (have - give > 0) keep(have - give, capNext(x));
+    });
+    let nowHtml = "";
+    nowRows.forEach((x) => { nowHtml += rowHtml(x, t("bud_tr_pill_now"), "free"); });
+    [...kept.values()].sort((a, b) => a.day - b.day).forEach((k) => {
+      const tag = t("bud_tr_from").replace("{d}", trDay(k.day));
+      if (k.rows.length > 1) nowHtml += `<div class="bud-trr" title="${esc(`${qty(k.give)} ${full(k.from)}`)}">${icHtml(k.from)}<b>${esc(qty(k.give))}</b><span class="bud-trn">${esc(full(k.from))}</span><span class="bud-trp wait">${esc(t("bud_tr_kept").replace("{d}", trDay(k.day)))}</span></div>`;
+      else nowHtml += rowHtml(k.rows[0], tag, "wait");
+    });
+    // The page window (owner, 2 Dec 2026): Now only, as "Trade today" and "Kept for later".
+    if (mode === "nowOnly") {
+      if (!nowRows.length && !kept.size) return "";
+      const faceOf = (h) => { const r = hRowOf.get(h); const im = (r && r.hero && r.hero.image_url) || HERO_IMG_BY_NAME[h]; return im ? `<img src="${esc(im)}" alt="" loading="lazy" />` : ""; };
+      const genOfRow = (r) => (r && r.notOut && r.notOut.gen) || (r && r.hero && r.hero.generation) || null;
+      const genOf = (x) => { const h = heroOf.get(x.to); return genOfRow(h && hRowOf.get(h)); };
+      let keptHtml = "";
+      [...kept.values()].sort((a, b) => a.day - b.day).forEach((k) => {
+        const tag = t("bud_tr_from").replace("{d}", trDay(k.day));
+        const gs = new Set(k.rows.map(genOf));
+        // Mystery Points buy widgets of any hero of that Gen (owner, 2 Dec 2026): show the Gen and all its planned heroes.
+        const mpGen = k.from === "Mystery Points" && gs.size === 1 && !gs.has(null);
+        if ((k.rows.length > 1 || mpGen) && gs.size === 1 && !gs.has(null)) {
+          const g = [...gs][0], get = k.rows.reduce((a, x) => a + x.getQty, 0);
+          let hs = k.rows.map((x) => heroOf.get(x.to));
+          if (mpGen) { const all = [...hRowOf.entries()].filter(([, r]) => genOfRow(r) == g && (r.wNeed || 0) > 0).map(([h]) => h); if (all.length > hs.length) hs = all; }
+          const tp = `${qty(k.give)} ${full(k.from)} → ${qty(get)} · ${hs.join(", ")}`;
+          keptHtml += `<div class="bud-trr" title="${esc(tp)}" aria-label="${esc(tp)}">${icHtml(k.from)}<b>${esc(qty(k.give))}</b><span class="bud-tra">→</span><span class="bw-fcs">${hs.map(faceOf).join("")}</span><b>${esc(qty(get))}</b><span class="bud-trn">${esc(t("bw_gen_n").replace("{g}", g))}</span><span class="bud-trp wait">${esc(tag)}</span></div>`;
+        } else if (k.rows.length > 1) keptHtml += `<div class="bud-trr" title="${esc(`${qty(k.give)} ${full(k.from)}`)}">${icHtml(k.from)}<b>${esc(qty(k.give))}</b><span class="bud-trn">${esc(full(k.from))}</span><span class="bud-trp wait">${esc(t("bud_tr_kept").replace("{d}", trDay(k.day)))}</span></div>`;
+        else keptHtml += rowHtml(k.rows[0], tag, "wait");
+      });
+      return `${nowRows.length ? `<div class="bud-trsub">${esc(t("bw_tr_today"))}</div><div class="bud-trl">${nowRows.map((x) => rowHtml(x, t("bw_tr_today_pill"), "free").replace('<span class="bud-trn"></span>', `<span class="bud-trn">${esc(full(x.to))}</span>`)).join("")}</div>` : ""}${keptHtml ? `<div class="bud-trsub">${esc(t("bw_tr_kept_h"))}</div><div class="bud-trl">${keptHtml}</div>` : ""}${nowRows.length ? "" : `<div class="meta bud-trnote">${esc(t("bw_tr_none_today"))}</div>`}`;
+    }
+    let nowNote = "";
+    if (gens.size) {
+      const [g, v] = [...gens.entries()].sort((a, b) => a[1].day - b[1].day)[0];
+      nowNote += `<div class="bud-trgold">${esc(t("bud_tr_open_gen").replace("{d}", trDay(v.day)).replace("{g}", g).replace("{h}", [...v.heroes].join(", ")))}</div>`;
+    }
+    if (!nowRows.length) nowNote += `<div class="meta bud-trnote">${esc(byTxt ? t("bud_tr_nothing_now").replace("{d}", byTxt) : t("bud_tr_nothing_now0"))}</div>`;
+    const nowPane = `${nowHtml ? `<div class="bud-trsub">${esc(t("bud_tr_have_now"))}</div><div class="bud-trl">${nowHtml}</div>` : ""}${nowNote}`;
+    // --- By <date> ---
+    const byItem = new Map();
+    rows.forEach((x) => { const e = byItem.get(x.from) || { tot: 0, rows: [] }; e.tot += x.giveQty; e.rows.push(x); byItem.set(x.from, e); });
+    const lineName = (k) => t(`bud_tr_l_${TR_SRC[k] || "coming"}`);
+    let listHtml = "";
+    const byLbl = byTxt ? t("bud_tr_pill_by").replace("{d}", byTxt) : t("bud_tr_pill_later");
+    byItem.forEach((e, n) => {
+      // Take what is used in order: now, then each free income, then packs.
+      let rest = e.tot;
+      const parts = [];
+      const nw = Math.min(rest, Math.floor(nowOf(n))); if (nw > 0) { parts.push({ k: "now", n: nw }); rest -= nw; }
+      incOf(n).forEach((s) => { const v = Math.min(rest, Math.floor(s.n)); if (v > 0) { parts.push({ k: s.k, n: v }); rest -= v; } });
+      if (rest > 0.5) parts.push({ k: "packs", n: Math.round(rest) });
+      // Rows: each takes from now, then income, then packs (same order).
+      const pool = parts.map((p) => ({ ...p }));
+      e.rows.forEach((x, i) => {
+        let need = x.giveQty;
+        const took = new Set();
+        pool.forEach((p) => { if (need <= 0 || p.n <= 0) return; const v = Math.min(need, p.n); p.n -= v; need -= v; took.add(p.k === "now" ? "now" : p.k === "packs" ? "packs" : "inc"); });
+        const only = took.size === 1 ? [...took][0] : "";
+        const pill = only === "now" ? [t("bud_tr_pill_bp"), "free"] : only === "packs" ? [t("bud_tr_pill_packs"), "packs"] : [byLbl, "packs"];
+        listHtml += rowHtml(x, pill[0], pill[1]);
+        if (i === e.rows.length - 1 && parts.length > 1) listHtml += `<div class="meta bud-trsrc">${esc(`${qty(e.tot)} = ${parts.map((p) => (p.k === "now" ? t("bud_tr_l_bp") : p.k === "packs" ? t("bud_tr_l_packs") : lineName(p.k)).replace("{n}", qty(p.n))).join(" + ")}`)}</div>`;
+      });
+    });
+    const byPane = `<div class="bud-trl">${listHtml}</div><div class="meta bud-trnote">${esc(t("bud_tr_by_note"))}</div>`;
+    const tab = BUDGET_TR_TAB2 === "by" ? "by" : "now";
+    const btn = (k, label) => `<button type="button" role="tab" data-budtrtab="${k}" class="${tab === k ? "on" : ""}" aria-selected="${tab === k}">${esc(label)}</button>`;
+    return `<div class="bud-tr"><div class="bud-trh">&#8644; ${esc(t("bud_tr_title"))}</div>
+      <div class="bud-trsw" role="tablist">${btn("now", t("bud_tr_now"))}${btn("by", byTxt ? t("bud_tr_by").replace("{d}", byTxt) : t("bud_tr_by0"))}</div>
+      <div class="bud-trp-pane" data-budtrpane="now"${tab === "now" ? "" : " hidden"}>${nowPane}</div><div class="bud-trp-pane" data-budtrpane="by"${tab === "by" ? "" : " hidden"}>${byPane}</div></div>`;
+  };
+  // Lucky Wheel card (owner picked D2, 2 Dec 2026; step 147), read-only: what the
+  // plan on screen does at each wheel. The Lucky Chip Packs the plan buys, put on their
+  // wheel; the chips → shards the plan counts for each wheel hero (its trades); then the
+  // chips are spun at that hero's wheels, chests first, only as many as needed (never
+  // just to use chips up); chips left are kept for the next wheel.
+  let lwSumLast = null;
+  const lwCardHtml = (pg, sh) => {
+    const L = LW_PLAN_LAST;
+    if (!L || !(L.wheels || []).length) return "";
+    const pl = combined.chosen, t0 = packStartOfToday();
+    const wheels = L.wheels.slice(0, 12);
+    const buy = wheels.map(() => ({ chips: 0, cost: 0, rows: [] }));
+    let cur = null, price0 = null;
+    if (pl && pl.rows) pl.rows.forEach((r, j) => {
+      const per = Number((r.gives || {})[LW_RULES.item]) || 0;
+      if (!(per > 0)) return;
+      cur = cur || r.currency; price0 = price0 || r.price;
+      (schedOf(pl)[j] || []).forEach((x) => {
+        const d = new Date(t0.getTime() + x.off * 86400000);
+        const wi = wheels.findIndex((w) => d.getTime() >= w.day.getTime() - 86400000 * 0 && d.getTime() <= w.end.getTime());
+        const k = wi < 0 ? wheels.findIndex((w) => w.end.getTime() >= d.getTime()) : wi;
+        if (k < 0) return;
+        // The store price in the shown currency (r.price is in the table's own currency).
+        const unit = packRowLocalUnits(r).reduce((a2, v) => a2 + v, 0);
+        buy[k].chips += per * x.count; buy[k].cost += unit * x.count;
+        const e = buy[k].rows.find((y) => y.label === r.label);
+        if (e) e.n += x.count; else buy[k].rows.push({ label: r.label, n: x.count, price: r.price });
+      });
+    });
+    // Shards the plan gets from chips, per hero.
+    const goal = {};
+    const tl = tradeListsOf(pg, sh);
+    tl.free.concat(tl.packs).forEach((x) => { if (x.from === LW_RULES.item) { const nm = String(x.to).replace(/ Shards$/, ""); goal[nm] = (goal[nm] || 0) + (Number(x.getQty) || 0); } });
+    let bank = L.chips;
+    const freeIn = (w) => { let n = 0; for (let d = w.day.getTime(); d <= w.end.getTime(); d += 86400000) if (d >= t0.getTime()) n += LW_RULES.freePerDay; return n; };
+    const steps = wheels.map((w, i) => {
+      const saved = bank, free = freeIn(w), have = saved + free + buy[i].chips;
+      const h = L.heroOf[i];
+      let spins = 0;
+      if (h && (goal[h] || 0) > 0.5) {
+        while (spins < lwMaxSpins() && lwChipsFor(spins + 1) <= have && lwShardsFor(spins) < goal[h]) spins++;
+        goal[h] -= lwShardsFor(spins);
+      }
+      bank = have - lwChipsFor(spins);
+      return { w, i, saved, free, buy: buy[i], hero: h, spins, shards: lwShardsFor(spins), left: bank };
+    });
+    let last = 0;
+    steps.forEach((s0, i) => { if (s0.spins > 0 || s0.buy.chips > 0) last = i; });
+    const show = steps.slice(0, Math.min(6, Math.max(1, last + 1)));
+    const day = (d) => { try { return d.toLocaleDateString(LANG === "en" ? undefined : LANG, { day: "numeric", month: "short", timeZone: "UTC" }); } catch { return packDayKey(d); } };
+    const heroBy = new Map(); (L.rows || []).forEach((r) => heroBy.set(r.hero.name, r));
+    const phBy = {}; (L.playerHeroes || []).forEach((p) => { phBy[p.hero_id] = p; });
+    const maxed = (h) => Math.max(Number((phBy[h.id] || {}).current_stars) || 0, vipPackHero(h.name) ? Number((L.special || {})[h.name]) || 0 : 0) >= 5;
+    const face = (h) => { const im = h && (h.image_url || HERO_IMG_BY_NAME[h.name]); return im ? `<img src="${esc(im)}" alt="" loading="lazy" />` : ""; };
+    const money = (v) => packFmtLocal(v, cur, true, price0);
+    const nextHero = (i) => { for (let k = i + 1; k < steps.length; k++) if (steps[k].spins > 0) return steps[k].hero; return null; };
+    const line = (s0) => {
+      const w = s0.w, on = w.day <= t0;
+      const when = `${on ? `${esc(t("lw_now"))} · ` : ""}${esc(day(w.day))} – ${esc(day(w.end))}`;
+      const offered = w.offered.map((h) => { const r = heroBy.get(h.name), st = maxed(h) ? `<em class="g">&#10003; ${esc(t("hp_max"))}</em>` : r && r.need > 0 ? `<em class="a">${esc(t("lw_needs"))}</em>` : `<em>${esc(t("lw_no_goal"))}</em>`; return `<span class="lw-o${maxed(h) || !(r && r.need > 0) ? " dim" : ""}" title="${esc(dataName(h.name))}">${face(h)}${st}</span>`; }).join("");
+      const packs = s0.buy.rows.map((r) => `${r.label}${r.n > 1 ? ` × ${r.n}` : ""}`).join(" · ");
+      let main, right;
+      if (s0.spins > 0) {
+        const hh = (w.offered.find((h) => h.name === s0.hero)) || null;
+        const chests = LW_RULES.chests.filter((c) => s0.spins >= c[0]).length;
+        main = `${face(hh)}<span><b>${esc(t("lw_spin_line").replace("{c}", lwChipsFor(s0.spins).toLocaleString()).replace("{h}", dataName(s0.hero)))}</b><small>${esc(t("lw_spin_sub").replace("{n}", s0.spins.toLocaleString()).replace("{k}", chests).replace("{t}", LW_RULES.chests.length))}${s0.saved > 0 ? ` · ${esc(t("lw_from_saved").replace("{n}", s0.saved.toLocaleString()))}` : ""}${packs ? ` · ${esc(packs)}` : ""}</small></span>`;
+        right = `<b class="g">&asymp; ${Math.round(s0.shards).toLocaleString()}</b><small>${s0.buy.cost > 0 ? money(s0.buy.cost) : esc(t("lw_no_packs"))}</small>`;
+      } else {
+        const nh = nextHero(s0.i);
+        main = `<img class="lw-chip" src="icons/lucky-chip.png" alt="" /><span><b>${esc(nh ? t("lw_keep_for").replace("{h}", dataName(nh)) : t("lw_nothing"))}</b><small>${esc(s0.buy.chips > 0 ? t("lw_buys_save").replace("{p}", packs) : t("lw_no_packs"))}</small></span>`;
+        right = s0.buy.chips > 0 ? `<b class="i">+${s0.buy.chips.toLocaleString()} ${esc(t("lw_chips"))}</b><small>${money(s0.buy.cost)}</small>` : "";
+      }
+      return `<div class="lw-r${on ? " on" : ""}"><div class="lw-rh"><b>${when}</b>${w.offered.length ? `<span class="lw-os">${offered}</span>` : ""}</div><div class="lw-rm">${main}<span class="lw-rr">${right}</span></div></div>`;
+    };
+    void line;
+    const firstSpin = steps.find((s0) => s0.spins > 0);
+    const kept = firstSpin && firstSpin.i > 0 ? firstSpin.saved : 0;
+    const vl = BUDGET_VIEW === "budget" ? t("budgets_view_budget") : BUDGET_VIEW === "fastest" ? t("budgets_view_fastest") : BUDGET_VIEW === "cheapest" ? t("budgets_view_cheapest") : datedLead ? t("budgets_view_dates") : t("budgets_view_target");
+    // C1 (owner picked, 2 Dec 2026): one tappable summary line; the wheels open in a sheet.
+    const spinHeroes = [...new Set(show.filter((s0) => s0.spins > 0).map((s0) => s0.hero))];
+    const shardsSum = show.reduce((a, s0) => a + (s0.spins > 0 ? s0.shards : 0), 0);
+    const costSum = show.reduce((a, s0) => a + s0.buy.cost, 0);
+    lwSumLast = { shards: shardsSum, n: show.length };
+    const heroTxt = spinHeroes.length ? dataName(spinHeroes[0]) + (spinHeroes.length > 1 ? ` +${spinHeroes.length - 1}` : "") : "";
+    const title = spinHeroes.length ? t("lw_sum_title").replace("{h}", heroTxt).replace("{n}", Math.round(shardsSum).toLocaleString()) : t("lw_sum_none");
+    const sub = [t(show.length === 1 ? "lw_sum_wheel1" : "lw_sum_wheels").replace("{n}", show.length), costSum > 0 ? money(costSum) : t("lw_no_packs")];
+    const keptHtml = kept > 0 ? `<em class="lw-sg">${esc(t("lw_sum_saved").replace("{n}", kept.toLocaleString()))}</em>` : "";
+    const firstTxt = firstSpin ? t("lw_sum_first").replace("{d}", day(firstSpin.w.day)) : "";
+    const sumHtml = `<button type="button" class="lw-sum" data-lwopen><img class="lw-chip" src="icons/lucky-chip.png" alt="" /><span class="lw-st"><b>${esc(title)}</b><small>${sub.map((x) => esc(x)).join(" · ")}${keptHtml ? ` · ${keptHtml}` : ""}${firstTxt ? ` · ${esc(firstTxt)}` : ""}</small></span><span class="lw-go" aria-hidden="true">&#8250;</span></button>`;
+    // The sheet's compact rows: date | spin for | chips | shards | price.
+    const hFace = (nm) => { const r = heroBy.get(nm); const im = r && (r.hero.image_url || HERO_IMG_BY_NAME[nm]); return im ? `<img src="${esc(im)}" alt="" loading="lazy" />` : ""; };
+    const trow = (s0) => {
+      const w = s0.w, on = w.day <= t0;
+      const sameM = w.day.getUTCMonth() === w.end.getUTCMonth();
+      const when = `<b>${esc(day(w.day))}${sameM ? `–${w.end.getUTCDate()}` : ` – ${esc(day(w.end))}`}</b>${on ? `<small class="lw-on">&#9679; ${esc(t("lw_now"))}</small>` : ""}`;
+      let who, chips, sh;
+      if (s0.spins > 0) { who = `<span class="lw-who">${hFace(s0.hero)}<span>${esc(dataName(s0.hero))}</span></span>`; chips = lwChipsFor(s0.spins).toLocaleString(); sh = `<b class="g">&asymp;${Math.round(s0.shards).toLocaleString()}</b>`; }
+      else if (s0.buy.chips > 0) { who = `<span class="lw-save">&#128190; ${esc(t("lw_save"))}</span>`; chips = `<b class="i">+${s0.buy.chips.toLocaleString()}</b>`; sh = "—"; }
+      else { who = `<span class="meta">${esc(t("lw_nothing_s"))}</span>`; chips = "—"; sh = "—"; }
+      return `<tr class="${on ? "on" : ""}"><td>${when}</td><td>${who}</td><td class="n">${chips}</td><td class="n">${sh}</td><td class="n">${s0.buy.cost > 0 ? esc(Math.round(s0.buy.cost).toLocaleString()) : "—"}</td></tr>`;
+    };
+    const cc = packLocalCode(cur, price0);
+    LW_SHEET_HTML = `<div class="modal-box adm-sheet gs-box cgw lw-sheet" role="dialog" aria-modal="true" aria-label="${esc(t("lw_title"))}">
+      <div class="cgw-top" data-cgwgrab><div class="cgw-grab"></div>
+      <div class="gs-head"><span style="font-size:20px;">&#127905;</span><div style="flex:1; min-width:0;"><b>${esc(t("lw_title"))}</b> <button type="button" class="lw-i" data-lwinfo aria-label="${esc(t("info_more"))}">i</button></div>${closeXHtml("data-lwclose")}</div></div>
+      <p class="meta lw-ii" hidden>${esc(t("lw_info"))}</p>
+      <table class="lw-t"><thead><tr><th>${esc(t("lw_col_wheel"))}</th><th>${esc(t("lw_col_for"))}</th><th class="n">${esc(t("lw_col_chips"))}</th><th class="n">${esc(t("lw_col_shards"))}</th><th class="n">${esc(cc)}</th></tr></thead>
+      <tbody>${show.map(trow).join("")}</tbody>
+      <tfoot><tr><td colspan="3"><b>${esc(t(show.length === 1 ? "lw_sum_wheel1" : "lw_sum_wheels").replace("{n}", show.length))}</b></td><td class="n"><b class="g">${shardsSum > 0 ? `&asymp;${Math.round(shardsSum).toLocaleString()}` : "—"}</b></td><td class="n"><b>${costSum > 0 ? esc(Math.round(costSum).toLocaleString()) : "—"}</b></td></tr></tfoot></table>
+      <div class="lw-sf"><img src="icons/lucky-chip.png" alt="" /><span>${kept > 0 ? `<em class="lw-sg">${esc(t("lw_sum_saved").replace("{n}", kept.toLocaleString()))}</em> ${esc(t("lw_for_h").replace("{h}", dataName(firstSpin.hero)))} · ` : ""}${esc(vl)} · ${esc(t("lw_no_gems_s"))}</span></div>
+    </div>`;
+    return `<div class="lw-card lw-c1">${sumHtml}</div>`;
   };
   // Per-page cards.
   let grandTotal = 0, grandCurrency = null, grandDays = 0, anyPlan = false;
@@ -1087,18 +1396,25 @@ async function renderBudgetsPageMain(opts = {}) {
       const txt = w.from ? t("bud_swap").replace("{h}", w.hero.name).replace("{lv}", lv(w)).replace("{f}", w.from.hero.name).replace("{g}", w.from.hero.generation).replace("{flv}", lv(w.from)) : t("bud_swap_empty").replace("{h}", w.hero.name).replace("{lv}", lv(w));
       return `<div class="bud-swap">${face(w.hero)}<span>${esc(txt)}</span>${w.from ? face(w.from.hero) : ""}</div><div class="meta bud-swapn">${esc(t("bud_swap_note"))}</div>`;
     } : null;
+    lwSumLast = null;
+    const lwHtml = pg.calcKey === "hero_shards" && inc && combined.chosen ? lwCardHtml(pg, shareOf) : "";
+    const trHtml = tradesHtml(pg, shareOf);
+    const trN = trHtml ? ((l) => l.free.length + l.packs.length)(tradeListsOf(pg, shareOf)) : 0;
+    const trNow = tradesHtmlNow(pg, shareOf, "nowOnly");
+    const bw = { costHtml, pkList: shareOf ? bwPackListHtml(pg.calcKey, shareOf, Math.ceil(packSharesLocal(shareOf)), combined.chosen.rows[0]?.currency, combined.chosen.rows[0]?.price) : "", shareOf, swapNote, lwHtml, lwSum: lwSumLast, trHtml, trN, trNow };
     return pageRow(rowCost, `
       ${upFoldHtml(pg.calcKey)}
       ${!pg.live ? `<div class="meta" style="font-size:10px; margin-top:6px;">${esc(t("budgets_snapshot_note"))}</div>` : ""}
       ${((x) => (x ? `<div class="bud-partial">&#128274; ${esc(t("bud_not_open").replace("{what}", x))}</div>` : ""))(budgetNotOpenText(pg.calcKey))}
       ${pg.calcKey === "hero_shards" ? ngFirstNoteHtml() : ""}
+      ${lwHtml}
       ${pg.vip ? `<div class="bud-vip">&#127873; ${esc(t("bud_vip_note").replace("{tier}", pg.vip.tier).replace("{n}", qty(pg.vip.total)).replace("{when}", BUDGET_TARGET ? t("vip_bundle_by").replace("{date}", fmtDate(pg.vip.days)) : t("vip_bundle_30d")).replace("{d}", pg.vip.daily))}</div>` : ""}
       <div style="margin-top:10px;"><div class="meta" style="font-size:10.5px; font-weight:600; margin-bottom:4px;">${esc(t("budgets_materials"))} <span style="font-weight:400;">(${esc(t("pack_mode_still"))} / ${esc(t("pack_mode_full"))})</span></div>${matsHtml(pg.needFull, pg.needStill, pg.owned)}
-        ${tradesHtml(pg, shareOf)}</div>
+        ${trHtml}</div>
       <div style="margin-top:10px;"><div class="meta" style="font-size:10.5px; font-weight:600; margin-bottom:4px;">${esc(t("pack_cost_title"))}</div>${costHtml}</div>
       ${pg.deltas.length ? `<div style="margin-top:10px;"><div class="meta" style="font-size:10.5px; font-weight:600; margin-bottom:4px;">${esc(t("budgets_stat_increase"))}${pg.calcKey === "hero_gear" ? ` · ${esc(t("bud_hg_set1").replace("{set}", gearSetDisplayName("Set 1")))}` : ""}</div>${statTableHtml(pg.deltas, pg.calcKey, swapNote)}</div>` : ""}
       ${(BUDGET_ENEMY[pg.calcKey] || []).length ? `<div style="margin-top:10px;"><div class="meta" style="font-size:10.5px; font-weight:600; margin-bottom:4px;">${esc(t("enemy_stat_gain"))}</div><div class="enemy-chips">${BUDGET_ENEMY[pg.calcKey].map((x) => `<span class="enemy-chip">${esc(`${enemyShort(x.k)} ${x.a > 0 ? enemyPct(x.a) : "0%"} \u2192 ${enemyPct(x.b)}`)} <small>${esc(x.who)}</small></span>`).join("")}</div><div class="meta" style="font-size:11px; margin-top:4px;">${esc(t("enemy_card_note"))}</div></div>` : ""}
-      ${pg.calcKey === "hero_gear" && hgOther.length ? `<div class="meta bud-hgnote">${esc(t("bud_hg_note").replace("{sets}", hgOther.map(gearSetDisplayName).join(" / ")))}</div>` : ""}`, false, { bpCovers });
+      ${pg.calcKey === "hero_gear" && hgOther.length ? `<div class="meta bud-hgnote">${esc(t("bud_hg_note").replace("{sets}", hgOther.map(gearSetDisplayName).join(" / ")))}</div>` : ""}`, false, { bpCovers, bw });
   });
 
   if (combined.chosen) {
@@ -1724,6 +2040,182 @@ async function renderBudgetsPageMain(opts = {}) {
       ${x.pg.calcKey === "hero_gear" ? hgSetsHtml() : ""}
       ${x.pg.sh ? shiningSkinsSheetHtml(x.pg.sh) : ""}
       ${x.body || ""}`;
+  // ---- A page's window, design D2 (owner picked, 2 Dec 2026): header, tabs Overview |
+  // Materials | Packs | Stats, a fixed "Open <page>" button; small sheets for Trades and
+  // every upgrade. Same numbers as before, only drawn in tabs.
+  const BW_STAT = { ATT: "ATK", DEF: "DEF", DMG: "LETH", HP: "HP" };
+  const bwRing = (p, ok, green) => {
+    const sz = 58, r = sz / 2 - 5, c = 2 * Math.PI * r, h = sz / 2, full = ok || green;
+    return `<span class="bw-ring" title="${esc(ok ? t("budgets_nothing_planned") : t("b3_ring_tip").replace("{p}", p))}"><svg width="${sz}" height="${sz}" viewBox="0 0 ${sz} ${sz}" aria-hidden="true"><circle cx="${h}" cy="${h}" r="${r}" fill="none" style="stroke:rgba(255,255,255,.1)" stroke-width="5"/><circle cx="${h}" cy="${h}" r="${r}" fill="none" style="stroke:var(--good)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${((c * (full ? 100 : p)) / 100).toFixed(2)} ${c.toFixed(2)}" transform="rotate(-90 ${h} ${h})"/></svg><b>${full ? "&#10003;" : `${p}%`}<small>${esc(t("bw_ready"))}</small></b></span>`;
+  };
+  const bwMatFmt = (n, v) => (/\(minutes\)$/.test(n) ? t12FormatTime(v / 60) : shortAmount(v));
+  const bwMatPic = (n) => { const ic = icOf(n), nm = materialDisplayName(n).replace(/\s*\((minutes|min)\)$/, ""); return `<span class="bw-mi">${ic ? `<img src="${esc(ic)}" alt="" loading="lazy" />` : `<i>${esc(nm.charAt(0))}</i>`}${heroItemMark(n)}</span>`; };
+  const bwMatName = (n) => materialDisplayName(n).replace(/\s*\((minutes|min)\)$/, "");
+  const bwMats = (pg) => Object.keys(pg.needFull || {}).filter((n) => pg.needFull[n] > 0).map((n) => {
+    const full = pg.needFull[n], still = Math.max(0, pg.needStill[n] || 0);
+    return { n, full, still, have: Math.max(0, full - still), p: Math.max(0, Math.min(100, Math.round((1 - still / full) * 100))) };
+  });
+  const bwStatBy = (deltas) => { const by = {}; deltas.forEach((d) => { const k = `${d.troop}|${d.stat}`; by[k] = (by[k] || 0) + d.delta; }); return by; };
+  const bwPageSheet = (x) => {
+    const pg = x.pg, k = pg.calcKey, bw = x.bw || {}, tab0 = BUDGET_PAGES[x.i].tab;
+    const ic = pageIcon(x), nothing = isNothing(x);
+    const title = k === "shining_skins" ? t("cs_page") : x.label;
+    const titleS = B3_TILE_SHORT[k] ? t(B3_TILE_SHORT[k]) : title;
+    const mats = bwMats(pg), short = mats.filter((m) => m.still > 0);
+    const deltas = pg.deltas || [], enemy = BUDGET_ENEMY[k] || [];
+    const hasStats = deltas.length > 0 || enemy.length > 0;
+    const shareOf = bw.shareOf, nPk = shareOf ? shareOf.rows.length : pg.chosen ? pg.chosen.rows.length : 0;
+    const hasPk = !pg.missing && !nothing && !!bw.costHtml && (x.inc || !!pg.chosen); // an unticked page with no plan of its own has no packs list
+    let tab = BUDGET_PG_TAB.key === k ? BUDGET_PG_TAB.tab : "ov";
+    if (tab !== "pk" || !hasPk) tab = "ov";
+    BUDGET_PG_TAB = { key: k, tab };
+    // Price and date (same as the tile).
+    const [cls, sub] = nothing || pg.missing ? ["mu", ""] : timing(x);
+    const priceHtml = pg.missing ? x.right : nothing ? `<span class="bw-ok">&#10003; ${esc(t("budgets_nothing_planned"))}</span>` : x.bpCovers ? b3CovHtml : x.inc ? x.right || "" : `<span class="meta">${esc(t("bw_not_counted"))}</span>`;
+    // Sheets opened from the window.
+    const upRows = k === "shining_skins" && pg.sh ? pg.sh.rows.map((r) => ({ img: r.img, name: r.name, text: t("sh_tomes").replace("{n}", shiningTomesPer().toLocaleString()) })) : upRowsOf(k);
+    // Upgrade cards: one per piece / charm / hero (Chief Charm: one per charm).
+    const upCards = (() => {
+      const out = [];
+      try {
+        if (k === "charm") {
+          CHARM_PIECES.forEach((p) => (CHARM_CALC_STATE[p.key] || []).forEach((x, j) => {
+            if (Number(x.target) > Number(x.current)) out.push({ img: charmIconSrc(p.troop, x.current || 1), name: t("bw_charm_n").replace("{p}", pieceDisplayName(p.name || p.key)).replace("{n}", j + 1), troop: p.troop, from: String(x.current), to: String(x.target) });
+          }));
+          return out;
+        }
+      } catch { /* fall back to the rows */ }
+      upRows.forEach((r) => {
+        const [main, ...more] = String(r.text || "").split(" · ");
+        const segs = main.split(/, | \/ /).map((q) => q.replace(/(^|→ )(Red|Mythic|Legendary|Epic|Rare|Uncommon|Common) (?=T\d)/g, "$1").split(" → "));
+        out.push({ img: r.img, face: !!r.face, name: r.name, troop: r.troop || "", from: segs.map((q) => (q.length > 1 ? q[0] : "")).filter(Boolean).join(" / "), to: segs.map((q) => (q.length > 1 ? q[1] : q[0]).replace(/^→\s*/, "")).join(" / "), more: more.join(" · ") });
+      });
+      return out;
+    })();
+    const tColor = (tr) => (/^lanc/i.test(tr) ? PLX_TROOP_COLORS.Lancer : /^mark/i.test(tr) ? PLX_TROOP_COLORS.Marksman : /^inf/i.test(tr) ? PLX_TROOP_COLORS.Infantry : "var(--muted)");
+    const upCardsHtml = () => `<div class="bw-ucs">${upCards.map((c) => { const img = c.img || budgetPagePic(k); return `<div class="bw-ucd">${img ? `<img class="${c.face ? "face" : ""}" src="${esc(img)}" alt="" loading="lazy" />` : ""}<b>${esc(c.name)}</b>${c.troop ? `<span class="tr" style="color:${tColor(c.troop)};">${esc(troopDisplayName(troopKeyOf(c.troop) || c.troop) || c.troop)}</span>` : ""}${c.from ? `<span class="fr">${esc(c.from)}</span>` : ""}<span class="to">&rarr; ${esc(c.to)}</span>${c.more ? `<span class="w">${esc(c.more)}</span>` : ""}</div>`; }).join("")}</div>`;
+    BW_SUB = {
+      ups: upCards.length ? { title: t("budgets_plan_detail"), html: k === "shining_skins" && pg.sh ? shiningSkinsSheetHtml(pg.sh) : upCardsHtml() } : null,
+    };
+    // --- Overview ---
+    const ringP = nothing ? bwRing(100, true) : x.bpCovers ? bwRing(100, false, true) : bwRing(covered(pg), false);
+    const subTxt = sub ? `${cls === "ok" ? "✓ " : ""}${sub}` : "";
+    const sum = `<button type="button" class="bw-sum"${hasPk ? ` data-bwgo="pk"` : " disabled"}>${pg.missing ? "" : ringP}<span class="bw-big">${priceHtml}</span>${subTxt ? `<span class="bw-dt ${cls}">${esc(subTxt)}</span>` : ""}${hasPk && nPk ? `<span class="bw-pkn">${esc(t(nPk === 1 ? "bw_pack1" : "bw_packs").replace("{n}", nPk))} &#8250;</span>` : ""}</button>`;
+    const pic0 = budgetPagePic(k);
+    // Upgrading: one line of pictures (one per piece / charm / hero); tap = the cards.
+    const upHtml = (() => {
+      if (!upCards.length) return "";
+      const MAXP = 6, shown = upCards.slice(0, MAXP);
+      const pics = shown.map((c) => { const img = c.img || pic0; return img ? `<img class="${c.face ? "face" : ""}" src="${esc(img)}" alt="" title="${esc(c.name)}" loading="lazy" />` : ""; }).join("");
+      // Design B (owner, 2 Dec 2026): stacked pictures, then "N upgrades · to <targets>".
+      const tos = [...new Set(upCards.map((c) => c.to).filter(Boolean))];
+      const toTxt = tos.slice(0, 3).join(" / ") + (tos.length > 3 ? " …" : "");
+      return `<button type="button" class="bw-upl bw-upb" data-bwsub="ups" title="${esc(t("budgets_plan_detail"))}"><span class="bw-ubs">${pics}</span><span class="bw-ubt"><b>${esc(t(upCards.length === 1 ? "bw_up_n1" : "bw_up_n").replace("{n}", upCards.length))}</b>${toTxt ? `<span>${esc(t("bw_up_to"))} <i>${esc(toTxt)}</i></span>` : ""}</span><span class="bw-ar">&#8250;</span></button>`;
+    })();
+    const vipShort = pg.vip ? `<div class="bw-vip">&#127873; ${esc(t("bw_vip").replace("{tier}", pg.vip.tier).replace("{n}", qty(pg.vip.total)).replace("{d}", shortDay(pg.vip.days)))}</div>` : "";
+    // Where "have" comes from (tap a material): every source Budgets counted, by name.
+    const owned = pg.owned || {};
+    const srcOf = (m) => { const bp = Math.max(0, Math.min(m.have, Number(owned[m.n]) || 0)); return { bp, tr: Math.max(0, m.have - bp) }; };
+    const plain = (n) => String(n).replace(/\s*\((minutes|min)\)$/, "");
+    const matPop = (m) => {
+      const fmt = (v) => (/\(minutes\)$/.test(m.n) ? bwMatFmt(m.n, v) : bsNbNum(v)), rows = [];
+      const icn = (n) => { const src = icOf(n); return src ? `<img src="${esc(src)}" alt="" />` : '<span class="bs-hv-i"></span>'; };
+      const glyph = (g) => `<span class="bs-hv-i" aria-hidden="true">${g}</span>`;
+      const row = (icon, label, sub, v, plus) => { rows.push(v); return `<div class="bs-hv-r">${icon}<span class="bs-hv-n">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ""}</span><b${plus ? ' class="g"' : ""}>${plus ? "+" : ""}${esc(fmt(v))}</b></div>`; };
+      let html = "";
+      ((pg.ownedParts || {})[m.n] || []).forEach((x) => {
+        if (x.k === "bp") html += row(glyph("&#127890;"), t("bs_hv_backpack"), plain(x.name), x.n);
+        else if (x.k === "typed") html += row(glyph("&#9998;"), t("bw_src_typed"), plain(x.name), x.n);
+        else if (x.k === "chest") html += row(icn(x.name), t("bs_hv_chest"), dataName(x.name), x.n, true);
+        else if (x.k === "item") html += row(icn(x.name), dataName(x.name), t("bw_src_counted").replace("{item}", bwMatName(m.n)), x.n, true);
+      });
+      ((pg.income || {})[m.n] || []).forEach((x) => {
+        const lbl = x.k === "vip" ? t("bw_src_vip").replace("{tier}", pg.vip ? pg.vip.tier : "") : x.k === "daily" ? t("bw_src_daily") : x.k === "wheel" ? t("bw_src_wheel") : t("bw_src_coming");
+        const sub = x.k === "coming" ? t("bw_src_coming_sub") : x.k === "vip" && pg.vip ? t("bw_src_by").replace("{d}", shortDay(pg.vip.days)) : "";
+        html += row(glyph(x.k === "vip" ? "&#127873;" : x.k === "coming" ? "&#128230;" : "&#128197;"), lbl, sub, x.n, true);
+      });
+      const tin = {};
+      [...(pg.trades || []), ...(pg.hiddenTrades || [])].filter((x) => x.to === m.n && x.getQty > 0).forEach((x) => { const e = tin[x.from] = tin[x.from] || { give: 0, get: 0 }; e.give += x.giveQty; e.get += x.getQty; });
+      Object.entries(tin).forEach(([from, e]) => { html += row(icn(from), t("bw_src_trade").replace("{from}", bwMatName(from)), t("bw_src_trade_sub").replace("{n}", bwMatFmt(from, e.give)).replace("{from}", bwMatName(from)), e.get, true); });
+      const sum = rows.reduce((a, v) => a + (Number(v) || 0), 0), counted = Math.max(0, m.full - m.still);
+      if (counted - sum > Math.max(1, m.full * 0.005)) html += row(glyph("&#8226;"), t("bw_src_other"), t("bw_src_other_sub"), counted - sum, true);
+      const have = Math.max(sum, counted);
+      return `${bsNeedBoxesHtml({ need: m.full, have, short: m.still, fmt })}${html ? `<div class="bw-yh">${esc(t("bw_you_have"))}</div><div class="bs-hv">${html}</div>` : ""}`;
+    };
+    const mchip = (m, i) => { BW_SUB["m" + i] = { title: bwMatName(m.n), pic: bwMatPic(m.n), html: matPop(m) }; return `<button type="button" class="bw-mx${m.still > 0 ? "" : " ok"}" data-bwsub="m${i}" title="${esc(`${bwMatName(m.n)}: ${t("bw_have_need").replace("{h}", bwMatFmt(m.n, m.have)).replace("{n}", bwMatFmt(m.n, m.full))}`)}">${bwMatPic(m.n)}<span class="bw-mxt"><span class="bw-mxn">${esc(bwMatName(m.n))}</span><span class="bw-mxv">${m.still > 0 ? `<b class="bad">${esc(bwMatFmt(m.n, m.still))}</b>` : `<b class="good">&#10003;</b>`} <span class="meta">/ ${esc(bwMatFmt(m.n, m.full))}</span></span></span></button>`; };
+    const mOrd = short.slice().sort((a, b) => a.p - b.p).concat(mats.filter((m) => !(m.still > 0)));
+    // Heroes: one line for all the shards, one for all the widgets; tap = which hero is which.
+    let matList = `<div class="bw-mxs">${mOrd.map((m, i) => mchip(m, i)).join("")}</div>`, nShort = short.length;
+    if (k === "hero_shards") {
+      const hr = heroRows(), faceOf = (n) => { const h = hr.find((r) => `${r.hero.name} Shards` === n || `${r.hero.name} Widgets` === n); const im = h && (h.hero.image_url || HERO_IMG_BY_NAME[h.hero.name]); return im || ""; };
+      const grp = (kind) => mats.filter((m) => new RegExp(` ${kind}$`).test(m.n) && !/^Gen \d+ /.test(m.n) && faceOf(m.n));
+      const lines = [];
+      nShort = 0;
+      [["Shards", "bw_g_shards"], ["Widgets", "bw_g_widgets"]].forEach(([kind, key]) => {
+        const g = grp(kind);
+        if (!g.length) return;
+        const full = g.reduce((a, m) => a + m.full, 0), still = g.reduce((a, m) => a + m.still, 0);
+        const src = g.map((m) => ({ m, ...srcOf(m) }));
+        if (still > 0) nShort++;
+        const shared = (kind === "Shards" ? [["Mythic General Hero Shard", Math.max(0, (Number(owned["Mythic General Hero Shard"]) || 0) - (pg.vip ? pg.vip.total : 0)), "bw_sh_gen_bp"], ["vip", pg.vip ? pg.vip.total : 0, "bw_sh_vip"], [MOV_OLD, Number(owned[MOV_OLD]) || 0, "bw_sh_marks"], ["Lucky Chip", Number(owned["Lucky Chip"]) || 0, "bw_sh_chips"]]
+          : [["Mystery Points", Number(owned["Mystery Points"]) || 0, "bw_sh_mp"], ["Widget Chest", Number(owned["Widget Chest"]) || 0, "bw_sh_wc"], ...Object.keys(owned).filter((n) => /^Gen \d+ Widgets$/.test(n)).map((n) => [n, Number(owned[n]) || 0, "bw_sh_genw"])]).filter((x) => x[1] > 0);
+        const rows = src.map((x) => `<div class="bw-hpr">${bwMatPic(x.m.n)}<div class="bw-hpt"><b>${esc(String(x.m.n).replace(/ (Shards|Widgets)$/, ""))}</b><small>${esc(t(kind === "Shards" ? "bw_own_sh" : "bw_own_wd"))} <span class="bw-tg">&#127890; ${esc(qty(x.bp))}</span> · ${esc(t("bw_from_shared"))} <span class="bw-tg tr">&#8644; ${esc(qty(x.tr))}</span></small></div><span class="bw-hpv">${x.m.still > 0 ? `<b class="bad">${esc(qty(x.m.still))}</b>` : `<b class="good">&#10003;</b>`} <span class="meta">/ ${esc(qty(x.m.full))}</span></span></div>`).join("");
+        const shBox = shared.length ? `<div class="bw-hps"><div class="bw-hpsh">${esc(t("bw_shared_all").replace("{n}", g.length))}</div>${shared.map(([n, v, lk]) => `<div><span>${esc(t(lk).replace("{g}", n.replace(/ Widgets$/, "")).replace("{tier}", pg.vip ? pg.vip.tier : "").replace("{d}", pg.vip ? shortDay(pg.vip.days) : ""))}</span><b>${esc(qty(v))}</b></div>`).join("")}</div>` : "";
+        BW_SUB["h" + kind] = { title: t("bw_hp_title").replace("{k}", t(key)).replace("{n}", g.length), html: `<div class="meta bw-hpsub">${esc(t("bw_hp_sub"))}</div>${rows}${shBox}` };
+        lines.push(`<button type="button" class="bw-hg" data-bwsub="h${kind}"><span class="bw-ust">${g.map((m) => `<img class="face" src="${esc(faceOf(m.n))}" alt="" loading="lazy" />`).join("")}</span><span class="bw-hgt"><b>${esc(t(key))}</b></span><span class="bw-hgv">${still > 0 ? `<b class="bad">${esc(qty(still))}</b>` : `<b class="good">&#10003;</b>`} <span class="meta">/ ${esc(qty(full))}</span></span><span class="bw-ar">&#8250;</span></button>`);
+      });
+      const rest = mOrd.filter((m) => !grp("Shards").includes(m) && !grp("Widgets").includes(m));
+      nShort += rest.filter((m) => m.still > 0).length;
+      matList = `<div class="bw-hgs">${lines.join("")}</div>${rest.length ? `<div class="bw-mxs">${rest.map((m, i) => mchip(m, 100 + i)).join("")}</div>` : ""}`;
+    }
+    const mt = BUDGET_MT === "t" ? "t" : "m";
+    const trBody = bw.trNow || `<div class="bw-trnone"><b class="good">&#10003;</b> ${esc(t("bw_tr_none"))}</div>`;
+    const sfHtml = mats.length && !pg.missing ? `<div class="bw-card bw-sf"><div class="bw-mt" role="tablist"><button type="button" role="tab" data-bwmt="m" class="${mt === "m" ? "on" : ""}" aria-selected="${mt === "m"}">${esc(t("budgets_materials"))}${nShort ? ` <em class="bad">${nShort}</em>` : ""}</button><button type="button" role="tab" data-bwmt="t" class="${mt === "t" ? "on" : ""}" aria-selected="${mt === "t"}">&#8644; ${esc(t("bud_tr_title"))}</button></div>
+      <div class="bw-mtw"><div data-bwmtp="m" class="${mt === "m" ? "" : "off"}"${mt === "m" ? "" : ' aria-hidden="true" inert'}><div class="meta bw-shr">${esc(t("bw_bp_counted"))}</div>${matList}${vipShort}</div><div data-bwmtp="t" class="bw-trp${mt === "t" ? "" : " off"}"${mt === "t" ? "" : ' aria-hidden="true" inert'}>${trBody}</div></div></div>` : vipShort;
+    const lwLine = bw.lwHtml && bw.lwSum ? `<button type="button" class="bw-one" data-lwopen><img class="bw-ic" src="icons/lucky-chip.png" alt="" /><span class="bw-ot"><b>${esc(t("bw_lw"))}</b><small>${esc(t("bw_lw_sub").replace("{s}", Math.round(bw.lwSum.shards).toLocaleString()).replace("{n}", bw.lwSum.n))}</small></span><span class="bw-ar">&#8250;</span></button>` : "";
+    const notOpen = budgetNotOpenText(k);
+    const notes = [
+      !pg.live && !pg.missing ? `<div class="meta bw-note">${esc(t("budgets_snapshot_note"))}</div>` : "",
+      notOpen ? `<div class="bud-partial">&#128274; ${esc(t("bud_not_open").replace("{what}", notOpen))}</div>` : "",
+    ].join("");
+    // --- Packs (opened from the price line) ---
+    const vl = BUDGET_VIEW === "budget" ? t("budgets_view_budget") : BUDGET_VIEW === "fastest" ? t("budgets_view_fastest") : BUDGET_VIEW === "cheapest" ? t("budgets_view_cheapest") : datedLead ? t("budgets_view_dates") : t("budgets_view_target");
+    const pkP = hasPk ? `<button type="button" class="bw-back" data-bwgo="ov">&#8249; ${esc(t("bw_t_ov"))}</button>${k === "hero_shards" && !bw.pkList ? ngFirstNoteHtml() : ""}<div class="bw-sh"><span>${esc(t("bw_share_view").replace("{v}", vl))}</span></div>${(k === "hero_shards" && bw.pkList ? bw.pkList.replace('<div class="bw-pkl">', `<div class="bw-pkl"><div class="bw-pkng">${ngFirstNoteHtml()}</div>`) : bw.pkList) || `<div class="bw-pk${shareOf || pg.chosen ? " cut" : ""}">${String(bw.costHtml).replace(/<details style/g, "<details open style")}</div>`}` : "";
+    // --- Stats: boxes in one row (Heroes: equal ATK / DEF and LETH / HP gains in one box) ---
+    const stBoxes = (() => {
+      if (!deltas.length) return "";
+      const by = bwStatBy(deltas);
+      const stats = STAT_KEYS.filter((s0) => TROOPS.some((tr) => by[`${tr}|${s0}`]));
+      const troops = TROOPS.filter((tr) => stats.some((s0) => by[`${tr}|${s0}`]));
+      const tabColor = { Infantry: PLX_TROOP_COLORS.Infantry, Lancers: PLX_TROOP_COLORS.Lancer, Marksman: PLX_TROOP_COLORS.Marksman };
+      const lab = (s0) => BW_STAT[s0] || s0;
+      const ln = (tr, s0, gain) => { const d = by[`${tr}|${s0}`] || 0, cur = curStat(tr, s0); return `<span class="bw-sbl">${cur != null ? `<span class="bw-sba">${esc(bidiNum(pct(cur)))} &rarr; <b>${esc(bidiNum(pct(cur + d)))}</b></span>` : ""}${gain ? `<b class="bw-sbg">${esc(bidiNum("+" + pct(d)))}</b>` : ""}</span>`; };
+      return plxStatTabsHtml("bud_stat_bw_" + k, troops.map((tr) => {
+        let groups = stats.map((s0) => [s0]);
+        if (k === "hero_shards") {
+          const eq = (a, b) => by[`${tr}|${a}`] && by[`${tr}|${b}`] && Math.abs(by[`${tr}|${a}`] - by[`${tr}|${b}`]) < 1e-6;
+          const out = [];
+          [["ATT", "DEF"], ["DMG", "HP"]].forEach(([a, b]) => { if (stats.includes(a) && stats.includes(b) && eq(a, b)) out.push([a, b]); else [a, b].forEach((s0) => { if (stats.includes(s0)) out.push([s0]); }); });
+          groups = out;
+        }
+        const box = (g) => g.length > 1
+          ? `<div class="bw-sb"><span class="bw-sbk">${esc(g.map(lab).join(" · "))}<b class="bw-sbg">${esc(bidiNum("+" + pct(by[`${tr}|${g[0]}`] || 0)))}</b></span>${g.map((s0) => ln(tr, s0, false)).join("")}</div>`
+          : (() => { const d0 = by[`${tr}|${g[0]}`] || 0, up = groups.length > 1; // two a row: the gain goes up beside the name so nothing is cut
+            return `<div class="bw-sb"><span class="bw-sbk">${esc(lab(g[0]))}${up && d0 ? `<b class="bw-sbg">${esc(bidiNum("+" + pct(d0)))}</b>` : ""}</span>${d0 ? ln(tr, g[0], !up) : `<b class="meta">&mdash;</b>`}</div>`; })();
+        return { key: tr, label: troopDisplayName(tr), color: tabColor[tr], html: `<div class="bw-sbs" style="--n:${groups.length};">${groups.map(box).join("")}</div>` };
+      }));
+    })();
+    const stSec = hasStats ? `<div class="bw-sec bw-stsec">${k === "hero_gear" ? `<div class="meta bw-note">${esc(t("bud_hg_set1").replace("{set}", gearSetDisplayName("Set 1")))}</div>` : ""}<div class="bw-stt">${stBoxes}</div>
+        ${enemy.length ? `<div class="enemy-chips">${enemy.map((e) => `<span class="enemy-chip">${esc(`${enemyShort(e.k)} ${e.a > 0 ? enemyPct(e.a) : "0%"} → ${enemyPct(e.b)}`)} <small>${esc(e.who)}</small></span>`).join("")}</div>` : ""}
+        ${k === "hero_gear" && hgOther.length ? `<div class="meta bw-note">${esc(t("bud_hg_note").replace("{sets}", hgOther.map(gearSetDisplayName).join(" / ")))}</div>` : ""}</div>` : "";
+    const ov = `${sum}${k === "hero_gear" ? hgSetsHtml() : ""}${upHtml}${sfHtml}${stSec}${lwLine}${notes}`;
+    const pane = (key, html) => `<div class="bw-pane" data-bwpane="${key}"${key === tab ? "" : " hidden"}>${html}</div>`;
+    return `<div class="modal-overlay adm-sheet-wrap b3-sheet-wrap bw-wrap" data-b3bg><div class="modal-box adm-sheet b3-sheet bw" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+      <div class="bw-hd">${ic ? `<img class="bw-pp" src="${esc(ic)}" alt="" />` : ""}<div class="bw-ht"><b title="${esc(title)}">${esc(titleS)}</b><label class="bw-tick"><input type="checkbox" data-budgetinc="${esc(k)}" ${x.inc ? "checked" : ""} /> ${esc(t("bw_count"))}</label></div>${closeXHtml("data-b3close")}</div>
+      <div class="bw-body">${pane("ov", ov)}${hasPk ? pane("pk", pkP) : ""}</div>
+      <div class="bw-foot"><button type="button" class="btn bw-open" data-gototab="${esc(tab0)}">${esc(t("bw_open").replace("{p}", title))}</button></div>
+    </div></div>`;
+  };
   const sheet = (() => {
     const sh = BUDGET_SHEET;
     if (!sh) return null;
@@ -1733,11 +2225,11 @@ async function renderBudgetsPageMain(opts = {}) {
     if (sh === "settings") return { title: t("t12x_settings"), html: settingsHtml };
     if (sh === "cando" && visitorCan("cando")) return { title: t("cdb_sheet_title"), html: `<div data-cdasheet>${cdaSheetInner()}</div>` };
     if (sh === "missing" && missing.length && !startMode) return { title: missLabel, html: missing.map(missRow).join("") };
-    if (sh.startsWith("page:")) { const x = B3_PAGES.find((y) => "page:" + y.pg.calcKey === sh); if (x) return { title: x.pg.calcKey === "shining_skins" ? t("cs_page") : (x.glabel ? `${x.glabel} · ` : "") + x.label, html: pageSheet(x) }; }
+    if (sh.startsWith("page:")) { const x = B3_PAGES.find((y) => "page:" + y.pg.calcKey === sh); if (x) return x.bw || x.pg.missing || isNothing(x) ? { title: x.label, full: bwPageSheet(x) } : { title: x.pg.calcKey === "shining_skins" ? t("cs_page") : (x.glabel ? `${x.glabel} · ` : "") + x.label, html: pageSheet(x) }; }
     return null;
   })();
   if (BUDGET_SHEET && !sheet) BUDGET_SHEET = null;
-  const sheetHtml = sheet ? `<div class="modal-overlay adm-sheet-wrap b3-sheet-wrap" data-b3bg><div class="modal-box adm-sheet b3-sheet" role="dialog" aria-modal="true" aria-label="${esc(sheet.title)}"><div class="gs-head"><b style="flex:1; font-size:16px;">${sheet.info ? `<span class="has-info">${esc(sheet.title)}<button type="button" class="cg-i" data-info aria-expanded="false" aria-label="${esc(t("info_more"))}">${INFO_SVG}</button><span class="cg-tip" role="tooltip" data-infotip hidden>${sheet.info}</span></span>` : esc(sheet.title)}</b>${closeXHtml("data-b3close")}</div>${sheet.html}</div></div>` : "";
+  const sheetHtml = sheet && sheet.full ? sheet.full : sheet ? `<div class="modal-overlay adm-sheet-wrap b3-sheet-wrap" data-b3bg><div class="modal-box adm-sheet b3-sheet" role="dialog" aria-modal="true" aria-label="${esc(sheet.title)}"><div class="gs-head"><b style="flex:1; font-size:16px;">${sheet.info ? `<span class="has-info">${esc(sheet.title)}<button type="button" class="cg-i" data-info aria-expanded="false" aria-label="${esc(t("info_more"))}">${INFO_SVG}</button><span class="cg-tip" role="tooltip" data-infotip hidden>${sheet.info}</span></span>` : esc(sheet.title)}</b>${closeXHtml("data-b3close")}</div>${sheet.html}</div></div>` : "";
   if (planPending) holdPageHeight(true);
   keepFolds(content, () => { content.innerHTML = `
     <div class="budget-wrap b3">
@@ -1766,13 +2258,76 @@ async function renderBudgetsPageMain(opts = {}) {
     }
   }
 
-  // A page sheet's trades: Free | From packs switch in place (kept for the visit).
+  // A page window (D2): tabs switch in place (kept for this page this visit);
+  // "All ›" / the top stat jump to a tab; Trades and every upgrade open a small sheet.
+  const bwBox = content.querySelector(".bw");
+  if (bwBox) {
+    const setTab = (v) => {
+      if (!bwBox.querySelector(`[data-bwpane="${v}"]`)) return;
+      BUDGET_PG_TAB = { key: BUDGET_PG_TAB.key, tab: v };
+      bwBox.classList.toggle("sub", v !== "ov");
+      bwBox.querySelectorAll("[data-bwtab]").forEach((b) => { const on = b.dataset.bwtab === v; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
+      bwBox.querySelectorAll("[data-bwpane]").forEach((p) => { p.hidden = p.dataset.bwpane !== v; });
+      const body = bwBox.querySelector(".bw-body"); if (body) body.scrollTop = 0;
+    };
+    bwBox.addEventListener("click", (e) => {
+      const mtb = e.target.closest("[data-bwmt]");
+      if (mtb) {
+        BUDGET_MT = mtb.dataset.bwmt;
+        const card = mtb.closest(".bw-sf");
+        card.querySelectorAll("[data-bwmt]").forEach((b) => { const on = b === mtb; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
+        card.querySelectorAll("[data-bwmtp]").forEach((p) => { const off = p.dataset.bwmtp !== BUDGET_MT; p.classList.toggle("off", off); p.inert = off; if (off) p.setAttribute("aria-hidden", "true"); else p.removeAttribute("aria-hidden"); });
+        return;
+      }
+      const tb = e.target.closest("[data-bwtab], [data-bwgo]");
+      if (tb) { setTab(tb.dataset.bwtab || tb.dataset.bwgo); return; }
+      const sb = e.target.closest("[data-bwsub]");
+      if (!sb) return;
+      const s0 = BW_SUB[sb.dataset.bwsub];
+      if (!s0) return;
+      const m = gearSheetEl();
+      m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw bw-subs" role="dialog" aria-modal="true" aria-label="${esc(s0.title)}"><div class="cgw-top" data-cgwgrab><div class="cgw-grab"></div><div class="gs-head">${s0.pic ? `<span class="bw-subpic">${s0.pic}</span>` : ""}<b style="flex:1; min-width:0;">${esc(s0.title)}</b>${closeXHtml("data-bwsubclose")}</div></div><div class="bw-subb">${s0.html}</div></div>`;
+      const close = () => closeGearSheet();
+      const sw = wireSheetSwipe(m, { close });
+      m.onkeydown = null;
+      m.onclick = (ev) => {
+        if (sw.dragged) { sw.dragged = false; return; }
+        if (ev.target === m || ev.target.closest("[data-bwsubclose]")) { close(); return; }
+        const b = ev.target.closest("[data-budtrtab]");
+        if (b && !b.disabled) {
+          const v = b.dataset.budtrtab;
+          if (v === "now" || v === "by") BUDGET_TR_TAB2 = v; else BUDGET_TR_TAB = v;
+          const box = b.closest(".bud-tr");
+          box.querySelectorAll("[data-budtrtab]").forEach((x) => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-selected", String(on)); });
+          box.querySelectorAll("[data-budtrpane]").forEach((x) => { x.hidden = x.dataset.budtrpane !== v; });
+        }
+      };
+      m.style.display = "flex";
+    });
+  }
+  // Lucky Wheel card (C1): the summary line opens its wheels in a bottom sheet.
+  content.querySelectorAll("[data-lwopen]").forEach((b) => b.addEventListener("click", () => {
+    if (!LW_SHEET_HTML) return;
+    const m = gearSheetEl();
+    m.innerHTML = LW_SHEET_HTML;
+    const close = () => closeGearSheet();
+    const sw = wireSheetSwipe(m, { close });
+    m.onkeydown = null;
+    m.onclick = (ev) => {
+      if (sw.dragged) { sw.dragged = false; return; }
+      if (ev.target === m || ev.target.closest("[data-lwclose]")) { close(); return; }
+      if (ev.target.closest("[data-lwinfo]")) { const p = m.querySelector(".lw-ii"); if (p) p.hidden = !p.hidden; }
+    };
+    m.style.display = "flex";
+  }));
+  // A page sheet's trades: Now | By <date> switch in place (kept for the visit).
   content.querySelectorAll("[data-budtrtab]").forEach((b) => b.addEventListener("click", () => {
     if (b.disabled) return;
-    BUDGET_TR_TAB = b.dataset.budtrtab;
+    const v = b.dataset.budtrtab;
+    if (v === "now" || v === "by") BUDGET_TR_TAB2 = v; else BUDGET_TR_TAB = v;
     const box = b.closest(".bud-tr");
     box.querySelectorAll("[data-budtrtab]").forEach((x) => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-selected", String(on)); });
-    box.querySelectorAll("[data-budtrpane]").forEach((x) => { x.hidden = x.dataset.budtrpane !== BUDGET_TR_TAB; });
+    box.querySelectorAll("[data-budtrpane]").forEach((x) => { x.hidden = x.dataset.budtrpane !== v; });
   }));
   content.querySelectorAll("[data-budgetview]").forEach((b) => b.addEventListener("click", () => {
     BUDGET_VIEW = b.dataset.budgetview;
