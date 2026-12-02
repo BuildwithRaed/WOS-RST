@@ -5,7 +5,7 @@
 // code and the Budgets state other pages read (My Purchases, the Menu, the Dashboard,
 // recordBudgetNeeds / budgetInvalidate, admin.js / scan.js / the planner worker) stay
 // in app.js. The site loads the packed copy budgets.min.js (tools/stamp.js).
-window.BUDGETS_BUILD = "696a764493";
+window.BUDGETS_BUILD = "43a7c0eedf";
 
 // Order of the Budgets page tiles (owner picked A, 22 Nov 2026): per person in
 // calc_state budget_page_order = { order: [calcKeys] }; display only. Pages
@@ -2065,7 +2065,7 @@ async function renderBudgetsPageMain(opts = {}) {
     const deltas = pg.deltas || [], enemy = BUDGET_ENEMY[k] || [];
     const hasStats = deltas.length > 0 || enemy.length > 0;
     const shareOf = bw.shareOf, nPk = shareOf ? shareOf.rows.length : pg.chosen ? pg.chosen.rows.length : 0;
-    const hasPk = !pg.missing && !nothing && !!bw.costHtml;
+    const hasPk = !pg.missing && !nothing && !!bw.costHtml && (x.inc || !!pg.chosen); // an unticked page with no plan of its own has no packs list
     let tab = BUDGET_PG_TAB.key === k ? BUDGET_PG_TAB.tab : "ov";
     if (tab !== "pk" || !hasPk) tab = "ov";
     BUDGET_PG_TAB = { key: k, tab };
@@ -2116,7 +2116,6 @@ async function renderBudgetsPageMain(opts = {}) {
     // Where "have" comes from (tap a material): every source Budgets counted, by name.
     const owned = pg.owned || {};
     const srcOf = (m) => { const bp = Math.max(0, Math.min(m.have, Number(owned[m.n]) || 0)); return { bp, tr: Math.max(0, m.have - bp) }; };
-    const tags = (n, bp, tr) => `<span class="bw-tg">&#127890; ${esc(bwMatFmt(n, bp))}</span>${tr > 0 ? `<span class="bw-tg tr">&#8644; ${esc(bwMatFmt(n, tr))}</span>` : ""}`;
     const plain = (n) => String(n).replace(/\s*\((minutes|min)\)$/, "");
     const matPop = (m) => {
       const fmt = (v) => (/\(minutes\)$/.test(m.n) ? bwMatFmt(m.n, v) : bsNbNum(v)), rows = [];
