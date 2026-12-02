@@ -2446,7 +2446,10 @@ const T = {
   lw_sum_none: { en: "Lucky Wheel \u00b7 nothing to spin" },
   lw_sum_wheels: { en: "{n} wheels" },
   lw_sum_wheel1: { en: "1 wheel" },
-  lw_sum_saved: { en: "{n} chips saved" },
+  lw_sum_by: { en: "{n} chips by {d}" },
+  lw_by_bp: { en: "{n} in Backpack" },
+  lw_by_free: { en: "{n} free" },
+  lw_by_buy: { en: "{n} to buy" },
   lw_sum_first: { en: "{d} first spin" },
   lw_for_h: { en: "for {h}" },
   lw_no_gems_s: { en: "gems not used" },
@@ -10938,7 +10941,7 @@ const CDA_PAGES = [
       const pick = (wi >= 0 && L.heroOf[wi] && open(L.heroOf[wi])) || wNow.offered.map((h) => open(h.name)).find(Boolean);
       if (pick) {
         let free = 0;
-        for (let d = t0.getTime(); d <= wNow.end.getTime(); d += 86400000) free += LW_RULES.freePerDay;
+        for (let d = lwFreeFrom(); d <= wNow.end.getTime(); d += 86400000) free += LW_RULES.freePerDay;
         const chips = num(LW_RULES.item) + free;
         if (chips > 0) {
           const SH = `${pick.hero.name} Shards`, days = Math.round((wNow.end - t0) / 86400000) + 1, lots = lwLots();
@@ -13488,7 +13491,7 @@ const CODE_FILES = {
   packs: "packs.min.js?v=2003d576ac",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
-  budgets: "budgets.min.js?v=43a7c0eedf",
+  budgets: "budgets.min.js?v=35f0eb11d2",
 };
 const CODE_P = {}, CODE_OK = {};
 function loadCode(name) {
@@ -15237,10 +15240,17 @@ function lwShardsBoxHtml(n) {
     <div class="pwn-note gold"><b>${esc(t("lw_first_b").replace("{s}", cs).replace("{x}", x))}</b> ${esc(t("lw_first_note").replace("{c}", LW_RULES.chests.map((c) => c[0]).join(" / ")).replace("{n}", lwChestShards()).replace("{a}", r2(LW_RULES.avg)).replace("{k}", LW_RULES.spin10))}</div>`;
 }
 // Free chips (1 a day) from the wheels within `days` days.
+// First day whose free Lucky Chip is still to come: tomorrow when the Backpack was saved
+// today (today's free chip is taken and already in the Backpack, owner 2 Dec 2026), else today.
+function lwFreeFrom() {
+  const t0 = packStartOfToday().getTime();
+  const u = Date.parse(CALC_STATE_UPDATED.backpack || "");
+  return isFinite(u) && u >= t0 ? t0 + 86400000 : t0;
+}
 function lwFreeChips(wheels, days) {
   const t0 = packStartOfToday(), end = new Date(t0.getTime() + Math.max(0, days) * 86400000);
   let n = 0;
-  (wheels || []).forEach((w) => { for (let d = w.day.getTime(); d <= w.end.getTime(); d += 86400000) if (d >= t0.getTime() && d <= end.getTime()) n += LW_RULES.freePerDay; });
+  (wheels || []).forEach((w) => { for (let d = w.day.getTime(); d <= w.end.getTime(); d += 86400000) if (d >= lwFreeFrom() && d <= end.getTime()) n += LW_RULES.freePerDay; });
   return n;
 }
 // ---- Heroes page (owner picked H2 with Gen folds, 2 Dec 2026; step 147) ----

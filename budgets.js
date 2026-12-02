@@ -5,7 +5,7 @@
 // code and the Budgets state other pages read (My Purchases, the Menu, the Dashboard,
 // recordBudgetNeeds / budgetInvalidate, admin.js / scan.js / the planner worker) stay
 // in app.js. The site loads the packed copy budgets.min.js (tools/stamp.js).
-window.BUDGETS_BUILD = "43a7c0eedf";
+window.BUDGETS_BUILD = "35f0eb11d2";
 
 // Order of the Budgets page tiles (owner picked A, 22 Nov 2026): per person in
 // calc_state budget_page_order = { order: [calcKeys] }; display only. Pages
@@ -1252,7 +1252,7 @@ async function renderBudgetsPageMain(opts = {}) {
     const tl = tradeListsOf(pg, sh);
     tl.free.concat(tl.packs).forEach((x) => { if (x.from === LW_RULES.item) { const nm = String(x.to).replace(/ Shards$/, ""); goal[nm] = (goal[nm] || 0) + (Number(x.getQty) || 0); } });
     let bank = L.chips;
-    const freeIn = (w) => { let n = 0; for (let d = w.day.getTime(); d <= w.end.getTime(); d += 86400000) if (d >= t0.getTime()) n += LW_RULES.freePerDay; return n; };
+    const freeIn = (w) => { let n = 0; for (let d = w.day.getTime(); d <= w.end.getTime(); d += 86400000) if (d >= lwFreeFrom()) n += LW_RULES.freePerDay; return n; };
     const steps = wheels.map((w, i) => {
       const saved = bank, free = freeIn(w), have = saved + free + buy[i].chips;
       const h = L.heroOf[i];
@@ -1295,6 +1295,12 @@ async function renderBudgetsPageMain(opts = {}) {
     void line;
     const firstSpin = steps.find((s0) => s0.spins > 0);
     const kept = firstSpin && firstSpin.i > 0 ? firstSpin.saved : 0;
+    // Where the chips kept for the first spin come from (owner, 2 Dec 2026: "saved" read as chips already owned).
+    const kPre = kept > 0 ? steps.slice(0, firstSpin.i) : [];
+    const kFree = kPre.reduce((a, s0) => a + s0.free, 0), kBuy = kPre.reduce((a, s0) => a + s0.buy.chips, 0);
+    const kBp = Math.max(0, kept - kFree - kBuy);
+    const keptBy = kept > 0 ? t("lw_sum_by").replace("{n}", kept.toLocaleString()).replace("{d}", day(firstSpin.w.day)) : "";
+    const keptParts = kept > 0 ? [kBp > 0 ? t("lw_by_bp").replace("{n}", kBp.toLocaleString()) : "", kFree > 0 ? t("lw_by_free").replace("{n}", kFree.toLocaleString()) : "", kBuy > 0 ? t("lw_by_buy").replace("{n}", kBuy.toLocaleString()) : ""].filter(Boolean).join(" + ") : "";
     const vl = BUDGET_VIEW === "budget" ? t("budgets_view_budget") : BUDGET_VIEW === "fastest" ? t("budgets_view_fastest") : BUDGET_VIEW === "cheapest" ? t("budgets_view_cheapest") : datedLead ? t("budgets_view_dates") : t("budgets_view_target");
     // C1 (owner picked, 2 Dec 2026): one tappable summary line; the wheels open in a sheet.
     const spinHeroes = [...new Set(show.filter((s0) => s0.spins > 0).map((s0) => s0.hero))];
@@ -1304,8 +1310,8 @@ async function renderBudgetsPageMain(opts = {}) {
     const heroTxt = spinHeroes.length ? dataName(spinHeroes[0]) + (spinHeroes.length > 1 ? ` +${spinHeroes.length - 1}` : "") : "";
     const title = spinHeroes.length ? t("lw_sum_title").replace("{h}", heroTxt).replace("{n}", Math.round(shardsSum).toLocaleString()) : t("lw_sum_none");
     const sub = [t(show.length === 1 ? "lw_sum_wheel1" : "lw_sum_wheels").replace("{n}", show.length), costSum > 0 ? money(costSum) : t("lw_no_packs")];
-    const keptHtml = kept > 0 ? `<em class="lw-sg">${esc(t("lw_sum_saved").replace("{n}", kept.toLocaleString()))}</em>` : "";
-    const firstTxt = firstSpin ? t("lw_sum_first").replace("{d}", day(firstSpin.w.day)) : "";
+    const keptHtml = kept > 0 ? `<em class="lw-sg">${esc(keptBy)}</em>` : "";
+    const firstTxt = firstSpin && !kept ? t("lw_sum_first").replace("{d}", day(firstSpin.w.day)) : "";
     const sumHtml = `<button type="button" class="lw-sum" data-lwopen><img class="lw-chip" src="icons/lucky-chip.png" alt="" /><span class="lw-st"><b>${esc(title)}</b><small>${sub.map((x) => esc(x)).join(" · ")}${keptHtml ? ` · ${keptHtml}` : ""}${firstTxt ? ` · ${esc(firstTxt)}` : ""}</small></span><span class="lw-go" aria-hidden="true">&#8250;</span></button>`;
     // The sheet's compact rows: date | spin for | chips | shards | price.
     const hFace = (nm) => { const r = heroBy.get(nm); const im = r && (r.hero.image_url || HERO_IMG_BY_NAME[nm]); return im ? `<img src="${esc(im)}" alt="" loading="lazy" />` : ""; };
@@ -1327,7 +1333,7 @@ async function renderBudgetsPageMain(opts = {}) {
       <table class="lw-t"><thead><tr><th>${esc(t("lw_col_wheel"))}</th><th>${esc(t("lw_col_for"))}</th><th class="n">${esc(t("lw_col_chips"))}</th><th class="n">${esc(t("lw_col_shards"))}</th><th class="n">${esc(cc)}</th></tr></thead>
       <tbody>${show.map(trow).join("")}</tbody>
       <tfoot><tr><td colspan="3"><b>${esc(t(show.length === 1 ? "lw_sum_wheel1" : "lw_sum_wheels").replace("{n}", show.length))}</b></td><td class="n"><b class="g">${shardsSum > 0 ? `&asymp;${Math.round(shardsSum).toLocaleString()}` : "—"}</b></td><td class="n"><b>${costSum > 0 ? esc(Math.round(costSum).toLocaleString()) : "—"}</b></td></tr></tfoot></table>
-      <div class="lw-sf"><img src="icons/lucky-chip.png" alt="" /><span>${kept > 0 ? `<em class="lw-sg">${esc(t("lw_sum_saved").replace("{n}", kept.toLocaleString()))}</em> ${esc(t("lw_for_h").replace("{h}", dataName(firstSpin.hero)))} · ` : ""}${esc(vl)} · ${esc(t("lw_no_gems_s"))}</span></div>
+      <div class="lw-sf"><img src="icons/lucky-chip.png" alt="" /><span>${kept > 0 ? `<em class="lw-sg">${esc(keptBy)}</em> ${esc(t("lw_for_h").replace("{h}", dataName(firstSpin.hero)))}<br><span class="lw-kp">${esc(keptParts)}</span><br>` : ""}${esc(vl)} · ${esc(t("lw_no_gems_s"))}</span></div>
     </div>`;
     return `<div class="lw-card lw-c1">${sumHtml}</div>`;
   };
