@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "b62cdb05e4";
+window.PACKS_BUILD = "5da03eab03";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -2321,6 +2321,8 @@ async function renderPacksPageMain() {
   }
   function pkbChestKind(name) {
     if (!name) return null;
+    // General items (General Sigils, General Hero Shards) are used for any expert / hero: no chest list.
+    if (/\bGeneral\b/i.test(name)) return null;
     if (CHANCE_CHESTS.includes(name) || chestOddsOf(name)) return "random";
     if (PKB_CHOICE_NAMES.includes(name) || pkbChoiceOutcomes(name).length >= 2) return "choice";
     if (pkbChestLike(name) && Object.keys(chestGives(name) || {}).some((k) => Number(chestGives(name)[k]) > 0)) return "known";
