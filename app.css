@@ -7094,3 +7094,8 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 .bw-trp .bud-trn{ font-size:13px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .bw-trp .bud-trp{ font-size:10px; padding:1px 5px; }
 .bw-trp .bud-trn{ flex:1 1 auto; }
+/* Troop switch and its stat boxes in one card. */
+.bw-stt{ background:var(--panel-2); border:1px solid var(--line); border-radius:14px; padding:6px; }
+.bw-stt > .plx-stat-tabs{ margin:0 0 6px; }
+.bw-stt .bw-sbs{ margin-top:0; }
+.bw-stt .bw-sb{ background:rgba(255,255,255,.03); }
