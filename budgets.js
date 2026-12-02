@@ -5,7 +5,7 @@
 // code and the Budgets state other pages read (My Purchases, the Menu, the Dashboard,
 // recordBudgetNeeds / budgetInvalidate, admin.js / scan.js / the planner worker) stay
 // in app.js. The site loads the packed copy budgets.min.js (tools/stamp.js).
-window.BUDGETS_BUILD = "9bf072187a";
+window.BUDGETS_BUILD = "62d81b5c8f";
 
 // Order of the Budgets page tiles (owner picked A, 22 Nov 2026): per person in
 // calc_state budget_page_order = { order: [calcKeys] }; display only. Pages
@@ -1022,6 +1022,85 @@ async function renderBudgetsPageMain(opts = {}) {
       <div class="bud-trsw" role="tablist"><button type="button" role="tab" data-budtrtab="free" class="${tab === "free" ? "on" : ""}" aria-selected="${tab === "free"}"${free.length ? "" : " disabled"}>${esc(t("bud_tr_free"))} (${free.length})</button><button type="button" role="tab" data-budtrtab="packs" class="${tab === "packs" ? "on" : ""}" aria-selected="${tab === "packs"}"${packs.length ? "" : " disabled"}>${esc(t("bud_tr_packs"))} (${packs.length})</button></div>
       ${pane("free", free)}${pane("packs", packs)}</div>`;
   };
+  // Lucky Wheel card (owner picked D2, 2 Dec 2026; step 147), read-only: what the
+  // plan on screen does at each wheel. The Lucky Chip Packs the plan buys, put on their
+  // wheel; the chips → shards the plan counts for each wheel hero (its trades); then the
+  // chips are spun at that hero's wheels, chests first, only as many as needed (never
+  // just to use chips up); chips left are kept for the next wheel.
+  const lwCardHtml = (pg, sh) => {
+    const L = LW_PLAN_LAST;
+    if (!L || !(L.wheels || []).length) return "";
+    const pl = combined.chosen, t0 = packStartOfToday();
+    const wheels = L.wheels.slice(0, 12);
+    const buy = wheels.map(() => ({ chips: 0, cost: 0, rows: [] }));
+    let cur = null, price0 = null;
+    if (pl && pl.rows) pl.rows.forEach((r, j) => {
+      const per = Number((r.gives || {})[LW_RULES.item]) || 0;
+      if (!(per > 0)) return;
+      cur = cur || r.currency; price0 = price0 || r.price;
+      (schedOf(pl)[j] || []).forEach((x) => {
+        const d = new Date(t0.getTime() + x.off * 86400000);
+        const wi = wheels.findIndex((w) => d.getTime() >= w.day.getTime() - 86400000 * 0 && d.getTime() <= w.end.getTime());
+        const k = wi < 0 ? wheels.findIndex((w) => w.end.getTime() >= d.getTime()) : wi;
+        if (k < 0) return;
+        buy[k].chips += per * x.count; buy[k].cost += r.price * x.count;
+        const e = buy[k].rows.find((y) => y.label === r.label);
+        if (e) e.n += x.count; else buy[k].rows.push({ label: r.label, n: x.count, price: r.price });
+      });
+    });
+    // Shards the plan gets from chips, per hero.
+    const goal = {};
+    const tl = tradeListsOf(pg, sh);
+    tl.free.concat(tl.packs).forEach((x) => { if (x.from === LW_RULES.item) { const nm = String(x.to).replace(/ Shards$/, ""); goal[nm] = (goal[nm] || 0) + (Number(x.getQty) || 0); } });
+    let bank = L.chips;
+    const freeIn = (w) => { let n = 0; for (let d = w.day.getTime(); d <= w.end.getTime(); d += 86400000) if (d >= t0.getTime()) n += LW_RULES.freePerDay; return n; };
+    const steps = wheels.map((w, i) => {
+      const saved = bank, free = freeIn(w), have = saved + free + buy[i].chips;
+      const h = L.heroOf[i];
+      let spins = 0;
+      if (h && (goal[h] || 0) > 0.5) {
+        while (spins < lwMaxSpins() && lwChipsFor(spins + 1) <= have && lwShardsFor(spins) < goal[h]) spins++;
+        goal[h] -= lwShardsFor(spins);
+      }
+      bank = have - lwChipsFor(spins);
+      return { w, i, saved, free, buy: buy[i], hero: h, spins, shards: lwShardsFor(spins), left: bank };
+    });
+    let last = 0;
+    steps.forEach((s0, i) => { if (s0.spins > 0 || s0.buy.chips > 0) last = i; });
+    const show = steps.slice(0, Math.min(6, Math.max(1, last + 1)));
+    const day = (d) => { try { return d.toLocaleDateString(LANG === "en" ? undefined : LANG, { day: "numeric", month: "short", timeZone: "UTC" }); } catch { return packDayKey(d); } };
+    const heroBy = new Map(); (L.rows || []).forEach((r) => heroBy.set(r.hero.name, r));
+    const phBy = {}; (L.playerHeroes || []).forEach((p) => { phBy[p.hero_id] = p; });
+    const maxed = (h) => Math.max(Number((phBy[h.id] || {}).current_stars) || 0, vipPackHero(h.name) ? Number((L.special || {})[h.name]) || 0 : 0) >= 5;
+    const face = (h) => { const im = h && (h.image_url || HERO_IMG_BY_NAME[h.name]); return im ? `<img src="${esc(im)}" alt="" loading="lazy" />` : ""; };
+    const money = (v) => packFmtLocal(v, cur, true, price0);
+    const nextHero = (i) => { for (let k = i + 1; k < steps.length; k++) if (steps[k].spins > 0) return steps[k].hero; return null; };
+    const line = (s0) => {
+      const w = s0.w, on = w.day <= t0;
+      const when = `${on ? `${esc(t("lw_now"))} · ` : ""}${esc(day(w.day))} – ${esc(day(w.end))}`;
+      const offered = w.offered.map((h) => { const r = heroBy.get(h.name), st = maxed(h) ? `<em class="g">&#10003; ${esc(t("hp_max"))}</em>` : r && r.need > 0 ? `<em class="a">${esc(t("lw_needs"))}</em>` : `<em>${esc(t("lw_no_goal"))}</em>`; return `<span class="lw-o${maxed(h) || !(r && r.need > 0) ? " dim" : ""}" title="${esc(dataName(h.name))}">${face(h)}${st}</span>`; }).join("");
+      const packs = s0.buy.rows.map((r) => `${r.label}${r.n > 1 ? ` × ${r.n}` : ""}`).join(" · ");
+      let main, right;
+      if (s0.spins > 0) {
+        const hh = (w.offered.find((h) => h.name === s0.hero)) || null;
+        const chests = LW_RULES.chests.filter((c) => s0.spins >= c[0]).length;
+        main = `${face(hh)}<span><b>${esc(t("lw_spin_line").replace("{c}", lwChipsFor(s0.spins).toLocaleString()).replace("{h}", dataName(s0.hero)))}</b><small>${esc(t("lw_spin_sub").replace("{n}", s0.spins.toLocaleString()).replace("{k}", chests).replace("{t}", LW_RULES.chests.length))}${s0.saved > 0 ? ` · ${esc(t("lw_from_saved").replace("{n}", s0.saved.toLocaleString()))}` : ""}${packs ? ` · ${esc(packs)}` : ""}</small></span>`;
+        right = `<b class="g">&asymp; ${Math.round(s0.shards).toLocaleString()}</b><small>${s0.buy.cost > 0 ? money(s0.buy.cost) : esc(t("lw_no_packs"))}</small>`;
+      } else {
+        const nh = nextHero(s0.i);
+        main = `<img class="lw-chip" src="icons/lucky-chip.png" alt="" /><span><b>${esc(nh ? t("lw_keep_for").replace("{h}", dataName(nh)) : t("lw_nothing"))}</b><small>${esc(s0.buy.chips > 0 ? t("lw_buys_save").replace("{p}", packs) : t("lw_no_packs"))}</small></span>`;
+        right = s0.buy.chips > 0 ? `<b class="i">+${s0.buy.chips.toLocaleString()} ${esc(t("lw_chips"))}</b><small>${money(s0.buy.cost)}</small>` : "";
+      }
+      return `<div class="lw-r${on ? " on" : ""}"><div class="lw-rh"><b>${when}</b>${w.offered.length ? `<span class="lw-os">${offered}</span>` : ""}</div><div class="lw-rm">${main}<span class="lw-rr">${right}</span></div></div>`;
+    };
+    const firstSpin = steps.find((s0) => s0.spins > 0);
+    const kept = firstSpin && firstSpin.i > 0 ? firstSpin.saved : 0;
+    const vl = BUDGET_VIEW === "budget" ? t("budgets_view_budget") : BUDGET_VIEW === "fastest" ? t("budgets_view_fastest") : BUDGET_VIEW === "cheapest" ? t("budgets_view_cheapest") : datedLead ? t("budgets_view_dates") : t("budgets_view_target");
+    return `<div class="lw-card"><div class="lw-h"><b>&#127905; ${esc(t("lw_title"))}</b>${steps[0] && steps[0].w.day <= t0 ? `<span class="lw-now">&#9679; ${esc(t("lw_now"))}</span>` : ""}</div>
+      ${show.map(line).join("")}
+      ${kept > 0 ? `<div class="lw-note"><img src="icons/lucky-chip.png" alt="" /><span><b>${esc(t("lw_saved_for").replace("{n}", kept.toLocaleString()).replace("{h}", dataName(firstSpin.hero)))}</b></span></div>` : ""}
+      <div class="meta lw-f">${esc(t("lw_follows").replace("{v}", vl))} · ${esc(t("lw_no_gems"))}</div></div>`;
+  };
   // Per-page cards.
   let grandTotal = 0, grandCurrency = null, grandDays = 0, anyPlan = false;
   const grandMats = {}, grandDeltas = [];
@@ -1092,6 +1171,7 @@ async function renderBudgetsPageMain(opts = {}) {
       ${!pg.live ? `<div class="meta" style="font-size:10px; margin-top:6px;">${esc(t("budgets_snapshot_note"))}</div>` : ""}
       ${((x) => (x ? `<div class="bud-partial">&#128274; ${esc(t("bud_not_open").replace("{what}", x))}</div>` : ""))(budgetNotOpenText(pg.calcKey))}
       ${pg.calcKey === "hero_shards" ? ngFirstNoteHtml() : ""}
+      ${pg.calcKey === "hero_shards" && inc && combined.chosen ? lwCardHtml(pg, shareOf) : ""}
       ${pg.vip ? `<div class="bud-vip">&#127873; ${esc(t("bud_vip_note").replace("{tier}", pg.vip.tier).replace("{n}", qty(pg.vip.total)).replace("{when}", BUDGET_TARGET ? t("vip_bundle_by").replace("{date}", fmtDate(pg.vip.days)) : t("vip_bundle_30d")).replace("{d}", pg.vip.daily))}</div>` : ""}
       <div style="margin-top:10px;"><div class="meta" style="font-size:10.5px; font-weight:600; margin-bottom:4px;">${esc(t("budgets_materials"))} <span style="font-weight:400;">(${esc(t("pack_mode_still"))} / ${esc(t("pack_mode_full"))})</span></div>${matsHtml(pg.needFull, pg.needStill, pg.owned)}
         ${tradesHtml(pg, shareOf)}</div>

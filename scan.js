@@ -5,7 +5,7 @@
 // openBackpackScanMain()). Keep it that way: anything another page uses belongs in
 // app.js (SCAN_SIZE_COLORS, bpItemTab, SCAN_LEARNED, scanLearnedLoad …).
 // Build id: checked by loadScanCode() (written by tools/stamp.js, don't edit).
-window.SCAN_BUILD = "086eac4674";
+window.SCAN_BUILD = "d962a43eba";
 
 
 // ---- Backpack: read game screenshots ----
@@ -237,7 +237,7 @@ function scanItemData() {
       };
       img.onerror = () => reject(new Error("items"));
       setTimeout(() => reject(new Error("items timeout")), 45000); // no answer at all: stop waiting
-      img.src = "icons/scan-items.png?v=6"; // bump when rows are added (icons are cached cache-first)
+      img.src = "icons/scan-items.png?v=7"; // bump when rows are added (icons are cached cache-first)
     });
     SCAN_ITEM_DATA.catch(() => { SCAN_ITEM_DATA = null; });
   }

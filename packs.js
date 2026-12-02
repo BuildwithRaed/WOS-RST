@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "e2750dab75";
+window.PACKS_BUILD = "2003d576ac";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -2098,7 +2098,7 @@ async function renderPacksPageMain() {
   function pkbWhen(lk, id) {
     const r = lk.reset, out = { text: "", on: false, next: "" };
     if (r == null || r === "") return out;
-    const parts = [Number(r) === 30 ? packEveryText(30, lk.resetDay) : pkbResetText(r)];
+    const parts = [lk.wheel ? t("pkw_with_wheel") : Number(r) === 30 ? packEveryText(30, lk.resetDay) : pkbResetText(r)];
     if (typeof r === "number" && r < PACK_ONE_TIME_DAYS && !packStackInfo(r)) {
       const win = Number(lk.window) || 0;
       const offs = packResetOffsets(r, lk.resetDay, 400, lk.window);
@@ -2554,6 +2554,7 @@ async function renderPacksPageMain() {
   // How often, in the window's words: Weekly / Daily / Every 4 weeks …
   function pkbOften(tb, lk) {
     const r = lk.reset;
+    if (lk.wheel) return t("pkw_with_wheel");
     if (r === 7) return t("pkw_weekly");
     if (r === 1) return t("pkw_daily");
     return pkbFacts(tb, lk).back;
@@ -2568,6 +2569,7 @@ async function renderPacksPageMain() {
     else {
       parts.push(esc(pkbOften(tb, lk)));
       if (nOpt > 1) parts.push(esc(nOpt === 2 ? t("pkd_sides") : t("pkd_options").replace("{n}", nOpt)));
+      else if (lk.wheel) parts.push(esc(t("pkw_each_a_day")));
       else if (lk.choice) parts.push(esc(lk.reset === 1 ? t("pkw_one_a_day") : t("pkd_one_of")));
       else if (lk.pickCols > 0) parts.push(esc(t("pkw_pick_step").replace("{n}", lk.pickCols)));
       else if (lk.sequential && pkbRowsOf(tb, lk).length > 1) parts.push(esc(t("pkw_in_steps")));
@@ -2719,6 +2721,12 @@ async function renderPacksPageMain() {
       else if (lk.sequential && !u.opt && !lk.pickCols && !trig && stepRows.length > 1) note = t("pkw_seq_note").replace("{o}", pkbOften(tb, lk).toLowerCase());
     }
     if (note) body += `<div class="pwn-note">${esc(note)}</div>`;
+    // Lucky Chip Pack: the average hero shards the chips of the step shown bring (step 147).
+    if (lk.wheel) {
+      const chipsOf = (ri) => (pkbItemsOf(tb, lk, ri).find((y) => y.name === LW_RULES.item) || {}).n || 0;
+      const n = st ? 0 : isAll ? stepRows.reduce((a, x) => a + chipsOf(x.ri), 0) : step === "buyall" ? 0 : stepRows[step] ? chipsOf(stepRows[step].ri) : 0;
+      if (n > 0) body += lwShardsBoxHtml(n);
+    }
     body += pkbTomeNote(tb, lk);
     if (u.evList.length) body += `<div class="pwn-also"><span>&#128279; ${esc(t("pkw_also"))}</span>${u.evList.map((x) => `<button type="button" class="pwn-al" data-pkwgo="${esc(String(x.id))}"><span class="pwn-ali">${pkbIcon(x, packLinkFor(x.id)) || "&#127873;"}</span>${esc(u.short(x) || x.title)} &#8250;</button>`).join("")}</div>`;
     body += pkbNgSheetHtml(tb.id);
@@ -3395,6 +3403,17 @@ async function renderPacksPageMain() {
       prev: runs.length ? `<div class="pkf-prev" data-pkfprev>${esc(runs[1] ? t("pkf_prev").replace("{a}", rng(runs[0])).replace("{b}", rng(runs[1])) : t("pkf_prev1").replace("{a}", rng(runs[0])))}${runs.some((r) => r.g != null) ? `<small>${esc(runs.filter((r) => r.g != null).map((r) => t("pkf_ng_comes").replace("{g}", r.g).replace("{d}", pkfMd(r.gd))).join(", "))}</small>` : ""}</div>` : "",
     };
   }
+  // Lucky Wheel packs (step 147): "Comes back: With every Lucky Wheel", the "Next on"
+  // row set by the wheels (grey) and the next two runs (display only).
+  function pkfWheelHtml() {
+    const t0 = packStartOfToday(), n = lwWheelDays();
+    const ws = heroWheels(new Date(t0.getTime() - (n - 1) * 86400000), new Date(t0.getTime() + 80 * 86400000)).map((w) => ({ s: w.day, e: new Date(w.day.getTime() + (n - 1) * 86400000) })).filter((w) => w.e >= t0).slice(0, 2);
+    const rng = (r) => `${pkfMd(r.s)} – ${pkfMd(r.e)}`;
+    return {
+      btn: `<span class="pkf-ng" data-pkfng>${esc(ws[0] ? pkfMd(ws[0].s) : "—")}<small>${esc(t("pkw_wheel_set"))}</small></span>`,
+      prev: ws.length ? `<div class="pkf-prev" data-pkfprev>${esc(ws[1] ? t("pkf_prev").replace("{a}", rng(ws[0])).replace("{b}", rng(ws[1])) : t("pkf_prev1").replace("{a}", rng(ws[0])))}</div>` : "",
+    };
+  }
   function pkbOwnerViews(panel, tb, lk) {
     const body = panel.querySelector(".pk-body");
     if (!body) return;
@@ -4007,8 +4026,9 @@ async function renderPacksPageMain() {
         })()}
         ${(() => {
           const r = link.reset;
-          const ngp = IS_OWNER && packIsNewGen((PACK_LINKS || {})[String(tb.id)]), ngh = ngp ? pkfNgHtml(tb.id, link) : null;
-          const preset = ngp ? "ngen" : link.trigger ? "trigger" : packStackInfo(r) ? "stack" : typeof r === "number" ? (PACK_RESET_PRESETS.find((p) => p.days === r) || { key: "custom" }).key : r;
+          const ngp = IS_OWNER && packIsNewGen((PACK_LINKS || {})[String(tb.id)]), wp = IS_OWNER && !ngp && ((PACK_LINKS || {})[String(tb.id)] || {}).wheel === true;
+          const ngh = ngp ? pkfNgHtml(tb.id, link) : wp ? pkfWheelHtml() : null;
+          const preset = ngp ? "ngen" : wp ? "wheel" : link.trigger ? "trigger" : packStackInfo(r) ? "stack" : typeof r === "number" ? (PACK_RESET_PRESETS.find((p) => p.days === r) || { key: "custom" }).key : r;
           return `
         <div class="bset-sec"><b>${esc(t("pk_sec_schedule"))} ${info("reset")}</b></div>
         ${infoText("reset", esc(t("pack_reset_desc")))}
@@ -4020,11 +4040,12 @@ async function renderPacksPageMain() {
           return `<div class="bset-row" data-pkngafterrow ${packDateLeaderShown(tb.id) ? "hidden" : ""}><span class="bset-l">${esc(t("pk_ng_after"))}<small>${esc(t("pk_ng_after_desc"))}</small></span><span class="bset-c"><input type="number" min="0" step="1" class="keep-w" data-pkngafter value="${esc(String(v))}" style="width:64px;" /><span class="meta">${esc(t("pack_lasts_days"))}</span></span></div>`;
         })() : ""}
         <div class="bset-row" data-pkresetrow ${packDateLeaderShown(tb.id) ? "hidden" : ""}><span class="bset-l">${esc(t("pack_reset_every"))}</span><span class="bset-c">
-            <select data-packreset ${preset === "ngen" ? "disabled" : ""}>
+            <select data-packreset ${preset === "ngen" || preset === "wheel" ? "disabled" : ""}>
               ${preset === "unlimited" ? `<option value="unlimited" selected>${esc(t("pack_reset_unlimited"))}</option>` : ""}
               ${preset === "once" ? `<option value="once" selected>${esc(t("pack_reset_once"))}</option>` : ""}
               ${preset === "ngen" ? `<option value="ngen" selected>${esc(t("pkf_with_gen"))}</option>` : ""}
-              ${preset === "ngen" ? "" : `${PACK_RESET_PRESETS.map((p) => `<option value="${p.key}" ${preset === p.key ? "selected" : ""}>${esc(t("pack_reset_" + p.key))}</option>`).join("")}
+              ${preset === "wheel" ? `<option value="wheel" selected>${esc(t("pkw_with_wheel"))}</option>` : ""}
+              ${preset === "ngen" || preset === "wheel" ? "" : `${PACK_RESET_PRESETS.map((p) => `<option value="${p.key}" ${preset === p.key ? "selected" : ""}>${esc(t("pack_reset_" + p.key))}</option>`).join("")}
               <option value="custom" ${preset === "custom" ? "selected" : ""}>${esc(t("pack_reset_custom"))}</option>
               <option value="stack" ${preset === "stack" ? "selected" : ""}>${esc(t("pack_reset_stack"))}</option>
               <option value="trigger" ${preset === "trigger" ? "selected" : ""}>${esc(t("pk_trigger_option"))}</option>`}
@@ -4248,11 +4269,11 @@ async function renderPacksPageMain() {
         const custom = resetSel.value === "custom";
         resetDays.style.display = custom ? "" : "none";
         resetDaysLabel.style.display = custom ? "" : "none";
-        const isNumberReset = custom || resetSel.value === "ngen" || PACK_RESET_PRESETS.some((p) => p.key === resetSel.value);
+        const isNumberReset = custom || resetSel.value === "ngen" || resetSel.value === "wheel" || PACK_RESET_PRESETS.some((p) => p.key === resetSel.value);
         anchorIn.style.display = isNumberReset ? "" : "none";
         anchorLabel.style.display = isNumberReset ? "" : "none";
         [box.querySelector("[data-packwindow]"), box.querySelector("[data-packwindowlabel]"), box.querySelector("[data-packwindowlabel2]")].forEach((el) => { if (el) el.style.display = isNumberReset ? "" : "none"; });
-        const isNumber = custom || resetSel.value === "ngen" || PACK_RESET_PRESETS.some((p) => p.key === resetSel.value);
+        const isNumber = custom || resetSel.value === "ngen" || resetSel.value === "wheel" || PACK_RESET_PRESETS.some((p) => p.key === resetSel.value);
         // "Buys per reset" was retired (always 1; the Max column covers repeats).
         // It only still shows on a table that already has more than 1.
         buysWrap.style.display = isNumber && !isLadderKind() && Number(buysIn.value) > 1 ? "" : "none";
@@ -4262,6 +4283,8 @@ async function renderPacksPageMain() {
         const l = current();
         const v = resetSel.value;
         const trigWrap = box.querySelector("[data-pktrigwrap]");
+        // Lucky Wheel pack: its dates come from the wheels (display only).
+        if (v === "wheel") { syncResetUi(); return; }
         // New Gen pack: its dates come from the new heroes; only "Lasts" is saved here.
         if (v === "ngen") {
           const wi = box.querySelector("[data-packwindow]"), wv = wi ? Math.max(0, Math.round(Number(wi.value) || 0)) : 0;
