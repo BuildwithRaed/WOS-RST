@@ -5,7 +5,7 @@
 // code and the Budgets state other pages read (My Purchases, the Menu, the Dashboard,
 // recordBudgetNeeds / budgetInvalidate, admin.js / scan.js / the planner worker) stay
 // in app.js. The site loads the packed copy budgets.min.js (tools/stamp.js).
-window.BUDGETS_BUILD = "339bfec005";
+window.BUDGETS_BUILD = "42702624b6";
 
 // Order of the Budgets page tiles (owner picked A, 22 Nov 2026): per person in
 // calc_state budget_page_order = { order: [calcKeys] }; display only. Pages
@@ -2028,39 +2028,76 @@ async function renderBudgetsPageMain(opts = {}) {
     const priceHtml = pg.missing ? x.right : nothing ? `<span class="bw-ok">&#10003; ${esc(t("budgets_nothing_planned"))}</span>` : x.bpCovers ? b3CovHtml : x.inc ? x.right || "" : `<span class="meta">${esc(t("bw_not_counted"))}</span>`;
     // Sheets opened from the window.
     const upRows = k === "shining_skins" && pg.sh ? pg.sh.rows.map((r) => ({ img: r.img, name: r.name, text: t("sh_tomes").replace("{n}", shiningTomesPer().toLocaleString()) })) : upRowsOf(k);
+    // Upgrade cards: one per piece / charm / hero (Chief Charm: one per charm).
+    const upCards = (() => {
+      const out = [];
+      try {
+        if (k === "charm") {
+          CHARM_PIECES.forEach((p) => (CHARM_CALC_STATE[p.key] || []).forEach((x, j) => {
+            if (Number(x.target) > Number(x.current)) out.push({ img: charmIconSrc(p.troop, x.current || 1), name: t("bw_charm_n").replace("{p}", pieceDisplayName(p.name || p.key)).replace("{n}", j + 1), troop: p.troop, from: String(x.current), to: String(x.target) });
+          }));
+          return out;
+        }
+      } catch { /* fall back to the rows */ }
+      upRows.forEach((r) => {
+        const [main, ...more] = String(r.text || "").split(" · ");
+        const segs = main.split(/, | \/ /).map((q) => q.replace(/(^|→ )(Red|Mythic|Legendary|Epic|Rare|Uncommon|Common) (?=T\d)/g, "$1").split(" → "));
+        out.push({ img: r.img, face: !!r.face, name: r.name, troop: r.troop || "", from: segs.map((q) => (q.length > 1 ? q[0] : "")).filter(Boolean).join(" / "), to: segs.map((q) => (q.length > 1 ? q[1] : q[0]).replace(/^→\s*/, "")).join(" / "), more: more.join(" · ") });
+      });
+      return out;
+    })();
+    const tColor = (tr) => (/^lanc/i.test(tr) ? PLX_TROOP_COLORS.Lancer : /^mark/i.test(tr) ? PLX_TROOP_COLORS.Marksman : /^inf/i.test(tr) ? PLX_TROOP_COLORS.Infantry : "var(--muted)");
+    const upCardsHtml = () => `<div class="bw-ucs">${upCards.map((c) => { const img = c.img || budgetPagePic(k); return `<div class="bw-ucd">${img ? `<img class="${c.face ? "face" : ""}" src="${esc(img)}" alt="" loading="lazy" />` : ""}<b>${esc(c.name)}</b>${c.troop ? `<span class="tr" style="color:${tColor(c.troop)};">${esc(troopDisplayName(troopKeyOf(c.troop) || c.troop) || c.troop)}</span>` : ""}${c.from ? `<span class="fr">${esc(c.from)}</span>` : ""}<span class="to">&rarr; ${esc(c.to)}</span>${c.more ? `<span class="w">${esc(c.more)}</span>` : ""}</div>`; }).join("")}</div>`;
     BW_SUB = {
-      ups: upRows.length ? { title: t("budgets_plan_detail"), html: k === "shining_skins" && pg.sh ? shiningSkinsSheetHtml(pg.sh) : upFoldHtml(k).replace("<details class=\"bud-up\" open><summary>", "<details class=\"bud-up\" open><summary hidden>") } : null,
+      ups: upCards.length ? { title: t("budgets_plan_detail"), html: k === "shining_skins" && pg.sh ? shiningSkinsSheetHtml(pg.sh) : upCardsHtml() } : null,
     };
     // --- Overview ---
     const ringP = nothing ? bwRing(100, true) : x.bpCovers ? bwRing(100, false, true) : bwRing(covered(pg), false);
     const subTxt = sub ? `${cls === "ok" ? "✓ " : ""}${sub}` : "";
     const sum = `<button type="button" class="bw-sum"${hasPk ? ` data-bwgo="pk"` : " disabled"}>${pg.missing ? "" : ringP}<span class="bw-big">${priceHtml}</span>${subTxt ? `<span class="bw-dt ${cls}">${esc(subTxt)}</span>` : ""}${hasPk && nPk ? `<span class="bw-pkn">${esc(t(nPk === 1 ? "bw_pack1" : "bw_packs").replace("{n}", nPk))} &#8250;</span>` : ""}</button>`;
     const pic0 = budgetPagePic(k);
-    // Upgrading (design C): one line, the pictures stacked, the names, from → to.
+    // Upgrading: one line of pictures (one per piece / charm / hero); tap = the cards.
     const upHtml = (() => {
-      if (!upRows.length) return "";
-      const parts = upRows.map((r) => {
-        const [main] = String(r.text || "").split(" · ");
-        const first = main.split(/, | \/ /)[0].replace(/(^|→ )(Red|Mythic|Legendary|Epic|Rare|Uncommon|Common) (?=T\d)/g, "$1");
-        const ab = first.replace(/ (?=★)/g, "").split(" → ");
-        return { from: ab.length > 1 ? ab[0] : "", to: (ab.length > 1 ? ab[1] : first).replace(/^→\s*/, "") };
-      });
-      const uniq = (a) => [...new Set(a.filter(Boolean))];
-      const fr = uniq(parts.map((q) => q.from)), to = uniq(parts.map((q) => q.to));
-      const line2 = `${fr.length ? `${esc(fr.length > 1 ? `${fr[0]} – ${fr[fr.length - 1]}` : fr[0])} ` : ""}<i>&rarr; ${esc(to.slice(0, 3).join(" / "))}${to.length > 3 ? " …" : ""}</i>`;
-      const pics = upRows.slice(0, 6).map((r) => { const img = r.img || pic0; return img ? `<img class="${r.face ? "face" : ""}" src="${esc(img)}" alt="" loading="lazy" />` : ""; }).join("");
-      const names = upRows.map((r) => r.name).join(" · ");
-      return `<button type="button" class="bw-upl" data-bwsub="ups" title="${esc(t("budgets_plan_detail"))}"><span class="bw-ust">${pics}</span><span class="bw-uxt"><b>${esc(names)}</b><span>${line2}</span></span><span class="bw-ar">&#8250;</span></button>`;
+      if (!upCards.length) return "";
+      const MAXP = 6, shown = upCards.slice(0, MAXP);
+      const pics = shown.map((c) => { const img = c.img || pic0; return img ? `<img class="${c.face ? "face" : ""}" src="${esc(img)}" alt="" title="${esc(c.name)}" loading="lazy" />` : ""; }).join("");
+      return `<button type="button" class="bw-upl bw-upp" data-bwsub="ups" title="${esc(t("budgets_plan_detail"))}"><span class="bw-ups2">${pics}${upCards.length > MAXP ? `<em>+${upCards.length - MAXP}</em>` : ""}</span><span class="bw-ar">&#8250;</span></button>`;
     })();
     const vipShort = pg.vip ? `<div class="bw-vip">&#127873; ${esc(t("bw_vip").replace("{tier}", pg.vip.tier).replace("{n}", qty(pg.vip.total)).replace("{d}", shortDay(pg.vip.days)))}</div>` : "";
-    // Where "have" comes from: the Backpack (what Budgets counts as owned) and trades.
+    // Where "have" comes from (tap a material): every source Budgets counted, by name.
     const owned = pg.owned || {};
     const srcOf = (m) => { const bp = Math.max(0, Math.min(m.have, Number(owned[m.n]) || 0)); return { bp, tr: Math.max(0, m.have - bp) }; };
     const tags = (n, bp, tr) => `<span class="bw-tg">&#127890; ${esc(bwMatFmt(n, bp))}</span>${tr > 0 ? `<span class="bw-tg tr">&#8644; ${esc(bwMatFmt(n, tr))}</span>` : ""}`;
-    const mchip = (m) => { const s0 = srcOf(m); return `<div class="bw-mx${m.still > 0 ? "" : " ok"}" title="${esc(`${bwMatName(m.n)}: ${t("bw_have_need").replace("{h}", bwMatFmt(m.n, m.have)).replace("{n}", bwMatFmt(m.n, m.full))}`)}">${bwMatPic(m.n)}<div class="bw-mxt"><span class="bw-mxn">${esc(bwMatName(m.n))}</span><span class="bw-mxv">${m.still > 0 ? `<b class="bad">${esc(bwMatFmt(m.n, m.still))}</b>` : `<b class="good">&#10003;</b>`} <span class="meta">/ ${esc(bwMatFmt(m.n, m.full))}</span></span><span class="bw-tgs">${tags(m.n, s0.bp, s0.tr)}</span></div></div>`; };
+    const plain = (n) => String(n).replace(/\s*\((minutes|min)\)$/, "");
+    const matPop = (m) => {
+      const fmt = (v) => (/\(minutes\)$/.test(m.n) ? bwMatFmt(m.n, v) : bsNbNum(v)), rows = [];
+      const icn = (n) => { const src = icOf(n); return src ? `<img src="${esc(src)}" alt="" />` : '<span class="bs-hv-i"></span>'; };
+      const glyph = (g) => `<span class="bs-hv-i" aria-hidden="true">${g}</span>`;
+      const row = (icon, label, sub, v, plus) => { rows.push(v); return `<div class="bs-hv-r">${icon}<span class="bs-hv-n">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ""}</span><b${plus ? ' class="g"' : ""}>${plus ? "+" : ""}${esc(fmt(v))}</b></div>`; };
+      let html = "";
+      ((pg.ownedParts || {})[m.n] || []).forEach((x) => {
+        if (x.k === "bp") html += row(glyph("&#127890;"), t("bs_hv_backpack"), plain(x.name), x.n);
+        else if (x.k === "typed") html += row(glyph("&#9998;"), t("bw_src_typed"), plain(x.name), x.n);
+        else if (x.k === "chest") html += row(icn(x.name), t("bs_hv_chest"), dataName(x.name), x.n, true);
+        else if (x.k === "item") html += row(icn(x.name), dataName(x.name), t("bw_src_counted").replace("{item}", bwMatName(m.n)), x.n, true);
+      });
+      ((pg.income || {})[m.n] || []).forEach((x) => {
+        const lbl = x.k === "vip" ? t("bw_src_vip").replace("{tier}", pg.vip ? pg.vip.tier : "") : x.k === "daily" ? t("bw_src_daily") : x.k === "wheel" ? t("bw_src_wheel") : t("bw_src_coming");
+        const sub = x.k === "coming" ? t("bw_src_coming_sub") : x.k === "vip" && pg.vip ? t("bw_src_by").replace("{d}", shortDay(pg.vip.days)) : "";
+        html += row(glyph(x.k === "vip" ? "&#127873;" : x.k === "coming" ? "&#128230;" : "&#128197;"), lbl, sub, x.n, true);
+      });
+      const tin = {};
+      [...(pg.trades || []), ...(pg.hiddenTrades || [])].filter((x) => x.to === m.n && x.getQty > 0).forEach((x) => { const e = tin[x.from] = tin[x.from] || { give: 0, get: 0 }; e.give += x.giveQty; e.get += x.getQty; });
+      Object.entries(tin).forEach(([from, e]) => { html += row(icn(from), t("bw_src_trade").replace("{from}", bwMatName(from)), t("bw_src_trade_sub").replace("{n}", bwMatFmt(from, e.give)).replace("{from}", bwMatName(from)), e.get, true); });
+      const sum = rows.reduce((a, v) => a + (Number(v) || 0), 0), counted = Math.max(0, m.full - m.still);
+      if (counted - sum > Math.max(1, m.full * 0.005)) html += row(glyph("&#8226;"), t("bw_src_other"), t("bw_src_other_sub"), counted - sum, true);
+      const have = Math.max(sum, counted);
+      return `${bsNeedBoxesHtml({ need: m.full, have, short: m.still, fmt })}${html ? `<div class="bw-yh">${esc(t("bw_you_have"))}</div><div class="bs-hv">${html}</div>` : ""}`;
+    };
+    const mchip = (m, i) => { BW_SUB["m" + i] = { title: bwMatName(m.n), pic: bwMatPic(m.n), html: matPop(m) }; return `<button type="button" class="bw-mx${m.still > 0 ? "" : " ok"}" data-bwsub="m${i}" title="${esc(`${bwMatName(m.n)}: ${t("bw_have_need").replace("{h}", bwMatFmt(m.n, m.have)).replace("{n}", bwMatFmt(m.n, m.full))}`)}">${bwMatPic(m.n)}<span class="bw-mxt"><span class="bw-mxn">${esc(bwMatName(m.n))}</span><span class="bw-mxv">${m.still > 0 ? `<b class="bad">${esc(bwMatFmt(m.n, m.still))}</b>` : `<b class="good">&#10003;</b>`} <span class="meta">/ ${esc(bwMatFmt(m.n, m.full))}</span></span></span></button>`; };
     const mOrd = short.slice().sort((a, b) => a.p - b.p).concat(mats.filter((m) => !(m.still > 0)));
     // Heroes: one line for all the shards, one for all the widgets; tap = which hero is which.
-    let matList = `<div class="bw-mxs">${mOrd.map(mchip).join("")}</div>`, nShort = short.length;
+    let matList = `<div class="bw-mxs">${mOrd.map((m, i) => mchip(m, i)).join("")}</div>`, nShort = short.length;
     if (k === "hero_shards") {
       const hr = heroRows(), faceOf = (n) => { const h = hr.find((r) => `${r.hero.name} Shards` === n || `${r.hero.name} Widgets` === n); const im = h && (h.hero.image_url || HERO_IMG_BY_NAME[h.hero.name]); return im || ""; };
       const grp = (kind) => mats.filter((m) => new RegExp(` ${kind}$`).test(m.n) && !/^Gen \d+ /.test(m.n) && faceOf(m.n));
@@ -2070,18 +2107,18 @@ async function renderBudgetsPageMain(opts = {}) {
         const g = grp(kind);
         if (!g.length) return;
         const full = g.reduce((a, m) => a + m.full, 0), still = g.reduce((a, m) => a + m.still, 0);
-        const src = g.map((m) => ({ m, ...srcOf(m) })), bp = src.reduce((a, x) => a + x.bp, 0), tr = src.reduce((a, x) => a + x.tr, 0);
+        const src = g.map((m) => ({ m, ...srcOf(m) }));
         if (still > 0) nShort++;
         const shared = (kind === "Shards" ? [["Mythic General Hero Shard", Math.max(0, (Number(owned["Mythic General Hero Shard"]) || 0) - (pg.vip ? pg.vip.total : 0)), "bw_sh_gen_bp"], ["vip", pg.vip ? pg.vip.total : 0, "bw_sh_vip"], [MOV_OLD, Number(owned[MOV_OLD]) || 0, "bw_sh_marks"], ["Lucky Chip", Number(owned["Lucky Chip"]) || 0, "bw_sh_chips"]]
           : [["Mystery Points", Number(owned["Mystery Points"]) || 0, "bw_sh_mp"], ["Widget Chest", Number(owned["Widget Chest"]) || 0, "bw_sh_wc"], ...Object.keys(owned).filter((n) => /^Gen \d+ Widgets$/.test(n)).map((n) => [n, Number(owned[n]) || 0, "bw_sh_genw"])]).filter((x) => x[1] > 0);
         const rows = src.map((x) => `<div class="bw-hpr">${bwMatPic(x.m.n)}<div class="bw-hpt"><b>${esc(String(x.m.n).replace(/ (Shards|Widgets)$/, ""))}</b><small>${esc(t(kind === "Shards" ? "bw_own_sh" : "bw_own_wd"))} <span class="bw-tg">&#127890; ${esc(qty(x.bp))}</span> · ${esc(t("bw_from_shared"))} <span class="bw-tg tr">&#8644; ${esc(qty(x.tr))}</span></small></div><span class="bw-hpv">${x.m.still > 0 ? `<b class="bad">${esc(qty(x.m.still))}</b>` : `<b class="good">&#10003;</b>`} <span class="meta">/ ${esc(qty(x.m.full))}</span></span></div>`).join("");
         const shBox = shared.length ? `<div class="bw-hps"><div class="bw-hpsh">${esc(t("bw_shared_all").replace("{n}", g.length))}</div>${shared.map(([n, v, lk]) => `<div><span>${esc(t(lk).replace("{g}", n.replace(/ Widgets$/, "")).replace("{tier}", pg.vip ? pg.vip.tier : "").replace("{d}", pg.vip ? shortDay(pg.vip.days) : ""))}</span><b>${esc(qty(v))}</b></div>`).join("")}</div>` : "";
         BW_SUB["h" + kind] = { title: t("bw_hp_title").replace("{k}", t(key)).replace("{n}", g.length), html: `<div class="meta bw-hpsub">${esc(t("bw_hp_sub"))}</div>${rows}${shBox}` };
-        lines.push(`<button type="button" class="bw-hg" data-bwsub="h${kind}"><span class="bw-ust">${g.map((m) => `<img class="face" src="${esc(faceOf(m.n))}" alt="" loading="lazy" />`).join("")}</span><span class="bw-hgt"><b>${esc(t(key))}</b><span class="bw-tgs">${tags(g[0].n, bp, tr)}</span></span><span class="bw-hgv">${still > 0 ? `<b class="bad">${esc(qty(still))}</b>` : `<b class="good">&#10003;</b>`} <span class="meta">/ ${esc(qty(full))}</span></span><span class="bw-ar">&#8250;</span></button>`);
+        lines.push(`<button type="button" class="bw-hg" data-bwsub="h${kind}"><span class="bw-ust">${g.map((m) => `<img class="face" src="${esc(faceOf(m.n))}" alt="" loading="lazy" />`).join("")}</span><span class="bw-hgt"><b>${esc(t(key))}</b></span><span class="bw-hgv">${still > 0 ? `<b class="bad">${esc(qty(still))}</b>` : `<b class="good">&#10003;</b>`} <span class="meta">/ ${esc(qty(full))}</span></span><span class="bw-ar">&#8250;</span></button>`);
       });
       const rest = mOrd.filter((m) => !grp("Shards").includes(m) && !grp("Widgets").includes(m));
       nShort += rest.filter((m) => m.still > 0).length;
-      matList = `<div class="bw-hgs">${lines.join("")}</div>${rest.length ? `<div class="bw-mxs">${rest.map(mchip).join("")}</div>` : ""}`;
+      matList = `<div class="bw-hgs">${lines.join("")}</div>${rest.length ? `<div class="bw-mxs">${rest.map((m, i) => mchip(m, 100 + i)).join("")}</div>` : ""}`;
     }
     const mt = BUDGET_MT === "t" ? "t" : "m";
     const trBody = bw.trNow || `<div class="bw-trnone"><b class="good">&#10003;</b> ${esc(t("bw_tr_none"))}</div>`;
@@ -2200,7 +2237,7 @@ async function renderBudgetsPageMain(opts = {}) {
       const s0 = BW_SUB[sb.dataset.bwsub];
       if (!s0) return;
       const m = gearSheetEl();
-      m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw bw-subs" role="dialog" aria-modal="true" aria-label="${esc(s0.title)}"><div class="cgw-top" data-cgwgrab><div class="cgw-grab"></div><div class="gs-head"><b style="flex:1; min-width:0;">${esc(s0.title)}</b>${closeXHtml("data-bwsubclose")}</div></div><div class="bw-subb">${s0.html}</div></div>`;
+      m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw bw-subs" role="dialog" aria-modal="true" aria-label="${esc(s0.title)}"><div class="cgw-top" data-cgwgrab><div class="cgw-grab"></div><div class="gs-head">${s0.pic ? `<span class="bw-subpic">${s0.pic}</span>` : ""}<b style="flex:1; min-width:0;">${esc(s0.title)}</b>${closeXHtml("data-bwsubclose")}</div></div><div class="bw-subb">${s0.html}</div></div>`;
       const close = () => closeGearSheet();
       const sw = wireSheetSwipe(m, { close });
       m.onkeydown = null;

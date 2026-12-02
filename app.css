@@ -7036,3 +7036,30 @@ span.mk.mk svg{flex:none}
 .bw-subs{ max-height:84vh; display:flex; flex-direction:column; }
 .bw-subb{ overflow-y:auto; overscroll-behavior:contain; padding-bottom:6px; }
 .bw-subb .bud-up > summary{ display:none; }
+/* Budgets window (step 148): bigger materials, tap = where "have" comes from; Upgrading pictures + cards. */
+.bw-mxs{ gap:12px 12px; padding:6px 0 2px; }
+button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit; text-align:start; cursor:pointer; width:100%; }
+.bw-mx{ gap:10px; align-items:center; }
+.bw-mx .bw-mi, .bw-mx .bw-mi img{ width:38px; height:38px; }
+.bw-mxn{ font-size:13.5px; }
+.bw-mxv{ font-size:15px; font-weight:600; }
+.bw-hg .bw-ust img{ width:38px; height:38px; margin-inline-start:-11px; }
+.bw-hgt{ font-size:15px; }
+.bw-hg{ padding:11px 0; }
+.bw-subpic{ display:inline-grid; place-items:center; width:32px; height:32px; flex:none; margin-inline-end:8px; }
+.bw-subpic .bw-mi, .bw-subpic .bw-mi img{ width:30px; height:30px; }
+.bw-yh{ font-size:11.5px; font-weight:700; color:var(--muted); letter-spacing:.04em; text-transform:uppercase; margin:12px 2px 6px; }
+.bw-upp{ padding:8px 10px; }
+.bw-ups2{ flex:1; min-width:0; display:flex; align-items:center; gap:8px; overflow:hidden; }
+.bw-ups2 img{ width:44px; height:44px; object-fit:contain; border-radius:9px; flex:none; }
+.bw-ups2 img.face{ border-radius:50%; object-fit:cover; }
+.bw-ups2 em{ font-style:normal; font-size:12.5px; font-weight:700; color:var(--ice); }
+.bw-ucs{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; padding:2px 0 6px; }
+.bw-ucd{ background:var(--panel-2); border:1px solid var(--line); border-radius:14px; padding:10px 6px 9px; display:flex; flex-direction:column; align-items:center; gap:3px; text-align:center; min-width:0; }
+.bw-ucd img{ width:52px; height:52px; object-fit:contain; border-radius:10px; }
+.bw-ucd img.face{ border-radius:50%; object-fit:cover; }
+.bw-ucd b{ font-size:13px; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bw-ucd .tr{ font-size:10.5px; font-weight:700; letter-spacing:.03em; text-transform:uppercase; }
+.bw-ucd .fr{ font-size:11.5px; color:var(--muted); max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bw-ucd .to{ font-size:13px; color:var(--ice); font-weight:700; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bw-ucd .w{ font-size:11px; color:var(--muted); white-space:nowrap; margin-top:2px; border-top:1px solid var(--line); padding-top:4px; width:100%; overflow:hidden; text-overflow:ellipsis; }

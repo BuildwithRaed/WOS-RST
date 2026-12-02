@@ -2746,7 +2746,21 @@ const T = {
   bw_short: { en: "short" },
   bw_have_need: { en: "have {h} · need {n}" },
   bw_still_full: { en: "Still needed / full" },
-  bw_bp_counted: { en: "Backpack + trades counted" },
+  bw_bp_counted: { en: "Still short after Backpack & trades" },
+  bw_you_have: { en: "You have" },
+  bw_src_typed: { en: "Typed on the page" },
+  bw_src_counted: { en: "counted as {item}" },
+  bw_src_vip: { en: "VIP {tier} daily shards" },
+  bw_src_by: { en: "by {d}" },
+  bw_src_daily: { en: "Free daily" },
+  bw_src_wheel: { en: "Lucky Wheel free chips" },
+  bw_src_coming: { en: "Coming packs" },
+  bw_src_coming_sub: { en: "My Purchases · running cards" },
+  bw_src_trade: { en: "{from} (trade)" },
+  bw_src_trade_sub: { en: "{n} {from} traded" },
+  bw_src_other: { en: "Other counted" },
+  bw_src_other_sub: { en: "counted by the plan" },
+  bw_charm_n: { en: "{p} charm {n}" },
   bw_gen_n: { en: "Gen {g}" },
   bw_tr_today: { en: "Trade today" },
   bw_tr_today_pill: { en: "today" },
@@ -13488,7 +13502,7 @@ const CODE_FILES = {
   packs: "packs.min.js?v=2003d576ac",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
-  budgets: "budgets.min.js?v=339bfec005",
+  budgets: "budgets.min.js?v=42702624b6",
 };
 const CODE_P = {}, CODE_OK = {};
 function loadCode(name) {
@@ -20312,6 +20326,49 @@ async function budgetOwnedFor(calcKey) {
   }
   return ownedWithChests(calcKey, await ensureMaterialOwnedCache(calcKey), await backpackLinkState());
 }
+// Where budgetOwnedFor's amounts come from, per item: [{ k, n, name }] with
+// k = "bp" (Backpack), "typed" (typed on the page), "chest" (counted chests),
+// "item" (another Backpack item counted as this one, e.g. Sail of Conquest -> Affinity).
+// Heroes: the free income (VIP, daily, wheel) is listed by budgetForPage's `income`.
+async function budgetOwnedParts(calcKey, ownedNow, income) {
+  const out = {};
+  const add = (n, k, v, name) => { v = Number(v) || 0; if (v > 0) (out[n] = out[n] || []).push({ k, n: v, name: name || n }); };
+  if (calcKey === "hero_shards") {
+    Object.entries(ownedNow || {}).forEach(([n, v]) => {
+      const inc = ((income || {})[n] || []).filter((x) => x.k !== "coming").reduce((a, x) => a + (Number(x.n) || 0), 0);
+      add(n, "bp", (Number(v) || 0) - inc);
+    });
+    return out;
+  }
+  if (calcKey === "experts" || calcKey === "experts_research") {
+    const inv = { ...((await loadCalcState("experts_inventory")) || {}) };
+    await expertsInventoryWithBackpack(inv);
+    add("Books of Knowledge", "bp", inv["Books of Knowledge"]);
+    add("General Sigils", "bp", inv["General Sigils"]);
+    add("Affinity", "bp", inv["Affinity"]);
+    Object.entries(AFFINITY_ITEM_VALUE).forEach(([k, v]) => add("Affinity", "item", (Number(inv[k]) || 0) * v, k));
+    add("Speedups (minutes)", "bp", inv["Speedups (minutes)"], "General Speedups");
+    add("Speedups (minutes)", "bp", inv["Expert Speedups (minutes)"], "Expert Speedups");
+    return out;
+  }
+  if (calcKey === "islands" || calcKey === "shining_skins") {
+    const bp = (await loadCalcState("backpack").catch(() => null)) || {};
+    Object.entries(ownedNow || {}).forEach(([n, v]) => {
+      if (n === "Glorious Tome") { add(n, "bp", bp["Glorious Tome"]); add(n, "chest", (Number(v) || 0) - (Number(bp["Glorious Tome"]) || 0), "Lucky Glorious Tome Chest"); }
+      else add(n, "bp", v);
+    });
+    return out;
+  }
+  const link = await backpackLinkState();
+  const base = await ensureMaterialOwnedCache(calcKey);
+  Object.entries(base || {}).forEach(([n, v]) => add(n, backpackLinked(calcKey, n, link) || !Object.keys(link.bp).length ? "bp" : "typed", v));
+  const chests = itemPageMaps().fixed[calcKey];
+  if (chests && Object.keys(link.bp).length) chests.forEach((ch) => {
+    const q = backpackAmountFor(ch, link.bp);
+    if (q > 0) Object.entries(chestGives(ch)).forEach(([n, v]) => add(n, "chest", q * v, ch));
+  });
+  return out;
+}
 let BUDGET_NEEDS_SNAPSHOT = null;   // { [calcKey]: { groups:[{label,totals}], at } }
 async function ensureBudgetNeedsSnapshot() {
   if (!BUDGET_NEEDS_SNAPSHOT) BUDGET_NEEDS_SNAPSHOT = (await loadCalcState("budget_needs")) || {};
@@ -20715,7 +20772,8 @@ async function budgetForPage(calcKey, targetDays, opts = {}) {
   }
   if (!groups) return { calcKey, tables, missing: true };
   const cardSup = packActiveCardSupply(calcKey, tables).supply || {};
-  const owned = packMergeOwned(await budgetOwnedFor(calcKey), cardSup);
+  const ownBase = await budgetOwnedFor(calcKey);
+  const owned = packMergeOwned(ownBase, cardSup);
   // Coming packs (My Purchases' will-buys, running weekly cards): not in the Backpack yet either.
   Object.entries(cardSup).forEach(([n, v]) => { if (Number(v) > 0) (income[n] = income[n] || []).push({ k: "coming", n: Number(v) }); });
   const needFull = {};
@@ -20734,7 +20792,8 @@ async function budgetForPage(calcKey, targetDays, opts = {}) {
   const viaTrades = packNeedViaTrades(calcKey, needStill, supplied, targetDays);
   packSplitUncoverable(packGroups, viaTrades, calcKey);
   const need = viaTrades.need;
-  const res = { calcKey, tables, live, groups, owned, income, vip: vipNote, sh: shInfo, needFull, needStill, need, packGroups, supplied, trades: traded ? traded.trades : [], hiddenTrades: traded ? traded.hidden || [] : [], viaTrades, earliest: null, fastest: null, byTarget: null, cheapest: null, chosen: null };
+  const ownedParts = await budgetOwnedParts(calcKey, ownBase, income).catch(() => ({}));
+  const res = { calcKey, tables, live, groups, owned, ownedParts, income, vip: vipNote, sh: shInfo, needFull, needStill, need, packGroups, supplied, trades: traded ? traded.trades : [], hiddenTrades: traded ? traded.hidden || [] : [], viaTrades, earliest: null, fastest: null, byTarget: null, cheapest: null, chosen: null };
   if (!opts.noPlan && packGroups.length && Object.keys(need).length) {
     res.earliest = packEarliestDays(packGroups, need, calcKey);
     if (res.earliest != null) {
