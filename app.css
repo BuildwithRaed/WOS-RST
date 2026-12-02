@@ -7124,3 +7124,28 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 .bw-ubt span{ font-size:12.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .bw-ubt i{ font-style:normal; font-weight:700; color:var(--ice); }
 .lw-sf .lw-kp{color:var(--frost);font-weight:600}
+
+/* Free gift (owner, 2 Dec 2026) */
+.pwn-gift{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 10px;padding:9px 12px;border:1px solid rgba(74,222,128,.35);border-radius:12px;background:rgba(74,222,128,.08);color:var(--frost)}
+.pwn-gift > b{color:#4ade80;flex-basis:100%}
+.pwn-gi{display:inline-flex;align-items:center;gap:5px;font-weight:600}
+.pwn-gic,.pkv-gic{display:inline-flex;width:20px;height:20px;flex:0 0 auto}
+.pwn-gic img,.pkv-gic img{width:100%;height:100%;object-fit:contain}
+.pkv-gic{vertical-align:middle;margin-inline-end:4px}
+.pkvg .pkvg-d{margin:0 0 10px;color:var(--muted);font-size:13px}
+.pkvg-hd{margin:12px 0 6px;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.pkvg-r{display:flex;align-items:center;gap:10px;padding:8px 10px;margin-bottom:6px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.02)}
+.pkvg-r > b{flex:1 1 auto;min-width:0;color:var(--frost)}
+.pkvg-ic{display:inline-flex;width:30px;height:30px;flex:0 0 auto}
+.pkvg-ic img{width:100%;height:100%;object-fit:contain}
+.pkvg-r input{width:84px;flex:0 0 auto;text-align:center}
+.pkvg-add{width:100%;min-height:40px;border:1px dashed var(--ice);border-radius:12px;background:transparent;color:var(--ice);font-weight:700;cursor:pointer}
+.pkvg-seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pkvg-seg button{min-height:44px;padding:6px 8px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03);color:var(--muted);font-weight:700;cursor:pointer}
+.pkvg-seg button.on{border-color:var(--ice);background:rgba(120,190,255,.12);color:var(--frost)}
+.pkvg-sum{margin-top:10px;padding:9px 12px;border:1px solid rgba(74,222,128,.35);border-radius:12px;background:rgba(74,222,128,.08);color:#4ade80;font-weight:700}
+.pkvg-s{width:100%;margin:0 0 8px}
+.pkvg-f{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-top:12px}
+.pkvg-b{min-height:44px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.04);color:var(--frost);font-weight:700;cursor:pointer}
+.pkvg-b.pkvg-sv{border-color:var(--ice);background:linear-gradient(180deg,#4a82b8,#33679a);color:#fff}
+.pkvg-x{flex:0 0 auto}

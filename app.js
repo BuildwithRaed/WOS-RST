@@ -2746,6 +2746,8 @@ const T = {
   bw_src_daily: { en: "Free daily" },
   bw_src_wheel: { en: "Lucky Wheel free chips" },
   bw_src_coming: { en: "Will buy" },
+  bw_src_gift: { en: "Free gifts" },
+  bw_src_gift_sub: { en: "from packs, without buying" },
   bw_src_coming_sub: { en: "My Purchases · running cards" },
   bw_src_trade: { en: "{from} (trade)" },
   bw_src_trade_sub: { en: "{n} {from} traded" },
@@ -2800,6 +2802,7 @@ const T = {
   bud_tr_l_daily: { en: "{n} daily rewards" },
   bud_tr_l_wheel: { en: "{n} free chips" },
   bud_tr_l_coming: { en: "{n} coming packs" },
+  bud_tr_l_gift: { en: "{n} free gifts" },
   bud_tr_l_packs: { en: "{n} packs" },
   bud_tr_pill_bp: { en: "Backpack" },
   bud_tr_pill_by: { en: "by {d}" },
@@ -3659,6 +3662,24 @@ const T = {
   pkv_every_day: { en: "Every day for {n} days" },
   pkv_every_day_none: { en: "No daily items yet" },
   pkv_item_w: { en: "Item" },
+  pkv_gift: { en: "Free gift" },
+  pkv_gift_info: { en: "Free items you claim without buying. Counted as owned, never as a buy." },
+  pkv_gift_items: { en: "{n} items" },
+  pkv_gift_day: { en: "every day" },
+  pkv_gift_run: { en: "each time" },
+  pkv_gift_items_h: { en: "Items" },
+  pkv_gift_when: { en: "When" },
+  pkv_gift_w_day: { en: "Every day it's on sale" },
+  pkv_gift_w_run: { en: "Once each time it comes" },
+  pkv_gift_pick: { en: "Add an item" },
+  pkv_gift_none: { en: "Add an item with an amount" },
+  pkv_gift_sum_day1: { en: "= {q} {item} each time it comes ({d} days)" },
+  pkv_gift_sum_day: { en: "= one gift on each of its {d} days" },
+  pkv_gift_sum_daily: { en: "= one gift every day" },
+  pkv_gift_sum_run: { en: "= once · {o}" },
+  pkv_gift_saved: { en: "Free gift saved" },
+  pkw_gift_day: { en: "Free every day it's on sale:" },
+  pkw_gift_run: { en: "Free each time:" },
   pkvp_any: { en: "Each price on its own, any order" },
   pkvp_tiers: { en: "Prices bought in order: step 1, then step 2 …" },
   pkvp_choice: { en: "All prices the same, each buy gives one of them" },
@@ -10941,7 +10962,7 @@ const CDA_PAGES = [
       const pick = (wi >= 0 && L.heroOf[wi] && open(L.heroOf[wi])) || wNow.offered.map((h) => open(h.name)).find(Boolean);
       if (pick) {
         let free = 0;
-        for (let d = lwFreeFrom(); d <= wNow.end.getTime(); d += 86400000) free += LW_RULES.freePerDay;
+        for (let d = lwFreeFrom(); d <= wNow.end.getTime(); d += 86400000) free += lwFreePerDay();
         const chips = num(LW_RULES.item) + free;
         if (chips > 0) {
           const SH = `${pick.hero.name} Shards`, days = Math.round((wNow.end - t0) / 86400000) + 1, lots = lwLots();
@@ -12179,6 +12200,45 @@ function packActiveCardSupply(calcKey, tables) {
     if (!o) return;
     Object.entries(o.gives).forEach(([n, v]) => { out[n] = (out[n] || 0) + v * l.activeBuys; });
     used.push({ title: tb.title || "", left: l.activeDaysLeft, until: l.activeUntil });
+  });
+  return { supply: out, used };
+}
+// Free gift: { items: { name: qty }, when: "day" | "run" } or null.
+function packFreeGiftNorm(g) {
+  if (!g || typeof g !== "object" || !g.items || typeof g.items !== "object") return null;
+  const items = {};
+  Object.entries(g.items).forEach(([n, v]) => { const q = Number(v); if (n && q > 0) items[n] = q; });
+  return Object.keys(items).length ? { items, when: g.when === "run" ? "run" : "day" } : null;
+}
+// How many free gifts a pack gives from today through `days` days from now: a gift
+// already claimed is in the Backpack (a run that started before today, or today when
+// the Backpack was saved today, isn't counted again).
+function packFreeGiftCount(id, days) {
+  const g = packLinkFor(id).freeGift;
+  if (!g) return 0;
+  const info = packSaleInfo(id, Math.max(0, days));
+  const from = Math.round((lwFreeFrom() - packStartOfToday().getTime()) / 86400000);
+  if (info.kind === "daily" || info.kind === "any") return g.when === "day" ? Math.max(0, days - from + 1) : 0;
+  let n = 0;
+  (info.wins || []).forEach((w) => {
+    if (g.when === "run") { if (w.s >= from && w.s <= days) n++; return; }
+    const a = Math.max(w.s, from), b = Math.min(w.e, days);
+    if (b >= a) n += b - a + 1;
+  });
+  return n;
+}
+// Free gifts of the packs a page uses, through `days` (Budgets date by default).
+// Lucky Wheel packs are left to the wheel's own free chips (lwFreeChips).
+function packFreeGiftSupply(calcKey, tables, days) {
+  const out = {}, used = [];
+  const d = days == null ? budgetFreeDays() : days;
+  (tables || []).forEach((tb) => {
+    const l = packLinkFor(tb.id);
+    if (!l.freeGift || l.wheel || !packTableServesPage(tb, calcKey)) return;
+    const k = packFreeGiftCount(tb.id, d);
+    if (!k) return;
+    Object.entries(l.freeGift.items).forEach(([n, v]) => { const c = packBundleContents(packResourceByName(n) || n); Object.keys(c).forEach((m) => { out[m] = (out[m] || 0) + v * k * c[m]; }); });
+    used.push({ title: tb.title || "", n: k });
   });
   return { supply: out, used };
 }
@@ -13488,10 +13548,10 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=f4cfe6f27d",
   scan: "scan.min.js?v=d962a43eba",
-  packs: "packs.min.js?v=2003d576ac",
+  packs: "packs.min.js?v=f740e2180e",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
-  budgets: "budgets.min.js?v=35f0eb11d2",
+  budgets: "budgets.min.js?v=7758d72d11",
 };
 const CODE_P = {}, CODE_OK = {};
 function loadCode(name) {
@@ -15247,10 +15307,21 @@ function lwFreeFrom() {
   const u = Date.parse(CALC_STATE_UPDATED.backpack || "");
   return isFinite(u) && u >= t0 ? t0 + 86400000 : t0;
 }
+// Free chips a wheel day: the Lucky Chip pack's free gift when the owner set one, else the rule.
+function lwFreePerDay() {
+  const L = typeof PACK_LINKS === "object" && PACK_LINKS ? PACK_LINKS : {};
+  for (const id of Object.keys(L)) {
+    const l = L[id];
+    if (!l || l.wheel !== true) continue;
+    const g = packFreeGiftNorm(l.freeGift);
+    if (g && g.when === "day" && g.items[LW_RULES.item] > 0) return g.items[LW_RULES.item];
+  }
+  return LW_RULES.freePerDay;
+}
 function lwFreeChips(wheels, days) {
   const t0 = packStartOfToday(), end = new Date(t0.getTime() + Math.max(0, days) * 86400000);
   let n = 0;
-  (wheels || []).forEach((w) => { for (let d = w.day.getTime(); d <= w.end.getTime(); d += 86400000) if (d >= lwFreeFrom() && d <= end.getTime()) n += LW_RULES.freePerDay; });
+  (wheels || []).forEach((w) => { for (let d = w.day.getTime(); d <= w.end.getTime(); d += 86400000) if (d >= lwFreeFrom() && d <= end.getTime()) n += lwFreePerDay(); });
   return n;
 }
 // ---- Heroes page (owner picked H2 with Gen folds, 2 Dec 2026; step 147) ----
@@ -16017,6 +16088,9 @@ function packLinkForBase(tableId, own) {
     daily: l.daily && typeof l.daily === "object" && Array.isArray(l.daily.cols) && l.daily.cols.length
       ? { days: Math.max(1, Math.round(Number(l.daily.days) || 7)), cols: l.daily.cols.map(Number).filter((n) => Number.isInteger(n) && n >= 0) }
       : null,
+    // Free gift (owner, 2 Dec 2026): items claimed without buying, every day the pack
+    // is on sale ("day") or once each time it comes ("run"). Counted as owned, never a buy.
+    freeGift: packFreeGiftNorm(l.freeGift),
     // Anchor date (yyyy-mm-dd) the pack next comes on; null = not pinned.
     // A visitor's own date (their state's calendar, or when they start a
     // card) replaces it when the admin allows that for this table.
@@ -18205,6 +18279,8 @@ async function renderPackCostBlock(containerEl, calcKey, groups, owned) {
   const ownedOrig = owned;
   const activeCards = packActiveCardSupply(calcKey, tables);
   if (activeCards.used.length) owned = packMergeOwned(owned, activeCards.supply);
+  const freeGifts = packFreeGiftSupply(calcKey, tables);
+  if (freeGifts.used.length) owned = packMergeOwned(owned, freeGifts.supply);
   if (PACK_TARGET_CACHE[calcKey] === undefined) {
     const saved = await loadCalcState(`pack_target_${calcKey}`);
     PACK_TARGET_CACHE[calcKey] = (saved && typeof saved.date === "string") ? saved.date : "";
@@ -20331,7 +20407,7 @@ async function budgetOwnedParts(calcKey, ownedNow, income) {
   const add = (n, k, v, name) => { v = Number(v) || 0; if (v > 0) (out[n] = out[n] || []).push({ k, n: v, name: name || n }); };
   if (calcKey === "hero_shards") {
     Object.entries(ownedNow || {}).forEach(([n, v]) => {
-      const inc = ((income || {})[n] || []).filter((x) => x.k !== "coming").reduce((a, x) => a + (Number(x.n) || 0), 0);
+      const inc = ((income || {})[n] || []).filter((x) => x.k !== "coming" && x.k !== "gift").reduce((a, x) => a + (Number(x.n) || 0), 0);
       add(n, "bp", (Number(v) || 0) - inc);
     });
     return out;
@@ -20768,8 +20844,10 @@ async function budgetForPage(calcKey, targetDays, opts = {}) {
   }
   if (!groups) return { calcKey, tables, missing: true };
   const cardSup = packActiveCardSupply(calcKey, tables).supply || {};
+  const giftSup = packFreeGiftSupply(calcKey, tables).supply || {};
   const ownBase = await budgetOwnedFor(calcKey);
-  const owned = packMergeOwned(ownBase, cardSup);
+  const owned = packMergeOwned(packMergeOwned(ownBase, cardSup), giftSup);
+  Object.entries(giftSup).forEach(([n, v]) => { if (Number(v) > 0) (income[n] = income[n] || []).push({ k: "gift", n: Number(v) }); });
   // Coming packs (My Purchases' will-buys, running weekly cards): not in the Backpack yet either.
   Object.entries(cardSup).forEach(([n, v]) => { if (Number(v) > 0) (income[n] = income[n] || []).push({ k: "coming", n: Number(v) }); });
   const needFull = {};

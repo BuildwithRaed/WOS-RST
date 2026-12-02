@@ -5,7 +5,7 @@
 // code and the Budgets state other pages read (My Purchases, the Menu, the Dashboard,
 // recordBudgetNeeds / budgetInvalidate, admin.js / scan.js / the planner worker) stay
 // in app.js. The site loads the packed copy budgets.min.js (tools/stamp.js).
-window.BUDGETS_BUILD = "35f0eb11d2";
+window.BUDGETS_BUILD = "7758d72d11";
 
 // Order of the Budgets page tiles (owner picked A, 22 Nov 2026): per person in
 // calc_state budget_page_order = { order: [calcKeys] }; display only. Pages
@@ -1075,7 +1075,7 @@ async function renderBudgetsPageMain(opts = {}) {
   // used) keeps the items with a "from <date>" tag. By <date> = every trade the plan makes by
   // the target, a summary of where each traded item comes from (now · free income · packs)
   // and a pill per row.
-  const TR_SRC = { vip: "vip", daily: "daily", wheel: "wheel", coming: "coming" };
+  const TR_SRC = { vip: "vip", daily: "daily", wheel: "wheel", coming: "coming", gift: "gift" };
   const trDay = (d) => { try { return d.toLocaleDateString(LANG === "en" ? undefined : LANG, d - packStartOfToday() > 300 * 86400000 ? { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" } : { day: "numeric", month: "short", timeZone: "UTC" }); } catch { return packDayKey(d); } };
   const TR_NEW_PAGES = new Set(["hero_shards", "experts", "experts_research"]);
   const tradesHtml = (pg, sh) => (TR_NEW_PAGES.has(pg.calcKey) ? tradesHtmlNow(pg, sh) : tradesHtmlOld(pg, sh));
@@ -1252,7 +1252,7 @@ async function renderBudgetsPageMain(opts = {}) {
     const tl = tradeListsOf(pg, sh);
     tl.free.concat(tl.packs).forEach((x) => { if (x.from === LW_RULES.item) { const nm = String(x.to).replace(/ Shards$/, ""); goal[nm] = (goal[nm] || 0) + (Number(x.getQty) || 0); } });
     let bank = L.chips;
-    const freeIn = (w) => { let n = 0; for (let d = w.day.getTime(); d <= w.end.getTime(); d += 86400000) if (d >= lwFreeFrom()) n += LW_RULES.freePerDay; return n; };
+    const freeIn = (w) => { let n = 0; for (let d = w.day.getTime(); d <= w.end.getTime(); d += 86400000) if (d >= lwFreeFrom()) n += lwFreePerDay(); return n; };
     const steps = wheels.map((w, i) => {
       const saved = bank, free = freeIn(w), have = saved + free + buy[i].chips;
       const h = L.heroOf[i];
@@ -2136,9 +2136,9 @@ async function renderBudgetsPageMain(opts = {}) {
         else if (x.k === "item") html += row(icn(x.name), dataName(x.name), t("bw_src_counted").replace("{item}", bwMatName(m.n)), x.n, true);
       });
       ((pg.income || {})[m.n] || []).forEach((x) => {
-        const lbl = x.k === "vip" ? t("bw_src_vip").replace("{tier}", pg.vip ? pg.vip.tier : "") : x.k === "daily" ? t("bw_src_daily") : x.k === "wheel" ? t("bw_src_wheel") : t("bw_src_coming");
-        const sub = x.k === "coming" ? t("bw_src_coming_sub") : x.k === "vip" && pg.vip ? t("bw_src_by").replace("{d}", shortDay(pg.vip.days)) : "";
-        html += row(glyph(x.k === "vip" ? "&#127873;" : x.k === "coming" ? "&#128230;" : "&#128197;"), lbl, sub, x.n, true);
+        const lbl = x.k === "vip" ? t("bw_src_vip").replace("{tier}", pg.vip ? pg.vip.tier : "") : x.k === "daily" ? t("bw_src_daily") : x.k === "wheel" ? t("bw_src_wheel") : x.k === "gift" ? t("bw_src_gift") : t("bw_src_coming");
+        const sub = x.k === "gift" ? t("bw_src_gift_sub") : x.k === "coming" ? t("bw_src_coming_sub") : x.k === "vip" && pg.vip ? t("bw_src_by").replace("{d}", shortDay(pg.vip.days)) : "";
+        html += row(glyph(x.k === "vip" || x.k === "gift" ? "&#127873;" : x.k === "coming" ? "&#128230;" : "&#128197;"), lbl, sub, x.n, true);
       });
       const tin = {};
       [...(pg.trades || []), ...(pg.hiddenTrades || [])].filter((x) => x.to === m.n && x.getQty > 0).forEach((x) => { const e = tin[x.from] = tin[x.from] || { give: 0, get: 0 }; e.give += x.giveQty; e.get += x.getQty; });
