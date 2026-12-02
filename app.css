@@ -7025,3 +7025,13 @@ span.mk.mk svg{flex:none}
 .bw-pair .bw-one{ padding:7px 9px; gap:7px; }
 .bw-pair .bw-ic{ width:24px; height:24px; }
 .bw-subb .bud-trh{ display:none; }
+
+.bw-mxs{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px 10px; padding:4px 0 2px; }
+.bw-mx{ display:flex; align-items:center; gap:7px; min-width:0; }
+.bw-mx .bw-mi, .bw-mx .bw-mi img{ width:24px; height:24px; }
+.bw-mxt{ flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
+.bw-mxn{ font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bw-mxv{ font-size:12px; white-space:nowrap; }
+.bw-mx .bw-bar{ display:block; height:4px; }
+.bw-mx.ok .bw-mxn{ color:var(--muted); }
+.bw-sh em{ font-style:normal; }
