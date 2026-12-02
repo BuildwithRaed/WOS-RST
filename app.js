@@ -2462,11 +2462,6 @@ const T = {
   lw_info: { en: "Maxed heroes and heroes with no goal are skipped. Chips not spun are kept for the next wheel; free chips (1 a day) are counted." },
   lw_box_main: { en: "{s} shards" },
   lw_box_from: { en: "from {n} chips" },
-  lw_box_while: { en: "While wheel chests are left: ≈{r} shards a chip" },
-  lw_box_after: { en: "After {s} spins:" },
-  lw_box_rate: { en: "({r} a chip)" },
-  lw_first_b: { en: "First {s} spins are worth ~{x}× more." },
-  lw_first_note: { en: "Chests at {c} spins give {n} shards on top of the {a} a spin. Spin ×10 ({k} chips)." },
   pkw_with_wheel: { en: "With every Lucky Wheel" },
   pkw_each_a_day: { en: "one of each a day" },
   pkw_wheel_set: { en: "set by the Lucky Wheel" },
@@ -15289,15 +15284,9 @@ function lwHeroRules(rows, heroes, order) {
 // The pack window's green box (Lucky Chip Pack): the average shards `n` chips bring
 // while the wheel's chests are left, and after the last chest.
 function lwShardsBoxHtml(n) {
-  const cs = lwChestSpins(), rate = lwShardsFor(cs) / lwChipsFor(cs), after = (LW_RULES.avg * 10) / LW_RULES.spin10;
-  const r2 = (x) => (Math.round(x * 100) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 });
-  const x = Math.round(rate / after);
-  // n chips spun in a fresh wheel (×10 spins first), chests included.
+  // n chips spun in a fresh wheel (×10 spins first), chests included. Reference only (owner, 2 Dec 2026).
   const spins = Math.floor(n / LW_RULES.spin10) * 10 + (n % LW_RULES.spin10);
-  return `<div class="lw-box"><div class="lw-bm"><img src="icons/item_icon_500220.png" alt="" /><b>&asymp; ${esc(t("lw_box_main").replace("{s}", Math.round(lwShardsFor(Math.min(lwMaxSpins(), spins))).toLocaleString()))}</b><small>${esc(t("lw_box_from").replace("{n}", n.toLocaleString()))}</small></div>
-    <div class="lw-bl">${esc(t("lw_box_while").replace("{r}", r2(rate)))}</div>
-    <div class="lw-bl">${esc(t("lw_box_after").replace("{s}", cs))} <em>&asymp; ${esc(t("lw_box_main").replace("{s}", Math.round(n * after).toLocaleString()))}</em> ${esc(t("lw_box_rate").replace("{r}", r2(after)))}</div></div>
-    <div class="pwn-note gold"><b>${esc(t("lw_first_b").replace("{s}", cs).replace("{x}", x))}</b> ${esc(t("lw_first_note").replace("{c}", LW_RULES.chests.map((c) => c[0]).join(" / ")).replace("{n}", lwChestShards()).replace("{a}", r2(LW_RULES.avg)).replace("{k}", LW_RULES.spin10))}</div>`;
+  return `<div class="lw-box"><div class="lw-bm"><img src="icons/item_icon_500220.png" alt="" /><b>&asymp; ${esc(t("lw_box_main").replace("{s}", Math.round(lwShardsFor(Math.min(lwMaxSpins(), spins))).toLocaleString()))}</b><small>${esc(t("lw_box_from").replace("{n}", n.toLocaleString()))}</small></div></div>`;
 }
 // Free chips (1 a day) from the wheels within `days` days.
 // First day whose free Lucky Chip is still to come: tomorrow when the Backpack was saved
