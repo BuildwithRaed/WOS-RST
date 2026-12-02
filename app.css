@@ -7064,7 +7064,7 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 .bw-ucd .to{ font-size:13px; color:var(--ice); font-weight:700; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .bw-ucd .w{ font-size:11px; color:var(--muted); white-space:nowrap; margin-top:2px; border-top:1px solid var(--line); padding-top:4px; width:100%; overflow:hidden; text-overflow:ellipsis; }
 
-.bw-pkl{ height:258px; overflow-y:auto; overscroll-behavior:contain; display:flex; flex-direction:column; gap:5px; padding-bottom:14px; -webkit-mask-image:linear-gradient(#000 calc(100% - 22px), transparent); mask-image:linear-gradient(#000 calc(100% - 22px), transparent); }
+.bw-pkl{ height:348px; overflow-y:auto; overscroll-behavior:contain; display:flex; flex-direction:column; gap:5px; padding-bottom:14px; -webkit-mask-image:linear-gradient(#000 calc(100% - 22px), transparent); mask-image:linear-gradient(#000 calc(100% - 22px), transparent); }
 .bw-pkl .bud-shg{ margin:6px 0 1px; }
 .bw-pkw{ border:1px solid var(--line); border-radius:10px; background:var(--panel-2); flex:none; }
 .bw-pkw.op{ border-color:rgba(124,196,255,.45); }
