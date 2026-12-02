@@ -7159,3 +7159,31 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 .pkb-scdel{min-width:32px;min-height:32px;margin-inline-start:6px;border:1px solid rgba(248,113,113,.4);border-radius:8px;background:transparent;color:#f87171;font-size:14px;cursor:pointer}
 .pkv .pkb-sch{flex-wrap:wrap;row-gap:6px}
 .pkv .pkb-scdel{margin-inline-start:0;min-width:30px;min-height:30px;font-size:13px}
+/* Owner edit mode in the pack window (owner, 2 Dec 2026) */
+.pkoe .pwn-oest{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
+.pkoe .pwn-oep,.pkoe .pwn-oem{display:flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--line);border-radius:10px;background:#222d40}
+.pkoe .pwn-oep small,.pkoe .pwn-oem small{color:var(--muted);font-size:12px}
+.pkoe .pwn-oep input{width:72px;min-height:30px;text-align:end;font-weight:800;border:1px dashed var(--ice);border-radius:8px;background:rgba(120,190,255,.08);color:var(--frost)}
+.pkoe .pwn-oem input{width:44px;min-height:30px;text-align:center;font-weight:700;border:1px dashed var(--ice);border-radius:8px;background:rgba(120,190,255,.08);color:var(--frost)}
+.pkoe .pwn-oeg input{width:110px;min-height:32px;text-align:center;font-weight:800;border:1px dashed var(--ice);border-radius:8px;background:rgba(120,190,255,.08);color:var(--frost)}
+.pkoe .pwn-oeb{position:relative}
+.pkoe .pwn-oeb.empty{opacity:.65}
+.pkoe .pwn-oepic{position:relative;border:0;background:transparent;padding:0;cursor:pointer}
+.pkoe .pwn-oesw{position:absolute;bottom:-4px;left:-6px;width:16px;height:16px;border-radius:50%;background:#2f5e86;border:1px solid #7cc4ff;font-style:normal;font-size:9px;line-height:14px;text-align:center;color:var(--frost)}
+.pkoe .pwn-oex{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:#1a2333;color:var(--muted);font-size:14px;line-height:18px;padding:0;cursor:pointer}
+.pkoe .pwn-oeh{position:absolute;top:2px;left:4px;color:var(--ice);font-size:12px;letter-spacing:-3px;cursor:grab;touch-action:none}
+.pkoe .pwn-oebx.arr .pwn-oeb{border-style:dashed;border-color:var(--ice)}
+.pkoe .pwn-oeadd{border:1px dashed var(--ice);background:transparent;color:var(--ice);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.pkoe .pwn-ch.pwn-oeadd{flex-direction:row;font-weight:700}
+.pkoe .pwn-oeacts{display:flex;justify-content:flex-end;margin-top:8px}
+.pkoe .pwn-oearr{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:#1a2333;color:var(--frost);font-weight:700;cursor:pointer}
+.pkoe .pwn-oearr.on{border-color:#4ade80;color:#4ade80}
+.pkoe .pwn-f{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pkoe .pwn-oebar b{color:#fbbf24}
+.pkoe .pwn-oebar small{color:var(--muted)}
+.pkoe .pwn-oebtns{display:flex;gap:8px}
+.pkoe .pwn-oeu,.pkoe .pwn-oes{min-height:40px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:#1a2333;color:var(--frost);font-weight:700;cursor:pointer}
+.pkoe .pwn-oes{border-color:var(--ice);background:linear-gradient(180deg,#4a82b8,#33679a);color:#fff}
+.pkoe .pwn-oebx{grid-template-columns:repeat(4, minmax(0, 1fr))}
+.pkoe .pwn-oeb input{width:100%;max-width:none;font-size:13px;padding:2px}
+.pwn-bxe input{font-size:13px}
