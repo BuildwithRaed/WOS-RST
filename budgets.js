@@ -5,7 +5,7 @@
 // code and the Budgets state other pages read (My Purchases, the Menu, the Dashboard,
 // recordBudgetNeeds / budgetInvalidate, admin.js / scan.js / the planner worker) stay
 // in app.js. The site loads the packed copy budgets.min.js (tools/stamp.js).
-window.BUDGETS_BUILD = "b5cf6a03c0";
+window.BUDGETS_BUILD = "35f0eb11d2";
 
 // Order of the Budgets page tiles (owner picked A, 22 Nov 2026): per person in
 // calc_state budget_page_order = { order: [calcKeys] }; display only. Pages
@@ -1252,7 +1252,7 @@ async function renderBudgetsPageMain(opts = {}) {
     const tl = tradeListsOf(pg, sh);
     tl.free.concat(tl.packs).forEach((x) => { if (x.from === LW_RULES.item) { const nm = String(x.to).replace(/ Shards$/, ""); goal[nm] = (goal[nm] || 0) + (Number(x.getQty) || 0); } });
     let bank = L.chips;
-    const freeIn = (w) => { let n = 0; for (let d = w.day.getTime(); d <= w.end.getTime(); d += 86400000) if (d >= t0.getTime()) n += LW_RULES.freePerDay; return n; };
+    const freeIn = (w) => { let n = 0; for (let d = w.day.getTime(); d <= w.end.getTime(); d += 86400000) if (d >= lwFreeFrom()) n += LW_RULES.freePerDay; return n; };
     const steps = wheels.map((w, i) => {
       const saved = bank, free = freeIn(w), have = saved + free + buy[i].chips;
       const h = L.heroOf[i];
