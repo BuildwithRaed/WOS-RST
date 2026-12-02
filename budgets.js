@@ -5,7 +5,7 @@
 // code and the Budgets state other pages read (My Purchases, the Menu, the Dashboard,
 // recordBudgetNeeds / budgetInvalidate, admin.js / scan.js / the planner worker) stay
 // in app.js. The site loads the packed copy budgets.min.js (tools/stamp.js).
-window.BUDGETS_BUILD = "62d81b5c8f";
+window.BUDGETS_BUILD = "031aa16342";
 
 // Order of the Budgets page tiles (owner picked A, 22 Nov 2026): per person in
 // calc_state budget_page_order = { order: [calcKeys] }; display only. Pages
@@ -384,6 +384,7 @@ function ngFirstNoteHtml() {
   return `<div class="bud-vip bud-ngf">&#129464; ${esc(t("bud_ngf_note").replace("{h}", hs.join(", ")).replace("{w}", parts.join(" + ")))}</div>`;
 }
 let BUDGET_TR_TAB = "free";    // a page sheet's trades tab: "free" | "packs" (for the visit)
+let BUDGET_TR_TAB2 = "now";   // Heroes / Experts windows' trades tab: "now" | "by" (for the visit)
 let BUDGET_HT_OPEN = false;     // Hero targets fold (for the visit)
 let BUDGET_HT_DONE_OPEN = false; // its "N heroes at target" line (for the visit)
 function saveBudgetGoals() {
@@ -956,20 +957,20 @@ async function renderBudgetsPageMain(opts = {}) {
     return `<details class="bud-up" open><summary>${esc(t("budgets_plan_detail"))} (${rows.length})</summary><div class="bud-upl">${rows.slice(0, CAP).map(row).join("")}${more > 0 ? `<details class="bud-upm"><summary class="meta">${esc(t("bud_up_more").replace("{n}", more))}</summary>${rows.slice(CAP).map(row).join("")}</details>` : ""}</div></details>`;
   };
   // The trades a page's plan counts, as { free, packs } lists of { from, to, giveQty, getQty }:
-  // free = made from items you own (the page's free trades; heroes: General shards and a
-  // Gen's widgets in the Backpack, the hidden rules), packs = items the packs give that are
-  // then traded. A pack-side trade whose source you partly own is split: the part your own
-  // items pay goes to free (what you own, minus what the item itself and the free trades use).
+  // free = made from items you own (the page's free trades; Epic / Rare heroes' General shards
+  // handed out before planning, the hidden rules), packs = items the packs give that are then
+  // traded. A pack-side trade whose source you partly own is split: the part your own items
+  // pay goes to free (what you own, minus what the item itself and the free trades use).
+  // Owned items count once (step 147): Legendary heroes' General shards and every Gen's widgets
+  // are traded by the planner itself (pg.trades), so their pre-planning pool isn't listed again.
   const tradeListsOf = (pg, sh) => {
     const merge = (list) => { const m = new Map(); list.forEach((x) => { if (!(x.giveQty > 0)) return; const k = x.from + "|" + x.to, e = m.get(k); if (e) { e.giveQty += x.giveQty; e.getQty += x.getQty; } else m.set(k, { from: x.from, to: x.to, giveQty: x.giveQty, getQty: x.getQty }); }); return [...m.values()]; };
     const free = [], packs = [];
     (pg.trades || []).forEach((x) => free.push(x));
     if (pg.calcKey === "hero_shards") {
       heroRows().forEach((r) => {
-        // (from the Backpack's pools, handed out before planning: not part of the page's owned amounts)
-        if (r.fromGeneral > 0) free.push({ from: HERO_GENERAL_SHARD[r.rarity] || "Mythic General Hero Shard", to: `${r.hero.name} Shards`, giveQty: r.fromGeneral, getQty: r.fromGeneral, pool: true });
-        const wg = (r.wOwn || 0) - (r.wMine || 0);
-        if (wg > 0) free.push({ from: r.gKey, to: `${r.hero.name} Widgets`, giveQty: wg, getQty: wg, pool: true });
+        // Epic / Rare heroes: General shards handed out before planning (not part of the page's owned amounts).
+        if (r.fromGeneral > 0 && r.rarity !== "Legendary") free.push({ from: HERO_GENERAL_SHARD[r.rarity] || "Mythic General Hero Shard", to: `${r.hero.name} Shards`, giveQty: r.fromGeneral, getQty: r.fromGeneral, pool: true });
       });
     }
     // Hidden rules made from what you own (General Sigils → an expert's, chests …; not the Research Lab).
@@ -1003,7 +1004,8 @@ async function renderBudgetsPageMain(opts = {}) {
     });
     return { free: merge(fr), packs: outPk.filter((x) => x.giveQty > 0) };
   };
-  const tradesHtml = (pg, sh) => {
+  // The older Free | From packs box: every page window but Heroes / Experts (until the owner approves Now | By).
+  const tradesHtmlOld = (pg, sh) => {
     const { free, packs } = tradeListsOf(pg, sh);
     if (!free.length && !packs.length) return "";
     const heroOf = new Map(heroRows().flatMap((r) => [[`${r.hero.name} Shards`, r.hero.name], [`${r.hero.name} Widgets`, r.hero.name]]));
@@ -1021,6 +1023,131 @@ async function renderBudgetsPageMain(opts = {}) {
     return `<div class="bud-tr"><div class="bud-trh">&#8644; ${esc(t("bud_tr_title"))}</div>
       <div class="bud-trsw" role="tablist"><button type="button" role="tab" data-budtrtab="free" class="${tab === "free" ? "on" : ""}" aria-selected="${tab === "free"}"${free.length ? "" : " disabled"}>${esc(t("bud_tr_free"))} (${free.length})</button><button type="button" role="tab" data-budtrtab="packs" class="${tab === "packs" ? "on" : ""}" aria-selected="${tab === "packs"}"${packs.length ? "" : " disabled"}>${esc(t("bud_tr_packs"))} (${packs.length})</button></div>
       ${pane("free", free)}${pane("packs", packs)}</div>`;
+  };
+  // Trades box = Now | By <date> (owner picked A, 2 Dec 2026; step 147). Now = the trades you
+  // can make today with what is in your Backpack (not the free income still to come, not pack
+  // items); a trade whose target isn't open yet (a hero not out, a Lucky Wheel later, a limit
+  // used) keeps the items with a "from <date>" tag. By <date> = every trade the plan makes by
+  // the target, a summary of where each traded item comes from (now · free income · packs)
+  // and a pill per row.
+  const TR_SRC = { vip: "vip", daily: "daily", wheel: "wheel", coming: "coming" };
+  const trDay = (d) => { try { return d.toLocaleDateString(LANG === "en" ? undefined : LANG, d - packStartOfToday() > 300 * 86400000 ? { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" } : { day: "numeric", month: "short", timeZone: "UTC" }); } catch { return packDayKey(d); } };
+  const TR_NEW_PAGES = new Set(["hero_shards", "experts", "experts_research"]);
+  const tradesHtml = (pg, sh) => (TR_NEW_PAGES.has(pg.calcKey) ? tradesHtmlNow(pg, sh) : tradesHtmlOld(pg, sh));
+  const tradesHtmlNow = (pg, sh) => {
+    const { free, packs } = tradeListsOf(pg, sh);
+    if (!free.length && !packs.length) return "";
+    const rows = (() => { const m = new Map(); free.concat(packs).forEach((x) => { const k = x.from + "|" + x.to, e = m.get(k); if (e) { e.giveQty += x.giveQty; e.getQty += x.getQty; } else m.set(k, { ...x }); }); return [...m.values()]; })();
+    const t0 = packStartOfToday(), DAYMS = 86400000;
+    const byDays = targetDays != null ? targetDays : (combined.chosen && combined.chosen.days) || null;
+    const byDate = byDays != null ? new Date(t0.getTime() + Math.max(0, byDays) * DAYMS) : null;
+    const byTxt = byDate ? trDay(byDate) : "";
+    const hRows = heroRows();
+    const heroOf = new Map(hRows.flatMap((r) => [[`${r.hero.name} Shards`, r.hero.name], [`${r.hero.name} Widgets`, r.hero.name]]));
+    const hRowOf = new Map(hRows.map((r) => [r.hero.name, r]));
+    const full = (n) => heroOf.has(n) ? (/Widgets$/.test(n) ? t("bud_tr_widgets").replace("{h}", heroOf.get(n)) : `${heroOf.get(n)} ${t("bud_tr_shards_s")}`) : Object.values(HERO_GENERAL_SHARD).includes(n) ? t("bud_tr_general") : materialDisplayName(n);
+    // The rule behind a row, and the day it opens (null = open now).
+    const ctx = packTradeCtx(pg.calcKey, byDays != null ? Math.max(0, byDays) : 0);
+    const ruleOf = (x) => ctx && ctx.rates.find((r) => r.from === x.from && r.to === x.to);
+    const monday = (() => { const d = new Date(t0); const k = (d.getUTCDay() + 6) % 7; return new Date(d.getTime() - k * DAYMS); })();
+    const opensOf = (x) => {
+      const r = ruleOf(x), hero = heroOf.get(x.to), hr = hero && hRowOf.get(hero);
+      if (hr && hr.notOut && hr.notOut.date && hr.notOut.date > t0) return { day: hr.notOut.date, gen: hr.notOut.gen, hero };
+      if (!r) return null;
+      if (Array.isArray(r.wks)) {
+        if (r.wks.includes(0)) return null;
+        const L = LW_PLAN_LAST, w = L && (L.wheels || []).find((wh, i) => L.heroOf[i] === hero && wh.end >= t0);
+        const k = Math.min(...r.wks.filter((n) => n > 0));
+        return { day: w ? (w.day > t0 ? w.day : t0) : new Date(monday.getTime() + k * 7 * DAYMS) };
+      }
+      if (r.wk0 > 0) return { day: new Date(monday.getTime() + r.wk0 * 7 * DAYMS) };
+      return null;
+    };
+    // Today's limit of a row, in items given (Infinity = none).
+    const capNow = (x) => {
+      const r = ruleOf(x);
+      if (!r || !(r.max > 0)) return Infinity;
+      const lots = Number(r.perDay) > 0 ? Number(r.perDay) : tradeWeekCap(r, 0);
+      return lots * r.give;
+    };
+    const capNext = (x) => { const r = ruleOf(x); return r && Number(r.perDay) > 0 ? new Date(t0.getTime() + DAYMS) : new Date(monday.getTime() + 7 * DAYMS); };
+    // Where each traded item comes from: now (the Backpack), free income still to come, packs.
+    const inc = pg.income || {};
+    const incOf = (n) => (inc[n] || []).filter((e) => e.n > 0);
+    const owned = pg.owned || {}, needFull = pg.needFull || {};
+    const nowOf = (n) => Math.max(0, (Number(owned[n]) || 0) - incOf(n).reduce((a, e) => a + e.n, 0) - (Number(needFull[n]) || 0));
+    const icon = (x) => `${icHtml(x.from)}<b>${esc(qty(x.giveQty))}</b><span class="bud-tra">→</span>${icHtml(x.to)}<b>${esc(qty(x.getQty))}</b><span class="bud-trn">${heroOf.has(x.to) ? esc(heroOf.get(x.to)) : ""}</span>`;
+    const tip = (x) => `${qty(x.giveQty)} ${full(x.from)} → ${qty(x.getQty)} ${full(x.to)}`;
+    const rowHtml = (x, pill, cls) => `<div class="bud-trr" title="${esc(tip(x))}" aria-label="${esc(tip(x))}">${icon(x)}<span class="bud-trp ${cls}">${esc(pill)}</span></div>`;
+    // --- Now ---
+    const nowLeft = {}, nowRows = [], kept = new Map(), gens = new Map();
+    rows.forEach((x) => {
+      if (!(x.from in nowLeft)) nowLeft[x.from] = nowOf(x.from);
+      const have = Math.floor(Math.min(nowLeft[x.from], x.giveQty));
+      if (!(have > 0)) return;
+      nowLeft[x.from] -= have;
+      const per = x.getQty / x.giveQty;
+      const op = opensOf(x);
+      const keep = (give, day) => {
+        const k = x.from + "|" + packDayKey(day), e = kept.get(k);
+        if (e) { e.give += give; e.rows.push({ ...x, giveQty: give, getQty: Math.floor(give * per) }); }
+        else kept.set(k, { from: x.from, day, give, rows: [{ ...x, giveQty: give, getQty: Math.floor(give * per) }] });
+      };
+      if (op) { keep(have, op.day); if (op.gen) { const g = gens.get(op.gen) || { day: op.day, heroes: new Set() }; g.heroes.add(op.hero); gens.set(op.gen, g); } return; }
+      const lim = capNow(x), give = Math.floor(Math.min(have, lim));
+      if (give > 0) nowRows.push({ ...x, giveQty: give, getQty: Math.floor(give * per) });
+      if (have - give > 0) keep(have - give, capNext(x));
+    });
+    let nowHtml = "";
+    nowRows.forEach((x) => { nowHtml += rowHtml(x, t("bud_tr_pill_now"), "free"); });
+    [...kept.values()].sort((a, b) => a.day - b.day).forEach((k) => {
+      const tag = t("bud_tr_from").replace("{d}", trDay(k.day));
+      if (k.rows.length > 1) nowHtml += `<div class="bud-trr" title="${esc(`${qty(k.give)} ${full(k.from)}`)}">${icHtml(k.from)}<b>${esc(qty(k.give))}</b><span class="bud-trn">${esc(full(k.from))}</span><span class="bud-trp wait">${esc(t("bud_tr_kept").replace("{d}", trDay(k.day)))}</span></div>`;
+      else nowHtml += rowHtml(k.rows[0], tag, "wait");
+    });
+    let nowNote = "";
+    if (gens.size) {
+      const [g, v] = [...gens.entries()].sort((a, b) => a[1].day - b[1].day)[0];
+      nowNote += `<div class="bud-trgold">${esc(t("bud_tr_open_gen").replace("{d}", trDay(v.day)).replace("{g}", g).replace("{h}", [...v.heroes].join(", ")))}</div>`;
+    }
+    if (!nowRows.length) nowNote += `<div class="meta bud-trnote">${esc(byTxt ? t("bud_tr_nothing_now").replace("{d}", byTxt) : t("bud_tr_nothing_now0"))}</div>`;
+    const nowPane = `${nowHtml ? `<div class="bud-trsub">${esc(t("bud_tr_have_now"))}</div><div class="bud-trl">${nowHtml}</div>` : ""}${nowNote}`;
+    // --- By <date> ---
+    const byItem = new Map();
+    rows.forEach((x) => { const e = byItem.get(x.from) || { tot: 0, rows: [] }; e.tot += x.giveQty; e.rows.push(x); byItem.set(x.from, e); });
+    const srcName = (k) => t(`bud_tr_src_${TR_SRC[k] || "coming"}`);
+    const lineName = (k) => t(`bud_tr_l_${TR_SRC[k] || "coming"}`);
+    let sumHtml = "", listHtml = "";
+    const byLbl = byTxt ? t("bud_tr_pill_by").replace("{d}", byTxt) : t("bud_tr_pill_later");
+    byItem.forEach((e, n) => {
+      // Take what is used in order: now, then each free income, then packs.
+      let rest = e.tot;
+      const parts = [];
+      const nw = Math.min(rest, Math.floor(nowOf(n))); if (nw > 0) { parts.push({ k: "now", n: nw }); rest -= nw; }
+      incOf(n).forEach((s) => { const v = Math.min(rest, Math.floor(s.n)); if (v > 0) { parts.push({ k: s.k, n: v }); rest -= v; } });
+      if (rest > 0.5) parts.push({ k: "packs", n: Math.round(rest) });
+      if (parts.length > 1) {
+        const chip = (p) => `<span class="bud-trc">${p.k === "now" ? `${icHtml(n)}${esc(t("bud_tr_src_now").replace("{n}", qty(p.n)))}` : esc((p.k === "packs" ? t("bud_tr_src_packs") : srcName(p.k)).replace("{n}", qty(p.n)))}</span>`;
+        sumHtml += `<div class="bud-trsum"><div>${esc(t("bud_tr_have_by").replace("{d}", byTxt || "").replace("{n}", "\u0000").replace("{item}", full(n))).replace("\u0000", `<b>${esc(qty(e.tot))}</b>`)}</div><div class="bud-trcs">${parts.map(chip).join("")}</div></div>`;
+      }
+      // Rows: each takes from now, then income, then packs (same order).
+      const pool = parts.map((p) => ({ ...p }));
+      e.rows.forEach((x, i) => {
+        let need = x.giveQty;
+        const took = new Set();
+        pool.forEach((p) => { if (need <= 0 || p.n <= 0) return; const v = Math.min(need, p.n); p.n -= v; need -= v; took.add(p.k === "now" ? "now" : p.k === "packs" ? "packs" : "inc"); });
+        const only = took.size === 1 ? [...took][0] : "";
+        const pill = only === "now" ? [t("bud_tr_pill_bp"), "free"] : only === "packs" ? [t("bud_tr_pill_packs"), "packs"] : [byLbl, "packs"];
+        listHtml += rowHtml(x, pill[0], pill[1]);
+        if (i === e.rows.length - 1 && parts.length > 1) listHtml += `<div class="meta bud-trsrc">${esc(`${qty(e.tot)} = ${parts.map((p) => (p.k === "now" ? t("bud_tr_l_bp") : p.k === "packs" ? t("bud_tr_l_packs") : lineName(p.k)).replace("{n}", qty(p.n))).join(" + ")}`)}</div>`;
+      });
+    });
+    const byPane = `${sumHtml}<div class="bud-trl">${listHtml}</div><div class="meta bud-trnote">${esc(t("bud_tr_by_note"))}</div>`;
+    const tab = BUDGET_TR_TAB2 === "by" ? "by" : "now";
+    const btn = (k, label) => `<button type="button" role="tab" data-budtrtab="${k}" class="${tab === k ? "on" : ""}" aria-selected="${tab === k}">${esc(label)}</button>`;
+    return `<div class="bud-tr"><div class="bud-trh">&#8644; ${esc(t("bud_tr_title"))}</div>
+      <div class="bud-trsw" role="tablist">${btn("now", t("bud_tr_now"))}${btn("by", byTxt ? t("bud_tr_by").replace("{d}", byTxt) : t("bud_tr_by0"))}</div>
+      <div class="bud-trp-pane" data-budtrpane="now"${tab === "now" ? "" : " hidden"}>${nowPane}</div><div class="bud-trp-pane" data-budtrpane="by"${tab === "by" ? "" : " hidden"}>${byPane}</div></div>`;
   };
   // Lucky Wheel card (owner picked D2, 2 Dec 2026; step 147), read-only: what the
   // plan on screen does at each wheel. The Lucky Chip Packs the plan buys, put on their
@@ -1846,13 +1973,14 @@ async function renderBudgetsPageMain(opts = {}) {
     }
   }
 
-  // A page sheet's trades: Free | From packs switch in place (kept for the visit).
+  // A page sheet's trades: Now | By <date> switch in place (kept for the visit).
   content.querySelectorAll("[data-budtrtab]").forEach((b) => b.addEventListener("click", () => {
     if (b.disabled) return;
-    BUDGET_TR_TAB = b.dataset.budtrtab;
+    const v = b.dataset.budtrtab;
+    if (v === "now" || v === "by") BUDGET_TR_TAB2 = v; else BUDGET_TR_TAB = v;
     const box = b.closest(".bud-tr");
     box.querySelectorAll("[data-budtrtab]").forEach((x) => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-selected", String(on)); });
-    box.querySelectorAll("[data-budtrpane]").forEach((x) => { x.hidden = x.dataset.budtrpane !== BUDGET_TR_TAB; });
+    box.querySelectorAll("[data-budtrpane]").forEach((x) => { x.hidden = x.dataset.budtrpane !== v; });
   }));
   content.querySelectorAll("[data-budgetview]").forEach((b) => b.addEventListener("click", () => {
     BUDGET_VIEW = b.dataset.budgetview;

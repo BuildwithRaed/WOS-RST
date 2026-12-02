@@ -2714,6 +2714,33 @@ const T = {
   bud_up_widget: { en: "Widget {a} \u2192 {b}" },
   bud_up_more: { en: "Show {n} more" },
   bud_tr_title: { en: "Trades" },
+  bud_tr_now: { en: "Now" },
+  bud_tr_by: { en: "By {d}" },
+  bud_tr_by0: { en: "Later" },
+  bud_tr_have_now: { en: "You have now" },
+  bud_tr_pill_now: { en: "now" },
+  bud_tr_from: { en: "from {d}" },
+  bud_tr_kept: { en: "kept \u00b7 from {d}" },
+  bud_tr_open_gen: { en: "Trades open {d} when Gen {g} comes out ({h}). Until then these wait in your Backpack." },
+  bud_tr_nothing_now: { en: "Nothing to trade today. Tap \u201cBy {d}\u201d to see every trade the plan makes." },
+  bud_tr_nothing_now0: { en: "Nothing to trade today." },
+  bud_tr_have_by: { en: "By {d} you'll have {n} {item}" },
+  bud_tr_src_now: { en: "{n} now" },
+  bud_tr_src_vip: { en: "+{n} VIP daily" },
+  bud_tr_src_daily: { en: "+{n} daily rewards" },
+  bud_tr_src_wheel: { en: "+{n} free wheel chips" },
+  bud_tr_src_coming: { en: "+{n} coming packs" },
+  bud_tr_src_packs: { en: "+{n} from packs" },
+  bud_tr_l_bp: { en: "{n} Backpack" },
+  bud_tr_l_vip: { en: "{n} VIP daily" },
+  bud_tr_l_daily: { en: "{n} daily rewards" },
+  bud_tr_l_wheel: { en: "{n} free chips" },
+  bud_tr_l_coming: { en: "{n} coming packs" },
+  bud_tr_l_packs: { en: "{n} packs" },
+  bud_tr_pill_bp: { en: "Backpack" },
+  bud_tr_pill_by: { en: "by {d}" },
+  bud_tr_pill_later: { en: "later" },
+  bud_tr_by_note: { en: "Pill = where the item comes from." },
   bud_tr_free: { en: "Free" },
   bud_tr_packs: { en: "From packs" },
   bud_tr_pill_free: { en: "free" },
@@ -13399,7 +13426,7 @@ const CODE_FILES = {
   packs: "packs.min.js?v=2003d576ac",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
-  budgets: "budgets.min.js?v=62d81b5c8f",
+  budgets: "budgets.min.js?v=031aa16342",
 };
 const CODE_P = {}, CODE_OK = {};
 function loadCode(name) {
@@ -20199,7 +20226,13 @@ async function heroShardBudget() {
   const lwFree = lwFreeChips(lw.wheels, days);
   if (lw.rules.length) owned[LW_RULES.item] = bpv(LW_RULES.item) + lwFree;
   LW_PLAN_LAST = { wheels: lw.wheels, heroOf: lw.heroOf, chips: bpv(LW_RULES.item), freeDays: days, rows: plan.rows, playerHeroes, special };
-  return { groups: [{ label: null, totals }], owned, vip };
+  // Owned amounts that aren't in the Backpack yet (they come free up to the Budgets date):
+  // the Trades box's Now | By <date> tabs tell them apart (step 147).
+  const income = {};
+  if (vip && mythicShards.length) income["Mythic General Hero Shard"] = [{ k: "vip", n: vip.total }];
+  if (HERO_RULES.mysteryDaily * days > 0) income["Mystery Points"] = [{ k: "daily", n: HERO_RULES.mysteryDaily * days }];
+  if (lw.rules.length && lwFree > 0) income[LW_RULES.item] = [{ k: "wheel", n: lwFree }];
+  return { groups: [{ label: null, totals }], owned, vip, income };
 }
 // Pages whose owned amounts live somewhere other than material_owned_<key>.
 async function budgetOwnedFor(calcKey) {
@@ -20592,13 +20625,13 @@ async function budgetStatDeltasMore(calcKey) {
 async function budgetForPage(calcKey, targetDays, opts = {}) {
   await ensurePackLinks();
   let tables = (await ensurePackTables()).filter((tb) => packTableServesPage(tb, calcKey) && packInBudgets(tb.id));
-  let groups, live = true, vipNote = null, shInfo = null;
+  let groups, live = true, vipNote = null, shInfo = null, income = {};
   if (opts.groups) groups = opts.groups;
   else if (calcKey === "chief_gear") groups = computeChiefGearNeeds();
   else if (calcKey === "charm") groups = computeCharmNeeds();
   else if (calcKey === "hero_gear") groups = computeHeroGearNeeds();
   else if (calcKey === "hero_shards") {
-    const hb = await heroShardBudget(); groups = hb.groups; vipNote = hb.vip;
+    const hb = await heroShardBudget(); groups = hb.groups; vipNote = hb.vip; income = hb.income || {};
     // The first purchase reward only while Natalia isn't unlocked yet.
     if (!vipFirstBuyOpen()) tables = tables.filter((tb) => !packIsFirstBuy(tb.id));
   }
@@ -20615,7 +20648,10 @@ async function budgetForPage(calcKey, targetDays, opts = {}) {
     if (snap && (snap.ticks || null) !== budgetStateSig(calcKey)) return { calcKey, tables, missing: true, stale: true };
   }
   if (!groups) return { calcKey, tables, missing: true };
-  const owned = packMergeOwned(await budgetOwnedFor(calcKey), packActiveCardSupply(calcKey, tables).supply);
+  const cardSup = packActiveCardSupply(calcKey, tables).supply || {};
+  const owned = packMergeOwned(await budgetOwnedFor(calcKey), cardSup);
+  // Coming packs (My Purchases' will-buys, running weekly cards): not in the Backpack yet either.
+  Object.entries(cardSup).forEach(([n, v]) => { if (Number(v) > 0) (income[n] = income[n] || []).push({ k: "coming", n: Number(v) }); });
   const needFull = {};
   groups.forEach((g) => Object.entries(g.totals || {}).forEach(([n, q]) => { needFull[n] = (needFull[n] || 0) + (Number(q) || 0); }));
   const needStill = {};
@@ -20632,7 +20668,7 @@ async function budgetForPage(calcKey, targetDays, opts = {}) {
   const viaTrades = packNeedViaTrades(calcKey, needStill, supplied, targetDays);
   packSplitUncoverable(packGroups, viaTrades, calcKey);
   const need = viaTrades.need;
-  const res = { calcKey, tables, live, groups, owned, vip: vipNote, sh: shInfo, needFull, needStill, need, packGroups, supplied, trades: traded ? traded.trades : [], hiddenTrades: traded ? traded.hidden || [] : [], viaTrades, earliest: null, fastest: null, byTarget: null, cheapest: null, chosen: null };
+  const res = { calcKey, tables, live, groups, owned, income, vip: vipNote, sh: shInfo, needFull, needStill, need, packGroups, supplied, trades: traded ? traded.trades : [], hiddenTrades: traded ? traded.hidden || [] : [], viaTrades, earliest: null, fastest: null, byTarget: null, cheapest: null, chosen: null };
   if (!opts.noPlan && packGroups.length && Object.keys(need).length) {
     res.earliest = packEarliestDays(packGroups, need, calcKey);
     if (res.earliest != null) {
