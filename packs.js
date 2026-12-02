@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "f740e2180e";
+window.PACKS_BUILD = "00e11acbb1";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -2744,8 +2744,8 @@ async function renderPacksPageMain() {
   function pkbGiftLine(lk) {
     const g = lk && lk.freeGift;
     if (!g) return "";
-    const items = Object.entries(g.items).map(([n, v]) => `<span class="pwn-gi">${pkIconHtml(n) ? `<span class="pwn-gic">${pkIconHtml(n)}</span>` : ""}${esc((/\bspeedup\b/i.test(n) && !/minutes/i.test(n) ? `${Number(v).toLocaleString(pkbLoc)} × ` : `${Number(v).toLocaleString(pkbLoc)} `))}${esc(dataName(n) || n)}</span>`).join("");
-    return `<div class="pwn-gift"><b>&#127873; ${esc(t(g.when === "run" ? "pkw_gift_run" : "pkw_gift_day"))}</b>${items}</div>`;
+    const items = Object.entries(g.items).map(([n, v]) => ({ name: packResourceByName(n) || n, n: Number(v) }));
+    return `<div class="pwn-gift"><b>&#127873; ${esc(t(g.when === "run" ? "pkw_gift_run" : "pkw_gift_day"))}</b>${pkbBoxes5(items)}</div>`;
   }
   // Triggered packs: "Appears when Cyrille reaches Lv 20, 40 and 60".
   function pkbTrigLine(tb, lk, trig, rows) {
