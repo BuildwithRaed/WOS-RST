@@ -4185,6 +4185,7 @@ const T = {
   cda_s_islands: { en: "Islands" },
   cda_s_shining_skins: { en: "Skins" },
   cda_s_hero_shards: { en: "Heroes" },
+  cda_lw_chips: { en: "{n} Lucky Chips → ≈ {s} {hero} shards · wheel on now" },
   cando_order: { en: "Your upgrade order" },
   cando_drag_hint: { en: "Drag ⋮⋮ to move a row. Same order on every page." },
   cg_pieces: { en: "Pieces" },
@@ -10839,6 +10840,31 @@ const CDA_PAGES = [
           gain: (L) => { const x = wid(h.generation, L); return { Lethality: Number(x.leth_pct) || 0, Health: Number(x.hp_pct) || 0 }; } });
       }
     });
+    // Lucky Chips (owner, 2 Dec 2026): only while a wheel runs now, spun for the hero the
+    // plan gives that wheel (else the first one it offers that still needs shards), chests
+    // first; the Backpack's chips plus the free chip of each day left in this wheel.
+    const t0 = packStartOfToday(), wNow = luckyWheels(last.heroes, t0, t0).find((w) => w.day <= t0 && w.end >= t0);
+    if (wNow) {
+      const L = LW_PLAN_LAST, wi = L && L.wheels ? L.wheels.findIndex((w) => w.day.getTime() === wNow.day.getTime()) : -1;
+      const open = (nm) => last.rows.find((r) => r.hero.name === nm && !r.notOut && r.tStep > r.step);
+      const pick = (wi >= 0 && L.heroOf[wi] && open(L.heroOf[wi])) || wNow.offered.map((h) => open(h.name)).find(Boolean);
+      if (pick) {
+        let free = 0;
+        for (let d = t0.getTime(); d <= wNow.end.getTime(); d += 86400000) free += LW_RULES.freePerDay;
+        const chips = num(LW_RULES.item) + free;
+        if (chips > 0) {
+          const SH = `${pick.hero.name} Shards`, days = Math.round((wNow.end - t0) / 86400000) + 1, lots = lwLots();
+          const spinsMax = Math.min(lwMaxSpins(), LW_RULES.perDay * days);
+          have[LW_RULES.item] = chips;
+          conv.push({ from: LW_RULES.item, to: SH, give: LW_RULES.spin10, get: lots.chestGet, max: lots.chestLots, trade: true });
+          const after = Math.max(0, Math.floor((spinsMax - lots.chestLots * 10) / 10));
+          if (after > 0) conv.push({ from: LW_RULES.item, to: SH, give: LW_RULES.spin10, get: lots.afterGet, max: after, trade: true });
+          const spins = Math.min(spinsMax, Math.floor(chips / LW_RULES.spin10) * 10 + (chips % LW_RULES.spin10));
+          const n = Math.round(Math.min(lwShardsFor(spins), Math.max(0, pick.need - pick.own)));
+          if (n > 0) notes.push(t("cda_lw_chips").replace("{n}", chips.toLocaleString()).replace("{s}", n.toLocaleString()).replace("{hero}", dataName(pick.hero.name)));
+        }
+      }
+    }
     return { tracks, have, conv, pic: (tr) => tr.img, note: notes.join(" · "),
       step: (tr, lv) => (tr.wid ? t("cda_hero_widget").replace("{a}", tr.from).replace("{b}", lv) : `${heroStepText(tr.from)} → ${heroStepText(lv)}`) };
   } },
@@ -20099,11 +20125,17 @@ async function heroShardBudget() {
   const rule = (from, to, give, get, max, more) => rules.push({ from, to, give, get, max, hidden: true, silent: true, ...(more || {}) });
   // Mythic heroes General shards / Marks of Valor can go to (not the VIP pack heroes).
   const mythicShards = plan.rows.filter((r) => r.need > 0 && r.rarity === "Legendary" && !vipPackHero(r.hero.name));
+  // Mythic General Hero Shards aren't handed out before planning (owner, 2 Dec 2026:
+  // "whatever cheaper"): they stay owned as General shards and the planner trades them
+  // 1:1 into the heroes where that saves the most (e.g. a wheel hero's shards can come
+  // from Lucky Chips while the General shards go to a hero the wheel can't help).
+  // The rows keep their fromGeneral for the Dashboard-like readers (goals, Free now).
+  const genFree = (r) => r.rarity === "Legendary" && !vipPackHero(r.hero.name);
   const newestGen = newGenGen();
   plan.rows.forEach((r) => {
     const sh = `${r.hero.name} Shards`;
     if (r.need > 0) {
-      totals[sh] = r.need; owned[sh] = r.own + r.fromGeneral;
+      totals[sh] = r.need; owned[sh] = r.own + (genFree(r) ? 0 : r.fromGeneral);
       if (r.rarity === "Legendary" && !vipPackHero(r.hero.name)) {
         rule("Mythic General Hero Shard", sh, 1, 1, 0);
         rule("Marks of Valor", sh, HERO_RULES.marksPerGeneral, 1, Math.max(1, Math.floor(HERO_RULES.marksGeneralWeekly / mythicShards.length)));
@@ -20143,9 +20175,10 @@ async function heroShardBudget() {
     rule("Mystery Points", wd, HERO_RULES.mysteryGive, HERO_RULES.mysteryGet, 0); // only the 800 for 2 offer (owner)
   });
   // Lucky Wheel: Lucky Chips → the wheel heroes' shards (each wheel's hero, its weeks).
-  const lw = lwHeroRules(plan.rows, heroes, order);
+  // Each wheel's hero is picked on what it still needs before General shards.
+  const lw = lwHeroRules(plan.rows.map((r) => (genFree(r) ? { ...r, short: Math.max(0, r.need - r.own) } : r)), heroes, order);
   lw.rules.forEach((x) => rules.push({ ...x, hidden: true, silent: true }));
-  lw.rules.forEach((x) => { if (!(x.to in totals)) { const r = plan.rows.find((y) => `${y.hero.name} Shards` === x.to); if (r) { totals[x.to] = r.need; owned[x.to] = r.own + r.fromGeneral; } } });
+  lw.rules.forEach((x) => { if (!(x.to in totals)) { const r = plan.rows.find((y) => `${y.hero.name} Shards` === x.to); if (r) { totals[x.to] = r.need; owned[x.to] = r.own + (genFree(r) ? 0 : r.fromGeneral); } } });
   HERO_SHARD_TRADES = rules;
   if (typeof tradeComposeExtra === "function") tradeComposeExtra();
   // Leftover marks / points / chests in the Backpack; Mystery Points also
@@ -20160,6 +20193,7 @@ async function heroShardBudget() {
   // on the VIP page), counted the same days; they trade 1:1 into each
   // mythic roster hero's shards like the Backpack's General shards.
   const vipDaily = vipShardsFor(vipTier && vipTier.name), vip = vipDaily && mythicShards.length ? { tier: vipTier.name, daily: vipDaily, days, total: vipDaily * days } : null;
+  if (mythicShards.length) owned["Mythic General Hero Shard"] = bpv("Mythic General Hero Shard");
   if (vip) owned["Mythic General Hero Shard"] = (owned["Mythic General Hero Shard"] || 0) + vip.total;
   // Lucky Chips: the Backpack's plus the free one a day of each wheel up to the same date.
   const lwFree = lwFreeChips(lw.wheels, days);
