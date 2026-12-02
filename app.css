@@ -7149,4 +7149,8 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 .pkvg-b{min-height:44px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.04);color:var(--frost);font-weight:700;cursor:pointer}
 .pkvg-b.pkvg-sv{border-color:var(--ice);background:linear-gradient(180deg,#4a82b8,#33679a);color:#fff}
 .pkvg-x{flex:0 0 auto}
-.pwn-gedit{margin-inline-start:auto;min-width:36px;min-height:32px;border:1px solid rgba(74,222,128,.45);border-radius:10px;background:transparent;color:#4ade80;font-weight:700;cursor:pointer}
+.pwn-hb.pwn-set.on{border-color:#4ade80;color:#4ade80}
+.pwn-edl{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;padding:7px 10px;border:1px dashed var(--ice);border-radius:10px;color:var(--ice);font-size:13px}
+.pwn-edr{border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--frost);padding:4px 8px;min-height:32px;cursor:pointer}
+.pwn-bxe input{width:100%;max-width:72px;min-height:28px;padding:2px 4px;text-align:center;font-weight:700;border:1px dashed var(--ice);border-radius:8px;background:rgba(120,190,255,.08);color:var(--frost)}
+.pwn-gi input{width:64px;min-height:28px;padding:2px 4px;text-align:center;font-weight:700;border:1px dashed var(--ice);border-radius:8px;background:rgba(120,190,255,.08);color:var(--frost)}
