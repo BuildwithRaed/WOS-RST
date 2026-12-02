@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "9176280f05";
+window.PACKS_BUILD = "b2c65eb615";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -2836,7 +2836,9 @@ async function renderPacksPageMain() {
     if (u.evList.length) body += `<div class="pwn-also"><span>&#128279; ${esc(t("pkw_also"))}</span>${u.evList.map((x) => `<button type="button" class="pwn-al" data-pkwgo="${esc(String(x.id))}"><span class="pwn-ali">${pkbIcon(x, packLinkFor(x.id)) || "&#127873;"}</span>${esc(u.short(x) || x.title)} &#8250;</button>`).join("")}</div>`;
     body += pkbNgSheetHtml(tb.id);
     const sw = u.opt ? pkbEvTickHtml(u.tbs, true) : pkbSwitchHtml(tb);
-    const foot = `<span class="pwn-pr"><small>${esc(priceLab)}</small><b>${price > 0 ? esc(pkbBare(price)) : esc(t("pkb_free"))}</b></span>${sw}`;
+    // the price is on the chip picked (owner, 2 Dec 2026: no second total at the bottom)
+    void priceLab; void price;
+    const foot = `<span class="pwn-pr"></span>${sw}`;
     // Visitors: ✎ opens the pack table to change its amounts on their phone (as before 30 Nov 2026).
     const gear = IS_OWNER ? `<button type="button" class="pwn-hb pwn-set" data-pkwedit aria-label="${esc(t("pkw_edit_pack"))}" title="${esc(t("pkw_edit_pack"))}"><span>&#9998;</span></button><button type="button" class="pwn-hb pwn-set" data-pkbopen="${esc(String(tb.id))}" aria-label="${esc(t("pkw_settings"))}" title="${esc(t("pkw_settings"))}"><span>&#9881;</span></button>` : `<button type="button" class="pwn-hb pwn-set${ed ? " on" : ""}" data-pkwedit aria-pressed="${ed}" aria-label="${esc(t(ed ? "pkv_done" : "pkw_my_amounts"))}" title="${esc(t(ed ? "pkv_done" : "pkw_my_amounts"))}"><span>${ed ? "&#10003;" : "&#9998;"}</span></button>`;
     const edLine = ed ? `<div class="pwn-edl"><span>${esc(t("pkw_edit_hint"))}</span>${(packMyEdits()[String(tb.id)] && Object.keys(packMyEdits()[String(tb.id)]).length) || packMyGifts()[String(tb.id)] || packMyRowMax()[String(tb.id)] ? `<button type="button" class="pwn-edr" data-pkwreset>${esc(t("pack_my_edits_reset"))}</button>` : ""}</div>` : "";
