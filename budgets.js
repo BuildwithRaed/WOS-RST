@@ -5,7 +5,7 @@
 // code and the Budgets state other pages read (My Purchases, the Menu, the Dashboard,
 // recordBudgetNeeds / budgetInvalidate, admin.js / scan.js / the planner worker) stay
 // in app.js. The site loads the packed copy budgets.min.js (tools/stamp.js).
-window.BUDGETS_BUILD = "8985b47960";
+window.BUDGETS_BUILD = "62b3796c7d";
 
 // Order of the Budgets page tiles (owner picked A, 22 Nov 2026): per person in
 // calc_state budget_page_order = { order: [calcKeys] }; display only. Pages
@@ -1995,7 +1995,7 @@ async function renderBudgetsPageMain(opts = {}) {
     const shareOf = bw.shareOf, nPk = shareOf ? shareOf.rows.length : pg.chosen ? pg.chosen.rows.length : 0;
     const hasPk = !pg.missing && !nothing && !!bw.costHtml;
     let tab = BUDGET_PG_TAB.key === k ? BUDGET_PG_TAB.tab : "ov";
-    if ((tab === "st" && !hasStats) || (tab === "pk" && !hasPk) || (tab === "mat" && !mats.length)) tab = "ov";
+    if (tab === "st" || (tab === "pk" && !hasPk) || (tab === "mat" && !mats.length)) tab = "ov";
     BUDGET_PG_TAB = { key: k, tab };
     // Price and date (same as the tile).
     const [cls, sub] = nothing || pg.missing ? ["mu", ""] : timing(x);
@@ -2028,15 +2028,6 @@ async function renderBudgetsPageMain(opts = {}) {
     const vipShort = pg.vip ? `<div class="bw-vip">&#127873; ${esc(t("bw_vip").replace("{tier}", pg.vip.tier).replace("{n}", qty(pg.vip.total)).replace("{d}", shortDay(pg.vip.days)))}</div>` : "";
     const sfHtml = worst.length ? `<div class="bw-card bw-sf"><div class="bw-sh"><span>${esc(t("bw_shortfalls"))}</span><button type="button" class="bw-lk" data-bwgo="mat">${esc(t("bw_all_n").replace("{n}", mats.length))} &#8250;</button></div>${worst.map(mrow).join("")}${vipShort}</div>`
       : mats.length && !pg.missing ? `<div class="bw-card bw-sf"><div class="bw-allok">&#10003; ${esc(t("bw_all_covered"))}</div>${vipShort}</div>` : vipShort;
-    let topHtml = "";
-    if (deltas.length) {
-      const by = bwStatBy(deltas);
-      const best = Object.entries(by).sort((a, b) => b[1] - a[1])[0];
-      if (best && best[1] > 0) {
-        const [tr, st] = best[0].split("|"), cur = curStat(tr, st);
-        topHtml = `<button type="button" class="bw-card bw-top" data-bwgo="st"><span class="bw-topl"><small>${esc(t("bw_top_gain"))}</small><b>${esc(bidiNum("+" + pct(best[1])))} ${esc(BW_STAT[st] || st)} <span class="meta">${esc(troopDisplayName(tr))}</span></b></span>${cur != null ? `<span class="bw-topr">${esc(bidiNum(pct(cur)))} &rarr; <b>${esc(bidiNum(pct(cur + best[1])))}</b></span>` : ""}</button>`;
-      }
-    }
     const trLine = bw.trHtml ? `<button type="button" class="bw-one" data-bwsub="tr"><span class="bw-ic">&#8644;</span><span class="bw-ot"><b>${esc(t("bud_tr_title"))} · ${bw.trN}</b><small>${esc(t("bw_tr_sub"))}</small></span><span class="bw-ar">&#8250;</span></button>` : "";
     const lwLine = bw.lwHtml && bw.lwSum ? `<button type="button" class="bw-one" data-lwopen><img class="bw-ic" src="icons/lucky-chip.png" alt="" /><span class="bw-ot"><b>${esc(t("bw_lw"))}</b><small>${esc(t("bw_lw_sub").replace("{s}", Math.round(bw.lwSum.shards).toLocaleString()).replace("{n}", bw.lwSum.n))}</small></span><span class="bw-ar">&#8250;</span></button>` : "";
     const pair = trLine && lwLine ? `<div class="bw-pair">${trLine}${lwLine}</div>` : trLine || lwLine;
@@ -2045,7 +2036,6 @@ async function renderBudgetsPageMain(opts = {}) {
       !pg.live && !pg.missing ? `<div class="meta bw-note">${esc(t("budgets_snapshot_note"))}</div>` : "",
       notOpen ? `<div class="bud-partial">&#128274; ${esc(t("bud_not_open").replace("{what}", notOpen))}</div>` : "",
     ].join("");
-    const ov = `${sum}${k === "hero_gear" ? hgSetsHtml() : ""}${upHtml}${sfHtml}${topHtml}${pair}${notes}`;
     // --- Materials ---
     const mcard = (m) => `<div class="bw-mc">${bwMatPic(m.n)}<div class="bw-mct"><div class="bw-srl"><b>${esc(bwMatName(m.n))}</b>${m.still > 0 ? `<span class="bad bw-shrt"><b>${esc(bwMatFmt(m.n, m.still))}</b><small>${esc(t("bw_short"))}</small></span>` : `<span class="bw-ok">&#10003;</span>`}</div><div class="bw-bar"><i style="width:${m.p}%"></i></div><small class="meta">${esc(t("bw_have_need").replace("{h}", bwMatFmt(m.n, m.have)).replace("{n}", bwMatFmt(m.n, m.full)))}</small></div></div>`;
     const matP = mats.length ? `<div class="bw-sh"><span>${esc(t("bw_still_full"))}</span><span class="meta bw-shr">${esc(t("bw_bp_counted"))}</span></div><div class="bw-mcs">${mats.map(mcard).join("")}</div>${vipHtml}${pair}` : "";
@@ -2064,12 +2054,14 @@ async function renderBudgetsPageMain(opts = {}) {
         ${enemy.length ? `<div class="bw-sh"><span>${esc(t("enemy_stat_gain"))}</span></div><div class="enemy-chips">${enemy.map((e) => `<span class="enemy-chip">${esc(`${enemyShort(e.k)} ${e.a > 0 ? enemyPct(e.a) : "0%"} → ${enemyPct(e.b)}`)} <small>${esc(e.who)}</small></span>`).join("")}</div><div class="meta bw-note">${esc(t("enemy_card_note"))}</div>` : ""}
         ${k === "hero_gear" && hgOther.length ? `<div class="meta bw-note">${esc(t("bud_hg_note").replace("{sets}", hgOther.map(gearSetDisplayName).join(" / ")))}</div>` : ""}<div class="meta bw-note">${esc(t("bw_stats_note"))}</div>`;
     }
-    const tabs = [["ov", t("bw_t_ov"), ""], mats.length ? ["mat", t("bw_t_mat"), short.length ? `<em class="bad">${short.length}</em>` : ""] : null, hasPk ? ["pk", t("bw_t_pk"), nPk ? `<em>${nPk}</em>` : ""] : null, hasStats ? ["st", t("bw_t_st"), ""] : null].filter(Boolean);
+    const stSec = stP ? `<div class="bw-sec bw-stsec"><div class="bw-sh"><span>${esc(t("budgets_stat_increase"))}</span></div>${stP}</div>` : "";
+    const ov = `${sum}${k === "hero_gear" ? hgSetsHtml() : ""}${upHtml}${sfHtml}${stSec}${pair}${notes}`;
+    const tabs = [["ov", t("bw_t_ov"), ""], mats.length ? ["mat", t("bw_t_mat"), short.length ? `<em class="bad">${short.length}</em>` : ""] : null, hasPk ? ["pk", t("bw_t_pk"), nPk ? `<em>${nPk}</em>` : ""] : null].filter(Boolean);
     const pane = (key, html) => `<div class="bw-pane" data-bwpane="${key}"${key === tab ? "" : " hidden"}>${html}</div>`;
     return `<div class="modal-overlay adm-sheet-wrap b3-sheet-wrap bw-wrap" data-b3bg><div class="modal-box adm-sheet b3-sheet bw${tab === "ov" ? "" : " sub"}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
       <div class="bw-hd">${ic ? `<img class="bw-pp" src="${esc(ic)}" alt="" />` : ""}<div class="bw-ht"><b title="${esc(title)}">${esc(titleS)}</b><label class="bw-tick"><input type="checkbox" data-budgetinc="${esc(k)}" ${x.inc ? "checked" : ""} /> ${esc(t("bw_count"))}</label></div><div class="bw-hp">${priceHtml}${sub ? `<small class="${cls}">${esc(`${cls === "ok" ? "✓ " : ""}${sub}`)}</small>` : ""}</div>${closeXHtml("data-b3close")}</div>
       ${tabs.length > 1 ? `<div class="bw-tabs" role="tablist">${tabs.map(([key, lbl, n]) => `<button type="button" role="tab" data-bwtab="${key}" class="${key === tab ? "on" : ""}" aria-selected="${key === tab}">${esc(lbl)}${n ? ` ${n}` : ""}</button>`).join("")}</div>` : ""}
-      <div class="bw-body">${pane("ov", ov)}${mats.length ? pane("mat", matP) : ""}${hasPk ? pane("pk", pkP) : ""}${hasStats ? pane("st", stP) : ""}</div>
+      <div class="bw-body">${pane("ov", ov)}${mats.length ? pane("mat", matP) : ""}${hasPk ? pane("pk", pkP) : ""}</div>
       <div class="bw-foot"><button type="button" class="btn bw-open" data-gototab="${esc(tab0)}">${esc(t("bw_open").replace("{p}", title))}</button></div>
     </div></div>`;
   };
