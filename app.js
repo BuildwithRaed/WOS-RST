@@ -2746,6 +2746,7 @@ const T = {
   bw_short: { en: "short" },
   bw_have_need: { en: "have {h} · need {n}" },
   bw_still_full: { en: "Still needed / full" },
+  bw_pk_more: { en: "{n} packs \u00b7 scroll for more \u2193" },
   bw_bp_counted: { en: "Still short after Backpack & trades" },
   bw_you_have: { en: "You have" },
   bw_src_typed: { en: "Typed on the page" },
@@ -2754,7 +2755,7 @@ const T = {
   bw_src_by: { en: "by {d}" },
   bw_src_daily: { en: "Free daily" },
   bw_src_wheel: { en: "Lucky Wheel free chips" },
-  bw_src_coming: { en: "Coming packs" },
+  bw_src_coming: { en: "Will buy" },
   bw_src_coming_sub: { en: "My Purchases · running cards" },
   bw_src_trade: { en: "{from} (trade)" },
   bw_src_trade_sub: { en: "{n} {from} traded" },
@@ -5007,7 +5008,7 @@ function holdPageHeight(on) {
 }
 // Scroll boxes / sideways rows inside `root` (matched by class and order) keep
 // their scroll across `fn` (which rebuilds them).
-const KEEP_BOX_SEL = ".adv-lbox, .pur-scroll, .pur-wk-chips, .pur-wbs, .pur-sug-list, .pur-t-wrap, .pc-chips, .pc-scroll, .adm-scroll, .adm-chips, .adm-chips-row, .plx-stat-tabs, .sa-chips, .pk-cat-row, .mp-wrap, .modal-box, .pk-ed-scroll, .pk-tbl-wrap, .b3-stops, .gbp-l";
+const KEEP_BOX_SEL = ".bw-pkl, .adv-lbox, .pur-scroll, .pur-wk-chips, .pur-wbs, .pur-sug-list, .pur-t-wrap, .pc-chips, .pc-scroll, .adm-scroll, .adm-chips, .adm-chips-row, .plx-stat-tabs, .sa-chips, .pk-cat-row, .mp-wrap, .modal-box, .pk-ed-scroll, .pk-tbl-wrap, .b3-stops, .gbp-l";
 // saveBoxScroll(root) notes them now and returns a function that puts them
 // back (in `root`, or in the box that replaced it).
 function saveBoxScroll(root) {
@@ -13502,7 +13503,7 @@ const CODE_FILES = {
   packs: "packs.min.js?v=2003d576ac",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
-  budgets: "budgets.min.js?v=42702624b6",
+  budgets: "budgets.min.js?v=d968a9875e",
 };
 const CODE_P = {}, CODE_OK = {};
 function loadCode(name) {
