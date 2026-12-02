@@ -6964,12 +6964,12 @@ span.mk.mk svg{flex:none}
 .bw-sec{ display:flex; flex-direction:column; gap:5px; }
 .bw-ups{ display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:5px; }
 .bw-ups.few{ grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; }
-.bw-uc{ display:flex; flex-direction:column; align-items:center; gap:1px; background:var(--panel-2); border:1px solid var(--line); border-radius:12px; padding:6px 2px; min-width:0; font-size:11px; line-height:1.3; text-align:center; color:inherit; font-family:inherit; }
+.bw-uc{ display:flex; flex-direction:column; align-items:center; gap:1px; background:var(--panel-2); border:1px solid var(--line); border-radius:12px; padding:6px 1px; min-width:0; font-size:11px; line-height:1.3; text-align:center; color:inherit; font-family:inherit; }
 .bw-uc img{ width:40px; height:40px; object-fit:contain; border-radius:8px; margin-bottom:2px; }
 .bw-ups.few .bw-uc img{ width:46px; height:46px; }
 .bw-uc img.face{ border-radius:50%; object-fit:cover; }
 .bw-uc b{ font-size:11px; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.bw-uc span, .bw-uc small{ color:var(--muted); max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:11px; }
+.bw-uc span, .bw-uc small{ color:var(--muted); max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:11px; letter-spacing:-.2px; }
 .bw-uc span.to{ color:var(--ice); }
 .bw-uc.more{ justify-content:center; cursor:pointer; }
 .bw-uc.more b{ font-size:15px; color:var(--ice); }

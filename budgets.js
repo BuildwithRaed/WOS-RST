@@ -5,7 +5,7 @@
 // code and the Budgets state other pages read (My Purchases, the Menu, the Dashboard,
 // recordBudgetNeeds / budgetInvalidate, admin.js / scan.js / the planner worker) stay
 // in app.js. The site loads the packed copy budgets.min.js (tools/stamp.js).
-window.BUDGETS_BUILD = "e0b9dc0ee4";
+window.BUDGETS_BUILD = "8985b47960";
 
 // Order of the Budgets page tiles (owner picked A, 22 Nov 2026): per person in
 // calc_state budget_page_order = { order: [calcKeys] }; display only. Pages
@@ -2016,10 +2016,10 @@ async function renderBudgetsPageMain(opts = {}) {
     const cell = (r) => {
       const [main, ...rest] = String(r.text || "").split(" · ");
       const first = main.split(/, | \/ /)[0].replace(/(^|\u2192 )(Red|Mythic|Legendary|Epic|Rare|Uncommon|Common) (?=T\d)/g, "$1");
-      const ab = first.split(" → ");
+      const ab = first.replace(/ (?=\u2605)/g, "").split(" → ");
       const from = ab.length > 1 ? ab[0] : "", to = ab.length > 1 ? ab[1] : first;
       const img = r.img || pic0;
-      return `<div class="bw-uc" title="${esc(`${r.name}${r.troop ? ` (${r.troop})` : ""}: ${r.text}`)}">${img ? `<img class="${r.face ? "face" : ""}" src="${esc(img)}" alt="" loading="lazy" />` : ""}<b>${esc(r.name)}</b>${from ? `<span>${esc(from)}</span>` : ""}<span class="to">${esc(to.startsWith("→") ? to : `→ ${to}`)}</span>${rest.length ? `<small>${esc(rest.join(" · "))}</small>` : ""}</div>`;
+      return `<div class="bw-uc" title="${esc(`${r.name}${r.troop ? ` (${r.troop})` : ""}: ${r.text}`)}">${img ? `<img class="${r.face ? "face" : ""}" src="${esc(img)}" alt="" loading="lazy" />` : ""}<b>${esc(r.name)}</b>${from ? `<span>${esc(from)}</span>` : ""}<span class="to">${esc(to.startsWith("→") ? to : `→\u2009${to}`)}</span>${rest.length ? `<small>${esc(rest.join(" · "))}</small>` : ""}</div>`;
     };
     const upHtml = upRows.length ? `<div class="bw-sec"><div class="bw-sh"><span>${esc(t("bw_upgrading").replace("{n}", upRows.length))}</span><button type="button" class="bw-lk" data-bwsub="ups">${esc(t("bw_see_all"))} &#8250;</button></div><div class="bw-ups${cells.length <= 3 ? " few" : ""}">${cells.map(cell).join("")}${upRows.length > MAXC ? `<button type="button" class="bw-uc more" data-bwsub="ups"><b>+${upRows.length - cells.length}</b><span>${esc(t("bw_more"))}</span></button>` : ""}</div></div>` : "";
     const mrow = (m) => `<div class="bw-sr">${bwMatPic(m.n)}<div class="bw-srt"><div class="bw-srl"><span>${esc(bwMatName(m.n))}</span><span><b class="bad">${esc(bwMatFmt(m.n, m.still))}</b> <span class="meta">/ ${esc(bwMatFmt(m.n, m.full))}</span></span></div><div class="bw-bar"><i style="width:${m.p}%"></i></div></div></div>`;

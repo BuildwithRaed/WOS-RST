@@ -13462,7 +13462,7 @@ const CODE_FILES = {
   packs: "packs.min.js?v=2003d576ac",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
-  budgets: "budgets.min.js?v=e0b9dc0ee4",
+  budgets: "budgets.min.js?v=8985b47960",
 };
 const CODE_P = {}, CODE_OK = {};
 function loadCode(name) {
