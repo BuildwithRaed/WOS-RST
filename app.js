@@ -1321,7 +1321,7 @@ let LANG = localStorage.getItem("lang") || "en";
 // "ui:<text>", "w:<word>", "p:<pattern>") plus the admin's changes in
 // site_config "lang_<code>" (Admin → Languages & Texts). Missing texts show
 // in English.
-const LANG_FILES_VERSION = 146; // bump when a lang/*.json file changes (the offline cache keeps old links)
+const LANG_FILES_VERSION = 147; // bump when a lang/*.json file changes (the offline cache keeps old links)
 // The game's other languages start hidden;
 // the admin shows each one in Admin → Languages & Texts once checked.
 const LANG_BUILTIN = [
@@ -2442,9 +2442,6 @@ const T = {
   lw_nothing: { en: "Nothing to spin" },
   lw_buys_save: { en: "Buys {p} to save" },
   lw_chips: { en: "chips" },
-  lw_saved_for: { en: "{n} chips saved for {h}." },
-  lw_follows: { en: "Follows your Budgets plan: {v}" },
-  lw_no_gems: { en: "Gems not used" },
   lw_sum_title: { en: "Lucky Wheel \u00b7 {h} \u2248 {n} shards" },
   lw_sum_none: { en: "Lucky Wheel \u00b7 nothing to spin" },
   lw_sum_wheels: { en: "{n} wheels" },
@@ -2732,20 +2729,10 @@ const T = {
   bw_not_counted: { en: "Not in this budget" },
   bw_pack1: { en: "1 pack" },
   bw_packs: { en: "{n} packs" },
-  bw_upgrading: { en: "Upgrading {n}" },
-  bw_see_all: { en: "See all" },
-  bw_more: { en: "more" },
-  bw_shortfalls: { en: "Biggest shortfalls" },
-  bw_all_n: { en: "All {n}" },
-  bw_all_covered: { en: "Every material is covered" },
-  bw_top_gain: { en: "Top stat gain" },
-  bw_tr_sub: { en: "now and later" },
   bw_lw_sub: { en: "≈ {s} · {n} wheels" },
   bw_lw: { en: "Lucky Wheel" },
   bw_vip: { en: "{tier} · +{n} free General shards by {d}" },
-  bw_short: { en: "short" },
   bw_have_need: { en: "have {h} · need {n}" },
-  bw_still_full: { en: "Still needed / full" },
   bw_pk_more: { en: "{n} packs \u00b7 scroll for more \u2193" },
   bw_bp_counted: { en: "Still short after Backpack & trades" },
   bw_you_have: { en: "You have" },
@@ -2787,12 +2774,7 @@ const T = {
   bw_hp_title: { en: "{k} · {n} heroes" },
   bw_hp_sub: { en: "Each hero's own, and what the plan gives from the shared ones" },
   bw_share_view: { en: "This page's share · {v}" },
-  bw_all_troops: { en: "All troops" },
-  bw_stats_note: { en: "Counts once the upgrades are done" },
   bw_t_ov: { en: "Overview" },
-  bw_t_mat: { en: "Materials" },
-  bw_t_pk: { en: "Packs" },
-  bw_t_st: { en: "Stats" },
   bw_open: { en: "Open {p} ›" },
   b3_covered_s: { en: "Covered" },
   bud_up_charm: { en: "charm" },
