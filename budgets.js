@@ -5,7 +5,7 @@
 // code and the Budgets state other pages read (My Purchases, the Menu, the Dashboard,
 // recordBudgetNeeds / budgetInvalidate, admin.js / scan.js / the planner worker) stay
 // in app.js. The site loads the packed copy budgets.min.js (tools/stamp.js).
-window.BUDGETS_BUILD = "127875d6ec";
+window.BUDGETS_BUILD = "1de7be6ee0";
 
 // Order of the Budgets page tiles (owner picked A, 22 Nov 2026): per person in
 // calc_state budget_page_order = { order: [calcKeys] }; display only. Pages
@@ -1160,13 +1160,18 @@ async function renderBudgetsPageMain(opts = {}) {
     if (mode === "nowOnly") {
       if (!nowRows.length && !kept.size) return "";
       const faceOf = (h) => { const r = hRowOf.get(h); const im = (r && r.hero && r.hero.image_url) || HERO_IMG_BY_NAME[h]; return im ? `<img src="${esc(im)}" alt="" loading="lazy" />` : ""; };
-      const genOf = (x) => { const h = heroOf.get(x.to), r = h && hRowOf.get(h); return r && r.notOut && r.notOut.gen ? r.notOut.gen : null; };
+      const genOfRow = (r) => (r && r.notOut && r.notOut.gen) || (r && r.hero && r.hero.generation) || null;
+      const genOf = (x) => { const h = heroOf.get(x.to); return genOfRow(h && hRowOf.get(h)); };
       let keptHtml = "";
       [...kept.values()].sort((a, b) => a.day - b.day).forEach((k) => {
         const tag = t("bud_tr_from").replace("{d}", trDay(k.day));
         const gs = new Set(k.rows.map(genOf));
-        if (k.rows.length > 1 && gs.size === 1 && !gs.has(null)) {
-          const g = [...gs][0], get = k.rows.reduce((a, x) => a + x.getQty, 0), hs = k.rows.map((x) => heroOf.get(x.to));
+        // Mystery Points buy widgets of any hero of that Gen (owner, 2 Dec 2026): show the Gen and all its planned heroes.
+        const mpGen = k.from === "Mystery Points" && gs.size === 1 && !gs.has(null);
+        if ((k.rows.length > 1 || mpGen) && gs.size === 1 && !gs.has(null)) {
+          const g = [...gs][0], get = k.rows.reduce((a, x) => a + x.getQty, 0);
+          let hs = k.rows.map((x) => heroOf.get(x.to));
+          if (mpGen) { const all = [...hRowOf.entries()].filter(([, r]) => genOfRow(r) == g && (r.wNeed || 0) > 0).map(([h]) => h); if (all.length > hs.length) hs = all; }
           const tp = `${qty(k.give)} ${full(k.from)} → ${qty(get)} · ${hs.join(", ")}`;
           keptHtml += `<div class="bud-trr" title="${esc(tp)}" aria-label="${esc(tp)}">${icHtml(k.from)}<b>${esc(qty(k.give))}</b><span class="bud-tra">→</span><span class="bw-fcs">${hs.map(faceOf).join("")}</span><b>${esc(qty(get))}</b><span class="bud-trn">${esc(t("bw_gen_n").replace("{g}", g))}</span><span class="bud-trp wait">${esc(tag)}</span></div>`;
         } else if (k.rows.length > 1) keptHtml += `<div class="bud-trr" title="${esc(`${qty(k.give)} ${full(k.from)}`)}">${icHtml(k.from)}<b>${esc(qty(k.give))}</b><span class="bud-trn">${esc(full(k.from))}</span><span class="bud-trp wait">${esc(t("bud_tr_kept").replace("{d}", trDay(k.day)))}</span></div>`;
