@@ -5,7 +5,7 @@
 // code and the Budgets state other pages read (My Purchases, the Menu, the Dashboard,
 // recordBudgetNeeds / budgetInvalidate, admin.js / scan.js / the planner worker) stay
 // in app.js. The site loads the packed copy budgets.min.js (tools/stamp.js).
-window.BUDGETS_BUILD = "270ceba0b4";
+window.BUDGETS_BUILD = "127875d6ec";
 
 // Order of the Budgets page tiles (owner picked A, 22 Nov 2026): per person in
 // calc_state budget_page_order = { order: [calcKeys] }; display only. Pages
@@ -2164,7 +2164,7 @@ async function renderBudgetsPageMain(opts = {}) {
     const mt = BUDGET_MT === "t" ? "t" : "m";
     const trBody = bw.trNow || `<div class="bw-trnone"><b class="good">&#10003;</b> ${esc(t("bw_tr_none"))}</div>`;
     const sfHtml = mats.length && !pg.missing ? `<div class="bw-card bw-sf"><div class="bw-mt" role="tablist"><button type="button" role="tab" data-bwmt="m" class="${mt === "m" ? "on" : ""}" aria-selected="${mt === "m"}">${esc(t("budgets_materials"))}${nShort ? ` <em class="bad">${nShort}</em>` : ""}</button><button type="button" role="tab" data-bwmt="t" class="${mt === "t" ? "on" : ""}" aria-selected="${mt === "t"}">&#8644; ${esc(t("bud_tr_title"))}</button></div>
-      <div data-bwmtp="m"${mt === "m" ? "" : " hidden"}><div class="meta bw-shr">${esc(t("bw_bp_counted"))}</div>${matList}${vipShort}</div><div data-bwmtp="t" class="bw-trp"${mt === "t" ? "" : " hidden"}>${trBody}</div></div>` : vipShort;
+      <div class="bw-mtw"><div data-bwmtp="m" class="${mt === "m" ? "" : "off"}"${mt === "m" ? "" : ' aria-hidden="true" inert'}><div class="meta bw-shr">${esc(t("bw_bp_counted"))}</div>${matList}${vipShort}</div><div data-bwmtp="t" class="bw-trp${mt === "t" ? "" : " off"}"${mt === "t" ? "" : ' aria-hidden="true" inert'}>${trBody}</div></div></div>` : vipShort;
     const lwLine = bw.lwHtml && bw.lwSum ? `<button type="button" class="bw-one" data-lwopen><img class="bw-ic" src="icons/lucky-chip.png" alt="" /><span class="bw-ot"><b>${esc(t("bw_lw"))}</b><small>${esc(t("bw_lw_sub").replace("{s}", Math.round(bw.lwSum.shards).toLocaleString()).replace("{n}", bw.lwSum.n))}</small></span><span class="bw-ar">&#8250;</span></button>` : "";
     const notOpen = budgetNotOpenText(k);
     const notes = [
@@ -2193,7 +2193,8 @@ async function renderBudgetsPageMain(opts = {}) {
         }
         const box = (g) => g.length > 1
           ? `<div class="bw-sb"><span class="bw-sbk">${esc(g.map(lab).join(" · "))}<b class="bw-sbg">${esc(bidiNum("+" + pct(by[`${tr}|${g[0]}`] || 0)))}</b></span>${g.map((s0) => ln(tr, s0, false)).join("")}</div>`
-          : `<div class="bw-sb"><span class="bw-sbk">${esc(lab(g[0]))}</span>${(by[`${tr}|${g[0]}`] || 0) ? ln(tr, g[0], true) : `<b class="meta">&mdash;</b>`}</div>`;
+          : (() => { const d0 = by[`${tr}|${g[0]}`] || 0, up = groups.length > 1; // two a row: the gain goes up beside the name so nothing is cut
+            return `<div class="bw-sb"><span class="bw-sbk">${esc(lab(g[0]))}${up && d0 ? `<b class="bw-sbg">${esc(bidiNum("+" + pct(d0)))}</b>` : ""}</span>${d0 ? ln(tr, g[0], !up) : `<b class="meta">&mdash;</b>`}</div>`; })();
         return { key: tr, label: troopDisplayName(tr), color: tabColor[tr], html: `<div class="bw-sbs" style="--n:${groups.length};">${groups.map(box).join("")}</div>` };
       }));
     })();
@@ -2268,7 +2269,7 @@ async function renderBudgetsPageMain(opts = {}) {
         BUDGET_MT = mtb.dataset.bwmt;
         const card = mtb.closest(".bw-sf");
         card.querySelectorAll("[data-bwmt]").forEach((b) => { const on = b === mtb; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
-        card.querySelectorAll("[data-bwmtp]").forEach((p) => { p.hidden = p.dataset.bwmtp !== BUDGET_MT; });
+        card.querySelectorAll("[data-bwmtp]").forEach((p) => { const off = p.dataset.bwmtp !== BUDGET_MT; p.classList.toggle("off", off); p.inert = off; if (off) p.setAttribute("aria-hidden", "true"); else p.removeAttribute("aria-hidden"); });
         return;
       }
       const tb = e.target.closest("[data-bwtab], [data-bwgo]");

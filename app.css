@@ -7081,3 +7081,15 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 .bw-pkng{ flex:none; font-size:12px; }
 .bw-pkng > *{ margin:0 0 4px !important; }
 .bw-pkmore{ font-size:11.5px; text-align:center; margin-top:4px; }
+
+/* Materials | Trades: both panes share one cell, so the card keeps the taller one's height. */
+.bw-mtw{ display:grid; }
+.bw-mtw > [data-bwmtp]{ grid-area:1 / 1; min-width:0; }
+.bw-mtw > [data-bwmtp].off{ visibility:hidden; }
+/* Stat boxes: 3 or 4 stats go two a row so nothing is cut. */
+.bw-sbs[style*="--n:3"], .bw-sbs[style*="--n:4"]{ grid-template-columns:repeat(2, minmax(0, 1fr)); }
+.bw-sb{ padding:7px 9px; }
+.bw-sbk{ font-size:11.5px; }
+.bw-sba{ font-size:12px; }
+.bw-sbg{ font-size:13px; }
+.bw-sbk .bw-sbg{ font-size:13px; }
