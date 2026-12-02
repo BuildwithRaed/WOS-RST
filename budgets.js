@@ -5,7 +5,7 @@
 // code and the Budgets state other pages read (My Purchases, the Menu, the Dashboard,
 // recordBudgetNeeds / budgetInvalidate, admin.js / scan.js / the planner worker) stay
 // in app.js. The site loads the packed copy budgets.min.js (tools/stamp.js).
-window.BUDGETS_BUILD = "031aa16342";
+window.BUDGETS_BUILD = "3564d49cc5";
 
 // Order of the Budgets page tiles (owner picked A, 22 Nov 2026): per person in
 // calc_state budget_page_order = { order: [calcKeys] }; display only. Pages
@@ -384,6 +384,7 @@ function ngFirstNoteHtml() {
   return `<div class="bud-vip bud-ngf">&#129464; ${esc(t("bud_ngf_note").replace("{h}", hs.join(", ")).replace("{w}", parts.join(" + ")))}</div>`;
 }
 let BUDGET_TR_TAB = "free";    // a page sheet's trades tab: "free" | "packs" (for the visit)
+let LW_SHEET_HTML = "";       // the Lucky Wheel card's sheet, drawn with the card (C1)
 let BUDGET_TR_TAB2 = "now";   // Heroes / Experts windows' trades tab: "now" | "by" (for the visit)
 let BUDGET_HT_OPEN = false;     // Hero targets fold (for the visit)
 let BUDGET_HT_DONE_OPEN = false; // its "N heroes at target" line (for the visit)
@@ -1170,7 +1171,9 @@ async function renderBudgetsPageMain(opts = {}) {
         const wi = wheels.findIndex((w) => d.getTime() >= w.day.getTime() - 86400000 * 0 && d.getTime() <= w.end.getTime());
         const k = wi < 0 ? wheels.findIndex((w) => w.end.getTime() >= d.getTime()) : wi;
         if (k < 0) return;
-        buy[k].chips += per * x.count; buy[k].cost += r.price * x.count;
+        // The store price in the shown currency (r.price is in the table's own currency).
+        const unit = packRowLocalUnits(r).reduce((a2, v) => a2 + v, 0);
+        buy[k].chips += per * x.count; buy[k].cost += unit * x.count;
         const e = buy[k].rows.find((y) => y.label === r.label);
         if (e) e.n += x.count; else buy[k].rows.push({ label: r.label, n: x.count, price: r.price });
       });
@@ -1220,13 +1223,43 @@ async function renderBudgetsPageMain(opts = {}) {
       }
       return `<div class="lw-r${on ? " on" : ""}"><div class="lw-rh"><b>${when}</b>${w.offered.length ? `<span class="lw-os">${offered}</span>` : ""}</div><div class="lw-rm">${main}<span class="lw-rr">${right}</span></div></div>`;
     };
+    void line;
     const firstSpin = steps.find((s0) => s0.spins > 0);
     const kept = firstSpin && firstSpin.i > 0 ? firstSpin.saved : 0;
     const vl = BUDGET_VIEW === "budget" ? t("budgets_view_budget") : BUDGET_VIEW === "fastest" ? t("budgets_view_fastest") : BUDGET_VIEW === "cheapest" ? t("budgets_view_cheapest") : datedLead ? t("budgets_view_dates") : t("budgets_view_target");
-    return `<div class="lw-card"><div class="lw-h"><b>&#127905; ${esc(t("lw_title"))}</b>${steps[0] && steps[0].w.day <= t0 ? `<span class="lw-now">&#9679; ${esc(t("lw_now"))}</span>` : ""}</div>
-      ${show.map(line).join("")}
-      ${kept > 0 ? `<div class="lw-note"><img src="icons/lucky-chip.png" alt="" /><span><b>${esc(t("lw_saved_for").replace("{n}", kept.toLocaleString()).replace("{h}", dataName(firstSpin.hero)))}</b></span></div>` : ""}
-      <div class="meta lw-f">${esc(t("lw_follows").replace("{v}", vl))} · ${esc(t("lw_no_gems"))}</div></div>`;
+    // C1 (owner picked, 2 Dec 2026): one tappable summary line; the wheels open in a sheet.
+    const spinHeroes = [...new Set(show.filter((s0) => s0.spins > 0).map((s0) => s0.hero))];
+    const shardsSum = show.reduce((a, s0) => a + (s0.spins > 0 ? s0.shards : 0), 0);
+    const costSum = show.reduce((a, s0) => a + s0.buy.cost, 0);
+    const heroTxt = spinHeroes.length ? dataName(spinHeroes[0]) + (spinHeroes.length > 1 ? ` +${spinHeroes.length - 1}` : "") : "";
+    const title = spinHeroes.length ? t("lw_sum_title").replace("{h}", heroTxt).replace("{n}", Math.round(shardsSum).toLocaleString()) : t("lw_sum_none");
+    const sub = [t(show.length === 1 ? "lw_sum_wheel1" : "lw_sum_wheels").replace("{n}", show.length), costSum > 0 ? money(costSum) : t("lw_no_packs")];
+    const keptHtml = kept > 0 ? `<em class="lw-sg">${esc(t("lw_sum_saved").replace("{n}", kept.toLocaleString()))}</em>` : "";
+    const firstTxt = firstSpin ? t("lw_sum_first").replace("{d}", day(firstSpin.w.day)) : "";
+    const sumHtml = `<button type="button" class="lw-sum" data-lwopen><img class="lw-chip" src="icons/lucky-chip.png" alt="" /><span class="lw-st"><b>${esc(title)}</b><small>${sub.map((x) => esc(x)).join(" · ")}${keptHtml ? ` · ${keptHtml}` : ""}${firstTxt ? ` · ${esc(firstTxt)}` : ""}</small></span><span class="lw-go" aria-hidden="true">&#8250;</span></button>`;
+    // The sheet's compact rows: date | spin for | chips | shards | price.
+    const hFace = (nm) => { const r = heroBy.get(nm); const im = r && (r.hero.image_url || HERO_IMG_BY_NAME[nm]); return im ? `<img src="${esc(im)}" alt="" loading="lazy" />` : ""; };
+    const trow = (s0) => {
+      const w = s0.w, on = w.day <= t0;
+      const sameM = w.day.getUTCMonth() === w.end.getUTCMonth();
+      const when = `<b>${esc(day(w.day))}${sameM ? `–${w.end.getUTCDate()}` : ` – ${esc(day(w.end))}`}</b>${on ? `<small class="lw-on">&#9679; ${esc(t("lw_now"))}</small>` : ""}`;
+      let who, chips, sh;
+      if (s0.spins > 0) { who = `<span class="lw-who">${hFace(s0.hero)}<span>${esc(dataName(s0.hero))}</span></span>`; chips = lwChipsFor(s0.spins).toLocaleString(); sh = `<b class="g">&asymp;${Math.round(s0.shards).toLocaleString()}</b>`; }
+      else if (s0.buy.chips > 0) { who = `<span class="lw-save">&#128190; ${esc(t("lw_save"))}</span>`; chips = `<b class="i">+${s0.buy.chips.toLocaleString()}</b>`; sh = "—"; }
+      else { who = `<span class="meta">${esc(t("lw_nothing_s"))}</span>`; chips = "—"; sh = "—"; }
+      return `<tr class="${on ? "on" : ""}"><td>${when}</td><td>${who}</td><td class="n">${chips}</td><td class="n">${sh}</td><td class="n">${s0.buy.cost > 0 ? esc(Math.round(s0.buy.cost).toLocaleString()) : "—"}</td></tr>`;
+    };
+    const cc = packLocalCode(cur, price0);
+    LW_SHEET_HTML = `<div class="modal-box adm-sheet gs-box cgw lw-sheet" role="dialog" aria-modal="true" aria-label="${esc(t("lw_title"))}">
+      <div class="cgw-top" data-cgwgrab><div class="cgw-grab"></div>
+      <div class="gs-head"><span style="font-size:20px;">&#127905;</span><div style="flex:1; min-width:0;"><b>${esc(t("lw_title"))}</b> <button type="button" class="lw-i" data-lwinfo aria-label="${esc(t("info_more"))}">i</button></div>${closeXHtml("data-lwclose")}</div></div>
+      <p class="meta lw-ii" hidden>${esc(t("lw_info"))}</p>
+      <table class="lw-t"><thead><tr><th>${esc(t("lw_col_wheel"))}</th><th>${esc(t("lw_col_for"))}</th><th class="n">${esc(t("lw_col_chips"))}</th><th class="n">${esc(t("lw_col_shards"))}</th><th class="n">${esc(cc)}</th></tr></thead>
+      <tbody>${show.map(trow).join("")}</tbody>
+      <tfoot><tr><td colspan="3"><b>${esc(t(show.length === 1 ? "lw_sum_wheel1" : "lw_sum_wheels").replace("{n}", show.length))}</b></td><td class="n"><b class="g">${shardsSum > 0 ? `&asymp;${Math.round(shardsSum).toLocaleString()}` : "—"}</b></td><td class="n"><b>${costSum > 0 ? esc(Math.round(costSum).toLocaleString()) : "—"}</b></td></tr></tfoot></table>
+      <div class="lw-sf"><img src="icons/lucky-chip.png" alt="" /><span>${kept > 0 ? `<em class="lw-sg">${esc(t("lw_sum_saved").replace("{n}", kept.toLocaleString()))}</em> ${esc(t("lw_for_h").replace("{h}", dataName(firstSpin.hero)))} · ` : ""}${esc(vl)} · ${esc(t("lw_no_gems_s"))}</span></div>
+    </div>`;
+    return `<div class="lw-card lw-c1">${sumHtml}</div>`;
   };
   // Per-page cards.
   let grandTotal = 0, grandCurrency = null, grandDays = 0, anyPlan = false;
@@ -1973,6 +2006,21 @@ async function renderBudgetsPageMain(opts = {}) {
     }
   }
 
+  // Lucky Wheel card (C1): the summary line opens its wheels in a bottom sheet.
+  content.querySelectorAll("[data-lwopen]").forEach((b) => b.addEventListener("click", () => {
+    if (!LW_SHEET_HTML) return;
+    const m = gearSheetEl();
+    m.innerHTML = LW_SHEET_HTML;
+    const close = () => closeGearSheet();
+    const sw = wireSheetSwipe(m, { close });
+    m.onkeydown = null;
+    m.onclick = (ev) => {
+      if (sw.dragged) { sw.dragged = false; return; }
+      if (ev.target === m || ev.target.closest("[data-lwclose]")) { close(); return; }
+      if (ev.target.closest("[data-lwinfo]")) { const p = m.querySelector(".lw-ii"); if (p) p.hidden = !p.hidden; }
+    };
+    m.style.display = "flex";
+  }));
   // A page sheet's trades: Now | By <date> switch in place (kept for the visit).
   content.querySelectorAll("[data-budtrtab]").forEach((b) => b.addEventListener("click", () => {
     if (b.disabled) return;
