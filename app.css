@@ -7112,3 +7112,14 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 .bw-stt > .plx-stat-tabs button{ min-height:28px !important; height:28px; padding:0 6px; font-size:12.5px !important; }
 .bw-stt > .plx-stat-tabs{ margin:0 0 4px !important; }
 .bw-stt > [data-statpane], .bw-stt .bw-sbs{ margin-top:0 !important; padding-top:0 !important; }
+
+/* Upgrading line, design B: stacked pictures + one line. */
+.bw-upb{ display:flex; align-items:center; gap:12px; }
+.bw-ubs{ display:flex; flex:none; }
+.bw-ubs img{ width:36px; height:36px; object-fit:contain; border-radius:8px; margin-inline-start:-12px; border:2px solid var(--panel-2); background:var(--panel-2); }
+.bw-ubs img:first-child{ margin-inline-start:0; }
+.bw-ubs img.face{ border-radius:50%; object-fit:cover; }
+.bw-ubt{ flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; text-align:start; line-height:1.3; }
+.bw-ubt b{ font-size:14.5px; color:var(--frost); }
+.bw-ubt span{ font-size:12.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bw-ubt i{ font-style:normal; font-weight:700; color:var(--ice); }

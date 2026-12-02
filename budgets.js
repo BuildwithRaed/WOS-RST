@@ -5,7 +5,7 @@
 // code and the Budgets state other pages read (My Purchases, the Menu, the Dashboard,
 // recordBudgetNeeds / budgetInvalidate, admin.js / scan.js / the planner worker) stay
 // in app.js. The site loads the packed copy budgets.min.js (tools/stamp.js).
-window.BUDGETS_BUILD = "1de7be6ee0";
+window.BUDGETS_BUILD = "696a764493";
 
 // Order of the Budgets page tiles (owner picked A, 22 Nov 2026): per person in
 // calc_state budget_page_order = { order: [calcKeys] }; display only. Pages
@@ -2107,7 +2107,10 @@ async function renderBudgetsPageMain(opts = {}) {
       if (!upCards.length) return "";
       const MAXP = 6, shown = upCards.slice(0, MAXP);
       const pics = shown.map((c) => { const img = c.img || pic0; return img ? `<img class="${c.face ? "face" : ""}" src="${esc(img)}" alt="" title="${esc(c.name)}" loading="lazy" />` : ""; }).join("");
-      return `<button type="button" class="bw-upl bw-upp" data-bwsub="ups" title="${esc(t("budgets_plan_detail"))}"><span class="bw-ups2">${pics}${upCards.length > MAXP ? `<em>+${upCards.length - MAXP}</em>` : ""}</span><span class="bw-ar">&#8250;</span></button>`;
+      // Design B (owner, 2 Dec 2026): stacked pictures, then "N upgrades · to <targets>".
+      const tos = [...new Set(upCards.map((c) => c.to).filter(Boolean))];
+      const toTxt = tos.slice(0, 3).join(" / ") + (tos.length > 3 ? " …" : "");
+      return `<button type="button" class="bw-upl bw-upb" data-bwsub="ups" title="${esc(t("budgets_plan_detail"))}"><span class="bw-ubs">${pics}</span><span class="bw-ubt"><b>${esc(t(upCards.length === 1 ? "bw_up_n1" : "bw_up_n").replace("{n}", upCards.length))}</b>${toTxt ? `<span>${esc(t("bw_up_to"))} <i>${esc(toTxt)}</i></span>` : ""}</span><span class="bw-ar">&#8250;</span></button>`;
     })();
     const vipShort = pg.vip ? `<div class="bw-vip">&#127873; ${esc(t("bw_vip").replace("{tier}", pg.vip.tier).replace("{n}", qty(pg.vip.total)).replace("{d}", shortDay(pg.vip.days)))}</div>` : "";
     // Where "have" comes from (tap a material): every source Budgets counted, by name.

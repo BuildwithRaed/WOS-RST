@@ -2763,6 +2763,9 @@ const T = {
   bw_src_other_sub: { en: "counted by the plan" },
   bw_charm_n: { en: "{p} charm {n}" },
   bw_gen_n: { en: "Gen {g}" },
+  bw_up_n: { en: "{n} upgrades" },
+  bw_up_n1: { en: "1 upgrade" },
+  bw_up_to: { en: "to" },
   bw_tr_today: { en: "Trade today" },
   bw_tr_today_pill: { en: "today" },
   bw_tr_kept_h: { en: "Kept for later" },
@@ -13503,7 +13506,7 @@ const CODE_FILES = {
   packs: "packs.min.js?v=2003d576ac",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
-  budgets: "budgets.min.js?v=1de7be6ee0",
+  budgets: "budgets.min.js?v=696a764493",
 };
 const CODE_P = {}, CODE_OK = {};
 function loadCode(name) {
