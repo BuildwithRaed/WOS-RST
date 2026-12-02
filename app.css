@@ -7110,3 +7110,5 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 .bw-stt .bw-sba{ font-size:12.5px; }
 .bw-stt > .plx-stat-tabs{ padding:2px; }
 .bw-stt > .plx-stat-tabs button{ min-height:28px !important; height:28px; padding:0 6px; font-size:12.5px !important; }
+.bw-stt > .plx-stat-tabs{ margin:0 0 4px !important; }
+.bw-stt > [data-statpane], .bw-stt .bw-sbs{ margin-top:0 !important; padding-top:0 !important; }
