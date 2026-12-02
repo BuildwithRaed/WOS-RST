@@ -5,7 +5,7 @@
 // code and the Budgets state other pages read (My Purchases, the Menu, the Dashboard,
 // recordBudgetNeeds / budgetInvalidate, admin.js / scan.js / the planner worker) stay
 // in app.js. The site loads the packed copy budgets.min.js (tools/stamp.js).
-window.BUDGETS_BUILD = "3564d49cc5";
+window.BUDGETS_BUILD = "204bfa9c55";
 
 // Order of the Budgets page tiles (owner picked A, 22 Nov 2026): per person in
 // calc_state budget_page_order = { order: [calcKeys] }; display only. Pages
@@ -1116,9 +1116,8 @@ async function renderBudgetsPageMain(opts = {}) {
     // --- By <date> ---
     const byItem = new Map();
     rows.forEach((x) => { const e = byItem.get(x.from) || { tot: 0, rows: [] }; e.tot += x.giveQty; e.rows.push(x); byItem.set(x.from, e); });
-    const srcName = (k) => t(`bud_tr_src_${TR_SRC[k] || "coming"}`);
     const lineName = (k) => t(`bud_tr_l_${TR_SRC[k] || "coming"}`);
-    let sumHtml = "", listHtml = "";
+    let listHtml = "";
     const byLbl = byTxt ? t("bud_tr_pill_by").replace("{d}", byTxt) : t("bud_tr_pill_later");
     byItem.forEach((e, n) => {
       // Take what is used in order: now, then each free income, then packs.
@@ -1127,10 +1126,6 @@ async function renderBudgetsPageMain(opts = {}) {
       const nw = Math.min(rest, Math.floor(nowOf(n))); if (nw > 0) { parts.push({ k: "now", n: nw }); rest -= nw; }
       incOf(n).forEach((s) => { const v = Math.min(rest, Math.floor(s.n)); if (v > 0) { parts.push({ k: s.k, n: v }); rest -= v; } });
       if (rest > 0.5) parts.push({ k: "packs", n: Math.round(rest) });
-      if (parts.length > 1) {
-        const chip = (p) => `<span class="bud-trc">${p.k === "now" ? `${icHtml(n)}${esc(t("bud_tr_src_now").replace("{n}", qty(p.n)))}` : esc((p.k === "packs" ? t("bud_tr_src_packs") : srcName(p.k)).replace("{n}", qty(p.n)))}</span>`;
-        sumHtml += `<div class="bud-trsum"><div>${esc(t("bud_tr_have_by").replace("{d}", byTxt || "").replace("{n}", "\u0000").replace("{item}", full(n))).replace("\u0000", `<b>${esc(qty(e.tot))}</b>`)}</div><div class="bud-trcs">${parts.map(chip).join("")}</div></div>`;
-      }
       // Rows: each takes from now, then income, then packs (same order).
       const pool = parts.map((p) => ({ ...p }));
       e.rows.forEach((x, i) => {
@@ -1143,7 +1138,7 @@ async function renderBudgetsPageMain(opts = {}) {
         if (i === e.rows.length - 1 && parts.length > 1) listHtml += `<div class="meta bud-trsrc">${esc(`${qty(e.tot)} = ${parts.map((p) => (p.k === "now" ? t("bud_tr_l_bp") : p.k === "packs" ? t("bud_tr_l_packs") : lineName(p.k)).replace("{n}", qty(p.n))).join(" + ")}`)}</div>`;
       });
     });
-    const byPane = `${sumHtml}<div class="bud-trl">${listHtml}</div><div class="meta bud-trnote">${esc(t("bud_tr_by_note"))}</div>`;
+    const byPane = `<div class="bud-trl">${listHtml}</div><div class="meta bud-trnote">${esc(t("bud_tr_by_note"))}</div>`;
     const tab = BUDGET_TR_TAB2 === "by" ? "by" : "now";
     const btn = (k, label) => `<button type="button" role="tab" data-budtrtab="${k}" class="${tab === k ? "on" : ""}" aria-selected="${tab === k}">${esc(label)}</button>`;
     return `<div class="bud-tr"><div class="bud-trh">&#8644; ${esc(t("bud_tr_title"))}</div>

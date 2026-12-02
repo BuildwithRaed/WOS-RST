@@ -2739,13 +2739,6 @@ const T = {
   bud_tr_open_gen: { en: "Trades open {d} when Gen {g} comes out ({h}). Until then these wait in your Backpack." },
   bud_tr_nothing_now: { en: "Nothing to trade today. Tap \u201cBy {d}\u201d to see every trade the plan makes." },
   bud_tr_nothing_now0: { en: "Nothing to trade today." },
-  bud_tr_have_by: { en: "By {d} you'll have {n} {item}" },
-  bud_tr_src_now: { en: "{n} now" },
-  bud_tr_src_vip: { en: "+{n} VIP daily" },
-  bud_tr_src_daily: { en: "+{n} daily rewards" },
-  bud_tr_src_wheel: { en: "+{n} free wheel chips" },
-  bud_tr_src_coming: { en: "+{n} coming packs" },
-  bud_tr_src_packs: { en: "+{n} from packs" },
   bud_tr_l_bp: { en: "{n} Backpack" },
   bud_tr_l_vip: { en: "{n} VIP daily" },
   bud_tr_l_daily: { en: "{n} daily rewards" },
@@ -13441,7 +13434,7 @@ const CODE_FILES = {
   packs: "packs.min.js?v=2003d576ac",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
-  budgets: "budgets.min.js?v=3564d49cc5",
+  budgets: "budgets.min.js?v=204bfa9c55",
 };
 const CODE_P = {}, CODE_OK = {};
 function loadCode(name) {
