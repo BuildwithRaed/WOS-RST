@@ -2446,7 +2446,10 @@ const T = {
   lw_sum_none: { en: "Lucky Wheel \u00b7 nothing to spin" },
   lw_sum_wheels: { en: "{n} wheels" },
   lw_sum_wheel1: { en: "1 wheel" },
-  lw_sum_saved: { en: "{n} chips saved" },
+  lw_sum_by: { en: "{n} chips by {d}" },
+  lw_by_bp: { en: "{n} in Backpack" },
+  lw_by_free: { en: "{n} free" },
+  lw_by_buy: { en: "{n} to buy" },
   lw_sum_first: { en: "{d} first spin" },
   lw_for_h: { en: "for {h}" },
   lw_no_gems_s: { en: "gems not used" },
@@ -13488,7 +13491,7 @@ const CODE_FILES = {
   packs: "packs.min.js?v=2003d576ac",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
-  budgets: "budgets.min.js?v=43a7c0eedf",
+  budgets: "budgets.min.js?v=b5cf6a03c0",
 };
 const CODE_P = {}, CODE_OK = {};
 function loadCode(name) {

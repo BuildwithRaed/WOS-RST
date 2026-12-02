@@ -7123,3 +7123,4 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 .bw-ubt b{ font-size:14.5px; color:var(--frost); }
 .bw-ubt span{ font-size:12.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .bw-ubt i{ font-style:normal; font-weight:700; color:var(--ice); }
+.lw-sf .lw-kp{color:var(--frost);font-weight:600}
