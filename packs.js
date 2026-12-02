@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "7aa961ae52";
+window.PACKS_BUILD = "481a5e59b0";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -1457,12 +1457,18 @@ async function renderPacksPageMain() {
   listEl.addEventListener("input", (e) => { const x = e.target.closest && e.target.closest("[data-pkbpx]"); if (x) pkbStepProxy(x, false); });
   // Visitors' edit mode in the pack window: a step's box or a Free amount, kept on this phone.
   listEl.addEventListener("change", (e) => {
-    const c = e.target.closest && e.target.closest("[data-pkwcell], [data-pkwgift]");
+    const c = e.target.closest && e.target.closest("[data-pkwcell], [data-pkwgift], [data-pkwmax]");
     if (!c) return;
     const id = pkbWinTableId(), tb = id && tables.find((x) => String(x.id) === id);
     if (!tb) return;
     const v = String(c.value).replace(/[^\d.]/g, "");
-    if (c.dataset.pkwcell) {
+    if (c.dataset.pkwmax != null) {
+      const ri = Number(c.dataset.pkwmax), base = Number(((packLinkRaw(id).l || {}).rowMax || {})[ri]) || 0, n = Math.floor(Number(v) || 0);
+      const all = packMyRowMax(), mine = all[id] || {};
+      if (!(n > 0) || n === base) delete mine[ri]; else mine[ri] = n;
+      if (Object.keys(mine).length) all[id] = mine; else delete all[id];
+      packSaveMyRowMax(all);
+    } else if (c.dataset.pkwcell) {
       const [ri, ci] = c.dataset.pkwcell.split("|").map(Number);
       const orig = String(((tb._orig || tb.rows)[ri].cells || [])[ci] ?? "");
       const all = packMyEdits(), mine = all[id] || {};
@@ -1582,7 +1588,7 @@ async function renderPacksPageMain() {
     if (e.target.closest("[data-pkwedit]")) { PKB_W.edit = !PKB_W.edit; pkbInfoDraw(); return; }
     if (e.target.closest("[data-pkwreset]")) {
       const id = pkbWinTableId();
-      if (id) { const a = packMyEdits(); delete a[id]; packSaveMyEdits(a); const g = packMyGifts(); delete g[id]; packSaveMyGifts(g); const tb = tables.find((x) => String(x.id) === id); if (tb && tb._orig) tb.rows = tb._orig.map((r) => ({ ...r, cells: r.cells.slice() })); }
+      if (id) { const a = packMyEdits(); delete a[id]; packSaveMyEdits(a); const g = packMyGifts(); delete g[id]; packSaveMyGifts(g); const mx = packMyRowMax(); delete mx[id]; packSaveMyRowMax(mx); const tb = tables.find((x) => String(x.id) === id); if (tb && tb._orig) tb.rows = tb._orig.map((r) => ({ ...r, cells: r.cells.slice() })); }
       pkbInfoDraw(); return;
     }
     const opn = e.target.closest("[data-pkbopen]");
@@ -2769,6 +2775,14 @@ async function renderPacksPageMain() {
       if (u.free) note = t("pkw_free_note");
       else if (lk.sequential && !u.opt && !lk.pickCols && !trig && stepRows.length > 1) note = t("pkw_seq_note").replace("{o}", pkbOften(tb, lk).toLowerCase());
     }
+    // Visitors' edit mode: the step's Max (how many times it can be bought), on rows that have one.
+    if (ed && PKB_EDIT && PKB_EDIT.ri != null) {
+      const base = Number(((packLinkRaw(tb.id).l || {}).rowMax || {})[PKB_EDIT.ri]) || 0;
+      if (base > 0) {
+        const cur = Number((lk.rowMax || {})[PKB_EDIT.ri]) || base;
+        body += `<label class="pwn-mx"><span>${esc(t("pkw_max_buy"))}</span><input inputmode="numeric" class="keep-w" data-pkwmax="${PKB_EDIT.ri}" value="${esc(String(cur))}" aria-label="${esc(t("pkw_max_buy"))}" /></label>`;
+      }
+    }
     if (note) body += `<div class="pwn-note">${esc(note)}</div>`;
     // Lucky Chip Pack: the average hero shards the chips of the step shown bring (step 147).
     if (lk.wheel) {
@@ -2783,7 +2797,7 @@ async function renderPacksPageMain() {
     const foot = `<span class="pwn-pr"><small>${esc(priceLab)}</small><b>${price > 0 ? esc(pkbBare(price)) : esc(t("pkb_free"))}</b></span>${sw}`;
     // Visitors: ✎ opens the pack table to change its amounts on their phone (as before 30 Nov 2026).
     const gear = IS_OWNER ? `<button type="button" class="pwn-hb pwn-set" data-pkbopen="${esc(String(tb.id))}" aria-label="${esc(t("pkw_settings"))}" title="${esc(t("pkw_settings"))}"><span>&#9881;</span></button>` : `<button type="button" class="pwn-hb pwn-set${ed ? " on" : ""}" data-pkwedit aria-pressed="${ed}" aria-label="${esc(t(ed ? "pkv_done" : "pkw_my_amounts"))}" title="${esc(t(ed ? "pkv_done" : "pkw_my_amounts"))}"><span>${ed ? "&#10003;" : "&#9998;"}</span></button>`;
-    const edLine = ed ? `<div class="pwn-edl"><span>${esc(t("pkw_edit_hint"))}</span>${(packMyEdits()[String(tb.id)] && Object.keys(packMyEdits()[String(tb.id)]).length) || packMyGifts()[String(tb.id)] ? `<button type="button" class="pwn-edr" data-pkwreset>${esc(t("pack_my_edits_reset"))}</button>` : ""}</div>` : "";
+    const edLine = ed ? `<div class="pwn-edl"><span>${esc(t("pkw_edit_hint"))}</span>${(packMyEdits()[String(tb.id)] && Object.keys(packMyEdits()[String(tb.id)]).length) || packMyGifts()[String(tb.id)] || packMyRowMax()[String(tb.id)] ? `<button type="button" class="pwn-edr" data-pkwreset>${esc(t("pack_my_edits_reset"))}</button>` : ""}</div>` : "";
     const when = pkbWinWhen(tb, lk);
     return `<div class="pkb-ov pkb-dov" data-pkbinfoov><div class="pkd pkwin" role="dialog" aria-modal="true" aria-label="${esc(m.title)}" tabindex="-1">
       <div class="pwn-h"><span class="pwn-t"><small>${pkbWinSub(tb, lk, u, m.nOpt)}</small><b>${esc(m.title)}</b><span class="pwn-pls">${when ? `<span class="pwn-when">&#9201; ${when}</span>` : ""}<span class="pwn-when pwn-cur" title="${esc(t("pkb_prices_in").replace("{cur}", packLocalCode(lk.currency)))}">&#128177; ${esc(packLocalCode(lk.currency))}</span></span></span><span class="pwn-hbs">${gear}${closeXHtml("data-pkbiclose", "pwn-hb pwn-x")}</span></div>

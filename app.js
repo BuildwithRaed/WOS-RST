@@ -3678,6 +3678,7 @@ const T = {
   pkw_gift: { en: "Free" },
   pkw_my_amounts: { en: "Change amounts" },
   pkw_edit_hint: { en: "Tap a number to change it · saved on this phone" },
+  pkw_max_buy: { en: "Max buys of this step" },
   pkvp_any: { en: "Each price on its own, any order" },
   pkvp_tiers: { en: "Prices bought in order: step 1, then step 2 …" },
   pkvp_choice: { en: "All prices the same, each buy gives one of them" },
@@ -13566,7 +13567,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=f4cfe6f27d",
   scan: "scan.min.js?v=d962a43eba",
-  packs: "packs.min.js?v=7aa961ae52",
+  packs: "packs.min.js?v=481a5e59b0",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
   budgets: "budgets.min.js?v=7758d72d11",
