@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "00e11acbb1";
+window.PACKS_BUILD = "b62cdb05e4";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -2745,7 +2745,7 @@ async function renderPacksPageMain() {
     const g = lk && lk.freeGift;
     if (!g) return "";
     const items = Object.entries(g.items).map(([n, v]) => ({ name: packResourceByName(n) || n, n: Number(v) }));
-    return `<div class="pwn-gift"><b>&#127873; ${esc(t(g.when === "run" ? "pkw_gift_run" : "pkw_gift_day"))}</b>${pkbBoxes5(items)}</div>`;
+    return `<div class="pwn-gift"><b>&#127873; ${esc(t(g.when === "run" ? "pkw_gift_run" : "pkw_gift_day"))}</b>${pkbBoxes5(items).replace(/<small class="pwn-dy">[^<]*<\/small>/g, "")}</div>`;
   }
   // Triggered packs: "Appears when Cyrille reaches Lv 20, 40 and 60".
   function pkbTrigLine(tb, lk, trig, rows) {
