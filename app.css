@@ -7099,3 +7099,12 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 .bw-stt > .plx-stat-tabs{ margin:0 0 6px; }
 .bw-stt .bw-sbs{ margin-top:0; }
 .bw-stt .bw-sb{ background:rgba(255,255,255,.03); }
+.bw-stt .bw-sb{ padding:8px 10px; gap:3px; }
+.bw-stt .bw-sbk{ font-size:13px; }
+.bw-stt .bw-sbk .bw-sbg, .bw-stt .bw-sbg{ font-size:15.5px; }
+.bw-stt .bw-sba{ font-size:13px; letter-spacing:-.3px; }
+.bw-stt .bw-sba b{ font-size:14px; }
+.bw-stt{ padding:5px; }
+.bw-stt .bw-sbs{ gap:4px; }
+.bw-stt .bw-sb{ padding:8px 7px; }
+.bw-stt .bw-sba{ font-size:12.5px; }
