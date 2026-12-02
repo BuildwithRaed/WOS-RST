@@ -5,7 +5,7 @@
 // code and the Budgets state other pages read (My Purchases, the Menu, the Dashboard,
 // recordBudgetNeeds / budgetInvalidate, admin.js / scan.js / the planner worker) stay
 // in app.js. The site loads the packed copy budgets.min.js (tools/stamp.js).
-window.BUDGETS_BUILD = "204bfa9c55";
+window.BUDGETS_BUILD = "e0b9dc0ee4";
 
 // Order of the Budgets page tiles (owner picked A, 22 Nov 2026): per person in
 // calc_state budget_page_order = { order: [calcKeys] }; display only. Pages
@@ -385,7 +385,9 @@ function ngFirstNoteHtml() {
 }
 let BUDGET_TR_TAB = "free";    // a page sheet's trades tab: "free" | "packs" (for the visit)
 let LW_SHEET_HTML = "";       // the Lucky Wheel card's sheet, drawn with the card (C1)
-let BUDGET_TR_TAB2 = "now";   // Heroes / Experts windows' trades tab: "now" | "by" (for the visit)
+let BUDGET_TR_TAB2 = "now";
+let BUDGET_PG_TAB = { key: "", tab: "ov" }; // a page window's tab (D2): "ov" | "mat" | "pk" | "st", for that page this visit
+let BW_SUB = {};             // the page window's small sheets (Trades, every upgrade), drawn with the window   // Heroes / Experts windows' trades tab: "now" | "by" (for the visit)
 let BUDGET_HT_OPEN = false;     // Hero targets fold (for the visit)
 let BUDGET_HT_DONE_OPEN = false; // its "N heroes at target" line (for the visit)
 function saveBudgetGoals() {
@@ -1150,6 +1152,7 @@ async function renderBudgetsPageMain(opts = {}) {
   // wheel; the chips → shards the plan counts for each wheel hero (its trades); then the
   // chips are spun at that hero's wheels, chests first, only as many as needed (never
   // just to use chips up); chips left are kept for the next wheel.
+  let lwSumLast = null;
   const lwCardHtml = (pg, sh) => {
     const L = LW_PLAN_LAST;
     if (!L || !(L.wheels || []).length) return "";
@@ -1226,6 +1229,7 @@ async function renderBudgetsPageMain(opts = {}) {
     const spinHeroes = [...new Set(show.filter((s0) => s0.spins > 0).map((s0) => s0.hero))];
     const shardsSum = show.reduce((a, s0) => a + (s0.spins > 0 ? s0.shards : 0), 0);
     const costSum = show.reduce((a, s0) => a + s0.buy.cost, 0);
+    lwSumLast = { shards: shardsSum, n: show.length };
     const heroTxt = spinHeroes.length ? dataName(spinHeroes[0]) + (spinHeroes.length > 1 ? ` +${spinHeroes.length - 1}` : "") : "";
     const title = spinHeroes.length ? t("lw_sum_title").replace("{h}", heroTxt).replace("{n}", Math.round(shardsSum).toLocaleString()) : t("lw_sum_none");
     const sub = [t(show.length === 1 ? "lw_sum_wheel1" : "lw_sum_wheels").replace("{n}", show.length), costSum > 0 ? money(costSum) : t("lw_no_packs")];
@@ -1321,19 +1325,24 @@ async function renderBudgetsPageMain(opts = {}) {
       const txt = w.from ? t("bud_swap").replace("{h}", w.hero.name).replace("{lv}", lv(w)).replace("{f}", w.from.hero.name).replace("{g}", w.from.hero.generation).replace("{flv}", lv(w.from)) : t("bud_swap_empty").replace("{h}", w.hero.name).replace("{lv}", lv(w));
       return `<div class="bud-swap">${face(w.hero)}<span>${esc(txt)}</span>${w.from ? face(w.from.hero) : ""}</div><div class="meta bud-swapn">${esc(t("bud_swap_note"))}</div>`;
     } : null;
+    lwSumLast = null;
+    const lwHtml = pg.calcKey === "hero_shards" && inc && combined.chosen ? lwCardHtml(pg, shareOf) : "";
+    const trHtml = tradesHtml(pg, shareOf);
+    const trN = trHtml ? ((l) => l.free.length + l.packs.length)(tradeListsOf(pg, shareOf)) : 0;
+    const bw = { costHtml, shareOf, swapNote, lwHtml, lwSum: lwSumLast, trHtml, trN };
     return pageRow(rowCost, `
       ${upFoldHtml(pg.calcKey)}
       ${!pg.live ? `<div class="meta" style="font-size:10px; margin-top:6px;">${esc(t("budgets_snapshot_note"))}</div>` : ""}
       ${((x) => (x ? `<div class="bud-partial">&#128274; ${esc(t("bud_not_open").replace("{what}", x))}</div>` : ""))(budgetNotOpenText(pg.calcKey))}
       ${pg.calcKey === "hero_shards" ? ngFirstNoteHtml() : ""}
-      ${pg.calcKey === "hero_shards" && inc && combined.chosen ? lwCardHtml(pg, shareOf) : ""}
+      ${lwHtml}
       ${pg.vip ? `<div class="bud-vip">&#127873; ${esc(t("bud_vip_note").replace("{tier}", pg.vip.tier).replace("{n}", qty(pg.vip.total)).replace("{when}", BUDGET_TARGET ? t("vip_bundle_by").replace("{date}", fmtDate(pg.vip.days)) : t("vip_bundle_30d")).replace("{d}", pg.vip.daily))}</div>` : ""}
       <div style="margin-top:10px;"><div class="meta" style="font-size:10.5px; font-weight:600; margin-bottom:4px;">${esc(t("budgets_materials"))} <span style="font-weight:400;">(${esc(t("pack_mode_still"))} / ${esc(t("pack_mode_full"))})</span></div>${matsHtml(pg.needFull, pg.needStill, pg.owned)}
-        ${tradesHtml(pg, shareOf)}</div>
+        ${trHtml}</div>
       <div style="margin-top:10px;"><div class="meta" style="font-size:10.5px; font-weight:600; margin-bottom:4px;">${esc(t("pack_cost_title"))}</div>${costHtml}</div>
       ${pg.deltas.length ? `<div style="margin-top:10px;"><div class="meta" style="font-size:10.5px; font-weight:600; margin-bottom:4px;">${esc(t("budgets_stat_increase"))}${pg.calcKey === "hero_gear" ? ` · ${esc(t("bud_hg_set1").replace("{set}", gearSetDisplayName("Set 1")))}` : ""}</div>${statTableHtml(pg.deltas, pg.calcKey, swapNote)}</div>` : ""}
       ${(BUDGET_ENEMY[pg.calcKey] || []).length ? `<div style="margin-top:10px;"><div class="meta" style="font-size:10.5px; font-weight:600; margin-bottom:4px;">${esc(t("enemy_stat_gain"))}</div><div class="enemy-chips">${BUDGET_ENEMY[pg.calcKey].map((x) => `<span class="enemy-chip">${esc(`${enemyShort(x.k)} ${x.a > 0 ? enemyPct(x.a) : "0%"} \u2192 ${enemyPct(x.b)}`)} <small>${esc(x.who)}</small></span>`).join("")}</div><div class="meta" style="font-size:11px; margin-top:4px;">${esc(t("enemy_card_note"))}</div></div>` : ""}
-      ${pg.calcKey === "hero_gear" && hgOther.length ? `<div class="meta bud-hgnote">${esc(t("bud_hg_note").replace("{sets}", hgOther.map(gearSetDisplayName).join(" / ")))}</div>` : ""}`, false, { bpCovers });
+      ${pg.calcKey === "hero_gear" && hgOther.length ? `<div class="meta bud-hgnote">${esc(t("bud_hg_note").replace("{sets}", hgOther.map(gearSetDisplayName).join(" / ")))}</div>` : ""}`, false, { bpCovers, bw });
   });
 
   if (combined.chosen) {
@@ -1959,6 +1968,111 @@ async function renderBudgetsPageMain(opts = {}) {
       ${x.pg.calcKey === "hero_gear" ? hgSetsHtml() : ""}
       ${x.pg.sh ? shiningSkinsSheetHtml(x.pg.sh) : ""}
       ${x.body || ""}`;
+  // ---- A page's window, design D2 (owner picked, 2 Dec 2026): header, tabs Overview |
+  // Materials | Packs | Stats, a fixed "Open <page>" button; small sheets for Trades and
+  // every upgrade. Same numbers as before, only drawn in tabs.
+  const BW_STAT = { ATT: "ATK", DEF: "DEF", DMG: "LETH", HP: "HP" };
+  const bwRing = (p, ok, green) => {
+    const sz = 58, r = sz / 2 - 5, c = 2 * Math.PI * r, h = sz / 2, full = ok || green;
+    return `<span class="bw-ring" title="${esc(ok ? t("budgets_nothing_planned") : t("b3_ring_tip").replace("{p}", p))}"><svg width="${sz}" height="${sz}" viewBox="0 0 ${sz} ${sz}" aria-hidden="true"><circle cx="${h}" cy="${h}" r="${r}" fill="none" style="stroke:rgba(255,255,255,.1)" stroke-width="5"/><circle cx="${h}" cy="${h}" r="${r}" fill="none" style="stroke:var(--good)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${((c * (full ? 100 : p)) / 100).toFixed(2)} ${c.toFixed(2)}" transform="rotate(-90 ${h} ${h})"/></svg><b>${full ? "&#10003;" : `${p}%`}<small>${esc(t("bw_ready"))}</small></b></span>`;
+  };
+  const bwMatFmt = (n, v) => (/\(minutes\)$/.test(n) ? t12FormatTime(v / 60) : shortAmount(v));
+  const bwMatPic = (n) => { const ic = icOf(n), nm = materialDisplayName(n).replace(/\s*\((minutes|min)\)$/, ""); return `<span class="bw-mi">${ic ? `<img src="${esc(ic)}" alt="" loading="lazy" />` : `<i>${esc(nm.charAt(0))}</i>`}${heroItemMark(n)}</span>`; };
+  const bwMatName = (n) => materialDisplayName(n).replace(/\s*\((minutes|min)\)$/, "");
+  const bwMats = (pg) => Object.keys(pg.needFull || {}).filter((n) => pg.needFull[n] > 0).map((n) => {
+    const full = pg.needFull[n], still = Math.max(0, pg.needStill[n] || 0);
+    return { n, full, still, have: Math.max(0, full - still), p: Math.max(0, Math.min(100, Math.round((1 - still / full) * 100))) };
+  });
+  const bwStatBy = (deltas) => { const by = {}; deltas.forEach((d) => { const k = `${d.troop}|${d.stat}`; by[k] = (by[k] || 0) + d.delta; }); return by; };
+  const bwPageSheet = (x) => {
+    const pg = x.pg, k = pg.calcKey, bw = x.bw || {}, tab0 = BUDGET_PAGES[x.i].tab;
+    const ic = pageIcon(x), nothing = isNothing(x);
+    const title = k === "shining_skins" ? t("cs_page") : x.label;
+    const titleS = B3_TILE_SHORT[k] ? t(B3_TILE_SHORT[k]) : title;
+    const mats = bwMats(pg), short = mats.filter((m) => m.still > 0);
+    const deltas = pg.deltas || [], enemy = BUDGET_ENEMY[k] || [];
+    const hasStats = deltas.length > 0 || enemy.length > 0;
+    const shareOf = bw.shareOf, nPk = shareOf ? shareOf.rows.length : pg.chosen ? pg.chosen.rows.length : 0;
+    const hasPk = !pg.missing && !nothing && !!bw.costHtml;
+    let tab = BUDGET_PG_TAB.key === k ? BUDGET_PG_TAB.tab : "ov";
+    if ((tab === "st" && !hasStats) || (tab === "pk" && !hasPk) || (tab === "mat" && !mats.length)) tab = "ov";
+    BUDGET_PG_TAB = { key: k, tab };
+    // Price and date (same as the tile).
+    const [cls, sub] = nothing || pg.missing ? ["mu", ""] : timing(x);
+    const priceHtml = pg.missing ? x.right : nothing ? `<span class="bw-ok">&#10003; ${esc(t("budgets_nothing_planned"))}</span>` : x.bpCovers ? b3CovHtml : x.inc ? x.right || "" : `<span class="meta">${esc(t("bw_not_counted"))}</span>`;
+    const dateTxt = [sub ? `${cls === "ok" ? "✓ " : ""}${sub}` : "", nPk ? t(nPk === 1 ? "bw_pack1" : "bw_packs").replace("{n}", nPk) : ""].filter(Boolean).join(" · ");
+    const dateHtml = dateTxt ? `<span class="bw-dt ${cls}">${esc(dateTxt)}</span>` : "";
+    // Sheets opened from the window.
+    const upRows = k === "shining_skins" && pg.sh ? pg.sh.rows.map((r) => ({ img: r.img, name: r.name, text: t("sh_tomes").replace("{n}", shiningTomesPer().toLocaleString()) })) : upRowsOf(k);
+    BW_SUB = {
+      tr: bw.trHtml ? { title: `⇄ ${t("bud_tr_title")}`, html: bw.trHtml } : null,
+      ups: upRows.length ? { title: t("budgets_plan_detail"), html: k === "shining_skins" && pg.sh ? shiningSkinsSheetHtml(pg.sh) : upFoldHtml(k).replace("<details class=\"bud-up\" open><summary>", "<details class=\"bud-up\" open><summary hidden>") } : null,
+    };
+    // --- Overview ---
+    const ringP = nothing ? bwRing(100, true) : x.bpCovers ? bwRing(100, false, true) : bwRing(covered(pg), false);
+    const sum = `<div class="bw-sum">${pg.missing ? "" : ringP}<div class="bw-sumt"><div class="bw-big">${priceHtml}</div>${dateHtml}</div></div>`;
+    const MAXC = 6, cells = upRows.length > MAXC ? upRows.slice(0, MAXC - 1) : upRows;
+    const pic0 = budgetPagePic(k);
+    const cell = (r) => {
+      const [main, ...rest] = String(r.text || "").split(" · ");
+      const first = main.split(/, | \/ /)[0].replace(/(^|\u2192 )(Red|Mythic|Legendary|Epic|Rare|Uncommon|Common) (?=T\d)/g, "$1");
+      const ab = first.split(" → ");
+      const from = ab.length > 1 ? ab[0] : "", to = ab.length > 1 ? ab[1] : first;
+      const img = r.img || pic0;
+      return `<div class="bw-uc" title="${esc(`${r.name}${r.troop ? ` (${r.troop})` : ""}: ${r.text}`)}">${img ? `<img class="${r.face ? "face" : ""}" src="${esc(img)}" alt="" loading="lazy" />` : ""}<b>${esc(r.name)}</b>${from ? `<span>${esc(from)}</span>` : ""}<span class="to">${esc(to.startsWith("→") ? to : `→ ${to}`)}</span>${rest.length ? `<small>${esc(rest.join(" · "))}</small>` : ""}</div>`;
+    };
+    const upHtml = upRows.length ? `<div class="bw-sec"><div class="bw-sh"><span>${esc(t("bw_upgrading").replace("{n}", upRows.length))}</span><button type="button" class="bw-lk" data-bwsub="ups">${esc(t("bw_see_all"))} &#8250;</button></div><div class="bw-ups${cells.length <= 3 ? " few" : ""}">${cells.map(cell).join("")}${upRows.length > MAXC ? `<button type="button" class="bw-uc more" data-bwsub="ups"><b>+${upRows.length - cells.length}</b><span>${esc(t("bw_more"))}</span></button>` : ""}</div></div>` : "";
+    const mrow = (m) => `<div class="bw-sr">${bwMatPic(m.n)}<div class="bw-srt"><div class="bw-srl"><span>${esc(bwMatName(m.n))}</span><span><b class="bad">${esc(bwMatFmt(m.n, m.still))}</b> <span class="meta">/ ${esc(bwMatFmt(m.n, m.full))}</span></span></div><div class="bw-bar"><i style="width:${m.p}%"></i></div></div></div>`;
+    const worst = short.slice().sort((a, b) => a.p - b.p).slice(0, 3);
+    const vipHtml = pg.vip ? `<div class="bw-vip">&#127873; ${esc(t("bud_vip_note").replace("{tier}", pg.vip.tier).replace("{n}", qty(pg.vip.total)).replace("{when}", BUDGET_TARGET ? t("vip_bundle_by").replace("{date}", fmtDate(pg.vip.days)) : t("vip_bundle_30d")).replace("{d}", pg.vip.daily))}</div>` : "";
+    const vipShort = pg.vip ? `<div class="bw-vip">&#127873; ${esc(t("bw_vip").replace("{tier}", pg.vip.tier).replace("{n}", qty(pg.vip.total)).replace("{d}", shortDay(pg.vip.days)))}</div>` : "";
+    const sfHtml = worst.length ? `<div class="bw-card bw-sf"><div class="bw-sh"><span>${esc(t("bw_shortfalls"))}</span><button type="button" class="bw-lk" data-bwgo="mat">${esc(t("bw_all_n").replace("{n}", mats.length))} &#8250;</button></div>${worst.map(mrow).join("")}${vipShort}</div>`
+      : mats.length && !pg.missing ? `<div class="bw-card bw-sf"><div class="bw-allok">&#10003; ${esc(t("bw_all_covered"))}</div>${vipShort}</div>` : vipShort;
+    let topHtml = "";
+    if (deltas.length) {
+      const by = bwStatBy(deltas);
+      const best = Object.entries(by).sort((a, b) => b[1] - a[1])[0];
+      if (best && best[1] > 0) {
+        const [tr, st] = best[0].split("|"), cur = curStat(tr, st);
+        topHtml = `<button type="button" class="bw-card bw-top" data-bwgo="st"><span class="bw-topl"><small>${esc(t("bw_top_gain"))}</small><b>${esc(bidiNum("+" + pct(best[1])))} ${esc(BW_STAT[st] || st)} <span class="meta">${esc(troopDisplayName(tr))}</span></b></span>${cur != null ? `<span class="bw-topr">${esc(bidiNum(pct(cur)))} &rarr; <b>${esc(bidiNum(pct(cur + best[1])))}</b></span>` : ""}</button>`;
+      }
+    }
+    const trLine = bw.trHtml ? `<button type="button" class="bw-one" data-bwsub="tr"><span class="bw-ic">&#8644;</span><span class="bw-ot"><b>${esc(t("bud_tr_title"))} · ${bw.trN}</b><small>${esc(t("bw_tr_sub"))}</small></span><span class="bw-ar">&#8250;</span></button>` : "";
+    const lwLine = bw.lwHtml && bw.lwSum ? `<button type="button" class="bw-one" data-lwopen><img class="bw-ic" src="icons/lucky-chip.png" alt="" /><span class="bw-ot"><b>${esc(t("bw_lw"))}</b><small>${esc(t("bw_lw_sub").replace("{s}", Math.round(bw.lwSum.shards).toLocaleString()).replace("{n}", bw.lwSum.n))}</small></span><span class="bw-ar">&#8250;</span></button>` : "";
+    const pair = trLine && lwLine ? `<div class="bw-pair">${trLine}${lwLine}</div>` : trLine || lwLine;
+    const notOpen = budgetNotOpenText(k);
+    const notes = [
+      !pg.live && !pg.missing ? `<div class="meta bw-note">${esc(t("budgets_snapshot_note"))}</div>` : "",
+      notOpen ? `<div class="bud-partial">&#128274; ${esc(t("bud_not_open").replace("{what}", notOpen))}</div>` : "",
+    ].join("");
+    const ov = `${sum}${k === "hero_gear" ? hgSetsHtml() : ""}${upHtml}${sfHtml}${topHtml}${pair}${notes}`;
+    // --- Materials ---
+    const mcard = (m) => `<div class="bw-mc">${bwMatPic(m.n)}<div class="bw-mct"><div class="bw-srl"><b>${esc(bwMatName(m.n))}</b>${m.still > 0 ? `<span class="bad bw-shrt"><b>${esc(bwMatFmt(m.n, m.still))}</b><small>${esc(t("bw_short"))}</small></span>` : `<span class="bw-ok">&#10003;</span>`}</div><div class="bw-bar"><i style="width:${m.p}%"></i></div><small class="meta">${esc(t("bw_have_need").replace("{h}", bwMatFmt(m.n, m.have)).replace("{n}", bwMatFmt(m.n, m.full)))}</small></div></div>`;
+    const matP = mats.length ? `<div class="bw-sh"><span>${esc(t("bw_still_full"))}</span><span class="meta bw-shr">${esc(t("bw_bp_counted"))}</span></div><div class="bw-mcs">${mats.map(mcard).join("")}</div>${vipHtml}${pair}` : "";
+    // --- Packs ---
+    const vl = BUDGET_VIEW === "budget" ? t("budgets_view_budget") : BUDGET_VIEW === "fastest" ? t("budgets_view_fastest") : BUDGET_VIEW === "cheapest" ? t("budgets_view_cheapest") : datedLead ? t("budgets_view_dates") : t("budgets_view_target");
+    const pkP = hasPk ? `${k === "hero_shards" ? ngFirstNoteHtml() : ""}<div class="bw-sh"><span>${esc(t("bw_share_view").replace("{v}", vl))}</span><button type="button" class="bw-lk" data-gototab="${esc(tab0)}">${esc(t("pack_cost_title"))} &#8250;</button></div><div class="bw-pk${shareOf || pg.chosen ? " cut" : ""}">${String(bw.costHtml).replace(/<details style/g, "<details open style")}</div>` : "";
+    // --- Stats ---
+    let stP = "";
+    if (hasStats) {
+      const by = bwStatBy(deltas);
+      const all = TROOPS.map((tr) => {
+        const ps = STAT_KEYS.filter((s) => by[`${tr}|${s}`]).map((s) => `${BW_STAT[s]} ${bidiNum("+" + pct(by[`${tr}|${s}`]))}`);
+        return ps.length ? `<div class="bw-at"><b>${esc(troopDisplayName(tr))}</b><span class="good">${esc(ps.join(" · "))}</span></div>` : "";
+      }).join("");
+      stP = `${deltas.length ? `${k === "hero_gear" ? `<div class="meta bw-note">${esc(t("bud_hg_set1").replace("{set}", gearSetDisplayName("Set 1")))}</div>` : ""}<div class="bw-stt">${statTableHtml(deltas, "bw_" + k, bw.swapNote)}</div>${all ? `<div class="bw-sh"><span>${esc(t("bw_all_troops"))}</span></div><div class="bw-ats">${all}</div>` : ""}` : ""}
+        ${enemy.length ? `<div class="bw-sh"><span>${esc(t("enemy_stat_gain"))}</span></div><div class="enemy-chips">${enemy.map((e) => `<span class="enemy-chip">${esc(`${enemyShort(e.k)} ${e.a > 0 ? enemyPct(e.a) : "0%"} → ${enemyPct(e.b)}`)} <small>${esc(e.who)}</small></span>`).join("")}</div><div class="meta bw-note">${esc(t("enemy_card_note"))}</div>` : ""}
+        ${k === "hero_gear" && hgOther.length ? `<div class="meta bw-note">${esc(t("bud_hg_note").replace("{sets}", hgOther.map(gearSetDisplayName).join(" / ")))}</div>` : ""}<div class="meta bw-note">${esc(t("bw_stats_note"))}</div>`;
+    }
+    const tabs = [["ov", t("bw_t_ov"), ""], mats.length ? ["mat", t("bw_t_mat"), short.length ? `<em class="bad">${short.length}</em>` : ""] : null, hasPk ? ["pk", t("bw_t_pk"), nPk ? `<em>${nPk}</em>` : ""] : null, hasStats ? ["st", t("bw_t_st"), ""] : null].filter(Boolean);
+    const pane = (key, html) => `<div class="bw-pane" data-bwpane="${key}"${key === tab ? "" : " hidden"}>${html}</div>`;
+    return `<div class="modal-overlay adm-sheet-wrap b3-sheet-wrap bw-wrap" data-b3bg><div class="modal-box adm-sheet b3-sheet bw${tab === "ov" ? "" : " sub"}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+      <div class="bw-hd">${ic ? `<img class="bw-pp" src="${esc(ic)}" alt="" />` : ""}<div class="bw-ht"><b title="${esc(title)}">${esc(titleS)}</b><label class="bw-tick"><input type="checkbox" data-budgetinc="${esc(k)}" ${x.inc ? "checked" : ""} /> ${esc(t("bw_count"))}</label></div><div class="bw-hp">${priceHtml}${sub ? `<small class="${cls}">${esc(`${cls === "ok" ? "✓ " : ""}${sub}`)}</small>` : ""}</div>${closeXHtml("data-b3close")}</div>
+      ${tabs.length > 1 ? `<div class="bw-tabs" role="tablist">${tabs.map(([key, lbl, n]) => `<button type="button" role="tab" data-bwtab="${key}" class="${key === tab ? "on" : ""}" aria-selected="${key === tab}">${esc(lbl)}${n ? ` ${n}` : ""}</button>`).join("")}</div>` : ""}
+      <div class="bw-body">${pane("ov", ov)}${mats.length ? pane("mat", matP) : ""}${hasPk ? pane("pk", pkP) : ""}${hasStats ? pane("st", stP) : ""}</div>
+      <div class="bw-foot"><button type="button" class="btn bw-open" data-gototab="${esc(tab0)}">${esc(t("bw_open").replace("{p}", title))}</button></div>
+    </div></div>`;
+  };
   const sheet = (() => {
     const sh = BUDGET_SHEET;
     if (!sh) return null;
@@ -1968,11 +2082,11 @@ async function renderBudgetsPageMain(opts = {}) {
     if (sh === "settings") return { title: t("t12x_settings"), html: settingsHtml };
     if (sh === "cando" && visitorCan("cando")) return { title: t("cdb_sheet_title"), html: `<div data-cdasheet>${cdaSheetInner()}</div>` };
     if (sh === "missing" && missing.length && !startMode) return { title: missLabel, html: missing.map(missRow).join("") };
-    if (sh.startsWith("page:")) { const x = B3_PAGES.find((y) => "page:" + y.pg.calcKey === sh); if (x) return { title: x.pg.calcKey === "shining_skins" ? t("cs_page") : (x.glabel ? `${x.glabel} · ` : "") + x.label, html: pageSheet(x) }; }
+    if (sh.startsWith("page:")) { const x = B3_PAGES.find((y) => "page:" + y.pg.calcKey === sh); if (x) return x.bw || x.pg.missing || isNothing(x) ? { title: x.label, full: bwPageSheet(x) } : { title: x.pg.calcKey === "shining_skins" ? t("cs_page") : (x.glabel ? `${x.glabel} · ` : "") + x.label, html: pageSheet(x) }; }
     return null;
   })();
   if (BUDGET_SHEET && !sheet) BUDGET_SHEET = null;
-  const sheetHtml = sheet ? `<div class="modal-overlay adm-sheet-wrap b3-sheet-wrap" data-b3bg><div class="modal-box adm-sheet b3-sheet" role="dialog" aria-modal="true" aria-label="${esc(sheet.title)}"><div class="gs-head"><b style="flex:1; font-size:16px;">${sheet.info ? `<span class="has-info">${esc(sheet.title)}<button type="button" class="cg-i" data-info aria-expanded="false" aria-label="${esc(t("info_more"))}">${INFO_SVG}</button><span class="cg-tip" role="tooltip" data-infotip hidden>${sheet.info}</span></span>` : esc(sheet.title)}</b>${closeXHtml("data-b3close")}</div>${sheet.html}</div></div>` : "";
+  const sheetHtml = sheet && sheet.full ? sheet.full : sheet ? `<div class="modal-overlay adm-sheet-wrap b3-sheet-wrap" data-b3bg><div class="modal-box adm-sheet b3-sheet" role="dialog" aria-modal="true" aria-label="${esc(sheet.title)}"><div class="gs-head"><b style="flex:1; font-size:16px;">${sheet.info ? `<span class="has-info">${esc(sheet.title)}<button type="button" class="cg-i" data-info aria-expanded="false" aria-label="${esc(t("info_more"))}">${INFO_SVG}</button><span class="cg-tip" role="tooltip" data-infotip hidden>${sheet.info}</span></span>` : esc(sheet.title)}</b>${closeXHtml("data-b3close")}</div>${sheet.html}</div></div>` : "";
   if (planPending) holdPageHeight(true);
   keepFolds(content, () => { content.innerHTML = `
     <div class="budget-wrap b3">
@@ -2001,6 +2115,45 @@ async function renderBudgetsPageMain(opts = {}) {
     }
   }
 
+  // A page window (D2): tabs switch in place (kept for this page this visit);
+  // "All ›" / the top stat jump to a tab; Trades and every upgrade open a small sheet.
+  const bwBox = content.querySelector(".bw");
+  if (bwBox) {
+    const setTab = (v) => {
+      if (!bwBox.querySelector(`[data-bwpane="${v}"]`)) return;
+      BUDGET_PG_TAB = { key: BUDGET_PG_TAB.key, tab: v };
+      bwBox.classList.toggle("sub", v !== "ov");
+      bwBox.querySelectorAll("[data-bwtab]").forEach((b) => { const on = b.dataset.bwtab === v; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
+      bwBox.querySelectorAll("[data-bwpane]").forEach((p) => { p.hidden = p.dataset.bwpane !== v; });
+      const body = bwBox.querySelector(".bw-body"); if (body) body.scrollTop = 0;
+    };
+    bwBox.addEventListener("click", (e) => {
+      const tb = e.target.closest("[data-bwtab], [data-bwgo]");
+      if (tb) { setTab(tb.dataset.bwtab || tb.dataset.bwgo); return; }
+      const sb = e.target.closest("[data-bwsub]");
+      if (!sb) return;
+      const s0 = BW_SUB[sb.dataset.bwsub];
+      if (!s0) return;
+      const m = gearSheetEl();
+      m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw bw-subs" role="dialog" aria-modal="true" aria-label="${esc(s0.title)}"><div class="cgw-top" data-cgwgrab><div class="cgw-grab"></div><div class="gs-head"><b style="flex:1; min-width:0;">${esc(s0.title)}</b>${closeXHtml("data-bwsubclose")}</div></div><div class="bw-subb">${s0.html}</div></div>`;
+      const close = () => closeGearSheet();
+      const sw = wireSheetSwipe(m, { close });
+      m.onkeydown = null;
+      m.onclick = (ev) => {
+        if (sw.dragged) { sw.dragged = false; return; }
+        if (ev.target === m || ev.target.closest("[data-bwsubclose]")) { close(); return; }
+        const b = ev.target.closest("[data-budtrtab]");
+        if (b && !b.disabled) {
+          const v = b.dataset.budtrtab;
+          if (v === "now" || v === "by") BUDGET_TR_TAB2 = v; else BUDGET_TR_TAB = v;
+          const box = b.closest(".bud-tr");
+          box.querySelectorAll("[data-budtrtab]").forEach((x) => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-selected", String(on)); });
+          box.querySelectorAll("[data-budtrpane]").forEach((x) => { x.hidden = x.dataset.budtrpane !== v; });
+        }
+      };
+      m.style.display = "flex";
+    });
+  }
   // Lucky Wheel card (C1): the summary line opens its wheels in a bottom sheet.
   content.querySelectorAll("[data-lwopen]").forEach((b) => b.addEventListener("click", () => {
     if (!LW_SHEET_HTML) return;
