@@ -3696,5 +3696,14 @@
  "t:pkw_max_buy": "Max. Käufe dieser Stufe",
  "t:bud_tr_l_gift": "{n} Gratis-Geschenke",
  "t:bw_src_gift": "Gratis-Geschenke",
- "t:bw_src_gift_sub": "aus Paketen, ohne Kauf"
+ "t:bw_src_gift_sub": "aus Paketen, ohne Kauf",
+ "t:pkv_del_step": "Stufe {n} löschen",
+ "t:pkv_del_step_q": "Stufe {n} löschen? Die Stufen danach rücken auf.",
+ "t:pkw_edit_pack": "Paket bearbeiten",
+ "t:pkw_oe_hint": "Bearbeitung für alle · tippe auf ein Bild, um den Gegenstand zu ändern",
+ "t:pkw_oe_unsaved": "Änderungen nicht gespeichert",
+ "t:pkw_oe_saved": "Keine Änderungen",
+ "t:pkw_oe_rm": "{item} aus dem Paket entfernen",
+ "t:pkw_oe_rm_q": "{item} aus jeder Stufe dieses Pakets entfernen?",
+ "t:pkw_save_fail": "Speichern fehlgeschlagen. Prüfe die Verbindung und versuche es erneut."
 }

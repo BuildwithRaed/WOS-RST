@@ -3694,5 +3694,14 @@
 "t:pkw_max_buy":"Maks. beli tahap ini",
 "t:bud_tr_l_gift":"{n} hadiah gratis",
 "t:bw_src_gift":"Hadiah gratis",
-"t:bw_src_gift_sub":"dari paket, tanpa membeli"
+"t:bw_src_gift_sub":"dari paket, tanpa membeli",
+"t:pkv_del_step":"Hapus tahap {n}",
+"t:pkv_del_step_q":"Hapus tahap {n}? Tahap setelahnya akan naik.",
+"t:pkw_edit_pack":"Edit paket",
+"t:pkw_oe_hint":"Mengedit untuk semua · ketuk gambar untuk mengganti item",
+"t:pkw_oe_unsaved":"Perubahan belum disimpan",
+"t:pkw_oe_saved":"Tidak ada perubahan",
+"t:pkw_oe_rm":"Hapus {item} dari paket",
+"t:pkw_oe_rm_q":"Hapus {item} dari setiap tahap paket ini?",
+"t:pkw_save_fail":"Tidak bisa menyimpan. Periksa koneksi lalu coba lagi."
 }

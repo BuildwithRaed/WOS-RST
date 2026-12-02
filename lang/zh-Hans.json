@@ -3696,5 +3696,14 @@
  "t:pkw_max_buy": "此档最多购买次数",
  "t:bud_tr_l_gift": "免费礼物 {n}",
  "t:bw_src_gift": "免费礼物",
- "t:bw_src_gift_sub": "来自礼包，无需购买"
+ "t:bw_src_gift_sub": "来自礼包，无需购买",
+ "t:pkv_del_step": "删除第{n}档",
+ "t:pkv_del_step_q": "删除第{n}档？后面的档位会上移。",
+ "t:pkw_edit_pack": "编辑礼包",
+ "t:pkw_oe_hint": "为所有人编辑 · 点击图片更换物品",
+ "t:pkw_oe_unsaved": "有未保存的更改",
+ "t:pkw_oe_saved": "没有更改",
+ "t:pkw_oe_rm": "从礼包中移除{item}",
+ "t:pkw_oe_rm_q": "从此礼包的每一档中移除{item}？",
+ "t:pkw_save_fail": "无法保存。请检查网络后重试。"
 }
