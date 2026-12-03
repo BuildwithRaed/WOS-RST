@@ -7159,33 +7159,62 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 .pkb-scdel{min-width:32px;min-height:32px;margin-inline-start:6px;border:1px solid rgba(248,113,113,.4);border-radius:8px;background:transparent;color:#f87171;font-size:14px;cursor:pointer}
 .pkv .pkb-sch{flex-wrap:wrap;row-gap:6px}
 .pkv .pkb-scdel{margin-inline-start:0;min-width:30px;min-height:30px;font-size:13px}
-/* Owner edit mode in the pack window (owner, 2 Dec 2026) */
-.pkoe .pwn-oest{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
-.pkoe .pwn-oep,.pkoe .pwn-oem{display:flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--line);border-radius:10px;background:#222d40}
-.pkoe .pwn-oep small,.pkoe .pwn-oem small{color:var(--muted);font-size:12px}
-.pkoe .pwn-oep input{width:72px;min-height:30px;text-align:end;font-weight:800;border:1px dashed var(--ice);border-radius:8px;background:rgba(120,190,255,.08);color:var(--frost)}
-.pkoe .pwn-oem input{width:44px;min-height:30px;text-align:center;font-weight:700;border:1px dashed var(--ice);border-radius:8px;background:rgba(120,190,255,.08);color:var(--frost)}
-.pkoe .pwn-oeg input{width:110px;min-height:32px;text-align:center;font-weight:800;border:1px dashed var(--ice);border-radius:8px;background:rgba(120,190,255,.08);color:var(--frost)}
-.pkoe .pwn-oeb{position:relative}
-.pkoe .pwn-oeb.empty{opacity:.65}
-.pkoe .pwn-oepic{position:relative;border:0;background:transparent;padding:0;cursor:pointer}
-.pkoe .pwn-oesw{position:absolute;bottom:-4px;left:-6px;width:16px;height:16px;border-radius:50%;background:#2f5e86;border:1px solid #7cc4ff;font-style:normal;font-size:9px;line-height:14px;text-align:center;color:var(--frost)}
-.pkoe .pwn-oex{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:#1a2333;color:var(--muted);font-size:14px;line-height:18px;padding:0;cursor:pointer}
-.pkoe .pwn-oeh{position:absolute;top:2px;left:4px;color:var(--ice);font-size:12px;letter-spacing:-3px;cursor:grab;touch-action:none}
-.pkoe .pwn-oebx.arr .pwn-oeb{border-style:dashed;border-color:var(--ice)}
-.pkoe .pwn-oeadd{border:1px dashed var(--ice);background:transparent;color:var(--ice);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.pkoe .pwn-ch.pwn-oeadd{flex-direction:row;font-weight:700}
-.pkoe .pwn-oeacts{display:flex;justify-content:flex-end;margin-top:8px}
-.pkoe .pwn-oearr{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:#1a2333;color:var(--frost);font-weight:700;cursor:pointer}
-.pkoe .pwn-oearr.on{border-color:#4ade80;color:#4ade80}
+.pwn-when.pwn-scp{border-color:rgba(124,196,255,.7);background:rgba(47,94,134,.45);color:var(--ice);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+/* Owner edit mode in the pack window = option C grid (owner, 3 Dec 2026) */
+.pkoe .pkoe-hint{padding:6px 14px;background:rgba(224,178,90,.13);border-top:1px solid rgba(224,178,90,.4);border-bottom:1px solid rgba(224,178,90,.4);color:#c9b68e;font-size:12.5px;line-height:1.35}
+.pkoe .pkoe-hint b{color:#e0b25a}
+.pkoe .pkoe-gw{margin-top:8px;border:1px solid var(--line);border-radius:12px;overflow-x:auto;overscroll-behavior-x:contain}
+.pkoe .pkoe-g{border-collapse:separate;border-spacing:0;width:100%}
+.pkoe .pkoe-g th,.pkoe .pkoe-g td{padding:5px 4px;border-top:1px solid var(--line);text-align:center;vertical-align:middle}
+.pkoe .pkoe-g th{background:#162031;color:var(--muted);font-size:11.5px;font-weight:700;border-top:0}
+.pkoe .pkoe-g td{background:#222d40}
+.pkoe .pkoe-st{position:sticky;inset-inline-start:0;z-index:1;min-width:84px;width:84px;text-align:start;padding-inline-start:8px!important;background:#1d2738!important;border-inline-end:1px solid var(--line)}
+.pkoe th.pkoe-st{background:#162031!important}
+.pkoe .pkoe-sth b,.pkoe .pkoe-sth small{display:block;font-size:11.5px;font-weight:700;color:var(--muted)}
+.pkoe .pkoe-st small{display:block;margin-top:2px;font-size:11px;color:var(--muted);white-space:nowrap}
+.pkoe .pkoe-st input{width:72px;min-height:30px;padding:2px 4px;text-align:start;font-weight:800;font-size:13.5px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--frost)}
+.pkoe .pkoe-st input:focus{border-color:var(--ice);background:#141c29;outline:none}
+.pkoe .pkoe-ch{min-width:70px}
+.pkoe .pkoe-hb{display:flex;flex-direction:column;align-items:center;gap:2px;margin:0 auto;padding:0;border:0;background:transparent;color:var(--muted);font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;max-width:86px}
+.pkoe .pkoe-gh .pkoe-hb{cursor:default}
+.pkoe .pkoe-hb img{width:26px;height:26px;object-fit:contain}
+.pkoe .pkoe-hb > span{display:block;max-width:86px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pkoe .pkoe-hb.pkoe-on{color:var(--ice)}
+.pkoe .pkoe-ch.arr{border:1px dashed var(--ice)!important;border-radius:8px;cursor:grab;touch-action:none}
+.pkoe .pkoe-dh{display:block;color:var(--ice);font-size:12px;letter-spacing:-3px;line-height:1}
+.pkoe .pkoe-c{width:66px;min-height:30px;padding:2px 4px;text-align:center;font-weight:700;font-size:13.5px;border:1px solid var(--line);border-radius:8px;background:#141c29;color:var(--frost)}
+.pkoe td .pkoe-c.empty{opacity:.6}
+.pkoe .pkoe-c:focus{border-color:var(--ice);outline:none}
+.pkoe .pkoe-c.chg{border-color:#e0b25a;color:#e0b25a}
+.pkoe .pkoe-ad{width:38px;min-width:38px}
+.pkoe .pkoe-ad small{display:block;margin-top:2px}
+.pkoe .pkoe-plus{width:28px;height:28px;border:1px solid var(--line);border-radius:8px;background:#222d40;color:var(--ice);font-size:17px;line-height:1;cursor:pointer;padding:0}
+.pkoe .pkoe-mb{width:32px;min-height:32px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:18px;cursor:pointer;padding:0}
+.pkoe .pkoe-mb.pkoe-on{background:rgba(124,196,255,.15);color:var(--ice)}
+.pkoe td.pkoe-addr{padding:0!important;border-inline-end:0}
+.pkoe .pkoe-adds{width:100%;min-height:38px;padding:0 10px;border:0;background:transparent;color:var(--ice);font:inherit;font-size:14px;font-weight:700;text-align:start;cursor:pointer}
+.pkoe .pkoe-tl{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.pkoe .pkoe-tl span{color:var(--muted);font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.pkoe .pkoe-arr{min-width:36px;min-height:34px;padding:0 9px;border:1px solid var(--line);border-radius:9px;background:#222d40;color:var(--ice);font-weight:700;cursor:pointer;flex:0 0 auto}
+.pkoe .pkoe-arr.on{border-color:#4ade80;color:#4ade80}
 .pkoe .pwn-f{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.pkoe .pwn-oebar b{color:#fbbf24}
+.pkoe .pwn-oebar b{color:#e0b25a}
 .pkoe .pwn-oebar small{color:var(--muted)}
 .pkoe .pwn-oebtns{display:flex;gap:8px}
 .pkoe .pwn-oeu,.pkoe .pwn-oes{min-height:40px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:#1a2333;color:var(--frost);font-weight:700;cursor:pointer}
-.pkoe .pwn-oes{border-color:var(--ice);background:linear-gradient(180deg,#4a82b8,#33679a);color:#fff}
-.pkoe .pwn-oebx{grid-template-columns:repeat(4, minmax(0, 1fr))}
-.pkoe .pwn-oeb input{width:100%;max-width:none;font-size:13px;padding:2px}
+.pkoe .pwn-oes{border-color:#e0b25a;background:#e0b25a;color:#1b2230}
+.pkoe-pop{position:absolute;z-index:6;min-width:190px;max-width:260px;padding:4px 12px;border:1px solid rgba(124,196,255,.4);border-radius:12px;background:#202b3e;box-shadow:0 8px 24px rgba(0,0,0,.5);color:var(--frost)}
+.pkoe-pop .pkoe-ph{padding:8px 0 4px;font-size:12px;font-weight:700;color:var(--muted)}
+.pkoe-pop .pkoe-pr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:13px}
+.pkoe-pop .pkoe-pr input{width:84px;min-height:32px;padding:2px 6px;text-align:center;font-weight:700;border:1px solid var(--line);border-radius:8px;background:#141c29;color:var(--frost)}
+.pkoe-pop .pkoe-pr input.chg{border-color:#e0b25a;color:#e0b25a}
+.pkoe-pop .pkoe-stp{display:inline-flex;align-items:center;gap:8px}
+.pkoe-pop .pkoe-stp button{width:32px;height:32px;border:1px solid var(--line);border-radius:8px;background:#141c29;color:var(--frost);font-size:16px;cursor:pointer;padding:0}
+.pkoe-pop .pkoe-stp button:disabled{opacity:.4;cursor:default}
+.pkoe-pop .pkoe-stp b{min-width:22px;text-align:center}
+.pkoe-pop .pkoe-pi{display:block;width:100%;min-height:40px;padding:0;border:0;border-top:1px solid var(--line);background:transparent;color:var(--frost);font:inherit;font-size:14px;text-align:start;cursor:pointer}
+.pkoe-pop .pkoe-pi:first-child{border-top:0}
+.pkoe-pop .pkoe-pi.red{color:#f87171}
 .pwn-bxe input{font-size:13px}
   /* step 158: "✎ Fix" on planned packs, a visitor's own amounts marked gold */
   .pca-fix{ display:block; align-self:flex-end; margin-top:4px; color:var(--ice); font-size:12px; font-weight:600; text-align:end; cursor:pointer; }

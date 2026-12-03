@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "c4a4f89472";
+window.PACKS_BUILD = "22c8806229";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -1479,27 +1479,15 @@ async function renderPacksPageMain() {
   });
   // Packs B: a category opens (one at a time) or folds, "Show N more", a row
   // opens its pack's window; the window's ‹ / dim edge closes it.
-  listEl.addEventListener("input", (e) => { const x = e.target.closest && e.target.closest("[data-pkbpx]"); if (x) pkbStepProxy(x, false); });
+  listEl.addEventListener("input", (e) => {
+    const x = e.target.closest && e.target.closest("[data-pkbpx]"); if (x) pkbStepProxy(x, false);
+    const oe = e.target.closest && e.target.closest("[data-pkoe], .pkoe [data-pkwgift]");
+    if (oe && IS_OWNER && PKB_OE) pkbOEInput(oe);
+  });
   // Visitors' edit mode in the pack window: a step's box or a Free amount, kept on this phone.
   listEl.addEventListener("change", (e) => {
     const oe = e.target.closest && e.target.closest("[data-pkoe], .pkoe [data-pkwgift]");
-    if (oe && IS_OWNER && PKB_OE) {
-      const tb = pkbOETable(); if (!tb) return;
-      const v = String(oe.value).trim();
-      if (oe.dataset.pkwgift) {
-        const l0 = pkbOELink(), g = packFreeGiftNorm(l0.freeGift) || { items: {}, when: "day" }, n = Math.max(0, Number(v.replace(/[^\d.]/g, "")) || 0);
-        if (n > 0) g.items[oe.dataset.pkwgift] = n; else delete g.items[oe.dataset.pkwgift];
-        if (Object.keys(g.items).length) l0.freeGift = g; else delete l0.freeGift;
-      } else {
-        const [kind, a, b] = oe.dataset.pkoe.split("|");
-        if (kind === "max") { const l0 = pkbOELink(), n = Math.floor(Number(v) || 0); l0.rowMax = l0.rowMax || {}; if (n > 0) l0.rowMax[a] = n; else delete l0.rowMax[a]; }
-        else { const rw = tb.rows[Number(a)]; while (rw.cells.length <= Number(b)) rw.cells.push(""); rw.cells[Number(b)] = v; }
-      }
-      PKB_OE.dirty = true;
-      const f = listEl.querySelector(".pkoe .pwn-f");
-      if (f && !f.querySelector("[data-pkoesave]")) f.innerHTML = `<span class="pwn-oebar"><b>${esc(t("pkw_oe_unsaved"))}</b></span><span class="pwn-oebtns"><button type="button" class="pwn-oeu" data-pkoeundo>${esc(t("pkv_undo"))}</button><button type="button" class="pwn-oes" data-pkoesave>${esc(t("pkv_save"))}</button></span>`;
-      return;
-    }
+    if (oe && IS_OWNER && PKB_OE) { pkbOEInput(oe); return; }
     const c = e.target.closest && e.target.closest("[data-pkwcell], [data-pkwgift], [data-pkwmax]");
     if (!c) return;
     const id = pkbWinTableId(), tb = id && tables.find((x) => String(x.id) === id);
@@ -2909,7 +2897,7 @@ async function renderPacksPageMain() {
     const edLine = ed ? `<div class="pwn-edl"><span>${esc(t("pks_edit_hint"))}</span></div><div class="pwn-edb">${visitorCan("packscan") ? `<button type="button" class="cg-bpbtn pwn-edsc" data-pkwscan="${esc(String(tb.id))}">&#128247; ${esc(t("pks_scan"))}</button>` : ""}<button type="button" class="cg-bpbtn pwn-edrs" data-pkwreset ${edMine ? "" : "disabled"}>&#8634; ${esc(t("pks_reset"))}</button></div>` : "";
     const when = pkbWinWhen(tb, lk);
     return `<div class="pkb-ov pkb-dov" data-pkbinfoov><div class="pkd pkwin" role="dialog" aria-modal="true" aria-label="${esc(m.title)}" tabindex="-1">
-      <div class="pwn-h"><span class="pwn-t"><small>${pkbWinSub(tb, lk, u, m.nOpt)}</small><b>${esc(m.title)}</b><span class="pwn-pls">${when ? `<span class="pwn-when">&#9201; ${when}</span>` : ""}<span class="pwn-when pwn-cur" title="${esc(t("pkb_prices_in").replace("{cur}", packLocalCode(lk.currency)))}">&#128177; ${esc(packLocalCode(lk.currency))}</span>${ownN ? `<span class="pwn-when pwn-own">&#9998; ${esc(t("pcf_your_amounts"))}</span>` : ""}</span></span><span class="pwn-hbs">${gear}${closeXHtml("data-pkbiclose", "pwn-hb pwn-x")}</span></div>
+      <div class="pwn-h"><span class="pwn-t"><small>${pkbWinSub(tb, lk, u, m.nOpt)}</small><b>${esc(m.title)}</b><span class="pwn-pls">${when ? `<span class="pwn-when">&#9201; ${when}</span>` : ""}<span class="pwn-when pwn-cur" title="${esc(t("pkb_prices_in").replace("{cur}", packLocalCode(lk.currency)))}">&#128177; ${esc(packLocalCode(lk.currency))}</span>${ownN ? `<span class="pwn-when pwn-own">&#9998; ${esc(t("pcf_your_amounts"))}</span>` : ""}${!ed && visitorCan("packscan") ? `<button type="button" class="pwn-when pwn-scp" data-pkwscan="${esc(String(tb.id))}" title="${esc(t("pks_scan"))}">&#128247; ${esc(t("pks_scan"))}</button>` : ""}</span></span><span class="pwn-hbs">${gear}${closeXHtml("data-pkbiclose", "pwn-hb pwn-x")}</span></div>
       <div class="pkd-b pwn-b">${edLine}${pkbGiftLine({ ...lk, _id: tb.id, _ed: ed })}${body}</div><div class="pwn-f">${foot}</div></div></div>`;
   }
   // Free gift line under the window's header (owner, 2 Dec 2026).
@@ -2943,7 +2931,7 @@ async function renderPacksPageMain() {
     tb.columns = o.snap.columns.slice();
     tb.rows = JSON.parse(JSON.stringify(o.snap.rows));
     if (o.snap.link) PACK_LINKS[o.id] = JSON.parse(JSON.stringify(o.snap.link)); else delete PACK_LINKS[o.id];
-    o.dirty = false; o.dels = [];
+    o.dirty = false; o.dels = []; o.struct = false;
     o.row = Math.min(o.row, tb.rows.length - 1);
   }
   async function pkbOESave() {
@@ -2969,7 +2957,7 @@ async function renderPacksPageMain() {
     PACK_TABLES_CACHE = PACK_TABLES_STASH = null;
     PACK_PLAN_CACHE.clear();
     o.snap = { columns: tb.columns.slice(), rows: JSON.parse(JSON.stringify(tb.rows)), link: PACK_LINKS[o.id] ? JSON.parse(JSON.stringify(PACK_LINKS[o.id])) : null };
-    o.dirty = false; o.dels = [];
+    o.dirty = false; o.dels = []; o.struct = false;
     toast(t("pkv_gift_saved"));
     pkbScanBack("saved");
   }
@@ -3003,41 +2991,113 @@ async function renderPacksPageMain() {
     if (l0.trigger && Array.isArray(l0.trigger.levels)) l0.trigger.levels.splice(ri, 1);
     PKB_OE.dels.push(ri);
   }
+  // Option C (owner, 3 Dec 2026): a grid, steps down, items across; the price column
+  // stays put while the grid scrolls sideways; ⋯ on a row = price, buys, delete;
+  // a column head = change / remove the item.
+  const pkbOEBuys = (lk, ri) => Number((lk.rowMax || {})[ri]) || Number(lk.buys) || 1;
   function pkbOEWinHtml(m) {
     const { u, tb, lk } = m;
     const o = pkbOEStart(tb);
-    if (o.row >= tb.rows.length) o.row = tb.rows.length - 1;
-    const ri = Math.max(0, o.row), row = tb.rows[ri] || { cells: [] };
     const pc = lk.priceCol || 0, eff = packEffectiveCols(tb);
-    const isGem = (ci) => /gem/i.test(String(tb.columns[ci] || ""));
+    const isGem = (ci) => ci !== pc && /gem/i.test(String(tb.columns[ci] || ""));
     const nameOf = (ci) => eff[ci] || String(tb.columns[ci] || "").trim();
-    const cellV = (ci) => String((row.cells || [])[ci] ?? "");
+    const cellV = (ri, ci) => String(((tb.rows[ri] || {}).cells || [])[ci] ?? "");
+    const chg = (ri, ci) => !o.struct && cellV(ri, ci).trim() !== String(((o.snap.rows[ri] || {}).cells || [])[ci] ?? "").trim();
     let body = "";
     if (u.ev) body += `<div class="pwn-evt" role="tablist">${u.tbs.map((x, i) => `<button type="button" role="tab" class="pwn-evb${i === m.oi ? " on" : ""}" data-pkwev="${i}" aria-selected="${i === m.oi ? "true" : "false"}"><span class="pwn-evi">${pkbIcon(x, packLinkFor(x.id)) || "&#127873;"}</span><span class="pwn-evn">${esc(u.short(x) || x.title)}</span></button>`).join("")}</div>`;
     body += pkbOptTabs(m);
-    body += `<div class="pwn-edl"><span>${esc(t("pkw_oe_hint"))}</span></div>${visitorCan("packscan") ? `<div class="pwn-edb"><button type="button" class="cg-bpbtn pwn-edsc" data-pkwscan="${esc(String(tb.id))}">&#128247; ${esc(t("pks_scan"))}</button></div>` : ""}`;
     body += pkbGiftLine({ ...lk, _id: tb.id, _ed: true, _own: true });
-    // every step of the table, also one without a price yet
-    body += `<div class="pwn-chs" role="group">${tb.rows.map((r, i) => { const pv = String((r.cells || [])[pc] ?? "").trim(); return `<button type="button" class="pwn-ch${i === ri ? " on" : ""}" data-pkoerow="${i}" aria-pressed="${i === ri}"><b>${esc(t("pkd_step").replace("{n}", i + 1))}</b><small>${esc(pv ? (parseNum(pv) > 0 ? pkbBare(parseNum(pv)) : t("pkb_free")) : "—")}</small></button>`; }).join("")}<button type="button" class="pwn-ch pwn-oeadd" data-pkoestep>+ ${esc(t("pkv_step"))}</button></div>`;
-    // the step: price, Max, delete
-    const mx = Number((lk.rowMax || {})[ri]) || 0;
-    body += `<div class="pwn-oest"><label class="pwn-oep"><small>${esc(String(tb.columns[pc] || "$"))}</small><input inputmode="decimal" class="keep-w" data-pkoe="cell|${ri}|${pc}" value="${esc(cellV(pc))}" aria-label="${esc(t("pkw_price"))}" /></label><label class="pwn-oem"><small>${esc(t("pkv_buys_run"))}</small><input inputmode="numeric" class="keep-w" data-pkoe="max|${ri}" value="${mx > 0 ? mx : ""}" placeholder="${esc(String(lk.buys || 1))}" aria-label="${esc(t("pkv_buys_run"))}" /></label>${tb.rows.length > 1 ? `<button type="button" class="pkb-scdel" data-pkoedel="${ri}" aria-label="${esc(t("pkv_del_step").replace("{n}", ri + 1))}" title="${esc(t("pkv_del_step").replace("{n}", ri + 1))}">&#128465;</button>` : ""}</div>`;
-    // Gems
-    tb.columns.forEach((c, ci) => { if (ci !== pc && isGem(ci)) body += `<div class="pwn-gem pwn-oeg"><img src="${esc(MATERIAL_ICONS.gems)}" alt="" /><input inputmode="numeric" class="keep-w" data-pkoe="cell|${ri}|${ci}" value="${esc(cellV(ci))}" aria-label="Gems" /></div>`; });
-    // the items: every column, also one empty in this step
-    const cols = tb.columns.map((_, ci) => ci).filter((ci) => ci !== pc && !isGem(ci));
-    const box = (ci) => { const n = nameOf(ci), lab = materialDisplayName(n) || n, ic = pkbItemIc(n);
-      return `<span class="pwn-bx pwn-bxe pwn-oeb${cellV(ci).trim() ? "" : " empty"}" data-pkoecol="${ci}">${o.arr ? `<span class="pwn-oeh" aria-hidden="true">&#8942;&#8942;</span>` : `<button type="button" class="pwn-oex" data-pkoerm="${ci}" aria-label="${esc(t("pkw_oe_rm").replace("{item}", lab))}" title="${esc(t("pkw_oe_rm").replace("{item}", lab))}">&times;</button>`}<button type="button" class="pwn-ic pwn-oepic" data-pkoepic="${ci}" title="${esc(lab)}">${ic || `<i class="pkd-cn">${esc(lab)}</i>`}<i class="pwn-oesw" aria-hidden="true">&#8644;</i></button><input inputmode="decimal" class="keep-w" data-pkoe="cell|${ri}|${ci}" value="${esc(cellV(ci))}" aria-label="${esc(lab)}" /></span>`; };
-    body += `<div class="pwn-bxs pwn-oebx${o.arr ? " arr" : ""}">${cols.map(box).join("")}${o.arr ? "" : `<button type="button" class="pwn-bx pwn-oeadd" data-pkoeadd><b>+</b><small>${esc(t("pkv_item_w"))}</small></button>`}</div>`;
-    body += `<div class="pwn-oeacts"><button type="button" class="pwn-oearr${o.arr ? " on" : ""}" data-pkoearr>${o.arr ? `&#10003; ${esc(t("pkv_done"))}` : `&#8645; ${esc(t("pk_arrange"))}`}</button></div>`;
-    const foot = o.dirty
-      ? `<span class="pwn-oebar"><b>${esc(t("pkw_oe_unsaved"))}</b></span><span class="pwn-oebtns"><button type="button" class="pwn-oeu" data-pkoeundo>${esc(t("pkv_undo"))}</button><button type="button" class="pwn-oes" data-pkoesave>${esc(t("pkv_save"))}</button></span>`
-      : `<span class="pwn-oebar"><small>${esc(t("pkw_oe_saved"))}</small></span>`;
+    const items = tb.columns.map((_, ci) => ci).filter((ci) => ci !== pc && !isGem(ci));
+    const gems = tb.columns.map((_, ci) => ci).filter(isGem);
+    const head = (ci) => { const n = nameOf(ci), lab = materialDisplayName(n) || n, ic = pkbItemIc(n);
+      return `<th class="pkoe-ch${o.arr ? " arr" : ""}" data-pkoecol="${ci}">${o.arr ? `<span class="pkoe-dh" aria-hidden="true">&#8942;&#8942;</span>` : ""}<button type="button" class="pkoe-hb" ${o.arr ? "" : `data-pkoehd="${ci}"`} title="${esc(lab)}" aria-label="${esc(lab)}">${ic || ""}<span>${esc(lab)}${o.arr ? "" : " &#9662;"}</span></button></th>`; };
+    const gHead = (ci) => `<th class="pkoe-ch pkoe-gh"><span class="pkoe-hb"><img src="${esc(MATERIAL_ICONS.gems)}" alt="" /><span>${esc(dataName("Gems") || "Gems")}</span></span></th>`;
+    const inp = (ri, ci, lab, dec) => `<input inputmode="${dec ? "decimal" : "numeric"}" class="keep-w pkoe-c${chg(ri, ci) ? " chg" : ""}${cellV(ri, ci).trim() ? "" : " empty"}" data-pkoe="cell|${ri}|${ci}" value="${esc(cellV(ri, ci))}" aria-label="${esc(lab)}" />`;
+    const stepLab = (ri) => `${esc(t("pkd_step").replace("{n}", ri + 1))} · <span data-pkoebuys="${ri}">&times;${pkbOEBuys(lk, ri)}</span>`;
+    const nCols = items.length + gems.length + 2;
+    const rows = tb.rows.map((_, ri) => `<tr data-pkoer="${ri}"><td class="pkoe-st">${inp(ri, pc, t("pkw_price"), true)}<small>${stepLab(ri)}</small></td>${items.map((ci) => `<td>${inp(ri, ci, materialDisplayName(nameOf(ci)) || nameOf(ci), true)}</td>`).join("")}${gems.map((ci) => `<td>${inp(ri, ci, "Gems")}</td>`).join("")}<td class="pkoe-ad"><button type="button" class="pkoe-mb" data-pkoemenu="${ri}" aria-label="${esc(t("pkw_oeg_more").replace("{n}", ri + 1))}" title="${esc(t("pkw_oeg_more").replace("{n}", ri + 1))}">&#8943;</button></td></tr>`).join("");
+    body += `<div class="pkoe-gw"><table class="pkoe-g"><thead><tr><th class="pkoe-st pkoe-sth"><b>${esc(t("pkw_oeg_step"))}</b><small>${esc(t("pkw_oeg_pb"))}</small></th>${items.map(head).join("")}${gems.map(gHead).join("")}<th class="pkoe-ad">${o.arr ? "" : `<button type="button" class="pkoe-plus" data-pkoeadd aria-label="${esc(t("pkv_gift_pick"))}">+</button><small>${esc(t("pkv_item_w"))}</small>`}</th></tr></thead><tbody>${rows}<tr><td class="pkoe-st pkoe-addr" colspan="${nCols}"><button type="button" class="pkoe-adds" data-pkoestep>+ ${esc(t("pkv_step"))}</button></td></tr></tbody></table></div>`;
+    body += `<div class="pkoe-tl"><span>${esc(t("pkw_oeg_tip"))}</span><button type="button" class="pkoe-arr${o.arr ? " on" : ""}" data-pkoearr aria-label="${esc(t("pk_arrange"))}" title="${esc(t("pk_arrange"))}">${o.arr ? `&#10003; ${esc(t("pkv_done"))}` : "&#8645;"}</button></div>`;
+    const foot = o.dirty ? pkbOEBarHtml() : `<span class="pwn-oebar"><small>${esc(t("pkw_oe_saved"))}</small></span>`;
     const when = pkbWinWhen(tb, lk);
+    const scan = visitorCan("packscan") ? `<button type="button" class="pwn-hb pwn-set" data-pkwscan="${esc(String(tb.id))}" aria-label="${esc(t("pks_scan"))}" title="${esc(t("pks_scan"))}"><span>&#128247;</span></button>` : "";
     return `<div class="pkb-ov pkb-dov" data-pkbinfoov><div class="pkd pkwin pkoe" role="dialog" aria-modal="true" aria-label="${esc(m.title)}" tabindex="-1">
-      <div class="pwn-h"><span class="pwn-t"><small>${pkbWinSub(tb, lk, u, m.nOpt)}</small><b>${esc(m.title)}</b><span class="pwn-pls">${when ? `<span class="pwn-when">&#9201; ${when}</span>` : ""}<span class="pwn-when pwn-cur">&#128177; ${esc(packLocalCode(lk.currency))}</span></span></span><span class="pwn-hbs"><button type="button" class="pwn-hb pwn-set on" data-pkwedit aria-label="${esc(t("pkv_done"))}" title="${esc(t("pkv_done"))}"><span>&#10003;</span></button><button type="button" class="pwn-hb pwn-set" data-pkbopen="${esc(String(tb.id))}" aria-label="${esc(t("pkw_settings"))}" title="${esc(t("pkw_settings"))}"><span>&#9881;</span></button>${closeXHtml("data-pkbiclose", "pwn-hb pwn-x")}</span></div>
+      <div class="pwn-h"><span class="pwn-t"><small>${pkbWinSub(tb, lk, u, m.nOpt)}</small><b>${esc(m.title)}</b><span class="pwn-pls">${when ? `<span class="pwn-when">&#9201; ${when}</span>` : ""}<span class="pwn-when pwn-cur">&#128177; ${esc(packLocalCode(lk.currency))}</span></span></span><span class="pwn-hbs">${scan}<button type="button" class="pwn-hb pwn-set on" data-pkwedit aria-label="${esc(t("pkv_done"))}" title="${esc(t("pkv_done"))}"><span>&#10003;</span></button><button type="button" class="pwn-hb pwn-set" data-pkbopen="${esc(String(tb.id))}" aria-label="${esc(t("pkw_settings"))}" title="${esc(t("pkw_settings"))}"><span>&#9881;</span></button>${closeXHtml("data-pkbiclose", "pwn-hb pwn-x")}</span></div>
+      <div class="pkoe-hint">&#9998; <b>${esc(t("pkw_oeg_lead"))}</b> · ${esc(t("pkw_oeg_hint"))}</div>
       <div class="pkd-b pwn-b">${body}</div><div class="pwn-f">${foot}</div></div></div>`;
   }
+  // How many cells / settings differ from the last save (null = rows or items moved).
+  function pkbOECount() {
+    const o = PKB_OE, tb = pkbOETable();
+    if (!o || !tb || o.struct) return null;
+    let n = 0;
+    tb.rows.forEach((r, ri) => { const s = (o.snap.rows[ri] || {}).cells || []; (r.cells || []).forEach((v, ci) => { if (String(v ?? "").trim() !== String(s[ci] ?? "").trim()) n++; }); });
+    const l = PACK_LINKS[o.id] || {}, s = o.snap.link || {}, a = l.rowMax || {}, b = s.rowMax || {};
+    new Set([...Object.keys(a), ...Object.keys(b)]).forEach((k2) => { if (Number(a[k2]) !== Number(b[k2])) n++; });
+    if (JSON.stringify(l.freeGift || null) !== JSON.stringify(s.freeGift || null)) n++;
+    return n;
+  }
+  const pkbOEBarText = () => { const n = pkbOECount(); return !n ? t("pkw_oe_unsaved") : n === 1 ? t("pkw_oeg_1") : t("pkw_oeg_n").replace("{n}", n.toLocaleString()); };
+  const pkbOEBarHtml = () => `<span class="pwn-oebar"><b>${esc(pkbOEBarText())}</b></span><span class="pwn-oebtns"><button type="button" class="pwn-oeu" data-pkoeundo>${esc(t("pkv_undo"))}</button><button type="button" class="pwn-oes" data-pkoesave>${esc(t("pkv_save"))}</button></span>`;
+  // The Save bar: drawn once, then only its text changes (a tap on Save right after typing isn't lost).
+  function pkbOEBarSync() {
+    const f = listEl.querySelector(".pkoe .pwn-f");
+    if (!f) return;
+    if (!f.querySelector("[data-pkoesave]")) { f.innerHTML = pkbOEBarHtml(); return; }
+    const b = f.querySelector(".pwn-oebar b"); if (b) b.textContent = pkbOEBarText();
+  }
+  // A typed value goes into the table at once (no redraw).
+  function pkbOEInput(oe) {
+    const tb = pkbOETable(); if (!tb) return;
+    const v = String(oe.value).trim(), o = PKB_OE;
+    if (oe.dataset.pkwgift) {
+      const l0 = pkbOELink(), g = packFreeGiftNorm(l0.freeGift) || { items: {}, when: "day" }, n = Math.max(0, Number(v.replace(/[^\d.]/g, "")) || 0);
+      if (n > 0) g.items[oe.dataset.pkwgift] = n; else delete g.items[oe.dataset.pkwgift];
+      if (Object.keys(g.items).length) l0.freeGift = g; else delete l0.freeGift;
+    } else {
+      const [kind, a, b] = oe.dataset.pkoe.split("|");
+      if (kind === "max") { const l0 = pkbOELink(), n = Math.floor(Number(v) || 0); l0.rowMax = l0.rowMax || {}; if (n > 0) l0.rowMax[a] = n; else delete l0.rowMax[a]; }
+      else {
+        const rw = tb.rows[Number(a)]; if (!rw) return;
+        while (rw.cells.length <= Number(b)) rw.cells.push(""); rw.cells[Number(b)] = v;
+        const box = oe.closest(".pkd");
+        if (box) box.querySelectorAll(`[data-pkoe="${oe.dataset.pkoe}"]`).forEach((x) => {
+          if (x !== oe && x.value !== oe.value) x.value = oe.value;
+          if (!o.struct) x.classList.toggle("chg", v !== String(((o.snap.rows[Number(a)] || {}).cells || [])[Number(b)] ?? "").trim());
+          x.classList.toggle("empty", !v);
+        });
+      }
+    }
+    o.dirty = true;
+    pkbOEBarSync();
+  }
+  // Small menus (a row's ⋯, a column head).
+  function pkbOEMenuClose() {
+    const pop = listEl.querySelector(".pkoe-pop");
+    if (pop) { popForget(pop); pop.remove(); }
+    listEl.querySelectorAll(".pkoe .pkoe-on").forEach((x) => x.classList.remove("pkoe-on"));
+  }
+  function pkbOEMenu(btn, key, html) {
+    const box = btn.closest(".pkd"), old = box && box.querySelector(".pkoe-pop");
+    const same = old && old.dataset.for === key;
+    pkbOEMenuClose();
+    if (same || !box) return;
+    const pop = document.createElement("div");
+    pop.className = "pkoe-pop"; pop.dataset.for = key; pop.setAttribute("role", "menu");
+    pop.innerHTML = html;
+    box.appendChild(pop);
+    btn.classList.add("pkoe-on");
+    placePop(pop, btn, { away: () => pkbOEMenuClose() });
+  }
+  function pkbOERowMenuHtml(tb, ri) {
+    const lk = PACK_LINKS[PKB_OE.id] || {}, pc = lk.priceCol || 0, n = pkbOEBuys(lk, ri);
+    const pv = String((tb.rows[ri].cells || [])[pc] ?? "");
+    return `<div class="pkoe-ph">${esc(t("pkd_step").replace("{n}", ri + 1))}</div>
+      <label class="pkoe-pr"><span>${esc(t("pkw_price"))}</span><input inputmode="decimal" class="keep-w pkoe-c" data-pkoe="cell|${ri}|${pc}" value="${esc(pv)}" aria-label="${esc(t("pkw_price"))}" /></label>
+      <div class="pkoe-pr"><span>${esc(t("pkv_buys_run"))}</span><span class="pkoe-stp"><button type="button" data-pkoemx="${ri}|-1" aria-label="−" ${n <= 1 ? "disabled" : ""}>&minus;</button><b data-pkoemxn>${n}</b><button type="button" data-pkoemx="${ri}|1" aria-label="+">+</button></span></div>
+      ${tb.rows.length > 1 ? `<button type="button" class="pkoe-pi red" data-pkoedel="${ri}">&#128465; ${esc(t("pkv_del_step").replace("{n}", ri + 1))}</button>` : ""}`;
+  }
+  const pkbOEHeadMenuHtml = (ci) => `<button type="button" class="pkoe-pi" data-pkoepic="${ci}">&#8644; ${esc(t("pkw_oeg_chg"))}</button><button type="button" class="pkoe-pi red" data-pkoerm="${ci}">&#128465; ${esc(t("pkw_oeg_rm"))}</button>`;
   // Item list sheet (owner edit): change an item / add one.
   function pkbOEPick(title, cb) {
     const ov = document.createElement("div");
@@ -3059,13 +3119,28 @@ async function renderPacksPageMain() {
   function pkbOEClick(e) {
     const tb = pkbOETable();
     if (!tb || !PKB_OE) return false;
-    const o = PKB_OE, redraw = () => { o.dirty = true; pkbInfoDraw(); };
-    const r = e.target.closest("[data-pkoerow]");
-    if (r) { o.row = Number(r.dataset.pkoerow); pkbInfoDraw(); return true; }
+    const o = PKB_OE, redraw = () => { o.dirty = true; o.struct = true; pkbOEMenuClose(); pkbInfoDraw(); };
+    if (!e.target.closest(".pkoe-pop") && !e.target.closest("[data-pkoemenu], [data-pkoehd]")) pkbOEMenuClose();
+    const mn = e.target.closest("[data-pkoemenu]");
+    if (mn) { const ri = Number(mn.dataset.pkoemenu); pkbOEMenu(mn, "r" + ri, pkbOERowMenuHtml(tb, ri)); return true; }
+    const hd = e.target.closest("[data-pkoehd]");
+    if (hd) { pkbOEMenu(hd, "c" + hd.dataset.pkoehd, pkbOEHeadMenuHtml(Number(hd.dataset.pkoehd))); return true; }
+    const mx = e.target.closest("[data-pkoemx]");
+    if (mx) {
+      const [ri, d] = mx.dataset.pkoemx.split("|").map(Number), l0 = pkbOELink(), n = Math.max(1, pkbOEBuys(l0, ri) + d);
+      l0.rowMax = l0.rowMax || {}; l0.rowMax[ri] = n;
+      const pop = mx.closest(".pkoe-pop"), nb = pop && pop.querySelector("[data-pkoemxn]");
+      if (nb) nb.textContent = n;
+      if (pop) { const dn = pop.querySelector(`[data-pkoemx="${ri}|-1"]`); if (dn) dn.disabled = n <= 1; }
+      const bl = listEl.querySelector(`.pkoe [data-pkoebuys="${ri}"]`); if (bl) bl.textContent = "\u00d7" + n;
+      o.dirty = true; pkbOEBarSync(); return true;
+    }
     if (e.target.closest("[data-pkoestep]")) {
       const pc = (PACK_LINKS[o.id] || {}).priceCol || 0, last = tb.rows[tb.rows.length - 1];
       tb.rows.push({ cells: tb.columns.map((_, ci) => (ci === pc && last ? String(last.cells[pc] ?? "") : "")), is_total: false });
-      o.row = tb.rows.length - 1; redraw(); return true;
+      o.row = tb.rows.length - 1; redraw();
+      const ni = listEl.querySelector(`.pkoe [data-pkoer="${tb.rows.length - 1}"] .pkoe-st input`); if (ni) ni.focus({ preventScroll: false });
+      return true;
     }
     const d = e.target.closest("[data-pkoedel]");
     if (d) {
@@ -3082,10 +3157,12 @@ async function renderPacksPageMain() {
     const pic = e.target.closest("[data-pkoepic]");
     if (pic && !o.arr) {
       const ci = Number(pic.dataset.pkoepic);
+      pkbOEMenuClose();
       pkbOEPick(t("pkv_gift_pick"), (n) => { tb.columns[ci] = n; const l0 = pkbOELink(); if (l0.cols) delete l0.cols[ci]; redraw(); });
       return true;
     }
     if (e.target.closest("[data-pkoeadd]")) {
+      pkbOEMenuClose();
       pkbOEPick(t("pkv_gift_pick"), (n) => {
         const pc = (PACK_LINKS[o.id] || {}).priceCol || 0;
         let at = tb.columns.length;
@@ -3101,7 +3178,7 @@ async function renderPacksPageMain() {
       });
       return true;
     }
-    if (e.target.closest("[data-pkoearr]")) { o.arr = !o.arr; pkbInfoDraw(); return true; }
+    if (e.target.closest("[data-pkoearr]")) { o.arr = !o.arr; pkbOEMenuClose(); pkbInfoDraw(); return true; }
     if (e.target.closest("[data-pkoeundo]")) { pkbOEUndo(); pkbInfoDraw(); return true; }
     if (e.target.closest("[data-pkoesave]")) { pkbOESave().then(() => pkbInfoDraw()); return true; }
     const opn = e.target.closest("[data-pkbopen]");
@@ -3110,18 +3187,18 @@ async function renderPacksPageMain() {
     return false;
   }
   function pkbOEWire() {
-    const box = listEl.querySelector(".pkoe .pwn-oebx.arr");
-    if (!box) return;
-    box.querySelectorAll(".pwn-oeh").forEach((h) => dragSort(h, {
-      grid: true,
-      row: ".pwn-oeb",
-      items: (r) => [...r.parentElement.querySelectorAll(".pwn-oeb")],
+    const tr = listEl.querySelector(".pkoe .pkoe-g thead tr");
+    if (!tr || !PKB_OE || !PKB_OE.arr) return;
+    tr.querySelectorAll("th.pkoe-ch.arr").forEach((th) => dragSort(th, {
+      axis: "x",
+      row: "th.pkoe-ch.arr",
+      items: () => [...tr.querySelectorAll("th.pkoe-ch.arr")],
       place: () => {},
       done: (r, from, to) => {
         const tb = pkbOETable(); if (!tb) return;
-        const cs = [...box.querySelectorAll(".pwn-oeb")].map((x) => Number(x.dataset.pkoecol));
+        const cs = [...tr.querySelectorAll("th.pkoe-ch.arr")].map((x) => Number(x.dataset.pkoecol));
         pkbOEMoveCol(tb, cs[from], cs[to]);
-        PKB_OE.dirty = true;
+        PKB_OE.dirty = true; PKB_OE.struct = true;
         pkbInfoDraw();
       },
     }));
@@ -3136,7 +3213,7 @@ async function renderPacksPageMain() {
   // Draws (or removes) the window at the end of the list; its scroll is kept.
   function pkbInfoDraw() {
     const old = listEl.querySelector("[data-pkbinfoov]"), y = old ? (old.querySelector(".pkd-b") || {}).scrollTop || 0 : 0;
-    if (old) { old.querySelectorAll(".pwn-pop").forEach((pop) => popForget(pop)); old.remove(); }
+    if (old) { old.querySelectorAll(".pwn-pop, .pkoe-pop").forEach((pop) => popForget(pop)); old.remove(); }
     if (!PKB_INFO) return;
     const html = pkbWinHtml(PKB_INFO);
     if (!html) { PKB_INFO = null; return; }
