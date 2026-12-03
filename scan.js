@@ -5,7 +5,7 @@
 // openBackpackScanMain()). Keep it that way: anything another page uses belongs in
 // app.js (SCAN_SIZE_COLORS, bpItemTab, SCAN_LEARNED, scanLearnedLoad …).
 // Build id: checked by loadScanCode() (written by tools/stamp.js, don't edit).
-window.SCAN_BUILD = "dc9e8706e6";
+window.SCAN_BUILD = "2ec5145f04";
 
 
 // ---- Backpack: read game screenshots ----
@@ -1683,6 +1683,17 @@ async function scanPackShot(worker, src, refs) {
     const list = b.x > W * 0.55;
     let tiles = list ? scanPackTiles(im, W * 0.1, b.y - W * 0.06, b.x, b.y + b.h + W * 0.06, 0.55) : scanPackTiles(im, W * 0.03, Math.max(prev, b.y - W * 0.5), W * 0.97, b.y - 5, 0.55);
     if (!tiles.length) tiles = list ? scanPackTiles(im, W * 0.1, b.y - W * 0.06, b.x, b.y + b.h + W * 0.06, 0.4) : scanPackTiles(im, W * 0.03, Math.max(prev, b.y - W * 0.5), W * 0.97, b.y - 5, 0.4);
+    else {
+      // a weaker tile in the same row (Daily Deals' last Mystery Points tile): same size, same row, not overlapping
+      const more = list ? scanPackTiles(im, W * 0.1, b.y - W * 0.06, b.x, b.y + b.h + W * 0.06, 0.3) : scanPackTiles(im, W * 0.03, Math.max(prev, b.y - W * 0.5), W * 0.97, b.y - 5, 0.3);
+      const med = tiles.map((t) => t.w).sort((p, q) => p - q)[tiles.length >> 1];
+      more.forEach((c) => {
+        if (Math.abs(c.w - med) > med * 0.15 || !tiles.some((t) => Math.abs(t.y - c.y) < med * 0.12)) return;
+        if (tiles.some((o) => !(c.x + c.w <= o.x || o.x + o.w <= c.x || c.y + c.h <= o.y || o.y + o.h <= c.y))) return;
+        tiles.push(c);
+      });
+      tiles.sort((p, q) => (Math.abs(p.y - q.y) < med / 2 ? p.x - q.x : p.y - q.y));
+    }
     // a tile cut by the screen's edge isn't read
     tiles = tiles.filter((t) => t.x > 4 && t.x + t.w < W - 4);
     const top = prev, bot = b.y + b.h, tTop = tiles.length ? Math.min(...tiles.map((t) => t.y)) : b.y;
@@ -2050,7 +2061,7 @@ function openPackScanMain(opts) {
     const nPacks = groups.length + nNew;
     const ladder = okItems.some((it) => (it.tb.rows || []).length > 1);
     const lk0 = (tb) => packLinkFor(tb.id);
-    const box38 = (nm, v, cls, attr, site) => `<span class="pks1-bw"><button type="button" class="pkl-bx pks1-bx${cls}" ${attr} title="${esc(materialDisplayName(nm) || nm)}">${pic(nm)}<b>${v == null ? "?" : esc(shortAmount(v))}</b></button>${site != null ? `<small>${esc(t("pks1_site").replace("{n}", site.toLocaleString()))}</small>` : ""}</span>`;
+    const box38 = (nm, v, cls, attr, site) => { const tm = pkSpeedTime(nm), ic = tm && pkItemIcon(nm) ? `<i class="pkl-tm">${esc(tm)}</i><img src="${esc(pkItemIcon(nm))}" alt="" loading="lazy" />` : pic(nm); return `<span class="pks1-bw"><button type="button" class="pkl-bx pks1-bx${cls}${tm ? " spd" : ""}" ${attr} title="${esc(materialDisplayName(nm) || nm)}">${ic}<b>${v == null ? "?" : esc(shortAmount(v))}</b></button>${site != null ? `<small>${esc(t("pks1_site").replace("{n}", site.toLocaleString()))}</small>` : ""}</span>`; };
     const stepPrice = (o) => { const lk = lk0(o.tb), rp = o.ri != null ? scanPkNum(((o.tb.rows[o.ri] || {}).cells || [])[lk.priceCol || 0]) : 0; return rp > 0 ? pkbBareTxt(packConvert(rp, lk.currency).n) : o.price ? Number(o.price.n).toFixed(2) : "—"; };
     const pkbBareTxt = (n) => (Math.round(n * 100) / 100).toFixed(2);
     const packCard = (g, same) => {
@@ -2221,22 +2232,23 @@ function openPackScanMain(opts) {
     let sel = x.pick || null;
     const grid = (q) => {
       const has = (n) => !q || (materialDisplayName(n) || n).toLowerCase().includes(q.toLowerCase());
-      const one = (n) => `<button type="button" class="pks-it${sel === n ? " on" : ""}" data-pksit="${esc(n)}"><span class="pwn-ic">${pic(n)}</span><small>${esc(itemShortName ? itemShortName(n) : materialDisplayName(n) || n)}</small></button>`;
+      const one = (n) => `<button type="button" class="pks-it${sel === n ? " on" : ""}" data-pksit="${esc(n)}" title="${esc(materialDisplayName(n) || n)}">${pkTileIcHtml(n) || `<span class="pk-ti"><i class="pkd-cn">?</i></span>`}<small>${esc(pkTileName(n))}</small></button>`;
       return `${mine.filter(has).length ? `<div class="pks-lab">${esc(t("pks_kind_first"))}</div><div class="pks-grid">${mine.filter(has).map(one).join("")}</div>` : ""}<div class="pks-lab">${esc(t("pks_all_items"))}</div><div class="pks-grid">${all.filter((n) => !mine.includes(n) && has(n)).map(one).join("")}</div>`;
     };
     const s = sheet(`<div class="pks-sh-h"><b>${esc(t("pks_what_t"))}</b>${closeXHtml("data-pksx", "pks-x")}</div>
       <div class="pks-wt"><img src="${esc(x.img)}" alt="" /><span>${esc(t("pks_what_from").replace("{p}", it.tb ? tbName(it.tb) : it.title || "?"))}<small>${esc(t("pks_amount_read").replace("{n}", x.value == null ? "?" : x.value))}</small></span></div>
       <label class="pkb-search"><span aria-hidden="true">&#128269;</span><input type="search" data-pksq placeholder="${esc(t("pks_search_items"))}" autocomplete="off" /></label>
       <div data-pksg>${grid("")}</div>
-      <div class="pks-btns"><button class="btn ghost" type="button" data-pksskipt>${esc(t("pks_skip_tile"))}</button><button class="btn" type="button" data-pksuse ${sel ? "" : "disabled"}>${esc(sel ? t("pks_use").replace("{n}", materialDisplayName(sel) || sel) : t("pks_use0"))}</button></div>`);
+      <div class="pks-btns"><button class="btn ghost" type="button" data-pksskipt>${esc(t("pks_skip_tile"))}</button></div>`);
     const q = s.querySelector("[data-pksq]");
     q.addEventListener("input", () => { s.querySelector("[data-pksg]").innerHTML = grid(q.value.trim()); });
     s.addEventListener("click", (e) => {
       if (e.target.closest("[data-pksx]")) { s.remove(); return; }
       const b = e.target.closest("[data-pksit]");
-      if (b) { sel = b.dataset.pksit; s.querySelector("[data-pksg]").innerHTML = grid(q.value.trim()); const u = s.querySelector("[data-pksuse]"); u.disabled = false; u.textContent = t("pks_use").replace("{n}", materialDisplayName(sel) || sel); return; }
+      if (b) sel = b.dataset.pksit;
       if (e.target.closest("[data-pksskipt]")) { x.skip = true; s.remove(); keepScroll(showCheck); return; }
-      if (e.target.closest("[data-pksuse]") && sel) {
+      // picking an item uses it at once (owner, 3 Dec 2026: no scrolling down to a Use button)
+      if (b && sel) {
         x.pick = sel; s.remove(); remap(it);
         // the owner teaches Scan this picture for everyone
         if (IS_OWNER) scanLearnedSave([{ n: sel, f: scanFeatToB64(x.feat), tab: "pack" }]).catch(() => {});

@@ -3785,6 +3785,17 @@ const T = {
   pks1_your_game: { en: "your game" },
   pks1_site_has: { en: "The site has {n}" },
   pks1_use_site: { en: "Use site {n}" },
+  pkoe_as_t: { en: "Add steps" },
+  pkoe_as_sub: { en: "Prices from the game ladder" },
+  pkoe_as_already: { en: "already a step" },
+  pkoe_as_fill: { en: "Fill items from the game ladder" },
+  pkoe_as_from: { en: "worked out from Step {p}" },
+  pkoe_as_add: { en: "Add {n} steps" },
+  pkoe_as_add1: { en: "Add 1 step" },
+  pkoe_wk_n: { en: "{n} steps worked out from {p} · check them with the game, then Save" },
+  pkoe_wk_1: { en: "1 step worked out from {p} · check it with the game, then Save" },
+  pkoe_new_n: { en: "{n} new steps not saved" },
+  pkoe_new_1: { en: "1 new step not saved" },
   pks_found_no_items: { en: "Pack found · items not read" },
   pks_n_steps_read: { en: "{n} steps read" },
   pks_nf: { en: "Pack not found" },
@@ -3832,8 +3843,6 @@ const T = {
   pks_kind_first: { en: "Items of this pack's kind first" },
   pks_all_items: { en: "All items" },
   pks_skip_tile: { en: "Skip this tile" },
-  pks_use: { en: "Use {n}" },
-  pks_use0: { en: "Pick an item" },
   pks_saved: { en: "Saved · {n} packs use your own amounts" },
   pks_saved1: { en: "Saved · 1 pack uses your own amounts" },
   pks_scan: { en: "Scan" },
@@ -12526,6 +12535,19 @@ function pkIconHtml(name) {
   const tm = pkSpeedTime(name);
   return tm ? `<span class="pk-tmw" style="--ring:${pkTimeRing(tm)}"><img src="${esc(icon)}" alt="" loading="lazy" /><u class="pk-tm">${esc(tm)}</u></span>` : `<img src="${esc(icon)}" alt="" loading="lazy" />`;
 }
+// An item tile's picture for pickers and small boxes (step 162): speedups get the
+// size ring and the time badge inside the box (the Packs list cards' look).
+function pkTileIcHtml(name) {
+  const icon = pkItemIcon(name), tm = pkSpeedTime(name);
+  if (!icon) return "";
+  return tm ? `<span class="pk-ti spd" style="--ring:${pkTimeRing(tm)}"><img src="${esc(icon)}" alt="" loading="lazy" /><i class="pkl-tm">${esc(tm)}</i></span>` : `<span class="pk-ti"><img src="${esc(icon)}" alt="" loading="lazy" /></span>`;
+}
+// A short name for a picker tile: "Research Speedup 1h" -> "Research 1h".
+function pkTileName(name) {
+  const n = String(name || ""), m = /^(.*?)\s*speedup\s*(\d+\s*[mh])$/i.exec(n);
+  if (m) return ((m[1] || "").trim() || (materialDisplayName("Speedup") || "Speedup")) + " " + m[2].replace(/\s+/g, "");
+  return materialDisplayName(itemShortName(n)) || itemShortName(n) || n;
+}
 // Picking packs the plan suggested (same pack, step and dates) leaves the rest of
 // the plan as it was: the list is drawn at once from the
 // same plan without what was picked, while the new plan is worked out quietly.
@@ -13754,8 +13776,8 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 // err.stale and the caller says so.
 const CODE_FILES = {
   admin: "admin.min.js?v=4f23b6a471",
-  scan: "scan.min.js?v=dc9e8706e6",
-  packs: "packs.min.js?v=f8e9eb36ef",
+  scan: "scan.min.js?v=2ec5145f04",
+  packs: "packs.min.js?v=dae99e1188",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
   budgets: "budgets.min.js?v=6d13d80f0d",
@@ -13808,6 +13830,7 @@ function loadScanCode() { return loadCode("scan").then(() => { SCAN_CODE_OK = tr
 // The Packs page's "Scan packs" (step 159): loads scan.js (once), then opens it
 // (openPackScanMain in scan.js).
 async function openPackScan(opts) {
+  if (!visitorCan("packscan")) return;
   if (!SCAN_CODE_OK) {
     try { await loadScanCode(); } catch (e) { toast(t(e && e.stale ? "scan_update_reload" : "no_connection_retry"), true); return; }
   }
