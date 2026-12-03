@@ -3678,6 +3678,16 @@ const T = {
   pkv_gift_mine: { en: "Your amounts are kept on this phone. Your plans use them." },
   pkw_gift: { en: "Free" },
   pkw_my_amounts: { en: "Change amounts" },
+  pcf_fix_long: { en: "Not what your game shows? Fix" },
+  pcf_fix: { en: "Fix" },
+  pcf_yours: { en: "yours" },
+  pcf_own_line: { en: "{n} packs use your own amounts" },
+  pcf_own_line1: { en: "1 pack uses your own amounts" },
+  pcf_show: { en: "Show" },
+  pcf_show_all: { en: "Show all" },
+  pcf_your_amounts: { en: "Your amounts" },
+  pcf_changed: { en: "{n} changed" },
+  pcf_reset: { en: "Reset to site amounts" },
   pkw_edit_hint: { en: "Tap a number to change it · saved on this phone" },
   pkw_max_buy: { en: "Max buys of this step" },
   pkw_edit_pack: { en: "Edit the pack" },
@@ -13575,10 +13585,10 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=f4cfe6f27d",
   scan: "scan.min.js?v=d962a43eba",
-  packs: "packs.min.js?v=b2c65eb615",
+  packs: "packs.min.js?v=62b7baccb3",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
-  budgets: "budgets.min.js?v=7758d72d11",
+  budgets: "budgets.min.js?v=6d13d80f0d",
 };
 const CODE_P = {}, CODE_OK = {};
 function loadCode(name) {
@@ -16186,6 +16196,62 @@ function packRowMaxWithMine(tableId, base) {
   Object.keys(mine).forEach((r) => { const n = Math.floor(Number(mine[r]) || 0); if (Number(base[r]) > 0 && n > 0) out[r] = n; });
   return out;
 }
+// Pack amounts a visitor changed on this phone (step 158): table ids with entries in
+// pack_my_edits / pack_my_gifts / pack_my_rowmax; the owner's edits are the site's amounts.
+function packOwnIds() {
+  if (IS_OWNER) return new Set();
+  const out = new Set();
+  [packMyEdits(), packMyGifts(), packMyRowMax()].forEach((all) => Object.keys(all || {}).forEach((id) => { const v = all[id]; if (v && typeof v === "object" && Object.keys(v).length) out.add(String(id)); }));
+  return out;
+}
+// How many things a visitor changed in one table (cells + free items + Max).
+function packOwnCount(id) {
+  if (IS_OWNER) return 0;
+  const k = String(id), n = (o) => (o && typeof o === "object" ? Object.keys(o).length : 0);
+  return n(packMyEdits()[k]) + n(packMyGifts()[k]) + n(packMyRowMax()[k]);
+}
+// Items that give the same amounts in every state (owner, 3 Dec 2026): hero shards / widgets,
+// Marks of Valor, Widget Chests, Mystery Points, Lucky Chips, Lucky Boxes. Gems don't count.
+function packFixedItem(n) {
+  const s = String(n || "").trim();
+  if (/^gems$/i.test(s)) return true;
+  if (s === "Mythic Island Shards" || s === "FC Shard") return false;
+  return /(Shards?|Widgets?)$/i.test(s) || ["Marks of Valor", "Widget Chest", "Mystery Points", "Lucky Chip", "Mythic General Hero Lucky Box"].includes(s);
+}
+// "✎ Fix" on a planned pack (visitors): opens the pack's window on the Packs page in edit
+// mode, on the plan's step; ✓ Done goes back to the page it came from.
+let PACK_FIX_FOCUS = null;
+function packFixLinkHtml(lines, long) {
+  if (IS_OWNER || !Array.isArray(lines) || !lines.length) return "";
+  const gv = {};
+  lines.forEach((r) => Object.keys(r.gives || {}).forEach((k) => { if (Number(r.gives[k]) > 0) gv[k] = 1; }));
+  const names = Object.keys(gv);
+  if (!names.length || names.every(packFixedItem)) return "";
+  const r = lines.slice().sort((a, b) => (Number(b.row) || 0) - (Number(a.row) || 0))[0];
+  const id = (r.tables && r.tables[0]) || r.table;
+  if (id == null) return "";
+  const ri = Number.isInteger(Number(r.row)) ? Number(r.row) : "";
+  return `<span class="pca-fix${long ? "" : " c"}" data-pcafix="${esc(String(id))}|${ri}" role="button" tabindex="0">&#9998; ${esc(t(long ? "pcf_fix_long" : "pcf_fix"))}${long ? " &#8250;" : ""}</span>`;
+}
+function packFixOpen(id, ri) {
+  PACK_FIX_FOCUS = { id: String(id), ri: ri === "" || ri == null || isNaN(Number(ri)) ? null : Number(ri), from: TAB };
+  const g = packLinkFor(id).group;
+  try { localStorage.setItem("packs_filter", g ? "cat:" + g : "all"); } catch (e) { /* blocked */ }
+  if (typeof closeGearSheet === "function") { try { closeGearSheet(); } catch (e) { /* none */ } }
+  goToTab("packs");
+}
+document.addEventListener("click", (e) => {
+  const f = e.target.closest && e.target.closest("[data-pcafix]");
+  if (!f) return;
+  e.preventDefault(); e.stopPropagation();
+  const [id, ri] = f.dataset.pcafix.split("|");
+  packFixOpen(id, ri);
+}, true);
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  const f = e.target.closest && e.target.closest("[data-pcafix]");
+  if (f) { e.preventDefault(); f.click(); }
+}, true);
 function packMyEdits() {
   try { const v = JSON.parse(localStorage.getItem("pack_my_edits") || "{}"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; }
 }
@@ -18430,6 +18496,7 @@ async function renderPackCostBlock(containerEl, calcKey, groups, owned) {
   const pcaRows = (byPack, rowsAll, priceOf, noteOf) => {
     const all = {};
     rowsAll.forEach((r) => Object.entries(r.gives || {}).forEach(([n, q]) => { all[n] = (all[n] || 0) + (Number(q) || 0) * r.count; }));
+    let fixLong = true; // the first pack a visitor can fix says why (step 158)
     return byPack.slice().sort((a, b) => b.subtotal - a.subtotal).map((g) => {
       const gv = {};
       g.lines.forEach((r) => Object.entries(r.gives || {}).forEach(([n, q]) => { gv[n] = (gv[n] || 0) + (Number(q) || 0) * r.count; }));
@@ -18451,7 +18518,9 @@ async function renderPackCostBlock(containerEl, calcKey, groups, owned) {
       if (rr && typeof g.reset === "number" && g.reset >= PACK_ONE_TIME_DAYS) { g = { ...g, reset: rr.reset, resetDay: rr.resetDay }; }
       const every0 = typeof g.reset === "number" && !packStackInfo(g.reset) ? resetText(g.reset, g.resetDay).split(" \u00b7 ")[0] : packStackInfo(g.reset) ? t("pc_card_days").replace("{n}", packStackInfo(g.reset).days || 7) : "";
       const every = [every0, mkNote(g)].filter(Boolean).join(" \u00b7 ");
-      return `<details class="pca-pk"><summary><span class="pca-pic">${main ? pcaIcon(main) : ""}</span><span class="pca-mid"><span class="pca-nm">${esc(name)} <small>&times;${qty(g.count)}</small></span>${every ? `<span class="pca-sb">${esc(every)}</span>` : ""}${chips.length ? `<span class="pca-gv">${chips.map((n) => `<span class="pca-chip${pcaNeeded(n) ? "" : " x"}" title="${esc(materialDisplayName(n))}">${pcaIcon(n)}+${esc(shortAmount(gv[n]))}</span>`).join("")}</span>` : ""}</span><b class="pca-pr">${pcaCur(packFmtLocal(g.subtotal, g.currency, false, g.sample))}</b></summary>
+      const fixHtml = packFixLinkHtml(g.lines, fixLong);
+      if (fixHtml) fixLong = false;
+      return `<details class="pca-pk"><summary><span class="pca-pic">${main ? pcaIcon(main) : ""}</span><span class="pca-mid"><span class="pca-nm">${esc(name)} <small>&times;${qty(g.count)}</small></span>${every ? `<span class="pca-sb">${esc(every)}</span>` : ""}${chips.length ? `<span class="pca-gv">${chips.map((n) => `<span class="pca-chip${pcaNeeded(n) ? "" : " x"}" title="${esc(materialDisplayName(n))}">${pcaIcon(n)}+${esc(shortAmount(gv[n]))}</span>`).join("")}</span>` : ""}${fixHtml}</span><b class="pca-pr">${pcaCur(packFmtLocal(g.subtotal, g.currency, false, g.sample))}</b></summary>
         <div class="pc-lines">${g.lines.slice().sort((a, b) => b.count - a.count).map((r) => `<div><span>${qty(r.count)}&times;</span><span>${esc(r.label)}${noteOf ? noteOf(r) : ""}</span><span class="meta">${packFmtLocal(priceOf(r), r.currency, false, r.price)}</span></div>`).join("")}</div></details>`;
     }).join("");
   };
