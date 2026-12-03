@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "80016db061";
+window.PACKS_BUILD = "6298ffb081";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -2397,6 +2397,12 @@ async function renderPacksPageMain() {
     // Natalia / Jeronimo VIP Packs: done once that hero is maxed (5★).
     const vh = id != null ? vipPackHeroOf(id) : null;
     if (vh && vipHeroMaxed(vh)) { out.done = true; out.doneText = t("pkd_hero_maxed").replace("{hero}", dataName(vh)); out.on = false; out.next = ""; }
+    // Triggered packs (Dawn Mark Pack · <expert>): done once every trigger level is passed.
+    const trig = packTriggerOf(lk);
+    if (trig && !out.done) {
+      const sts = Object.keys(trig.levels || {}).map((ri) => packTriggerRowStatus(trig, Number(ri)));
+      if (sts.length && sts.every((s) => s.state === "done")) { out.done = true; out.doneText = `✓ ${t("pkd_trig_passed").replace("{e}", dataName(trig.expert)).replace("{n}", packExpertLevel(trig.expert).current)}`; out.on = false; out.next = ""; }
+    }
     if (out.done && !out.doneText) out.doneText = t("pkd_first_done");
     out.text = parts.filter(Boolean).join(" · ");
     return out;
@@ -3602,7 +3608,11 @@ async function renderPacksPageMain() {
     // ---- Step 161: chips (one category at a time), on now first, one card a row.
     const catKey = (g) => (g.key ? "cat:" + g.key : "none");
     if (!q && !PKB_OWN_ONLY && PKL_CAT !== "all" && !pkbCats.some((g) => catKey(g) === PKL_CAT)) { PKL_CAT = "all"; pklCatSave(); }
-    const allUnits = pkbCats.flatMap((g) => g.units);
+    // Done packs (every trigger level passed, VIP hero maxed, Natalia unlocked): left out of
+    // All (and its count), greyed and last on their own chip; search still finds them.
+    const unitDone = (u) => (u.fol.length ? u.all.map((x) => x.tb) : [u.lead.tb]).every((x) => !!pkbWhen(packLinkFor(x.id), x.id).done);
+    pkbCats.forEach((g) => { const d = g.units.filter(unitDone); if (d.length) g.units = g.units.filter((u) => !d.includes(u)).concat(d); });
+    const allUnits = pkbCats.flatMap((g) => g.units).filter((u) => q || !unitDone(u));
     const picked = !q && !PKB_OWN_ONLY && PKL_CAT !== "all" ? pkbCats.find((g) => catKey(g) === PKL_CAT) : null;
     const arr = !!picked && IS_OWNER && PKB_ARRANGE_CAT === picked.key;
     if (!arr) PKB_ARRANGE_CAT = null;
@@ -3626,7 +3636,7 @@ async function renderPacksPageMain() {
       // "Your offer" packs sit in a gold box above On now (picked or not, step 162).
       const offs = units.filter((u) => !u.fol.length && packIsOneOffer(u.lead.tb.id)), rest = units.filter((u) => !offs.includes(u));
       if (offs.length) html += `<section class="pkl-offbox"><div class="pkl-offh"><b>&#128176; ${esc(t("pkoff_title"))}</b><small>${esc(t("pkoff_sub"))}</small></div>${list(offs)}</section>`;
-      const on = rest.filter(onNow), later = rest.filter((u) => !on.includes(u));
+      const on = rest.filter(onNow), later = rest.filter((u) => !on.includes(u)).sort((a, b) => unitDone(a) - unitDone(b));
       if (on.length) html += `<div class="pkl-gh"><i aria-hidden="true">&#9679;</i> ${esc(t("pkl_on_now"))} <span>&middot; ${on.length}</span></div>${list(on)}`;
       if (later.length) html += `${on.length ? `<div class="pkl-dvd">${esc(t("pkl_later"))}</div>` : ""}${list(later)}`;
     }
@@ -3723,7 +3733,8 @@ async function renderPacksPageMain() {
     const hid = IS_OWNER && tabs.some((x) => packLinkFor(x.id).hideVisitors) ? `<small class="pkb-hid">${esc(t("pk_hidden_tag"))}</small>` : "";
     const off = tabs.every((x) => !packInBudgets(x.id) && !packLinkFor(x.id).template);
     const attrs = isU ? `data-pkbev="${esc(lid)}" data-pkbevtap="${esc(lid)}"` : `data-pkrow="${u.lead.ti}" data-pkrowid="${esc(lid)}"`;
-    return `<div class="pkl-card${mine ? " mine" : ""}${off ? " pkb-off" : ""}" data-pklk="${esc(key)}" ${attrs} role="button" tabindex="0">${arr ? dsHandleHtml("data-pkbdrag") : ""}${corner}
+    const done = tabs.every((x) => !!pkbWhen(packLinkFor(x.id), x.id).done);
+    return `<div class="pkl-card${mine ? " mine" : ""}${off ? " pkb-off" : ""}${done ? " pkl-done" : ""}" data-pklk="${esc(key)}" ${attrs} role="button" tabindex="0">${arr ? dsHandleHtml("data-pkbdrag") : ""}${corner}
       <div class="pkl-l"><div class="pkl-rt">${pics}<div class="pkl-cm"><b>${esc(title)}</b>${srcLine}${chips || badge ? `<span class="pkl-tags">${chips}${badge}</span>` : ""}${hid}</div></div>${boxes ? `<div class="pkl-bxs${offer && !offPicked ? " dim" : ""}">${boxes}</div>` : ""}</div>
       <div class="pkl-r">${si > 0 && !offer ? `<small class="pkl-stl">${esc(t("pkl_step_of").replace("{n}", si + 1).replace("{m}", rows.length))}</small>` : ""}${pbox}${st}</div>
     </div>`;

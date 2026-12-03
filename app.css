@@ -7382,6 +7382,7 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
   .pkl-card{ position:relative; display:flex; gap:8px; align-items:center; padding:10px; border:1px solid var(--line); border-radius:14px; background:var(--panel); cursor:pointer; min-width:0; }
   .pkl-card.mine{ border-color:rgba(224,178,90,.6); }
   .pkl-card.pkb-off{ opacity:.6; }
+  .pkl-card.pkl-done{ opacity:.55; }
   .pkl-card > .ds-h{ position:absolute; top:4px; inset-inline-end:4px; z-index:3; }
   /* Arrange on (step 164): a clear grip bar down the card's start edge, dashed cards */
   .pkb-arranging .pkl-card{ border:1.5px dashed rgba(111,211,242,.55); padding-inline-start:40px; cursor:default; background:rgba(111,211,242,.04); }
