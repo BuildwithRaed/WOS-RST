@@ -5,7 +5,7 @@
 // openBackpackScanMain()). Keep it that way: anything another page uses belongs in
 // app.js (SCAN_SIZE_COLORS, bpItemTab, SCAN_LEARNED, scanLearnedLoad …).
 // Build id: checked by loadScanCode() (written by tools/stamp.js, don't edit).
-window.SCAN_BUILD = "dd7068091d";
+window.SCAN_BUILD = "9d216aa67c";
 
 
 // ---- Backpack: read game screenshots ----
@@ -1831,7 +1831,63 @@ async function scanPackPrice(worker, im, b) {
   const joined = ls.length > 1 && /^\d{1,2}$/.test(ls[ls.length - 1]) ? ls.slice(0, -1).join(" ") + ls[ls.length - 1] : ls.join(" ");
   const p2 = scanPackParsePrice(joined);
   if (p2 && /[.,]\d/.test(joined) && (!p1 || p1.sure === false || (b.h >= b.w * 0.45 && ls.length > 1))) return p2;
-  return p1 || p2;
+  if (p1 || p2) return p1 || p2;
+  // nothing read: a white gift bubble ("2,500") over the button's corner read as one big
+  // dark blot (Fire Crystal Building, Daily Deals' Buy all, owner 3 Dec 2026): read again
+  // without the marks that reach the button's top or bottom edge (the price sits in the middle)
+  const bin = new Uint8ClampedArray(d);
+  if (scanPkDropEdge(id, c.width, c.height, 16, 16 + 64)) {
+    g.putImageData(id, 0, 0);
+    const r3 = await scanRead(worker, c, { tessedit_pageseg_mode: "7", tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ$€£¥₩0123456789., " });
+    const p3 = scanPackParsePrice(r3.text);
+    if (p3) return p3;
+  }
+  // the bubble's thin white ring touching the digits (Daily Deals' Buy all): thin lines off first
+  d.set(scanPkOpen(bin, c.width, c.height));
+  scanPkDropEdge(id, c.width, c.height, 16, 16 + 64);
+  g.putImageData(id, 0, 0);
+  const r4 = await scanRead(worker, c, { tessedit_pageseg_mode: "7", tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ$€£¥₩0123456789., " });
+  return scanPackParsePrice(r4.text);
+}
+// A black-on-white cut with its thin dark lines taken off (3 × 3 erode, then dilate).
+function scanPkOpen(src, w, h) {
+  const dk = (a, x, y) => x >= 0 && y >= 0 && x < w && y < h && a[(y * w + x) * 4] < 128;
+  const er = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let all = true;
+    for (let dy = -1; dy <= 1 && all; dy++) for (let dx = -1; dx <= 1; dx++) if (!dk(src, x + dx, y + dy)) { all = false; break; }
+    er[y * w + x] = all ? 1 : 0;
+  }
+  const out = new Uint8ClampedArray(src.length);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let on = false;
+    for (let dy = -1; dy <= 1 && !on; dy++) for (let dx = -1; dx <= 1; dx++) { const yy = y + dy, xx = x + dx; if (yy >= 0 && xx >= 0 && yy < h && xx < w && er[yy * w + xx]) { on = true; break; } }
+    const k = (y * w + x) * 4, v = on ? 0 : 255;
+    out[k] = out[k + 1] = out[k + 2] = v; out[k + 3] = 255;
+  }
+  return out;
+}
+// Clears the dark marks of a black-on-white cut that touch row y0 or y1 (a bubble, a frame);
+// true when something was cleared.
+function scanPkDropEdge(id, w, h, y0, y1) {
+  const d = id.data, seen = new Uint8Array(w * h), dark = (k) => d[k * 4] < 128;
+  let any = false;
+  for (const yy of [y0, y1 - 1]) for (let x = 0; x < w; x++) {
+    const k0 = yy * w + x;
+    if (seen[k0] || !dark(k0)) continue;
+    const st = [k0]; seen[k0] = 1;
+    while (st.length) {
+      const k = st.pop(), x1 = k % w, y = (k - x1) / w;
+      d[k * 4] = d[k * 4 + 1] = d[k * 4 + 2] = 255; any = true;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x1 + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const n = ny * w + nx;
+        if (!seen[n] && dark(n)) { seen[n] = 1; st.push(n); }
+      }
+    }
+  }
+  return any;
 }
 function scanPackParsePrice(text) {
   const s0 = String(text || "").replace(/\s+/g, " ").trim();
@@ -2116,6 +2172,19 @@ async function scanPackShot(worker, src, refs) {
     }
     packs.push({ box: b, card, price: prices[0] || null, prices, title: titled.length ? titled[0].t : "", titleH: titled.length ? titled[0].y1 - titled[0].y0 : 0, bag: above.map((l) => l.t).join(" "), gems: gems && !card ? gems.n : null, tiles: read });
     prev = bot;
+  }
+  // two orange blobs that overlap are one button (the gold banner behind Daily Deals' Buy all
+  // read as a button of its own with the title, the real one with the price): one pack
+  for (let k = packs.length - 1; k > 0; k--) {
+    const a = packs[k - 1], q = packs[k], A = a.box, B = q.box;
+    if (A.x + A.w <= B.x || B.x + B.w <= A.x || A.y + A.h <= B.y || B.y + B.h <= A.y) continue;
+    if (!!a.price === !!q.price) continue;
+    const keep = a.price ? a : q, other = keep === a ? q : a;
+    if (!keep.title && other.title) { keep.title = other.title; keep.titleH = other.titleH; }
+    keep.bag = [a.bag, q.bag].filter(Boolean).join(" ");
+    keep.tiles = a.tiles.concat(q.tiles);
+    if (keep.gems == null) keep.gems = other.gems;
+    packs.splice(k - 1, 2, keep);
   }
   return { packs, w: im.w, h: im.h };
 }
@@ -2472,7 +2541,8 @@ function openPackScanMain(opts) {
       o.tiles.forEach((x) => {
         if (x.ci >= 0 || x.skip || x.resource || x.pick || !scanPkKnown(x) || !(x.value > 0)) return;
         const name = packResourceByName(x.name) || x.name;
-        if (/^gems$/i.test(name) || have.has(String(name).toLowerCase())) return;
+        // Meat / Wood / Coal / Iron aren't offered (owner, 3 Dec 2026: the site leaves them out of packs)
+        if (/^(gems|meat|wood|coal|iron)$/i.test(name) || have.has(String(name).toLowerCase())) return;
         let e = out.find((y) => y.name === name);
         if (!e) { e = { name, tiles: [], cells: {}, on: false }; out.push(e); }
         e.tiles.push(x);
