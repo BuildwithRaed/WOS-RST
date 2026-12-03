@@ -5,7 +5,7 @@
 // code and the Budgets state other pages read (My Purchases, the Menu, the Dashboard,
 // recordBudgetNeeds / budgetInvalidate, admin.js / scan.js / the planner worker) stay
 // in app.js. The site loads the packed copy budgets.min.js (tools/stamp.js).
-window.BUDGETS_BUILD = "f5f70ec8d6";
+window.BUDGETS_BUILD = "974a82beef";
 
 // Order of the Budgets page tiles (owner picked A, 22 Nov 2026): per person in
 // calc_state budget_page_order = { order: [calcKeys] }; display only. Pages
@@ -2222,11 +2222,34 @@ async function renderBudgetsPageMain(opts = {}) {
       });
       const tin = {};
       [...(pg.trades || []), ...(pg.hiddenTrades || [])].filter((x) => x.to === m.n && x.getQty > 0).forEach((x) => { const e = tin[x.from] = tin[x.from] || { give: 0, get: 0 }; e.give += x.giveQty; e.get += x.getQty; });
-      Object.entries(tin).forEach(([from, e]) => { html += row(icn(from), t("bw_src_trade").replace("{from}", bwMatName(from)), t("bw_src_trade_sub").replace("{n}", bwMatFmt(from, e.give)).replace("{from}", bwMatName(from)), e.get, true); });
+      // Where the traded item came from (owner, 3 Dec 2026): its own sources (Backpack, typed,
+      // chests, items counted as it, VIP / daily / wheel / free gifts / Will buy) and, when this
+      // trade used only part of that pool, how much of it went here.
+      const allTr = [...(pg.trades || []), ...(pg.hiddenTrades || [])];
+      const srcTxt = (from) => {
+        const parts = [], lbl = { bp: t("bs_hv_backpack"), typed: t("bw_src_typed_s"), chest: t("bs_hv_chest"), vip: t("bw_src_vip_s"), daily: t("bw_src_daily"), wheel: t("bw_src_wheel_s"), gift: t("bw_src_gift"), coming: t("bw_src_coming") };
+        const addP = (l, v) => { v = Number(v) || 0; if (v <= 0) return; const e = parts.find((q) => q.l === l); if (e) e.v += v; else parts.push({ l, v }); };
+        ((pg.ownedParts || {})[from] || []).forEach((x) => { if (x.k !== "pre") addP(x.k === "item" ? dataName(x.name) : lbl[x.k] || x.k, x.n); });
+        ((pg.income || {})[from] || []).forEach((x) => addP(lbl[x.k] || lbl.coming, x.n));
+        const pool = Number(owned[from]) || 0, psum = parts.reduce((a, q) => a + q.v, 0);
+        if (pool - psum > Math.max(1, pool * 0.005)) addP(t("bw_src_other_s"), pool - psum);
+        const txt = parts.length ? parts.map((q) => `${q.l} ${bwMatFmt(from, q.v)}`).join(" + ") : t("bw_src_none");
+        return { txt, pool: Math.max(pool, psum) };
+      };
+      Object.entries(tin).forEach(([from, e]) => {
+        const s0 = srcTxt(from), giveAll = allTr.filter((x) => x.from === from && x.giveQty > 0).reduce((a, x) => a + x.giveQty, 0);
+        const part = s0.pool > 0 && Math.max(e.give, giveAll) < s0.pool * 0.995;
+        const sub = (part ? t("bw_src_trade_of").replace("{p}", bwMatFmt(from, s0.pool)) : t("bw_src_trade_sub")).replace("{n}", bwMatFmt(from, e.give)).replace("{from}", bwMatName(from)) + " · " + (part ? `(${s0.txt})` : t("bw_src_trade_from").replace("{s}", s0.txt));
+        html += row(icn(from), t("bw_src_trade").replace("{from}", bwMatName(from)), sub, e.get, true);
+      });
+      // Own amounts already taken off this need (e.g. Gareth's own sigils): shown, not counted again.
+      const pre = ((pg.ownedParts || {})[m.n] || []).filter((x) => x.k === "pre");
       const sum = rows.reduce((a, v) => a + (Number(v) || 0), 0), counted = Math.max(0, m.full - m.still);
       if (counted - sum > Math.max(1, m.full * 0.005)) html += row(glyph("&#8226;"), t("bw_src_other"), t("bw_src_other_sub"), counted - sum, true);
       const have = Math.max(sum, counted);
-      return `${bsNeedBoxesHtml({ need: m.full, have, short: m.still, fmt })}${html ? `<div class="bw-yh">${esc(t("bw_you_have"))}</div><div class="bs-hv">${html}</div>` : ""}`;
+      const preHtml = pre.map((x) => `<div class="meta bw-yh-n">&#127890; ${esc(t(x.sub || "bw_src_pre").replace("{n}", fmt(x.n)).replace("{item}", bwMatName(x.name)))}</div>`).join("");
+      const none = !html && m.full > 0 ? `<div class="meta bw-yh-n">${esc(t("bw_src_none"))}</div>` : "";
+      return `${bsNeedBoxesHtml({ need: m.full, have, short: m.still, fmt })}${html ? `<div class="bw-yh">${esc(t("bw_you_have"))}</div><div class="bs-hv">${html}</div>` : ""}${none}${preHtml}`;
     };
     const mchip = (m, i) => { BW_SUB["m" + i] = { title: bwMatName(m.n), pic: bwMatPic(m.n), html: matPop(m) }; return `<button type="button" class="bw-mx${m.still > 0 ? "" : " ok"}" data-bwsub="m${i}" title="${esc(`${bwMatName(m.n)}: ${t("bw_have_need").replace("{h}", bwMatFmt(m.n, m.have)).replace("{n}", bwMatFmt(m.n, m.full))}`)}">${bwMatPic(m.n)}<span class="bw-mxt"><span class="bw-mxn">${esc(bwMatName(m.n))}</span><span class="bw-mxv">${m.still > 0 ? `<b class="bad">${esc(bwMatFmt(m.n, m.still))}</b>` : `<b class="good">&#10003;</b>`} <span class="meta">/ ${esc(bwMatFmt(m.n, m.full))}</span></span></span></button>`; };
     const mOrd = short.slice().sort((a, b) => a.p - b.p).concat(mats.filter((m) => !(m.still > 0)));

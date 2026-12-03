@@ -2748,6 +2748,15 @@ const T = {
   bw_src_trade_sub: { en: "{n} {from} traded" },
   bw_src_other: { en: "Other counted" },
   bw_src_other_sub: { en: "counted by the plan" },
+  bw_src_trade_from: { en: "from {s}" },
+  bw_src_trade_of: { en: "{n} of your {p} {from} traded here" },
+  bw_src_none: { en: "Backpack 0 · Will buy 0" },
+  bw_src_typed_s: { en: "Typed" },
+  bw_src_vip_s: { en: "VIP daily" },
+  bw_src_wheel_s: { en: "Wheel chips" },
+  bw_src_other_s: { en: "Other" },
+  bw_src_pre: { en: "Your {n} {item} in the Backpack are already taken off the need" },
+  bw_src_pre_rs: { en: "Your {n} {item} in the Backpack go to Experts Level first; what's left is already taken off this need" },
   bw_charm_n: { en: "{p} charm {n}" },
   bw_gen_n: { en: "Gen {g}" },
   bw_up_n: { en: "{n} upgrades" },
@@ -13814,7 +13823,7 @@ const CODE_FILES = {
   packs: "packs.min.js?v=80016db061",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
-  budgets: "budgets.min.js?v=f5f70ec8d6",
+  budgets: "budgets.min.js?v=974a82beef",
 };
 const CODE_P = {}, CODE_OK = {};
 function loadCode(name) {
@@ -20806,6 +20815,12 @@ async function budgetOwnedParts(calcKey, ownedNow, income) {
     Object.entries(AFFINITY_ITEM_VALUE).forEach(([k, v]) => add("Affinity", "item", (Number(inv[k]) || 0) * v, k));
     add("Speedups (minutes)", "bp", inv["Speedups (minutes)"], "General Speedups");
     add("Speedups (minutes)", "bp", inv["Expert Speedups (minutes)"], "Expert Speedups");
+    // Each expert's own sigils are taken off the need before it is saved ("pre": shown in the
+    // You have window, not added again). Experts Research gets what Experts Level leaves.
+    Object.keys(inv).filter((n) => / Sigils$/.test(n) && n !== "General Sigils").forEach((n) => {
+      const v = Number(inv[n]) || 0;
+      if (v > 0) (out[n] = out[n] || []).push({ k: "pre", n: v, name: n, sub: calcKey === "experts" ? "bw_src_pre" : "bw_src_pre_rs" });
+    });
     return out;
   }
   if (calcKey === "islands" || calcKey === "shining_skins") {
