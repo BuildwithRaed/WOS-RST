@@ -5,7 +5,7 @@
 // openBackpackScanMain()). Keep it that way: anything another page uses belongs in
 // app.js (SCAN_SIZE_COLORS, bpItemTab, SCAN_LEARNED, scanLearnedLoad …).
 // Build id: checked by loadScanCode() (written by tools/stamp.js, don't edit).
-window.SCAN_BUILD = "3e3eb4dba6";
+window.SCAN_BUILD = "b098c1057e";
 
 
 // ---- Backpack: read game screenshots ----
@@ -1922,10 +1922,11 @@ function openPackScanMain(opts) {
     const same = x.site != null && x.value === x.site;
     return `<span class="pks-tw"><span class="pwn-bx pwn-bxe${same ? "" : " own"}"><span class="pwn-ic">${pic(x.nm)}</span><input inputmode="numeric" class="keep-w" data-pkst="${k}" value="${x.value == null ? "" : esc(String(x.value))}" aria-label="${esc(materialDisplayName(x.nm) || x.nm)}" />${same ? '<i class="pks-ok" aria-hidden="true">&#10003;</i>' : ""}</span>${x.orig != null && x.value !== x.orig ? `<small>${esc(t("pks_site").replace("{n}", x.orig.toLocaleString()))}</small>` : x.sure === false ? `<small class="chk">${esc(t("scan_check_short"))}</small>` : ""}</span>`;
   };
+  const rmBtn = (i) => `<button type="button" class="pks-rm" data-pksrm="${i}" aria-label="${esc(t("pks_remove"))}" title="${esc(t("pks_remove"))}">&#10005;</button>`;
   const cardHtml = (it, i) => {
     if (it.skip) return "";
     if (!it.tb) {
-      return `<div class="pks-card warn"><div class="pks-nf"><b>&#9888; ${esc(t("pks_nf"))}</b><small>&ldquo;${esc(it.title || "?")}&rdquo; &middot; ${esc(t("pks_shot_n").replace("{n}", it.shots.map((s) => s + 1).join(", ")))}</small></div>
+      return `<div class="pks-card warn">${rmBtn(i)}<div class="pks-nf"><b>&#9888; ${esc(t("pks_nf"))}</b><small>&ldquo;${esc(it.title || "?")}&rdquo; &middot; ${esc(t("pks_shot_n").replace("{n}", it.shots.map((s) => s + 1).join(", ")))}</small></div>
         <div class="pks-act"><button type="button" class="cg-bpbtn pks-gold" data-pksfind="${i}">${esc(t("pks_pick_pack"))} &#8250;</button><button type="button" class="cg-bpbtn pks-green" data-pksmake="${i}">+ ${esc(t("pks_create"))}</button><button type="button" class="cg-bpbtn" data-pksskip="${i}">${esc(t("pks_skip"))}</button></div>
         <div class="meta">${esc(t("pks_nf_hint"))}</div></div>`;
     }
@@ -1935,8 +1936,8 @@ function openPackScanMain(opts) {
     const ch = Object.keys(changesOf(it)).length;
     const lk = packLinkFor(it.tb.id), rp = it.ri != null ? scanPkNum(((it.tb.rows[it.ri] || {}).cells || [])[lk.priceCol || 0]) : 0;
     const shown = it.priceOk && rp > 0 ? (it.price && it.price.code ? `${it.price.code} ${Number(scanPkLocal(rp, lk.currency, it.price.code) ?? rp).toFixed(2)}` : packFmtMoney(packConvert(rp, lk.currency).n, packLocalCode(lk.currency))) : priceTxt(it.price);
-    return `<div class="pks-card"><div class="pks-h"><span class="pks-pic">${lead ? pic(lead) : "&#127873;"}</span><span class="pks-t"><b>${esc(tbName(it.tb))}</b><small>${esc([step, shown].filter(Boolean).join(" · "))}</small></span>
-      <span class="pks-r"><span class="pur-cmp pur-cmp-budget">${esc(t("pks_matched"))} &#10003;</span>${only ? "" : `<button type="button" class="pks-wrong" data-pksfind="${i}">${esc(t("pks_wrong"))} &#8250;</button>`}</span></div>
+    return `<div class="pks-card">${rmBtn(i)}<div class="pks-h"><span class="pks-pic">${lead ? pic(lead) : "&#127873;"}</span><span class="pks-t"><b>${esc(tbName(it.tb))}</b><small>${esc([step, shown].filter(Boolean).join(" · "))}</small></span>
+      <span class="pks-r"><span class="pur-cmp pur-cmp-budget">${esc(t("pks_matched"))} &#10003;</span>${it.edited ? `<span class="pur-cmp pur-cmp-both">&#10003; ${esc(t(it.edited === "saved" ? "pks_saved_tag" : "pks_edited_tag"))}</span>` : ""}${only ? "" : `<button type="button" class="pks-wrong" data-pksfind="${i}">${esc(t("pks_wrong"))} &#8250;</button>`}</span></div>
       ${it.gemCi >= 0 && it.gems != null ? `<div class="pks-gem${it.gems !== it.gemSite ? " own" : ""}"><img src="${esc(MATERIAL_ICONS.gems)}" alt="" /> <input inputmode="numeric" class="keep-w" data-pksgem="${i}" value="${esc(String(it.gems))}" aria-label="${esc(t("gems_label") || "Gems")}" />${it.gems !== it.gemSite && it.gemSite != null ? `<small>${esc(t("pks_site").replace("{n}", it.gemSite.toLocaleString()))}</small>` : '<i class="pks-ok">&#10003;</i>'}</div>` : ""}
       ${known.length ? `<div class="pks-tiles" data-pksi="${i}">${known.map(([x, k]) => tileBox(it, x, k)).join("")}</div>` : `<div class="meta">${esc(t("pks_no_items"))}</div>`}
       <div class="meta pks-cm">${[it.shots.length > 1 ? t("pks_joined").replace("{n}", it.shots.length) : "", !it.priceOk && it.prices.length ? t("pks_price_check") : !it.prices.length ? t("pks_price_unread") : "", ch ? t("pks_n_change").replace("{n}", ch) : t("pks_all_match")].filter(Boolean).map(esc).join(" &middot; ")}</div>
@@ -1960,7 +1961,7 @@ function openPackScanMain(opts) {
       <h2 style="margin:0 0 2px; font-size:16px;">${esc(t("pks_check"))}</h2>
       <p class="desc" style="margin:0 0 8px;">${esc(t("pks_check_sub").replace("{n}", okItems.length).replace("{s}", shots.length))}</p>
       ${items.length ? items.map(cardHtml).join("") : `<div class="meta">${esc(t("pks_none"))}</div>`}
-      ${unk.length ? `<div class="pks-card"><b>${esc(t("pks_unknown").replace("{n}", unk.length))}</b><div class="meta">${esc(t("pks_unknown_hint"))}</div>${unk.map(([i, k]) => { const x = items[i].tiles[k]; return `<div class="pks-uk"><img src="${esc(x.img)}" alt="" /><button type="button" class="cg-bpbtn" data-pkswhat="${i}|${k}">${esc(x.pick ? materialDisplayName(x.pick) || x.pick : t("pks_what"))} &#8250;</button><b>&times;${x.value == null ? "?" : esc(String(x.value))}</b>${items[i].tb ? `<small>${esc(tbName(items[i].tb))}</small>` : ""}</div>`; }).join("")}</div>` : ""}
+      ${unk.length ? `<div class="pks-card"><b>${esc(t("pks_unknown").replace("{n}", unk.length))}</b><div class="meta">${esc(t("pks_unknown_hint"))}</div>${unk.map(([i, k]) => { const x = items[i].tiles[k]; return `<div class="pks-uk"><img src="${esc(x.img)}" alt="" /><button type="button" class="cg-bpbtn" data-pkswhat="${i}|${k}">${esc(x.pick ? materialDisplayName(x.pick) || x.pick : t("pks_what"))} &#8250;</button><b>&times;${x.value == null ? "?" : esc(String(x.value))}</b>${items[i].tb ? `<small>${esc(tbName(items[i].tb))}</small>` : ""}<button type="button" class="pks-rm pks-rmt" data-pksrmt="${i}|${k}" aria-label="${esc(t("pks_remove"))}" title="${esc(t("pks_remove"))}">&#10005;</button></div>`; }).join("")}</div>` : ""}
       ${skipped ? `<div class="meta pks-skp">${esc(t("pks_skipped").replace("{n}", skipped))}</div>` : ""}
       ${ladder && !IS_OWNER ? `<label class="pks-later"><span><b>${esc(t("pks_later"))}</b><small>${esc(t("pks_later_d"))}</small></span><input type="checkbox" class="pkv-sw" data-pkslater ${later ? "checked" : ""} /></label>` : ""}
       ${!IS_OWNER ? `<div class="meta pks-sum"><b>${esc(t("pks_sum_change").replace("{n}", nCh))}</b> &middot; ${esc(t("pks_sum_match").replace("{n}", okItems.length - nCh))}</div>` : ""}
@@ -1984,11 +1985,36 @@ function openPackScanMain(opts) {
       const w = e.target.closest("[data-pkswhat]");
       if (w) { const [i, k] = w.dataset.pkswhat.split("|").map(Number); whatIs(i, k); return; }
       const ed = e.target.closest("[data-pksedit]");
-      if (ed) { const it = items[Number(ed.dataset.pksedit)], cells = {}; Object.entries(changesOf(it)).forEach(([key, v]) => { cells[key] = v; }); close(); opts.fill(String(it.tb.id), it.ri, cells); return; }
+      if (ed) {
+        // a step inside Scan: the check screen hides (kept), the pack window edits on top, then comes back here
+        const it = items[Number(ed.dataset.pksedit)], cells = {}, y = box.scrollTop;
+        Object.entries(changesOf(it)).forEach(([key, v]) => { cells[key] = v; });
+        modal.style.display = "none";
+        const ok = opts.fill(String(it.tb.id), it.ri, cells, (kind) => {
+          if (modal._scanRun !== run) return;
+          it.edited = kind;
+          modal.style.display = "flex";
+          showCheck();
+          const b2 = modal.querySelector(".modal-box");
+          if (b2) b2.scrollTop = y;
+        });
+        if (ok === false) modal.style.display = "flex";
+        return;
+      }
+      const rm = e.target.closest("[data-pksrm]");
+      if (rm) { items[Number(rm.dataset.pksrm)].skip = true; keepScroll(showCheck); return; }
+      const rmt = e.target.closest("[data-pksrmt]");
+      if (rmt) { const [i, k] = rmt.dataset.pksrmt.split("|").map(Number); items[i].tiles[k].skip = true; keepScroll(showCheck); return; }
       if (e.target.closest("[data-pkssave]")) save();
     });
   };
-  const keepScroll = (fn) => { const b = modal.querySelector(".modal-box"), y = b ? b.scrollTop : 0; fn(); const b2 = modal.querySelector(".modal-box"); if (b2) b2.scrollTop = y; };
+  // a redraw while one runs (a box's change firing again as the old screen is replaced) is skipped
+  let drawing = false;
+  const keepScroll = (fn) => {
+    if (drawing) return;
+    drawing = true;
+    try { const b = modal.querySelector(".modal-box"), y = b ? b.scrollTop : 0; fn(); const b2 = modal.querySelector(".modal-box"); if (b2) b2.scrollTop = y; } finally { drawing = false; }
+  };
   // A small sheet over the check screen.
   const sheet = (html) => {
     const s = document.createElement("div");

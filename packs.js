@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "f86667b0de";
+window.PACKS_BUILD = "c4a4f89472";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -1497,7 +1497,7 @@ async function renderPacksPageMain() {
       }
       PKB_OE.dirty = true;
       const f = listEl.querySelector(".pkoe .pwn-f");
-      if (f) f.innerHTML = `<span class="pwn-oebar"><b>${esc(t("pkw_oe_unsaved"))}</b></span><span class="pwn-oebtns"><button type="button" class="pwn-oeu" data-pkoeundo>${esc(t("pkv_undo"))}</button><button type="button" class="pwn-oes" data-pkoesave>${esc(t("pkv_save"))}</button></span>`;
+      if (f && !f.querySelector("[data-pkoesave]")) f.innerHTML = `<span class="pwn-oebar"><b>${esc(t("pkw_oe_unsaved"))}</b></span><span class="pwn-oebtns"><button type="button" class="pwn-oeu" data-pkoeundo>${esc(t("pkv_undo"))}</button><button type="button" class="pwn-oes" data-pkoesave>${esc(t("pkv_save"))}</button></span>`;
       return;
     }
     const c = e.target.closest && e.target.closest("[data-pkwcell], [data-pkwgift], [data-pkwmax]");
@@ -1642,12 +1642,14 @@ async function renderPacksPageMain() {
     if (wgo) { pkbInfoSwap("t:" + wgo.dataset.pkwgo); return; }
     if (e.target.closest("[data-pkbiclose]") || (e.target.matches && e.target.matches("[data-pkbinfoov]"))) {
       if (IS_OWNER && PKB_W.edit && PKB_OE && PKB_OE.dirty) { if (!confirm(t("pkv_unsaved_leave"))) return; pkbOEUndo(); }
+      if (pkbScanBack("edited")) return;
       PKB_OE = null; PKB_W.edit = false;
       if (pkbFixBack()) return;
       pkbInfoClose(false); return;
     }
     if (e.target.closest("[data-pkwedit]")) {
       if (IS_OWNER && PKB_W.edit && PKB_OE && PKB_OE.dirty) { if (!confirm(t("pkv_unsaved_leave"))) return; pkbOEUndo(); }
+      if (PKB_W.edit && pkbScanBack("edited")) return;
       PKB_W.edit = !PKB_W.edit;
       if (!PKB_W.edit) PKB_OE = null;
       if (!PKB_W.edit && pkbFixBack()) return;
@@ -2585,6 +2587,19 @@ async function renderPacksPageMain() {
   let PKB_FIX_FROM = null; // the page "✎ Fix" came from: ✓ Done / ✕ go back there
   let PKB_CHG = new Set(); // item names a visitor changed in the view shown (gold boxes)
   // Back to the page "✎ Fix" came from (its two history steps: the Packs page and the window).
+  // The owner editing a pack from Scan's check screen: ✓ / ✕ / Save / Back return to Scan.
+  let PKB_SCAN_RET = null; // { done(kind), was, w } while that edit is open
+  const pkbScanBack = (kind, fromHist) => {
+    const r = PKB_SCAN_RET;
+    if (!r) return false;
+    PKB_SCAN_RET = null; PKB_OE = null;
+    if (r.was) { PKB_INFO = r.was; PKB_W = r.w; } else PKB_INFO = null;
+    PKB_W.edit = false;
+    if (!fromHist && history.state && history.state.pks) history.back();
+    pkbInfoDraw();
+    r.done(kind);
+    return true;
+  };
   const pkbFixBack = () => { if (!PKB_FIX_FROM) return false; PKB_FIX_FROM = null; PKB_INFO = null; PKB_W.edit = false; history.go(-2); return true; };
   function pkbEditCol(name) {
     const e = PKB_EDIT;
@@ -2956,6 +2971,7 @@ async function renderPacksPageMain() {
     o.snap = { columns: tb.columns.slice(), rows: JSON.parse(JSON.stringify(tb.rows)), link: PACK_LINKS[o.id] ? JSON.parse(JSON.stringify(PACK_LINKS[o.id])) : null };
     o.dirty = false; o.dels = [];
     toast(t("pkv_gift_saved"));
+    pkbScanBack("saved");
   }
   const pkbOELink = () => { const id = PKB_OE.id; PACK_LINKS[id] = PACK_LINKS[id] || { pages: [], priceCol: 0, cols: {} }; return PACK_LINKS[id]; };
   // Column ci moves to place cj (cells and the link's column settings follow it).
@@ -4214,14 +4230,20 @@ async function renderPacksPageMain() {
       if (PKB_INFO) pkbInfoDraw(); else renderAll();
       toast("\u2713 " + (n === 1 ? t("pks_saved1") : t("pks_saved").replace("{n}", n)));
     },
-    fill: (id, ri, cells) => {
-      pkbFixHere({ id, ri: null, from: null });
+    fill: (id, ri, cells, done) => {
       const tb = tables.find((x) => String(x.id) === id);
-      if (!tb) return;
+      if (!tb) return false;
+      const was = PKB_INFO, w = { ...PKB_W, edit: false }, st0 = history.state;
+      pkbFixHere({ id, ri: null, from: null });
+      // its own history step, so phone Back returns to Scan's check screen
+      const st = history.state || {};
+      if (st === st0) history.pushState({ ...st, pks: 1 }, "", location.pathname + location.search); else history.replaceState({ ...st, pks: 1 }, "", location.pathname + location.search);
+      PKB_SCAN_RET = done ? { done, was, w } : null;
       const o = pkbOEStart(tb);
       Object.entries(cells).forEach(([key, v]) => { const [r, c] = key.split(",").map(Number); if (tb.rows[r]) { tb.rows[r].cells[c] = String(v); o.dirty = true; } });
       if (ri != null) o.row = ri;
       pkbInfoDraw();
+      return true;
     },
     create: (draft) => { MP_SCAN_DRAFT = draft; goToTab("mypacks"); },
   });
@@ -4230,6 +4252,7 @@ async function renderPacksPageMain() {
     open: pkbOpen,
     closeUi: () => pkbClose(false),
     history: (id, info) => {
+      if (PKB_SCAN_RET && !(history.state && history.state.pks)) { if (PKB_OE && PKB_OE.dirty) pkbOEUndo(); pkbScanBack("edited", true); return; }
       if (id) { PKB_INFO = null; if (![...PACKS_OPEN].includes(String(id))) { PACKS_OPEN.clear(); PACKS_OPEN.add(String(id)); renderAll(); } return; }
       if (PACKS_OPEN.size) {
         const was = [...PACKS_OPEN][0];

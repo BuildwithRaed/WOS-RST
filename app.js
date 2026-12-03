@@ -3709,6 +3709,9 @@ const T = {
   pks_check_sub: { en: "{n} packs found in {s} screenshots. Gold boxes = your game differs from the site." },
   pks_none: { en: "No packs were found in these screenshots." },
   pks_matched: { en: "matched" },
+  pks_remove: { en: "Remove" },
+  pks_edited_tag: { en: "edited" },
+  pks_saved_tag: { en: "saved" },
   pks_wrong: { en: "Wrong pack?" },
   pks_site: { en: "site {n}" },
   pks_joined: { en: "{n} screenshots joined (row scrolled)" },
@@ -13651,8 +13654,8 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 // err.stale and the caller says so.
 const CODE_FILES = {
   admin: "admin.min.js?v=4f23b6a471",
-  scan: "scan.min.js?v=3e3eb4dba6",
-  packs: "packs.min.js?v=f86667b0de",
+  scan: "scan.min.js?v=b098c1057e",
+  packs: "packs.min.js?v=c4a4f89472",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
   budgets: "budgets.min.js?v=6d13d80f0d",

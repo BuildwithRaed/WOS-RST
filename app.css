@@ -7276,3 +7276,8 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
   .pks-it small{ width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; text-align:center; }
   .pks-made{ display:flex; flex-direction:column; margin:0 0 8px; padding:7px 10px; border:1px solid rgba(76,209,138,.55); border-radius:10px; background:rgba(76,209,138,.08); color:var(--good); font-size:12.5px; font-weight:600; }
   .pks-made small{ font-weight:400; color:var(--muted); font-size:11.5px; }
+  .pks-card{ position:relative; }
+  .pks-card > .pks-h, .pks-card > .pks-nf{ padding-inline-end:32px; }
+  .pks-rm{ position:absolute; top:8px; inset-inline-end:8px; width:28px; height:28px; display:flex; align-items:center; justify-content:center; padding:0; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--muted); font-size:12px; cursor:pointer; }
+  .pks-rm:hover{ color:var(--frost); border-color:var(--ice); }
+  .pks-rm.pks-rmt{ position:static; flex:0 0 auto; margin-inline-start:auto; }
