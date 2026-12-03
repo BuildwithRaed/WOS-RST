@@ -7347,6 +7347,8 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
   .pkl-cats-in{ flex:1 1 auto; min-width:0; }
   .pkl-cats-in .cat-switcher{ margin:0; }
   .pkl-cats-in .cat-tabs{ -webkit-mask-image:linear-gradient(90deg,#000 88%,transparent); mask-image:linear-gradient(90deg,#000 88%,transparent); }
+  /* the last chip scrolls fully past the fade (step 164) */
+  .pkl-cats-in .cat-tabs::after{ content:""; flex:0 0 34px; }
   .pkl-cats-in .cat-menu-btn, .pkl-cats-in .cat-tabs button{ block-size:38px; border-radius:10px; }
   .pkl-cats-in .cat-tabs button{ padding:0 13px; font-size:13px; }
   .pkl-cats-in .cat-tabs button .meta{ font-size:11px !important; opacity:.85; margin-inline-start:2px; color:inherit; }
@@ -7367,12 +7369,26 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
   .pkl-dvd::before, .pkl-dvd::after{ content:""; flex:1; height:1px; background:rgba(255,255,255,.12); }
   .pkl-cats{ margin-top:4px; }
   .pkl-list{ display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+  /* My packs cards (step 164): the Packs page's card look */
+  .mpk-cards{ margin:0 0 10px; }
+  .mpk-card .pkl-cm small{ font-size:11.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mpk-card .mpk-used{ color:#9fd8ec; }
+  .mpk-card .mpk-tk{ inline-size:32px; block-size:30px; margin:0; }
+  .mpk-card .mpk-tk input{ inline-size:20px; block-size:20px; }
+  .mpk-new.full{ background:rgba(229,83,83,.12); border:1px solid rgba(229,83,83,.55); color:#f3a3a3; font-size:13.5px; }
+  .mpk-top .pkl-srow{ margin:0; }
   @media (min-width:760px){ .pkl-list{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
   @media (min-width:1200px){ .pkl-list{ grid-template-columns:repeat(3,minmax(0,1fr)); } }
   .pkl-card{ position:relative; display:flex; gap:8px; align-items:center; padding:10px; border:1px solid var(--line); border-radius:14px; background:var(--panel); cursor:pointer; min-width:0; }
   .pkl-card.mine{ border-color:rgba(224,178,90,.6); }
   .pkl-card.pkb-off{ opacity:.6; }
   .pkl-card > .ds-h{ position:absolute; top:4px; inset-inline-end:4px; z-index:3; }
+  /* Arrange on (step 164): a clear grip bar down the card's start edge, dashed cards */
+  .pkb-arranging .pkl-card{ border:1.5px dashed rgba(111,211,242,.55); padding-inline-start:40px; cursor:default; background:rgba(111,211,242,.04); }
+  .pkb-arranging .pkl-card > .ds-h{ top:0; bottom:0; inset-inline-start:0; inset-inline-end:auto; inline-size:32px; min-width:32px; min-height:0; z-index:3; border-radius:12px 0 0 12px; border-inline-end:1px dashed rgba(111,211,242,.45); background:rgba(111,211,242,.14); color:var(--ice); font-size:20px; font-weight:700; letter-spacing:-7px; }
+  [dir="rtl"] .pkb-arranging .pkl-card > .ds-h{ border-radius:0 12px 12px 0; }
+  .pkb-arranging .pkl-card > .ds-h:hover{ background:rgba(111,211,242,.24); }
+  .pkb-arranging .pkl-card.ds-lift{ border-style:solid; border-color:var(--ice); }
   .pkl-cor{ position:absolute; top:-9px; inset-inline-start:-9px; inline-size:22px; block-size:22px; display:grid; place-items:center; border-radius:50%; font-size:11px; background:#e0b25a; color:#05080f; border:1px solid #e0b25a; z-index:2; }
   .pkl-cor.f{ opacity:.45; filter:grayscale(1); background:var(--panel-2); border-color:rgba(255,255,255,.25); }
   .pkl-l{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:7px; }
@@ -7589,6 +7605,8 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 .mpn-pp.pkoe-asd{ opacity:.5; cursor:default; }
 .pkoe-asa{ margin-inline-start:auto; font-style:normal; font-size:12px; color:var(--muted); }
 .pkoe-asf{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:10px; padding:10px 12px; border:1px solid var(--line); border-radius:12px; background:#1a2333; cursor:pointer; }
+.mpn-fill{ margin:4px 0 8px; }
+.mpn-stw .pwn-ch.wk{ border-style:dashed; border-color:rgba(111,211,242,.7); }
 .pkoe-asf span{ display:flex; flex-direction:column; min-width:0; } .pkoe-asf b{ font-size:14px; } .pkoe-asf small{ font-size:12px; color:var(--muted); }
 .pkoe-asgo{ flex:none; inline-size:100%; }
 .pkoe-c.wk{ border:1.5px dashed var(--ice) !important; box-shadow:none; }
@@ -7607,3 +7625,14 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 .pks1-ch.pks1-add{ border-style:dashed; color:var(--ice); background:transparent; }
 .pks1-ed2{ font-style:normal; font-size:10px; opacity:.8; }
 .pks1-ch.nost{ grid-column:span 2; }
+
+/* Scan packs: items read that the pack has no column for (step 164, owner) */
+.pks1-adds{ margin-top:8px; padding:8px 10px; border:1px dashed rgba(224,178,90,.55); border-radius:10px; background:rgba(224,178,90,.06); display:flex; flex-direction:column; gap:6px; }
+.pks1-addh{ font-size:11.5px; font-weight:700; color:#e0b25a; }
+.pks1-addr{ display:flex; align-items:center; gap:8px; cursor:pointer; min-width:0; }
+.pks1-addr input{ inline-size:20px; block-size:20px; margin:0; flex:none; }
+.pks1-addp{ flex:none; inline-size:30px; block-size:30px; display:inline-flex; align-items:center; justify-content:center; }
+.pks1-addp img{ max-inline-size:30px; max-block-size:30px; }
+.pks1-addt{ display:flex; flex-direction:column; min-width:0; }
+.pks1-addt b{ font-size:13px; }
+.pks1-addt small{ font-size:11.5px; color:var(--muted); }

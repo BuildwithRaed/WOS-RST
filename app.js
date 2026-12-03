@@ -3635,6 +3635,13 @@ const T = {
   mpn_pvnote_card: { en: "One price you can buy any time." },
   mpn_add_step: { en: "Add a step" },
   mpn_add_step_note: { en: "Tick one or more game prices not used yet. Steps stay in price order, lowest first." },
+  mpk_limit_full: { en: "Limit reached · remove one to add another" },
+  mpk_search: { en: "Search your packs or items" },
+  pks1_add_h: { en: "Read, but not in this pack yet" },
+  pks1_add_col: { en: "Add {item} to this pack?" },
+  pks1_add_hint: { en: "Ticked items become new columns with the read amounts when you open ✎ Edit pack and Save." },
+  mpn_add_fill_note: { en: "Ladder prices ($4.99 … $99.99) get their items worked out from your nearest ladder step; other prices copy the step below. Check them with the game." },
+  mpn_worked_out: { en: "worked out" },
   mpn_add_step_ok: { en: "Add step" },
   mpn_add_n_steps: { en: "Add {n} steps" },
   ng_c_src_own: { en: "From your date ({date})" },
@@ -13789,8 +13796,8 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 // err.stale and the caller says so.
 const CODE_FILES = {
   admin: "admin.min.js?v=4f23b6a471",
-  scan: "scan.min.js?v=a391834004",
-  packs: "packs.min.js?v=dae99e1188",
+  scan: "scan.min.js?v=dd7068091d",
+  packs: "packs.min.js?v=09e271c0dc",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
   budgets: "budgets.min.js?v=6d13d80f0d",
@@ -18451,8 +18458,8 @@ function pgSwMineCount() {
 function pgSwSync(c) {
   const key = PG_SW_PAIRS[TAB];
   const old = c.querySelector(":scope > [data-pgsw]");
-  // the Packs page has its own small "All | Mine N" switch in its title row (step 161)
-  if (TAB === "packs") { if (old) old.remove(); return; }
+  // the Packs page (step 161) and My packs (step 164) have their own small "All | Mine N" switch in the title row
+  if (TAB === "packs" || TAB === "mypacks") { if (old) old.remove(); return; }
   if (!key || !pgSwShown("packs") || !pgSwShown("mypacks")) { if (old) old.remove(); return; }
   const head = c.querySelector(":scope > .page-head, :scope > .plx-head");
   if (!head) return;

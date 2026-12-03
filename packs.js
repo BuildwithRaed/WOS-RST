@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "dae99e1188";
+window.PACKS_BUILD = "09e271c0dc";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -77,16 +77,6 @@ function mpWhenText(link) {
   const p = PACK_RESET_PRESETS.find((x) => x.days === r);
   return p ? t("pack_reset_" + p.key) : `${t("pack_reset_every")} ${r}${t("pack_days_short")}`;
 }
-// "QAR 18.99–364.99" in the shown currency (like the Packs rows).
-function mpPriceText(rows, link) {
-  const pc = typeof link.priceCol === "number" ? link.priceCol : 0, nums = [];
-  (rows || []).forEach((r) => { const n = mpNum((r.cells || [])[pc]); if (n > 0) nums.push(n); });
-  if (!nums.length) return "—";
-  const lo = Math.min(...nums), hi = Math.max(...nums), plain = (x) => String(x).replace(/[⁦-⁩]/g, "");
-  let txt = plain(packFmtMoney(lo, link.currency));
-  if (hi > lo) { const c = packConvert(hi, link.currency); txt += `–${Number(c.n).toLocaleString(LANG === "en" ? undefined : LANG, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; }
-  return bidiNum(txt);
-}
 function mpKindText(link) { return t("mp_kind_" + packTemplateKind(link)); }
 // Plain names for the kinds (the person never sees the word "template").
 const MP_KIND_KEYS = { regular: ["mpn_ladder", "mpn_ladder_d"], wishful: ["mpn_wishful", "mpn_wishful_d"], mixmatch: ["mpn_mix", "mpn_mix_d"] };
@@ -96,12 +86,47 @@ function mpPagesUsed(link) {
   const names = PACK_PAGE_GROUPS.filter((g) => g.pages.some((k) => pages.includes(k))).map(packGroupLabel);
   return names.length ? names : [t("mp_all_pages")];
 }
-function mpRowHtml(o) {
-  return `<div class="pkb-row mpk-row${o.inB ? "" : " pkb-off"}" data-mprow="${esc(o.id)}" role="button" tabindex="0">
-    <span class="pkb-ic">${mpRowIcon(o.names)}</span>
-    <span class="pkb-m"><b>${esc(o.title)}</b><small>${esc([mpWhenText(o.link), mpKindText(o.link)].filter(Boolean).join(" · "))}</small><small class="mpk-used">${esc(o.used.join(" · "))}</small></span>
-    <span class="pkb-r"><b>${esc(o.price)}</b></span>
-    <label class="pkb-tk" title="${esc(t("pk_in_budgets_hint"))}"><input type="checkbox" data-mpbud="${esc(o.id)}" ${o.inB ? "checked" : ""} aria-label="${esc(t("pk_in_budgets"))}" /></label>
+// My packs cards (step 164): the Packs page's card look (pkl-card): picture, title, how
+// often · kind, the shown step's items as boxes (Gems first), the price box (▾ = another
+// step, for the visit), Count in Budgets. o = { id, title, tb (columns, rows), link, names }.
+const MPK_STEP = new Map(); // pack id -> shown step (for the visit)
+let MPK_QUERY = "";
+function mpkAmt(name, n) {
+  if (/\(minutes\)\s*$/i.test(String(name || ""))) { const m = Number(n) || 0; if (m < 60) return `${Math.round(m)}m`; const h = m / 60; if (h > 99) { const tot = Math.round(h), d = Math.floor(tot / 24), r = tot % 24; return r ? `${d}d ${r}h` : `${d}d`; } return `${Math.round(h * 10) / 10}h`; }
+  const v = Number(n) || 0;
+  if (v >= 1e6) return `${Math.round(v / 1e5) / 10}M`;
+  if (v >= 1e4) return `${Math.round(v / 1000)}K`;
+  return (Math.round(v * 100) / 100).toLocaleString(LANG === "en" ? undefined : LANG);
+}
+function mpkBox(name, n, cls) {
+  const tm = pkSpeedTime(name), label = materialDisplayName(name) || name;
+  const ic = tm ? (pkItemIcon(name) ? `<img src="${esc(pkItemIcon(name))}" alt="" loading="lazy" />` : "") : pkIconHtml(name) || mpIconHtml(name);
+  return `<span class="pkl-bx${cls || ""}${tm ? " spd" : ""}" title="${esc(label)}: ${esc(mpkAmt(name, n))}">${tm ? `<i class="pkl-tm">${esc(tm)}</i>` : ""}${ic || `<i class="pkd-cn">${esc(label)}</i>`}<b>${esc(mpkAmt(name, n))}</b></span>`;
+}
+// The steps of a pack: rows with a price, each with its price in the shown currency.
+function mpkSteps(o) {
+  const pc = typeof o.link.priceCol === "number" ? o.link.priceCol : 0;
+  return (o.tb.rows || []).map((r, ri) => ({ r, ri, p: mpNum((r.cells || [])[pc]) })).filter((x) => String(((x.r.cells || [])[pc]) ?? "").trim() !== "")
+    .map((x) => ({ ...x, n: x.p > 0 ? Number(packConvert(x.p, o.link.currency).n) || 0 : 0 }));
+}
+const mpkBare = (n) => bidiNum(Number(n || 0).toLocaleString(LANG === "en" ? undefined : LANG, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+function mpCardHtml(o) {
+  const steps = mpkSteps(o), si = Math.min(Math.max(0, MPK_STEP.get(o.id) || 0), Math.max(0, steps.length - 1)), st = steps[si];
+  const cols = o.tb.columns || [];
+  const gc = cols.findIndex((c) => /gem/i.test(String(c || "")));
+  const bx = [];
+  if (st && gc >= 0 && mpNum(st.r.cells[gc]) > 0) bx.push(mpkBox("Gems", mpNum(st.r.cells[gc]), " gm"));
+  if (st) mpItemCols(cols, o.link).forEach((ci, k) => { const v = mpNum((st.r.cells || [])[ci]); if (v > 0) bx.push(mpkBox(o.names[k] || String(cols[ci] || ""), v, "")); });
+  const boxes = bx.length > 6 ? bx.slice(0, 5).join("") + `<span class="pkl-bx more"><b>+${bx.length - 5}</b></span>` : bx.join("");
+  const pos = steps.filter((x) => x.n > 0).map((x) => x.n), lo = pos.length ? Math.min(...pos) : 0, hi = pos.length ? Math.max(...pos) : 0;
+  const range = !pos.length ? "" : hi > lo ? `${mpkBare(lo)} – ${mpkBare(hi)}` : mpkBare(lo);
+  const pTxt = !st ? "—" : st.n > 0 ? mpkBare(st.n) : t("pkb_free"), many = steps.length > 1;
+  const pbox = `<${many ? `button type="button" data-mpkstep="${esc(o.id)}" aria-haspopup="true"` : "span"} class="pkl-pb${si > 0 ? " sel" : ""}"><b>${esc(pTxt)}${many ? '<u aria-hidden="true">&#9662;</u>' : ""}</b><small>${esc(range)}</small></${many ? "button" : "span"}>`;
+  const sub = [mpWhenText(o.link), mpKindText(o.link)].filter(Boolean).join(" · ");
+  const q = [o.title, ...o.names.map((n) => `${n} ${materialDisplayName(n) || ""}`)].join(" ").toLowerCase();
+  return `<div class="pkl-card mpk-card${o.inB ? "" : " pkb-off"}" data-mprow="${esc(o.id)}" data-mpkq="${esc(q)}" role="button" tabindex="0">
+    <div class="pkl-l"><div class="pkl-rt"><span class="pkl-pic">${mpRowIcon(o.names)}</span><div class="pkl-cm"><b>${esc(o.title)}</b>${sub ? `<small class="pkl-src mpk-sub">${esc(sub)}</small>` : ""}${o.used.length ? `<small class="mpk-used">${esc(o.used.join(" · "))}</small>` : ""}</div></div>${boxes ? `<div class="pkl-bxs">${boxes}</div>` : ""}</div>
+    <div class="pkl-r">${si > 0 ? `<small class="pkl-stl">${esc(t("pkl_step_of").replace("{n}", si + 1).replace("{m}", steps.length))}</small>` : ""}${pbox}<label class="pkb-tk mpk-tk" title="${esc(t("pk_in_budgets_hint"))}"><input type="checkbox" data-mpbud="${esc(o.id)}" ${o.inB ? "checked" : ""} aria-label="${esc(t("pk_in_budgets"))}" /></label></div>
   </div>`;
 }
 // A copy of a template with the chosen items: the price and Gems columns stay
@@ -139,9 +164,15 @@ async function renderMyPacksPageMain() {
   const seq = RENDER_SEQ;
   const hs = history.state;
   MPW_OPEN = hs && hs.tab === "mypacks" && hs.mpw ? String(hs.mpw) : null;
+  // Step 164: the same header as the Packs page (Marketplace, All | Mine, 📅).
   content.innerHTML = `
-    <div class="page-head"><div><h2>${esc(t("mp_title"))}</h2><p class="desc">${esc(IS_OWNER ? t("mp_page_desc_admin") : t("mpk_desc"))}</p></div></div>
+    <div class="page-head"><div><h2>${esc(t("mp_title"))}</h2><p class="desc">${esc(IS_OWNER ? t("mp_page_desc_admin") : t("mpk_desc"))}</p></div>
+      <div class="pkb-hbtns pkl-hbtns">
+        ${pgSwShown("packs") ? `<span class="pkl-seg" role="tablist"><button type="button" role="tab" aria-selected="false" data-pgswgo="packs">${esc(t("pkl_all"))}</button><button type="button" role="tab" aria-selected="true" class="on" data-pklmine>${esc(t("pkl_mine"))}</button></span>` : ""}
+        ${hiddenForVisitor("page", "packcalendar") ? "" : `<button type="button" class="pkl-hb pkl-calb" id="mpkCalendarBtn" aria-label="${esc(t("pkl_cal"))}" title="${esc(t("pkl_cal"))}">&#128197;</button>`}
+      </div></div>
     <div id="myPacksBody"><div class="empty">Loading&hellip;</div></div>`;
+  { const cb = document.getElementById("mpkCalendarBtn"); if (cb) cb.addEventListener("click", () => { PACK_CAL_FROM_PACKS = true; goToTab("packcalendar"); }); }
   const [loaded] = await Promise.all([
     packTablesRows(),
     ensurePackLinks(),
@@ -167,11 +198,14 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
   const used = mine.length, full = !own && used >= limit;
   const pct = limit ? Math.min(100, Math.round((used / limit) * 100)) : 100;
   if (MPW_OPEN && (own || !packMineFind(MPW_OPEN))) MPW_OPEN = null;
+  const cardData = new Map();
   const rowsHtml = mine.map((tb) => {
     const link = own ? packLinkForBase(tb.id) : (tb.link || {});
     const eff = own ? packEffectiveCols(tb) : [];
     const names = mpItemCols(tb.columns, link).map((ci) => eff[ci] || String(tb.columns[ci] || ""));
-    return mpRowHtml({ id: String(tb.id), title: tb.title, names, link, used: mpPagesUsed(link), price: mpPriceText(tb.rows, link), inB: packInBudgets(tb.id) });
+    const o = { id: String(tb.id), title: tb.title, tb, names, link, used: mpPagesUsed(link), inB: packInBudgets(tb.id) };
+    cardData.set(o.id, o);
+    return mpCardHtml(o);
   }).join("");
   // Every kind of the New pack window (Card only for the owner), each with the template it starts from.
   const tplKinds = templates.length ? mpnKinds().map((kd) => ({ kd, tb: templates.find((tb) => packTemplateKind(packLinkForBase(tb.id)) === kd.tpl) || templates.find((tb) => packTemplateKind(packLinkForBase(tb.id)) === "regular") || templates[0] })) : [];
@@ -179,20 +213,20 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
     return `<div class="mpk-tpl-r"><span class="pkb-ic mpk-kic">${kd.ic}</span>
       <span class="pkb-m"><b>${esc(t("mpn_k_" + kd.k))}</b><small>${esc(t("mpk_starts_from").replace("{t}", tb.title))}</small></span>
       <span class="mpk-tpl-b">${own
-        ? `<button type="button" class="btn small ghost" data-mpaedit>${esc(t("pk_edit"))}</button><button type="button" class="btn small ghost" data-mpadup="${esc(tb.id)}">${esc(t("mp_duplicate"))}</button>`
-        : `<button type="button" class="btn small ghost" data-mpdup="${esc(tb.id)}" ${full ? "disabled" : ""}>${esc(t("mp_duplicate"))}</button>`}</span></div>`;
+        ? `<button type="button" class="btn small ghost" data-mpaedit>${esc(t("pk_edit"))}</button><button type="button" class="btn small ghost" data-mpadup="${esc(tb.id)}" data-mpkk="${kd.k}">${esc(t("mp_duplicate"))}</button>`
+        : `<button type="button" class="btn small ghost" data-mpdup="${esc(tb.id)}" data-mpkk="${kd.k}" ${full ? "disabled" : ""}>${esc(t("mp_duplicate"))}</button>`}</span></div>`;
   }).join("");
   const tplOpen = (() => { try { return localStorage.getItem("mpk_tpl_open") === "1"; } catch (e) { return false; } })();
-  el.innerHTML = `<div class="panel mpk-top">
+  el.innerHTML = `<div class="panel pkb-top pkl-top mpk-top">
+      ${used ? `<div class="pkl-srow"><label class="pkb-search"><span aria-hidden="true">&#128269;</span><input type="search" id="mpkSearch" placeholder="${esc(t("mpk_search"))}" value="${esc(MPK_QUERY)}" autocomplete="off" enterkeyhint="search" /></label></div>` : ""}
       <div class="mpk-k"><span>${esc(t("mp_your_tables"))}</span><span class="mpk-cnt">${own || !limit
         ? esc(used === 1 ? t("mpk_1_pack") : t("mpk_n_packs").replace("{n}", used))
         : `<b>${used}</b> ${esc(t("mpk_of_used").replace("{m}", limit))}`}</span></div>
       ${own || !limit ? "" : `<div class="mpk-bar"><i style="width:${pct}%;${full ? " background:var(--danger);" : ""}"></i></div>`}
-      <button type="button" class="btn mpk-new" data-mpnew ${full || !templates.length ? "disabled" : ""}>+ ${esc(t("mpk_new"))}</button>
+      <button type="button" class="btn mpk-new${full ? " full" : ""}" data-mpnew ${!templates.length ? "disabled" : ""}${full ? ' aria-disabled="true"' : ""}>${full ? esc(t("mpk_limit_full")) : "+ " + esc(t("mpk_new"))}</button>
       <div class="meta mpk-d"${full ? ` style="color:var(--danger);"` : ""}>${esc(full ? t("mp_full").replace("{n}", limit) : t("mpk_new_d"))}</div>
     </div>
-    <div class="mpk-h"><span>${esc(t("mpk_your_packs"))}</span>${used ? `<span>${esc(t("pk_in_budgets"))}</span>` : ""}</div>
-    ${used ? `<div class="pkb-cat open mpk-list">${rowsHtml}</div><div class="meta mpk-tap">${esc(t(own ? "mpk_tap_admin" : "mpk_tap"))}</div>` : `<div class="empty mpk-empty">${esc(t("mpk_empty"))}</div>`}
+    ${used ? `<div class="pkl-list mpk-cards">${rowsHtml}</div><div class="empty mpk-nomatch" hidden>${esc(t("pkb_no_match"))}</div><div class="meta mpk-tap">${esc(t(own ? "mpk_tap_admin" : "mpk_tap"))}</div>` : `<div class="empty mpk-empty">${esc(t("mpk_empty"))}</div>`}
     <details class="pkb-cat mpk-fold" data-mpktpl${tplOpen ? " open" : ""}>
       <summary class="pkb-cat-h"><span class="pkb-n">${tplKinds.length}</span><span class="pkb-cat-t"><b>${esc(t("mpk_kinds"))}</b><small>${esc(own ? t("mp_template_note") : t("mpk_kinds_d"))}</small></span><span class="pkb-caret" aria-hidden="true">&#9656;</span></summary>
       ${tplHtml || `<div class="meta pkb-note">${esc(t("mp_no_templates"))}</div>`}
@@ -234,19 +268,62 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
   const fold = el.querySelector("[data-mpktpl]");
   if (fold) fold.addEventListener("toggle", () => { try { localStorage.setItem("mpk_tpl_open", fold.open ? "1" : "0"); } catch (e) { /* blocked */ } });
   // Count in Budgets: the row's tick and the window's switch.
-  el.querySelectorAll("[data-mpbud]").forEach((cb) => cb.addEventListener("change", () => {
+  const budChange = (cb) => {
     const id = cb.dataset.mpbud;
     if (cb.checked) delete PACK_BUDGET_OFF[id]; else PACK_BUDGET_OFF[id] = true;
     saveCalcState("pack_budget_off", PACK_BUDGET_OFF);
     PACK_PLAN_CACHE.clear();
     if (typeof budgetInvalidate === "function") budgetInvalidate();
-    el.querySelectorAll(`[data-mpbud="${window.CSS.escape(id)}"]`).forEach((x) => { x.checked = cb.checked; const row = x.closest(".pkb-row"); if (row) row.classList.toggle("pkb-off", !cb.checked); });
-  }));
-  el.querySelectorAll("[data-mprow]").forEach((row) => {
+    el.querySelectorAll(`[data-mpbud="${window.CSS.escape(id)}"]`).forEach((x) => { x.checked = cb.checked; const row = x.closest(".pkb-row, .pkl-card"); if (row) row.classList.toggle("pkb-off", !cb.checked); });
+  };
+  el.querySelectorAll("[data-mpbud]").forEach((cb) => { if (!cb.closest(".mpk-cards")) cb.addEventListener("change", () => budChange(cb)); });
+  // A card's price box: the pack's steps in a small list (placePop); nothing saved.
+  let mpkPop = null;
+  const mpkPopClose = () => { if (mpkPop) { popForget(mpkPop); mpkPop.remove(); mpkPop = null; document.removeEventListener("click", mpkOut, true); } };
+  const mpkOut = (e) => { if (mpkPop && !mpkPop.contains(e.target) && !(e.target.closest && e.target.closest("[data-mpkstep]"))) mpkPopClose(); };
+  const mpkStepPop = (btn) => {
+    const id = btn.dataset.mpkstep, again = mpkPop && mpkPop.dataset.k === id;
+    mpkPopClose();
+    if (again) return;
+    const o = cardData.get(id);
+    if (!o) return;
+    const steps = mpkSteps(o), si = MPK_STEP.get(id) || 0;
+    const pop = document.createElement("div");
+    pop.className = "pkl-pop"; pop.dataset.k = id; pop.setAttribute("role", "listbox");
+    pop.innerHTML = `<div class="pkl-poph">${esc(t("pkl_price_step"))}</div>${steps.map((x, i) => `<button type="button" role="option" aria-selected="${i === si}" class="${i === si ? "on" : ""}" data-mpksel="${i}"><span>${esc(t("pkl_step_n").replace("{n}", i + 1))}</span><b>${esc(x.n > 0 ? mpkBare(x.n) : t("pkb_free"))}</b>${i === si ? "<i>&#10003;</i>" : ""}</button>`).join("")}`;
+    document.body.appendChild(pop);
+    mpkPop = pop;
+    placePop(pop, btn, { away: mpkPopClose, align: "end" });
+    document.addEventListener("click", mpkOut, true);
+    pop.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const b = e.target.closest("[data-mpksel]");
+      if (!b) return;
+      MPK_STEP.set(id, Number(b.dataset.mpksel) || 0);
+      mpkPopClose();
+      const card = el.querySelector(`.mpk-cards [data-mprow="${window.CSS.escape(id)}"]`);
+      if (card) { const tmp = document.createElement("div"); tmp.innerHTML = mpCardHtml(o); const nc = tmp.firstElementChild; card.replaceWith(nc); wireRow(nc); }
+    });
+  };
+  const wireRow = (row) => {
     const go = () => (own ? mpOpenOnPacks(row.dataset.mprow) : mpwOpen(row.dataset.mprow));
-    row.addEventListener("click", (e) => { if (e.target.closest(".pkb-tk")) return; go(); });
-    row.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !e.target.closest(".pkb-tk")) { e.preventDefault(); go(); } });
-  });
+    row.addEventListener("click", (e) => { if (e.target.closest(".pkb-tk")) return; const sb2 = e.target.closest("[data-mpkstep]"); if (sb2) { e.stopPropagation(); mpkStepPop(sb2); return; } go(); });
+    row.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !e.target.closest(".pkb-tk, [data-mpkstep]")) { e.preventDefault(); go(); } });
+    const cb = row.querySelector("[data-mpbud]");
+    if (cb) cb.addEventListener("change", () => budChange(cb));
+  };
+  el.querySelectorAll("[data-mprow]").forEach(wireRow);
+  // Search: names and the items they give; cards are hidden in place (the box keeps focus).
+  const mpkSearch = () => {
+    const q = MPK_QUERY.trim().toLowerCase(), cards = [...el.querySelectorAll(".mpk-cards > [data-mpkq]")];
+    let n = 0;
+    cards.forEach((c) => { const on = !q || c.dataset.mpkq.includes(q); c.hidden = !on; if (on) n++; });
+    const nm = el.querySelector(".mpk-nomatch"); if (nm) nm.hidden = n > 0 || !cards.length;
+  };
+  const sIn = el.querySelector("#mpkSearch");
+  if (sIn) sIn.addEventListener("input", () => { MPK_QUERY = sIn.value; mpkSearch(); });
+  mpkSearch();
+  { const mb = document.querySelector("[data-pklmine]"); if (mb) mb.textContent = `${t("pkl_mine")} ${used}`; }
   const ov = el.querySelector("[data-mpwov]");
   if (ov) ov.addEventListener("click", (e) => { if (e.target === ov || e.target.closest("[data-mpwclose]")) mpwClose(); });
   // ---- "+ New pack": page 1 (kind, then the pack itself), page 2 (settings) ----
@@ -326,10 +403,15 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
         const picks = [...(s.pps || [])].sort((a, b) => a - b);
         if (!picks.length) return;
         let last = -1;
+        // "Fill items from the game ladder" (step 164): from the nearest step at a ladder price
+        const lad = mpnLadder(), refs = s.fill ? mpnLadderRefs(d) : [];
         picks.forEach((pp) => {
           mpnSortRows(d, 0);
           const below = d.rows.filter((x) => x.p < pp).pop() || d.rows[0] || { g: 0, a: d.items.map(() => 0) };
-          d.rows.push({ p: pp, g: below.g || 0, a: below.a.slice() });
+          const x = lad.find((q) => Math.abs(q.n - pp) < 0.005);
+          const ref = x && refs.length ? refs.slice().sort((a, b) => Math.abs(a.l.li - x.li) - Math.abs(b.l.li - x.li) || b.l.li - a.l.li)[0] : null;
+          if (ref) d.rows.push({ p: pp, g: pkLadderAmt(ref.r.g, ref.l, x, true), a: ref.r.a.map((v) => pkLadderAmt(v, ref.l, x, false)), wk: true });
+          else d.rows.push({ p: pp, g: below.g || 0, a: below.a.slice() });
           if (Array.isArray(d.buys)) d.buys.push(1);
           last = pp;
         });
@@ -363,7 +445,7 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
     if (st) { s.sel = Number(st.dataset.mpnstep); s.it = null; snapRow(); s.sheet = "price"; s.pp = null; drawNew(); return; }
     if (e.target.closest("[data-mpnaddstep]")) {
       if (!mpnFreePP(d, -1).length) return;
-      s.it = null; s.snap = null; s.sheet = "addprice"; s.pp = null; s.pps = new Set(); drawNew(); return;
+      s.it = null; s.snap = null; s.sheet = "addprice"; s.pp = null; s.pps = new Set(); s.fill = mpnLadderRefs(d).length > 0; drawNew(); return;
     }
     const it = e.target.closest("[data-mpnitem]");
     if (it) { s.it = Number(it.dataset.mpnitem); snapRow(); s.sheet = "item"; s.pick = null; s.q = ""; drawNew(); return; }
@@ -406,6 +488,7 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
       return;
     }
     if (e.target.matches("[data-mpngems]")) { d.gems = e.target.checked; drawNew(); return; }
+    if (e.target.matches("[data-mpnfill]")) { s.fill = e.target.checked; return; }
     if (e.target.matches("[data-mpnreset]")) { const v = e.target.value; d.reset = /^\d+$/.test(v) ? Number(v) : v; return; }
     if (e.target.matches("[data-mpnstart]")) { d.start = e.target.value; return; }
     if (e.target.matches("[data-mpnbud]")) d.bud = e.target.checked;
@@ -455,7 +538,8 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
   }
   const newBtn = el.querySelector("[data-mpnew]");
   if (newBtn) newBtn.addEventListener("click", () => {
-    if (!templates.length || (!own && MY_PACKS.length >= packMyPacksLimit())) return;
+    if (!own && MY_PACKS.length >= packMyPacksLimit()) { toast(t("mpk_limit_full")); return; }
+    if (!templates.length) return;
     MP_NEW = { page: 1, kind: "ladder", tpl: null, title: "", named: false, groups: [], d: null, sel: 0, it: null };
     drawNew();
   });
@@ -493,7 +577,8 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
       const tb = templates.find((x) => String(x.id) === b.dataset.mpadup);
       if (!tb) return;
       b.disabled = true;
-      const payload = { title: defName(tb), columns: tb.columns.slice(), rows: tb.rows.map((r) => ({ ...r, cells: (r.cells || []).slice() })), sort_order: (allTables || []).length, scale_enabled: false, updated_at: new Date().toISOString() };
+      const kd = MPN_KINDS.find((x) => x.k === b.dataset.mpkk);
+      const payload = { title: kd ? defName(kd) : `${tb.title} (${t("mp_mine_suffix")})`, columns: tb.columns.slice(), rows: tb.rows.map((r) => ({ ...r, cells: (r.cells || []).slice() })), sort_order: (allTables || []).length, scale_enabled: false, updated_at: new Date().toISOString() };
       try {
         const [saved] = await sb(`pack_tables`, { method: "POST", body: JSON.stringify({ user_id: USER_ID, ...payload }) });
         const src = JSON.parse(JSON.stringify(PACK_LINKS[String(tb.id)] || { priceCol: 0, cols: {} }));
@@ -512,7 +597,9 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
     if (!tb) return;
     const src = JSON.parse(JSON.stringify((PACK_LINKS || {})[String(tb.id)] || {}));
     delete src.group; delete src.linkSet; delete src.visitorDate; delete src.hideVisitors; delete src.dateWith; delete src.eventName;
-    const mp = { id: "my-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), from: tb.title, title: defName(tb), columns: tb.columns.slice(), rows: tb.rows.map((r) => ({ cells: (r.cells || []).slice() })), link: { ...src, pages: [], cols: {} } };
+    const kd = MPN_KINDS.find((x) => x.k === b.dataset.mpkk);
+    if (kd && kd.tpl === "regular" && !kd.card) src.sequential = !!kd.seq;
+    const mp = { id: "my-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), from: tb.title, title: kd ? defName(kd) : `${tb.title} (${t("mp_mine_suffix")})`, columns: tb.columns.slice(), rows: tb.rows.map((r) => ({ cells: (r.cells || []).slice() })), link: { ...src, pages: [], cols: {} } };
     MY_PACKS.push(mp);
     MY_PACKS_OPEN.add(mp.id);
     changed(false);
@@ -680,6 +767,24 @@ function mpWindowHtml(mp) {
 // price steps, Gems on / off, items and amounts, picks per step). Page 2:
 // Used for, Comes back, I start on, Lasts, Buys per run per price, Count in
 // Budgets, Create pack. Prices are typed in the Packs page's currency.
+// The game's price ladder (owner, 3 Dec 2026): $4.99 ×1, $9.99 ×2, $19.99 ×4, $49.99 ×10,
+// $99.99 ×20; shared by the owner grid's Add steps sheet and My packs' New pack (step 164).
+const PK_GAME_LADDER = [[4.99, 1], [9.99, 2], [19.99, 4], [49.99, 10], [99.99, 20]];
+// One amount of a new ladder step x ({ usd, f }) worked out from a step at another ladder
+// price ref ({ usd, f }): × the factor ratio, whole numbers; Gems 500 a dollar when the
+// reference follows that rule. 0 = leave the box empty.
+function pkLadderAmt(v, ref, x, gem) {
+  if (!(v > 0)) return 0;
+  if (gem) { const rule = Math.round(ref.usd) * 500; return Math.abs(v - rule) < 1 ? Math.round(x.usd) * 500 : Math.round(v * x.f / ref.f); }
+  const w = v * x.f / ref.f;
+  return w >= 1 ? Math.round(w) : Math.max(1, Math.round(w));
+}
+// New pack (step 164): the draft's steps at a ladder price (shown currency), as references.
+function mpnLadder() { const pps = mpnPP(); return PK_GAME_LADDER.map(([usd, f], li) => { const q = pps.find((x) => x.usd === usd); return q ? { usd, f, li, n: q.n } : null; }).filter(Boolean); }
+function mpnLadderRefs(d) {
+  const lad = mpnLadder();
+  return d.rows.map((r) => ({ r, l: lad.find((x) => Math.abs(x.n - r.p) < 0.005) })).filter((x) => x.l);
+}
 const MPN_KINDS = [
   { k: "ladder", tpl: "regular", seq: true, ic: "&#129692;" },
   { k: "any", tpl: "regular", seq: false, ic: "&#127991;" },
@@ -774,7 +879,7 @@ function mpnHtml(previewOf) {
     foot = `<button type="button" class="mpn-go" data-mpnuse>${esc(t("mpn_use"))} &#8250;</button>`;
   } else if (s.page === 1) {
     const d = s.d, kind = kinds.find((x) => x.k === s.kind) || kinds[0], sel = Math.min(s.sel || 0, d.rows.length - 1), r = d.rows[sel];
-    const chips = d.rows.map((x, i) => `<span class="mpn-stw"><button type="button" class="pwn-ch${i === sel ? " on" : ""}${x.chk ? " chk" : ""}" data-mpnstep="${i}"><b>${esc(kind.seq || kind.pick ? t("pkd_step").replace("{n}", i + 1) : t("pkd_price_n").replace("{n}", i + 1))}</b><small>${esc(x.p.toFixed(2))}</small>${x.chk ? `<em class="mpn-chk">${esc(t("mpn_check_price"))}</em>` : ""}</button>${d.rows.length > 1 && !kind.card ? `<button type="button" class="mpn-stx" data-mpnrmstep="${i}" aria-label="${esc(t("mpn_rm_step"))}">&times;</button>` : ""}</span>`).join("") + (kind.card || !mpnFreePP(d, -1).length ? "" : `<button type="button" class="pwn-ch mpn-addst" data-mpnaddstep><b>+ ${esc(t("mpn_step_l"))}</b></button>`);
+    const chips = d.rows.map((x, i) => `<span class="mpn-stw"><button type="button" class="pwn-ch${i === sel ? " on" : ""}${x.chk ? " chk" : ""}${x.wk ? " wk" : ""}" data-mpnstep="${i}"${x.wk ? ` title="${esc(t("mpn_worked_out"))}"` : ""}><b>${esc(kind.seq || kind.pick ? t("pkd_step").replace("{n}", i + 1) : t("pkd_price_n").replace("{n}", i + 1))}</b><small>${esc(x.p.toFixed(2))}</small>${x.chk ? `<em class="mpn-chk">${esc(t("mpn_check_price"))}</em>` : ""}</button>${d.rows.length > 1 && !kind.card ? `<button type="button" class="mpn-stx" data-mpnrmstep="${i}" aria-label="${esc(t("mpn_rm_step"))}">&times;</button>` : ""}</span>`).join("") + (kind.card || !mpnFreePP(d, -1).length ? "" : `<button type="button" class="pwn-ch mpn-addst" data-mpnaddstep><b>+ ${esc(t("mpn_step_l"))}</b></button>`);
     const boxes = d.items.map((n, i) => `<button type="button" class="pwn-bx mpn-dsh${s.it === i ? " on" : ""}" data-mpnitem="${i}" title="${esc(materialDisplayName(n) || n)}"><span class="pwn-ic">${mpIconHtml(n)}</span><b>${esc(shortAmount(r.a[i] || 0))}</b></button>`).join("") + `<button type="button" class="pwn-bx mpn-dsh mpn-plus" data-mpnadditem aria-label="${esc(t("pkc_item"))}"><b>+</b></button>`;
     body = `<div class="mpn-win"><div class="mpn-wh"><small>${esc(t("mpn_k_" + kind.k))} &middot; ${esc(t("mpn_yours"))}</small><label class="mpn-nmw"><input class="mpn-nm" data-mpnname maxlength="60" value="${esc(s.title)}" placeholder="${esc(t("mpn_name_ph"))}" autocomplete="off" /><span aria-hidden="true">&#9998;</span></label></div>
       <div class="mpn-wb">${d.fromScan ? `<div class="pks-made">&#128247; ${esc(t("pks_made_note"))}${d.unknown ? `<small>${esc(t("pks_unknown_out").replace("{n}", d.unknown))}</small>` : ""}</div>` : ""}<div class="mpn-tip">&#9998; ${esc(t("mpn_tap_tip"))}</div>
@@ -790,7 +895,8 @@ function mpnHtml(previewOf) {
       sheet = `<div class="mpn-sh"><div class="mpn-shh"><b>${esc(add ? t("mpn_add_step") : t("mpn_step_price").replace("{n}", sel + 1))}</b><small>${esc(t("mpn_cur_note").replace("{cur}", cur))}</small></div>
         ${!add && r.chk ? `<div class="mpn-chkl">&#9888; ${esc(t("mpn_check_price_l"))}</div>` : ""}<div class="mpn-ppl${add ? " multi" : ""}">${pps.map((p) => `<button type="button" class="mpn-pp${isOn(p) ? " on" : ""}" data-mpnpp="${p.usd}"${add ? ` role="checkbox" aria-checked="${isOn(p)}"` : ""}>${add ? '<i class="mpn-tick" aria-hidden="true"></i>' : ""}<span>${esc(packFmtMoney(p.n, cur))}${cur !== "USD" ? ` <small>&middot; $${p.usd.toFixed(2)}</small>` : ""}</span>${isOn(p) && !add ? "<b>&#10003;</b>" : ""}</button>`).join("")}</div>
         ${d.gems && !add ? `<div class="mpn-k">${esc(t("mpn_gems_step"))}</div><input class="mpn-in" inputmode="numeric" data-mpngemamt value="${esc(String(r.g || 0))}" />` : ""}
-        ${add ? `<div class="mpn-cur">${esc(t("mpn_add_step_note"))}</div>` : ""}
+        ${add && mpnLadderRefs(d).length && mpnLadder().some((x) => pps.some((q) => q.usd === x.usd)) ? (() => { const rf = mpnLadderRefs(d).sort((a, b) => b.l.li - a.l.li)[0]; return `<label class="pkoe-asf mpn-fill"><span><b>${esc(t("pkoe_as_fill"))}</b><small>&times;1 &times;2 &times;4 &times;10 &times;20 &middot; ${esc(t("pkoe_as_from").replace("{p}", packFmtMoney(rf.r.p, cur)))}</small></span><input type="checkbox" class="pkv-sw" data-mpnfill ${s.fill ? "checked" : ""} /></label>`; })() : ""}
+        ${add ? `<div class="mpn-cur">${esc(t(s.fill && mpnLadderRefs(d).length && mpnLadder().some((x) => pps.some((q) => q.usd === x.usd)) ? "mpn_add_fill_note" : "mpn_add_step_note"))}</div>` : ""}
         ${!add && d.rows.length > 1 && !kind.card ? `<button type="button" class="mpn-rm" data-mpnrmstep="${sel}">&times; ${esc(t("mpn_rm_step"))}</button>` : ""}
         <div class="mpn-shf"><button type="button" class="mpn-cx" data-mpnshx>${esc(t("cancel"))}</button><button type="button" class="mpn-ok" data-mpnshok${add && !nAdd ? " disabled" : ""}>${esc(add ? (nAdd > 1 ? t("mpn_add_n_steps").replace("{n}", nAdd) : t("mpn_add_step_ok")) : t("mpn_done"))}</button></div></div>`;
     } else if (s.sheet === "item" && s.it != null && d.items[s.it] != null) {
@@ -2949,6 +3055,21 @@ async function renderPacksPageMain() {
   // items changed by their picture, + Item, + Step, 🗑 a step, ⇅ drag the items; one
   // Save bar (Undo puts back the table and its settings as they were).
   let PKB_OE = null; // { id, snap: { columns, rows, link }, dirty, dels: [row], row, arr }
+  // A new item column before Gems in the owner's edit mode (the link's column numbers follow);
+  // returns its place. Used by "+" and by Scan's "Add <item> to this pack?" (step 164).
+  function pkbOEAddColumn(tb, n) {
+    const pc = (PACK_LINKS[PKB_OE.id] || {}).priceCol || 0;
+    let at = tb.columns.length;
+    const g = tb.columns.findIndex((c, ci) => ci !== pc && /gem/i.test(String(c || "")));
+    if (g > pc) at = g; // before Gems
+    tb.columns.splice(at, 0, n);
+    tb.rows.forEach((rw) => { while (rw.cells.length < tb.columns.length - 1) rw.cells.push(""); rw.cells.splice(at, 0, ""); });
+    const l0 = pkbOELink(), remap = (x) => (x >= at ? x + 1 : x);
+    if (typeof l0.priceCol === "number") l0.priceCol = remap(l0.priceCol);
+    const cols = {}; Object.entries(l0.cols || {}).forEach(([k2, v]) => { cols[remap(Number(k2))] = v; }); l0.cols = cols;
+    if (l0.daily && Array.isArray(l0.daily.cols)) l0.daily.cols = l0.daily.cols.map(remap);
+    return at;
+  }
   function pkbOEStart(tb) {
     const id = String(tb.id);
     if (PKB_OE && PKB_OE.id === id) return PKB_OE;
@@ -3039,7 +3160,7 @@ async function renderPacksPageMain() {
     (PKB_OE.ops = PKB_OE.ops || []).push({ k: "ins", ri });
   }
   // The game's price ladder (owner, 3 Dec 2026): $4.99 ×1, $9.99 ×2, $19.99 ×4, $49.99 ×10, $99.99 ×20.
-  const PKB_LADDER = [[4.99, 1], [9.99, 2], [19.99, 4], [49.99, 10], [99.99, 20]];
+  const PKB_LADDER = PK_GAME_LADDER;
   // A USD game price in a table's own currency.
   function pkbUsdIn(usd, cur) {
     const c = cur || "USD";
@@ -3094,11 +3215,8 @@ async function renderPacksPageMain() {
         const cells = tb.columns.map((_, ci) => {
           if (ci === pc) return String(x.v);
           if (!ref) return below ? String((below.cells || [])[ci] ?? "") : "";
-          const v = num((tb.rows[ref.ri].cells || [])[ci]);
-          if (!(v > 0)) return "";
-          if (isGem(ci)) { const rule = Math.round(ref.l.usd) * 500; return String(Math.abs(v - rule) < 1 ? Math.round(x.usd) * 500 : Math.round(v * x.f / ref.l.f)); }
-          const w = v * x.f / ref.l.f;
-          return String(w >= 1 ? Math.round(w) : Math.max(1, Math.round(w)));
+          const w = pkLadderAmt(num((tb.rows[ref.ri].cells || [])[ci]), ref.l, x, isGem(ci));
+          return w > 0 ? String(w) : "";
         });
         const row = { cells, is_total: false };
         pkbOEInsRow(tb, ri, row);
@@ -3289,19 +3407,7 @@ async function renderPacksPageMain() {
     }
     if (e.target.closest("[data-pkoeadd]")) {
       pkbOEMenuClose();
-      pkbOEPick(t("pkv_gift_pick"), (n) => {
-        const pc = (PACK_LINKS[o.id] || {}).priceCol || 0;
-        let at = tb.columns.length;
-        const g = tb.columns.findIndex((c, ci) => ci !== pc && /gem/i.test(String(c || "")));
-        if (g > pc) at = g; // before Gems
-        tb.columns.splice(at, 0, n);
-        tb.rows.forEach((rw) => { while (rw.cells.length < tb.columns.length - 1) rw.cells.push(""); rw.cells.splice(at, 0, ""); });
-        const l0 = pkbOELink(), remap = (x) => (x >= at ? x + 1 : x);
-        if (typeof l0.priceCol === "number") l0.priceCol = remap(l0.priceCol);
-        const cols = {}; Object.entries(l0.cols || {}).forEach(([k2, v]) => { cols[remap(Number(k2))] = v; }); l0.cols = cols;
-        if (l0.daily && Array.isArray(l0.daily.cols)) l0.daily.cols = l0.daily.cols.map(remap);
-        redraw();
-      });
+      pkbOEPick(t("pkv_gift_pick"), (n) => { pkbOEAddColumn(tb, n); redraw(); });
       return true;
     }
     if (e.target.closest("[data-pkoearr]")) { o.arr = !o.arr; pkbOEMenuClose(); pkbInfoDraw(); return true; }
@@ -4675,7 +4781,7 @@ async function renderPacksPageMain() {
       if (PKB_INFO) pkbInfoDraw(); else renderAll();
       toast("\u2713 " + (n === 1 ? t("pks_saved1") : t("pks_saved").replace("{n}", n)));
     },
-    fill: (id, ri, cells, done) => {
+    fill: (id, ri, cells, done, addCols) => {
       const tb = tables.find((x) => String(x.id) === id);
       if (!tb) return false;
       const was = PKB_INFO, w = { ...PKB_W, edit: false }, st0 = history.state;
@@ -4686,6 +4792,12 @@ async function renderPacksPageMain() {
       PKB_SCAN_RET = done ? { done, was, w } : null;
       const o = pkbOEStart(tb);
       Object.entries(cells).forEach(([key, v]) => { const [r, c] = key.split(",").map(Number); if (tb.rows[r]) { tb.rows[r].cells[c] = String(v); o.dirty = true; } });
+      // Scan's ticked "Add <item> to this pack?" (step 164): new columns with the read amounts (not saved until Save)
+      (addCols || []).forEach((a) => {
+        const at = pkbOEAddColumn(tb, a.name);
+        Object.entries(a.cells || {}).forEach(([r, v]) => { if (tb.rows[r]) tb.rows[r].cells[at] = String(v); });
+        o.dirty = true; o.struct = true;
+      });
       if (ri != null) o.row = ri;
       pkbInfoDraw();
       return true;
