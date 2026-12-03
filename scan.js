@@ -5,7 +5,7 @@
 // openBackpackScanMain()). Keep it that way: anything another page uses belongs in
 // app.js (SCAN_SIZE_COLORS, bpItemTab, SCAN_LEARNED, scanLearnedLoad …).
 // Build id: checked by loadScanCode() (written by tools/stamp.js, don't edit).
-window.SCAN_BUILD = "d74fd8d63a";
+window.SCAN_BUILD = "0d8af3de7e";
 
 
 // ---- Backpack: read game screenshots ----
@@ -203,6 +203,219 @@ function scanTileFeature(td) {
 }
 
 const scanFeatToB64 = (f) => btoa(String.fromCharCode(...f));
+
+// ---- Item pictures (step 163): an item by its own picture, whatever the tile ----
+// The old match (scanTileFeature) compares the whole tile, frame and colour too, so a
+// lesson from the Backpack doesn't fit the same item in a pack, a card or a chest.
+// Here a tile (140 x 140) is a 20 x 20 grid of its inner part (10 … 130 px), and its own
+// background is worked out from the grid's edge; places where the amount, a size
+// label ("10K") or the ⇄ badge sit are left out. A reference picture (a site icon, or a
+// tile seen before) is an RGBA grid, drawn over this tile's own background and compared:
+// the tile's colour and frame never decide. Used by Backpack Scan, Scan packs and the
+// Island Scan when the old match doesn't know a tile.
+const SCAN_PIC_G = 20, SCAN_PIC_C0 = 10, SCAN_PIC_CS = 6;
+const SCAN_PIC_EX = (() => {
+  const G = SCAN_PIC_G, e = new Uint8Array(G * G);
+  for (let cy = 0; cy < G; cy++) for (let cx = 0; cx < G; cx++) {
+    const y = SCAN_PIC_C0 + cy * SCAN_PIC_CS, x = SCAN_PIC_C0 + cx * SCAN_PIC_CS, y1 = y + SCAN_PIC_CS, x1 = x + SCAN_PIC_CS;
+    if ((y1 > 94 && x1 > 40) || (y < 28 && x1 > 26 && x < 114) || (y1 > 84 && x < 46)) e[cy * G + cx] = 1;
+  }
+  return e;
+})();
+// A tile's picture: { g: its grid, bg: its own background on the same grid }.
+function scanPicOf(td) {
+  const G = SCAN_PIC_G, CS = SCAN_PIC_CS, g = new Float32Array(G * G * 3);
+  for (let cy = 0; cy < G; cy++) for (let cx = 0; cx < G; cx++) {
+    let r = 0, gr = 0, b = 0;
+    for (let y = 0; y < CS; y++) for (let x = 0; x < CS; x++) {
+      const i = ((SCAN_PIC_C0 + cy * CS + y) * 140 + SCAN_PIC_C0 + cx * CS + x) * 4;
+      r += td[i]; gr += td[i + 1]; b += td[i + 2];
+    }
+    const k = (cy * G + cx) * 3, n = CS * CS;
+    g[k] = r / n; g[k + 1] = gr / n; g[k + 2] = b / n;
+  }
+  // Each side's middle colour (cells left out skipped), blended by how near each side is.
+  const med = (cells) => {
+    const use = cells.filter((c) => !SCAN_PIC_EX[c]), list = use.length ? use : cells;
+    return [0, 1, 2].map((ch) => { const v = list.map((c) => g[c * 3 + ch]).sort((p, q) => p - q); return v[v.length >> 1]; });
+  };
+  const idx = (f) => Array.from({ length: G }, (_, i) => f(i));
+  const T = med(idx((i) => i)), B = med(idx((i) => (G - 1) * G + i)), L = med(idx((i) => i * G)), R = med(idx((i) => i * G + G - 1));
+  const bg = new Float32Array(G * G * 3);
+  for (let cy = 0; cy < G; cy++) for (let cx = 0; cx < G; cx++) {
+    const w = [1 / (cy + 1) ** 2, 1 / (G - cy) ** 2, 1 / (cx + 1) ** 2, 1 / (G - cx) ** 2], s = w[0] + w[1] + w[2] + w[3];
+    for (let ch = 0; ch < 3; ch++) bg[(cy * G + cx) * 3 + ch] = (w[0] * T[ch] + w[1] * B[ch] + w[2] * L[ch] + w[3] * R[ch]) / s;
+  }
+  return { g, bg };
+}
+// How far a reference picture { c (colour), a (cover 0 … 1) } is from a tile's picture,
+// against how far the tile is from its plain background, over the cells where either
+// shows an item (0 = the same, about 1 = no better than an empty tile).
+function scanPicDist(p, c, a) {
+  const G2 = SCAN_PIC_G * SCAN_PIC_G;
+  let e = 0, e0 = 0, n = 0;
+  for (let k = 0; k < G2; k++) {
+    if (SCAN_PIC_EX[k]) continue;
+    const al = a[k], j = k * 3;
+    const t0 = Math.abs(p.bg[j] - p.g[j]) + Math.abs(p.bg[j + 1] - p.g[j + 1]) + Math.abs(p.bg[j + 2] - p.g[j + 2]);
+    if (al <= 0.3 && t0 <= 60) continue;
+    e += Math.abs(al * c[j] + (1 - al) * p.bg[j] - p.g[j]) + Math.abs(al * c[j + 1] + (1 - al) * p.bg[j + 1] - p.g[j + 1]) + Math.abs(al * c[j + 2] + (1 - al) * p.bg[j + 2] - p.g[j + 2]);
+    e0 += t0; n++;
+  }
+  return n < 8 ? 9 : e / Math.max(e0, n * 3);
+}
+// A tile seen in a screenshot as a reference picture: what differs from its own
+// background is the item.
+function scanPicRef(p) {
+  const G2 = SCAN_PIC_G * SCAN_PIC_G, a = new Float32Array(G2);
+  for (let k = 0; k < G2; k++) {
+    const j = k * 3, d = (Math.abs(p.g[j] - p.bg[j]) + Math.abs(p.g[j + 1] - p.bg[j + 1]) + Math.abs(p.g[j + 2] - p.bg[j + 2])) / 3;
+    a[k] = Math.max(0, Math.min(1, (d - 18) / 30));
+  }
+  return { c: p.g, a };
+}
+// Stored as base64: 1,200 colour bytes, then 400 cover bytes (0 … 255).
+function scanPicToB64(r) {
+  const G2 = SCAN_PIC_G * SCAN_PIC_G, u = new Uint8Array(G2 * 4);
+  for (let k = 0; k < G2 * 3; k++) u[k] = Math.max(0, Math.min(255, Math.round(r.c[k])));
+  for (let k = 0; k < G2; k++) u[G2 * 3 + k] = Math.round(r.a[k] * 255);
+  return btoa(String.fromCharCode(...u));
+}
+function scanPicFromB64(v) {
+  const G2 = SCAN_PIC_G * SCAN_PIC_G, u = scanB64ToFeat(v);
+  if (u.length !== G2 * 4) return null;
+  const c = new Float32Array(G2 * 3), a = new Float32Array(G2);
+  for (let k = 0; k < G2 * 3; k++) c[k] = u[k];
+  for (let k = 0; k < G2; k++) a[k] = u[G2 * 3 + k] / 255;
+  return { c, a };
+}
+// Where the game draws an item inside its tile (size of its longest side, centre),
+// a few close ones tried: the game's tiles differ a little from screen to screen.
+const SCAN_PIC_PLACES = [104, 116, 128].flatMap((s) => [60, 66, 72].map((cy) => [s, 70, cy]));
+// A site icon (transparent picture) as reference pictures, one per place.
+function scanPicIconRefs(img) {
+  const k0 = Math.min(1, 256 / Math.max(img.width, img.height)), w0 = Math.max(1, Math.round(img.width * k0)), h0 = Math.max(1, Math.round(img.height * k0));
+  const c0 = scanCanvas(w0, h0), g0 = c0.getContext("2d", { willReadFrequently: true });
+  g0.drawImage(img, 0, 0, w0, h0);
+  const d0 = g0.getImageData(0, 0, w0, h0).data;
+  let x0 = w0, y0 = h0, x1 = -1, y1 = -1;
+  for (let y = 0; y < h0; y++) for (let x = 0; x < w0; x++) if (d0[(y * w0 + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return [];
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1, t = scanCanvas(140, 140), tg = t.getContext("2d", { willReadFrequently: true });
+  tg.imageSmoothingQuality = "high";
+  const G = SCAN_PIC_G, CS = SCAN_PIC_CS;
+  return SCAN_PIC_PLACES.map(([s, cx, cy]) => {
+    const k = s / Math.max(bw, bh), w = bw * k, h = bh * k;
+    tg.clearRect(0, 0, 140, 140);
+    tg.drawImage(c0, x0, y0, bw, bh, Math.round(cx - w / 2), Math.round(cy - h / 2), Math.round(w), Math.round(h));
+    const d = tg.getImageData(0, 0, 140, 140).data, c = new Float32Array(G * G * 3), a = new Float32Array(G * G);
+    for (let gy = 0; gy < G; gy++) for (let gx = 0; gx < G; gx++) {
+      let r = 0, gr = 0, b = 0, al = 0;
+      for (let y = 0; y < CS; y++) for (let x = 0; x < CS; x++) {
+        const i = ((SCAN_PIC_C0 + gy * CS + y) * 140 + SCAN_PIC_C0 + gx * CS + x) * 4, q = d[i + 3] / 255;
+        r += d[i] * q; gr += d[i + 1] * q; b += d[i + 2] * q; al += q;
+      }
+      const kk = gy * G + gx;
+      a[kk] = al / (CS * CS);
+      if (al > 0) { c[kk * 3] = r / al; c[kk * 3 + 1] = gr / al; c[kk * 3 + 2] = b / al; }
+    }
+    return { c, a };
+  });
+}
+// Tracked items whose site picture is the item itself. Left out: speedups (size and
+// type are told by the tile's colour and corner mark), XP 10 / XP 100 (one picture
+// for both), Gems, a Gen's widget box, and heroes' own shards (told apart by the face,
+// which needs a closer look than this).
+function scanPicNames() {
+  const set = new Set();
+  const add = (n) => { if (n) set.add(String(n)); };
+  (typeof PACK_RESOURCE_NAMES !== "undefined" ? PACK_RESOURCE_NAMES : []).forEach(add);
+  SCAN_ITEM_NAMES.forEach(add);
+  (typeof BP_ISLAND_ITEMS !== "undefined" ? BP_ISLAND_ITEMS : []).forEach(add);
+  try { backpackItems().forEach((g) => g.items.forEach((x) => add(x.name))); } catch (e) {}
+  try { if (typeof packResourceChoices === "function") packResourceChoices().forEach(add); } catch (e) {}
+  return [...set].filter((n) => !/speedup|\(minutes\)|^Meat\/Wood$|^Affinity$|^XP (Component|10|100)$|^Gems$|^Gen (\d+ )?Widgets$|^Life Essence$/i.test(n)
+    && !(/ (Shards|Widgets)$/.test(n) && !/General Hero Shard/.test(n)));
+}
+const scanPicIconOf = (n) => { try { return (typeof pkItemIcon === "function" && pkItemIcon(n)) || materialIconSrc(n) || ""; } catch (e) { return ""; } };
+let SCAN_PIC_ICONS = null;
+// The site icons as reference pictures: [{ n: [names], src, pls: [{ c, a }] }], loaded once.
+function scanPicIcons() {
+  if (SCAN_PIC_ICONS) return SCAN_PIC_ICONS;
+  const bySrc = new Map();
+  scanPicNames().forEach((n) => { const s = scanPicIconOf(n); if (!s) return; if (!bySrc.has(s)) bySrc.set(s, []); bySrc.get(s).push(n); });
+  const one = (src, names) => new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    const done = (v) => { clearTimeout(tm); resolve(v); };
+    const tm = setTimeout(() => done(null), 20000);
+    img.onload = () => { try { done({ n: names, src, pls: scanPicIconRefs(img) }); } catch (e) { done(null); } };
+    img.onerror = () => done(null);
+    img.src = src;
+  });
+  SCAN_PIC_ICONS = Promise.all([...bySrc.entries()].map(([s, ns]) => one(s, ns))).then((l) => l.filter((x) => x && x.pls.length));
+  return SCAN_PIC_ICONS;
+}
+// Pictures seen in the owner's screenshots (step 163): items whose site picture isn't
+// what the game draws, and items the site doesn't track (left out without a word).
+const SCAN_PIC_BUILTIN = [
+  ["__skip__", "O3a1J1OPJk6KIkuDIEZ8IER3HkFxWWaA19jbY2ZtxsfL0dDSjJKeITxkH0R4IkZ8JUmBJEyFJk+LKlmXLFuYK1aRKVOKJk6EI0p+Ikd5H0RyIzVOvb7DkpKTwL/CQENKy87PL0VoIUh5JUp/Jk2EKFGIKlOMK1aPMl6aMFuVLliOLFOHKU+BJUFkNj9MP0FGuru7jY2NxcbGWVxeycrOLUJgJ0x6KE6CK1KHLFWLL1mQMVuUN2SdNGCYM12SL1iNLEpxUFVYaGlqT1trp6uxYmNotbW40NDRiIeHR0tOLT5VLk12L1iKMVqOM16VNWGXPmqjO2ifOWSaN1+TPExff3t2WWFxV15qYmBfYV9dXlxaYWBfbWxplZKOiIeCQkxYNE95OGGWO2SaO2ieR3auSHevSHeuSXSnY2hpqqeednqIlY+Ll5CLlZCJk46Kk46Kk46Mm5eVzcjDzMjDYGdzQ2SQR3auRnawTX62T322TH61TnmpZmNZuLOojouNlpKMmZONmZOLlZOSkZGSk4+Pk5GPmpWV1NLNwcDAUV1xTHioTn62VIa7VYa9VYa7UnCLtJNQpJiFrKiglZGOmZWOrKegnaCmi4+brKmnlpaYlJKYoqCh6efliYyXQ2GGVIa8W42/XIu+WIOvf3lh9LU+to9QnJiLqKWemJSRoJuWwb+4nJiXpqOdkJOelJWempic2dbPnJ+tTWmLW4y+Y5XHY5XEXnWJ48B+/rMq76Mql29HhX94oZ6XnpmWpqCbp6Skk5SbjJSolJaioZ+iwL+/lJ61Tm6RYpXFapzNapXAgYmI99CI/a8j/aUW4oMahlUwWFFLb3FujImKlpaYi5Cfjpmyl5qooaSymqvDc42sUXidaZzMcqTTbJa6fIF8+dyv+LIn/Lob9aYRzHUNkEkYVzwuQ0BAR0lOVVhkYWuDbHyZaX2fV2mKO1p7bZ7KcKXSeKzYdaPMWmBi29PB9rld+KQW7aULzYgDt2QGlT8Hai8QTyweRTApRjY1VEE+cVZFUlhecp/EeKzaeK3Xf7PcfrPXVW1+hIB36NW/5pVE238KxHwDsF4FmD0CgzMAbi0DbC8KdjsUi04fhVk0Z4KYfbTcfrTdf7Tchrvih7vgfanMT1pggXxx1MWxwoVVqlMOoEICkDcBfi8CcSwEcTINfUAWi1EqYFhddJ6+hLjdhbjchrvhjMPnjMHoi8HmeqLARFFXVVhTk46Go4VxhU4uejcUby4Oai8MbDcZYT4oh3drZGtyVm+AdoyWgJSeao2lkcvsksrsksrskMnrgbLOR2BtND1BSEhLV1hbWVlkWl1zZXGKc4WffIWOoKCWz9DFlZWNzc7DwcG4ipWXmNHymNHxmNHxmdHxmNDxlMfldZ61Rl5sLjpCKjA2LTVALDpJKThIJjA6Nzw9wcO5sbGnj5GMYWRjrLKsm9b1ntb1ntf1ntf1ndf1ndb2ndXzlc3riLfQcJiuaY2iaI2faYyeW210vsG6p6eci4uDtratlZaRn6Sfj8/5odv5otv4odv5odv3otv4otv5otr4odr5n9n3oNn2ntn1ms3mhJierLCnqa2naHBvnaOgqaynYHmGAAAAABInQVL/pP///20mEgAAABZCFQMMHy9Q0v///8z/QjQgGCRJmUMoFx0on77l////oP+ORzc0SGWRJiQcJIu6k2z/kf//79r4hEhXYXwAAAIPuM51icXHz8Wq/9/Rrz1ETAAAAACq/3D7///89Oz///+ZQQAAAAAAAPf/xfT9/+DO1dbi//+dAAAAAAAW////1uz/0Yv/xLTm/3yPAAAAAPj///X/zOb/zPiKnLz/p1QAFQU3/////8bdyeLZjFWHxf9vOgBNB4z////////gnotLOnichwAAD4gAlP////////////+eRiN3/wxMu1/j//////////////////8AdITtuXrY////////////////L3CZtf/wL/////////////////8Adafn//+3AP//+f////////////9OPgD//7JUAP///////////9DezP//hv//hS8AALf//////////4uezv/u/6srAAAAAABC//////+P5v+cxax2AAAAAAAAAAAAAAAA/9bT/9W3/w=="], // Chief Stamina can
+  ["__skip__", "wXE6oFcinlcinlcinlYjn1cin1cin1cjn1cjn1cin1cioFcjn1cjnlcjn1Yin1Yin1Yin1Yjn1cks2UupFwmolsoo1sollclnFonoVoqoVwooVwooFwooFspoVspnFoqj1IjhUoenFknolsmo1sno1sno1soo1sopmEspmEsaEopWVpAn4hPnYFOm4BTmYBXnIJcnYVZoIdXp49ZuqVoz7ddimMkoV4sp2EspmEtpmEtpmEsqmcyoGIyRUUuTUEYmZJc5cd2896p8+Oy9OS08uSy8+Ov8uCm8eCo8t6c1b1UhlQhq2cxqmgzqmgzqmgyr205lF4zR0ImTTgLYlUp3L5s69ae6Nik4cyO3seE2sR817901Ltq4cyH7daKjGgqrm07sG07sGw7r206s3RComs8QSwVOycGPC4Rv6Vb59CS4s+f1Ll02MB028N73caB4cuF5tSV6daSrpQ/pmw8tHRCtHRBtHRBuXtKt3pJkGA7fVIwaEYpclso275x69y169+y796m7d2j7t6m7tyi69iZ7Nmc1rphk2QzuntKuXtKuHtKvoJTvoJRvYFRu4FSuH5RZFAp2bZe6tep0LZ1xqhVw6RPxKNPw6VPxadQ4MuI5s6AkmsxvYJTvoFSvYJSw4lbw4pbw4pbw4pawIlbZVk52r116dan5M+b486Q5tOV7Nec7dKd7dae6tuh5NCIl3w8vohaw4lbw4pbyZFiyZFiyZFiypFiyJBjeWBEvqNX59Oa6Nml7Nqj3sCJ5JZy24lq04Fb4MiF6dWXrZdYtINYyZFiypFhz5hrzphqz5lrzplq0JhsmXZTloFC5cyL5NGZuptOpXQ76oxv7oVm4GNI0IpT59OUoIpRs4dcz5lrzplq1Z9z1aFz1aBy1aB01KFywZFtdm085cqF6dSX5NGWtHtR53VX5mFG5FE80X1X6NaY38l+nH5N1KF01aBz26d72qd72qd726h82qh81aV5Y1064MR65s6O6tecn39PrUAx2044ykAm4raD5dWY4sp/nYRK2Kd92qh7366E3q+F3q+E3q+F36+D3q6Cb2VKzrRo5MmC59KS07+IPmGBT0BZfVJhzMWl3suL1792nYRG1aiA3q+E5LaL5LaM5LaM47aM5LWL5LaMjXhat6Jc2rps3sN92saEaouYQJ7RO57ThrG1r5pdp4pDgWcy3rGL47aM6byT6L2S6L2T6L2T6L2T6L2Tp4xuno5SxZ9OtpJKp4xNSlFKZL3kR53EXrPTaWVHXkkfhGxJ37SN37eQ7cOb7sOZ7sKZ7sKa7sOZ7sSam4Vphm80j2wrdFspV0cjMiwca5qzQkxMRlhfcIGCrKudoJOCurKiwrin88mg88mg88mg88mg88mfpIhnXVU3VjoRTjsabFlAi3Rbs5Z3XFpUwqWG3biTp45yubOmv7KdvKGHxrqp+M+k98+l99Cl98+m9s+linFSZVM5o4hr3bqX7cij9M2i9c6n78ef9c2m98+myLSbrqmbzL+sybunx7KZ+r+P+9Sq+dSs+dSs+NWq8c6o78yl99Oq+dWs+dSs+dSs+dWr+dWt+dWs+dSr2r2c072h4MKe2L6f67uQAAsAAAAAAAAAAAAAAAAAAAAAEQBOHgAlAAAAAAAAAAA6fQAAAAsxbjoc+r84LUBPYFtTWKLtPgAAETZfFS7//3j////////////IqgACHjgAZP/////////////t//9oAAAACgAH////KP//6v///////wAGAAAAAABg3//94///////////hYAAAAAAAAAAAP9x/5EAAAAAAP//hAAAAAAAAAAA/6v///////////86AAAAAgAAAADaAP///8MaAADi/wAAAABBLxsBADZh4/8AjAAAYQD/AAAQGHxpTC4LAP+i8dE/NZrYAP/BEUdYt5p3Ui4A/zaL06X/8P9K/7UYco/szJppNwn/AB5mAP///4aFQDdsxP/xtHQ8E/82AAAA/////wpl/672//+8bzIDm/+R9f//////////pvP//6tXGQD/////////////UUaf2f/9fyYA////////9/9lAO8zKADU/6MjAAD///8AAAAAAAAADWsTQV88AAAAAAAAAAAAAAAAAAAMBAAAAA=="], // Hero recruitment scroll
+  ["__skip__", "R01aSE5cR05dSU5eSU5eSk5fTE9fTVBfTVBgTFJgTFJgTVNhTVNhTlRjTlRjT1VlT1VkT1VmUFZmUFZnTExlZVKOe1izgVq+glq9glq9hFy9g1y9g1y9hF29hF29hF2+g16+g16+hF6+g16+hF6+hF+/hF6/hF7AhFzCn1/umVTplVHklFDmlVDmlVDmlVDmlVDmlFDmlVDmlVDmlU/llVDllVDllVDllVDllVDllU/mlVDnnlnthT7RfTXHfjXHfTXHfTXHfTTHfjTHfjTHfjTHfjXHfjXHfTXHfjXIfjXHfTbFfTXGfjXHfjXHfTXHh0HTgDnHgDnHgDrIfjnIfzrIfznIfznIfznIgDnIgDnIgDnHgDrGgDnHfzrHfzrHfzrIfzrJfjrIfznIgz3LhD3KgzzKgz3Kgz3Jgz3Jgz3Jgj3Jgj3JgzzJgzzJgz3Jgj3Jgj3KgzzLgDzHbTinZDeRajiceTq4hUDMhUDKhkHLhkHLhUDKhkHLhkHLhUDKhUDLh0HLgEDCcj2kZTyNbD2beD6xaEmFua+u6OjE2da4j3ySiUbOiUbNiUbNiUfOiUfNiUfNiUfNiEfNiEfMfES6emGO0si87OW73NO3jYOJ4Nu0/Pmb/vuJ/vyL/PuZjEvOi0vOi0vOi0vOi0zPikvOjEvOi0vPiEzIeFqO7Nys/OF9/eV2/el9/e2R/PCH/vF///WB//iB/vqAjlHSjlDRj1DRjlDRjlDRj1DRj1DQj1DRfEmytKaQ/N5x/uBq/uNx+uB1++V45c5qzbVW9uh4/vN7/vJ7k1bTklbSk1bTk1bTk1fTk1bTk1fRklbTfEyowa13/d1o/N5q5cZejmkjj280eVUeXTwgmoNL6c1g7c5hl1vVl1zTl1zTl1zUl1zUl1zUl1zUmFvUiFS6lXRU2qZC1qQ+qHQqXDsXWTZiVTRgWDhrkHlu2KdK3rNSnGHYnGLVnGLVnGLWnGLXnGHWm2PWnGLXl2HPaENcypNA1Js+xJJGZk5AhVevlV7JelKko4hq2KNF2KlJoGjZoGnXoGnXoGnXoGnXoGnYoGnXoGnXnmnUeFRj0ZxF1p4/16BF1bV+g2yCjGC6lWbFhGZb2KdM3axGpW7apW/YpG7YpG/ZpG/apG/ZpW7ZpG/Zom7VbU1svJdO26tO3axO37JS3r55l4WFgXGK0b6Y4rlN5rpPqXXcqHbbqHbbqHbbqHXbqHXbqHXbqXXbonPScl1/rJVfwp5Q7M5u7tRq8thr9uOH+e+h9eB79NVh889drHvdq3zcq3zcq3zcq3zdq3vcq3zcqnrZeF6Ox7WN4MNmnX46v6JU+OeC+uyB++yC+uh7+OFw99tn8tBosIHhsYLgsYLgsYHfsIHfsILfr4LehGaesaGC28Bf8uON3s2OeU8ZrpdSxrBlnn43z7ds4cly0bNfmHEztYfjtIjhtIjhtIfitIfhtIjhkXGvoJGC1bld7dl/9em1mHZBf1wpV0M6Zk9Ra1JNX0dZbFNJblE7XkM9uo3luI3iuI3iuI3iuY3ion7Bk4SFy6ta48df+O6qq4tdg2AudmNTknGvon7EnnvBqYTQnHi+kXGwnnrAlgcAAAAAAAAAAAAAAAAAAAAAANjtADWWsL3P0dPZ19TPx7iun4Os/wCywOz/////////////////////MgAhY5K10OPw9/39+PTn//////8AAAAsWH6cscDO1NPMz/j//////wAAAA44XHiMnay0tcHl////////AAAAABc7WW2AjoJ9gLb64yv/kaQAAAAAAB44T1pcAP///wD////+1wAAAAAABCA1OAX////////////1AAAAAAAAESgqjv///////4///+4AAAAAAAAAFQ7///////////+xogAAAAAAAAAMDGj//+P/////51FUAAAAAAAAAAEA////6f+06v+WWz8PBAAAAAAAAAD/////wLDH7f9VYTEfDgEAAAAAAP//////6EjFAKaLVD0nEgAAAAAA76P//////////clqTS4WAwAAALrb//r/////////roxiPB8MAABkiP////+3/f/b+Hn/mVcvGw0HAVX///////////////9/NyIbGABL////l///DQAAAAAkWQ=="], // gold key
+  ["__skip__", "vm84oFYjn1chn1cjn1Yhn1Yin1Yin1Yin1cin1cin1cin1cinlcinlcin1cin1cin1YinlcioFchxHQ8oVwoolsnolsoolsno1omo1onoFwmoVsmolsnoloooFspk1MmjlIjo1omoVsnolsnolsnolsnolsno1snpmAtpWAspmArpmAqo2EupWAsnFwsi08kfkYfhUsikVMmkGJDiGtZlFgqpmAspmAspmAsp2AspmAsp2AsqmYyqWcypmYzgkomeV5HkVIom1ksuXI/0YBHznxA0oVD1JNNwnE9hU8pqGYzqWYzq2YxqmYyqmYyqmYyrm06rm05gk4rlVAzvolmz4BB141I255O3q5W5r1g5MBj1rFZyo1FvHNFjFcur2s6rmw7r2w5r2w5r2w5snRAsnNBbkAsl0sy1n5D6Ltl17BX0aVQ37df5cFkrnw8lVoo2KxVxng6m181qW1AtXI/tHJAs3JAtHNAt3pIt3pJbkEsjkc8wmg54aJbwJFDkFQjmFwlt4VBl1kosX8+4LZc1qBQzXxGilkzt3pJuHpHuHpIuHpIvIFRvYBReU4yhUk9olE224VH579k2bFXwZVMoGcunWMwrHY3rHg55r5ix4I+uXNFoWxEvIFRvYBRvYBRwohawohZp3VOdkQ3kEk5y2w65alc27ddqHU1mlwr0adXrXo5t4VBrHo2vYU/yXg/kl45u4ZZw4dawYhZx49ix49ixI1fd047j1FGr1o43pFP571irno3yJpNyKBL2bNZ68ho5MJk2LVaz5ZMxnpLkmlIyI5gyI9gzZdpzJdpzZZolGpLhlRVlE5E1n1D0ppTtYE56MFi58Ji5L9f6clm6L9i57Ve4qRaw5BwnIZ3uIlgzpdq055x055x055yxpVrdFFPlWJuvGlL4pZS68ho58Fh5rdf56pY5J5U4I9O3IVL0HlEtmI7gUUos4Jb055w2aZ62aZ52aZ516V5hWFNlHOLo2Rlz4de1MWn24tM3odI1YFGw3A9qVw2mVk9lGRSYjcinHRV1KN32aZ63a2C3K2B3K2B3a2BtY1peF9ulG6Ft2pKsWpJrFczlk4xkVtFlXNknYp/nZCFo4JzoFo6soli3K2B3a2B4bSI4rSJ4rOJ4rSJ3a+JdVpUlXGJhD4ujGJRlXxvnI2Bm4p8lXZmlmFMlk00k0Upg0ElnnhY4LSJ47OJ57qP5ruQ57uR5ruQ57qRn31keEREhFVHjnlsi2FRjVE7hz8nfjYgZywaZTonf11Fq4Zn3rSM57qQ5ruP7MCX7MCY7MCX7MCX7MCZ27ONXzUieTEgfDIefEc1hmVXbEg1f25fp56Ospp+wq6XwauTzamJyLeiyKyR8sie8see8ced8see8sef8MaetJJyZ0MtfVtEnIhyx8Cx37qXzcSyqqOVn5CAxbyuysOzsKiarKqer6GM9M6j9c6l9c6l9c6l9c6j9c6i8cyh6MOb7cef1LSRxr6w1LiWs6CLta6hr6yewrenxcCvtLGmqqibzMS1+s+j+NOq+NOq99Oq99Oq+NOr+dKr99Oq+dOq48GeuauVtqeWvrCcyr+swamPyruqxbehx7CTycCvxa6TAE1NRUlHRUZGRkNESUhHSEtQWgBZRjgzMS0yLywrK3GKMzM4P01khjkuJyEYFzql8seEK2VpHyQuPVVsDgkL5HyWWQAAAAAWAMYMDxkpNkYAANeEAAAAOYTi7HkAAKcAAAMPFAAA/5wA4Wkhpt0Ao0wAaQAAAAAAAAD/rgBXAOGvALkAfQAAxgAAAAAAAO/KgQC6QAB8jxoPngAAKgAAAAAAAP/PAktOQdIAIwAqAACoAAAABgAA/ahsAHc3AAAbpHgeAABfAABBMRo+n88AACxZVEmBXT0JADwADXxoTwD/kC4AalI7KgkAAABd/wBBuqB/UsO4WwCsCywncPn/pv8gT3/syp91AO+6m8D///+mPzwg3gCTsv/3wYc+/7z//6lGR8f/////Mb/n///RjFiX///+/////////xFv4////8p+SwD/////////HRUAAACVjf//rWIyBpT///8GAAYopyRUNo1+/9hqLAcAAAAAAAAAdgQUABQjRvXiTRMAAAAAAAAATFoaAEQAAAACAA=="], // skill manual (swords)
+  ["__skip__", "h0LVfjbJfTfHfTbIfjfIfjbIfjbIfjbIfzfIfjbHfjbIfjfIfTfIfTfIfTfIfTfIfjfIfTbHfzXIikTXgTzJgjvIgTzHgTvIgTvJgDzKgTzJgTvIgDzHgDvHeDm7bTGoeDm7gDzJgTvKgDvJgDvJgDvJgDvJgTvJhj/MhUDLhUDLhEDMg0HJfj6+bjWmZyqTcCyRey+Vizagm0CtbziPg0DHhUHKhUDKhUDKhUDKhUDKhUDJiUfNiUfOfEK3bCuReS2VhjCZnD2sr0nBu1LOxGPVynDZvmfRn02xbTmciUfNiUfMiUfMiUfMiUfMiUfNjE3Pi03PUyaDjju0vFjPwmDUwWLV0nXi0XXg2YHp0YHg2YboslvHgEWYg0rBjE3PjU3PjUzPjUzPjU3PkFTSjlTOTimHkEfQzHDeym/du2fMwXHP133lvW3MZjVyp2a10nzgrlLCcD2QkFTPkVPRkVTRkVTRkVTRllvUlVvPUy+Rik3ctWHaym/cgkOQYjFteECEfUWKZTlvv3PL2ojqvmHQnVGygE2wl1vVl1vUl1vUl1vUnWPWm2LUWjWJh1TXoFbbz3Te0HjgtGnCklaeZDhse0eDi0+Xv3jN2YXmsFXFeEaQmWHQnGPWnGPWnWPWomrZoWvXj2HAbUSnkFPbx3bk2YHmrmK9ekKEeEeAsGu8d0OBjFCZpWevvm3QrGG9fFCfoWvYoWvYoWvYqHLbp3PapHLZbEiWkWLaqWfb2oPp14TghU2RqGi0tW/BzIHZ2o3mtG7C1IbhsV3EiVGblmjDpnLap3PcrHrdqnvdq3vejGSze1q4mXPbzoTlsWm/qGa13Y3q4JLt4ZXs4JPr1ozj247nyHraumnLgFGYqnvbrHrdsYLfsYLfsYPerIHbcE2Zm4LktIPi2Yjo3o/p3ZLr25Dr35Pq3Y3p0n3hym/YwmjTr1q/cDV/qH/UsYLftonitoritoritorhhmSqhnDIoITd1Ynn3Irp1X/jy2/axmfVvmPQplG7i0aebT2CSChfd1eVs4ndtoniu5Lju5Lku5Lku5LksYvXalKZlIXfnlfEu1nNuFbJmkqvgkeVgFeIjXiHlIOMdU2LXjV0tozdu5HkupLkwJnnwJnnwJrnv5rnvprmf2Ghe2vEbDaeeUWPhGOHkn+Ii3qEelqAaDqAWSV3UR5uVjVsupfevprmwJrmxaHrxaHqxaDpxqDqxaDpqovNUj6JWil6e2V/bkx4WzF1VCNzRx5hTC5faU5/kXest5TYxKDpxaDqxaDqy6fty6fsy6fsy6fsy6fuxKLjTjJsUyJ3UCFuRCFfUDVlcliHnoG3u5vbu5vauqrDvrHGppC6uqnDs6HBzq7tz63uz63uz63uz63vzq3uoYS7YUh0fGKQqY7BwaLfy6rpz63uz63uyanlrJq7wr27nZWctLGtoJej0bTx0rPw0rPw0rLw0rLw0rPx0bLuzK3oz7Du0rLx0rPx07Pv0rPw0rPw0rPwsZrGwLm+tau5srGry8jE1bbz1rnx1rjy1rjx1rjy1rjy1rjz1rjy1rnz17j01rjz1rjz1rjz1rjy1rjzuaXHt6PEvqXQwLjAtKbAAAAAAAAAAAAAAAAAAAAAAAAAAAALAAAAAAAAAAAABnIJAAAAAAACLgAAAAAAAH/myJg2ILgAAAAAAAQkAAAw/8eGNAwMQHhFA7AAAAAAAAMAAP8iABsfoJnpuu8GewAAAAAAAAAA/wBaTyNItTv/KY8A9gAAAAAAAAD/AAA8tf//0/88ywAFVgAAAAAAAP8AAEpaDEb//4YumADrAAAAAAAAAL0AN4cA//8A/5gAAACpAAAAAAAA9AAAglffAAAifwBZAJUAAAAPAAADUgA9AAB3lZyUVoAAALcAADckDwD/AABHYmRZb1kAAAAM/wAOYE0xDmwQABgmAAAJD1b////dDTSIbUkjAP8AbDVB7v//5rH//wBEXLCOYSwA/7P/////////////CmOF2aVlLwAA////////////mwBEfqz3rV8dAAD///////+3AAAYPx5+g/6YNwAAAML//5cAAAAAADpXm56H7FAAAAAAAAAAAAAAAAAAVD5Bg/5mAAAAAAAAAAAAAAAAAABUXBAzIw=="], // skill manual (purple)
+  ["__skip__", "P3u+K1qcLFmbKlmbK1mcK1mcKlmbK1mbKlmbLFmcLFmbLFmcKlmbK1mcK1mbK1mbK1mbLFiaK1maNWyuLl6fLl2eL12dLl2eLl2fLl2eL12dLl2dLl6dLl6dMF2dMFiVKVKKMVydL12dL1ydMF2eMF2eMF2eL12eNGSgNmOhNmOjNWOhNGOiNWOhNWKgMlyWKE2AKEd3MkyAQlmRUWCZL1SMNWOhNWOiNWOiNGOiNGOiNGOiOmmlOmmlOmWfKUuAK0l8LEh9MkqFPFaTVnW0bpXSd6Hch7nod5nVOE98OmikOmilO2mlOWmlOWmlOWmlQG+qQG+qK019OE2fUHbFXYnLbaXdf73sh8Tvhb/sh8Dsd6XShbHkT2agOGKZQG6pQG+qQW+qQW+qP2+qRnavRnawPWSULT2EbYjGjb7jc6zbb6HPeLDei8HsZYe0Qkd0f6fSbI/LPlmFR3auR3auR3WwR3awRnavTX22TX21Pl+IbGp/lZW5j6XNYo7AOkNzP0VyVnOfQU15UFqAfLnjfbfpTGaaRG2aTH20TX21TX21TH21VIW7VIK1Z3iRVVZyOUiTU3vKcrXpV5DESGuYQlyHR0pxWGuUWnqle7Xhd6LgR1yNUYGyU4W7U4W7U4W7Woy+V4OxeoSaJCU/S1OAkZW9sr7We7LeSm6eS1mBXnWcWn6qS1WAXHmodJrGbI3LRWCLW4u9W4u+W4y/YZTEYZLBSGOASEldfHiSXF2SYH/DdrrpbqjTTF+LVHmmZJO9erPcebLdZYm1gbfnYXm3S2+WYpPDYZTFaZzLapvLZZK9doOZOTtQRU5/RWC6bqrjSmWTcKHMg8Xwh8bxhsTujMryiMfwjsjvg7DlWW2hWISqaZzNcaPRb6TRbqDMXWl9NTBHSU53foe0t77Wi7DUgb7ofsDugcLshsTvi8PwgLLkeZ/gc4/UYXbBRV2HcKPSeKvYeavXdqvXYYmnNkNTeXaVbWiBT2y2gL3sgsHwgLfqbpzebJDVZHzKVGa0RVWXQkmAJDBXV3qed6zXfbPbfLTbfrPbfbHab4SbYVtrODtYSGa9XYfRYYDJVm+8QlipQlGUWl6EfXyJiYGMYGKETWyJe7DXfbLehbvghrrhhbrghLreW3CERz9RJypMUGClSFakSVKPaGiHh4GMg36HXV2AOj91IyxnIixcXoShhbvhhbvhi8Hmi8Lni8Hni8HnfqvLU2x9N0Zvam+NfHaCeHSBV1d8NTtvIShdKjlhSGB9YISheKTCibzhjMHni8Hmkcntkcnrkcnrkcnrj8jrjMXmUHCTKjJ8LjRvIitdM0RoTWqIb5e0hbnZjcTljrHCqb7Ff6S4o7zFmLPAmM/xl8/wl8/wmNDxmNDxmNDwgrDOKjxjTGWAeaK9jcLhk8vsl87vl9Dxl9Dxiq2/rLKrmKmwkKy2xczInNb0ndb1ndb1ndX0ndb1ndb1m9Tzlsnnl9Dum9X1nNb0ndb0ndb1ndb1nNb0jbDBqa6rpbS3oLW8oquqm9j6oNr4odr3odr4odr4odr4oNr4oNr5odr4odr5odr5odr5odr4oNr4otn2nbnEtcPCiqKrsL67p7m+AAoAAAAAAAAAAAAAAAAAAAAHHABMJgkAAAAAAAAAAAtRAAAAARM3bTQUAAAAAAAPj793Gh1RAAAAEzJYEAAMzczDkSgAmfL/wpEAAAAIIDcAAOldAA7D/////7//ADAAAAAACQAAQP8O/8R46P8A3bgmjgAAAAAAAAB8qHi9AP//AOCL8f0jKQAAAAAAAEDFwwDJADym/z4AwnqIAAAAAAAAS/+8Sf+WPMopANoAAACWAAAAAACI/4d8AJwOwBMAZ2sAvwBAAAA2JgBD//9VJsAAw9PI+/H/qxIAEnFYIJf//x/gKWh0gaPAXh4AAK1HqpFmAP+b5IdEVyMAAABv////AIHXs4ZKR///zAYxp////8rEw6R1s//hoFru////////8vj/////Br3o//ysYgD/////////////pgBq2v///6BLBQD///////+1AAAAWwCPlf/tdB4AACL//7AAAAAAAA6JQjr//5sdAAAAAAAAAAAAAAAATqpXOqmlAAAAAAAAAAAAAAAAAABFbt1mUg=="], // skill manual (blue)
+  ["__skip__", "tmozoFcinlcin1Yinlcinlcin1Yin1Yin1cin1cin1cin1cinlcinlcinlcinlchnlcinlYjn1chuW02oVslolsnolsnolsnolsnololoVsmolsmolsloVsmolomn1oonVoooVsmolonolsnolsnolsnolsnolsnpmAqp2Asp2AspmAspmAspGEso2AtmVkrhEskfUUfhkokfVA0f2ZRnFsqpWAspWAspmEsp2AspmAspmAsqWY0qWcyqGYzilQqeVQ0h00lklAnpV8ywHJAzHRAzXc+z4BFu2c5gEwqqWYyqWYwqWcxqmYxqmcyqmcxrm05rmw8i1UsikowtohxzXQ91II+2JFF3J9P3K5U5btb6MRhxn86tm5Dk1swrm06r2w6rmw6rmw6r2w5s3NBs3NBckQulEs31XlB6rZd471c4LpYt4c9rXxAuIpG3rdh265TxHE4j1o4rW4/s3NAs3NBs3NAs3NAuHpJt3pJckYxi0k+vmU3359X4bdX4rtbtIU9ilApj1EulV4tqnU7zpRGy3dFjVs4t3pJuXpIuHpIuHpIvIFRvYBRelI1h01CnU402YFF5btf47pZsH83w5lOqnk2rnw6rXw6wJNGw3c0r21Co3BFvIFRvYFRvYFRwolawohZpHRNd0c8jUg6xWY45KZZ6MZjsII637hg58Zj4rxZ5cFf5L9e16VNy3U8kVs6vIVawohawIlax49hyI9hxY1feVI+j1FIqlQ33YlI5rxerXw33bNc58Vj4r5d58Jj5sBf6MNgzIk+xXJIlGlGx49gyI9gzZdpzJdqzZdplWtMiFZXj01C0nZD5bBev49A27Na475d4bpZ58Rh5L1e5LNb4aBWvYdmmYh3uIVdzJdo055x0p5w055xxpZrdFJMkmV0t2NL3pFM6cFi57xe5rJZ46ZV4ZlQ3YhJ2YBIznRAt143h0YtqHxX0Z9v2aV52qZ52aZ516V5iGZOlnqTn2dvy35Tz72c14NF24BD0XtEwWo8qlc0m1Y6oWlSeEkrl3FS06J32qV53a2C3a2B3a2B3a2CuZJremVzl3aStmVLqmdHqlIulksvklpDmnhkpJKAq5yLwZp9vndJrYZg3a2A3q2B4bSJ47OK47OK47OJ3LGJel5WmnyUhzwrkWJRm4JypZSGppSCoX5qoGVOmlE3olIviEUloHhY4bSJ4bSJ5rqQ57uR57uR5rqQ5buRpYNpfEpHjVpImH1rlGdSllM8i0Apgzgjai8cbEErhGFLrIln3rSM5ruQ57uR7MCX7MCY7MCY7MCY7MCY3LSPZTgmfzQfejcko4Fzk3dpb0k1gWpWq6GRtqKMwKmQybiiup+Ey7qkw6uR88ed8sed8sed8see8sef8caevJt6akYwgWJMsqGLycS2yKqJx6+WyMO4o5WCya+Uvbamu6qXsZ6I0Mm59M6j9c2l9c2l9s2k9cyj9c6j9Muj6MOc5L6Zv66XtK+iz7CPwqiNoJeIz8q6uKSLv7uutJ2EwrimsKOR+dCm+NKq+NOr+dKr+NKr+NOs+NOr+NOr2buaxryqw7els6eVrqCLy8Ctu62Xv7Gewrilr6OPxLqowK+aACYdGxkYFhUTERISFRYZGxwhNABOJhYKBQUCAAIAAAQMBQcNFiVCdy8VBAAAAAAhmcyTc2IhAAALHT9eAAAAh4+hcQAAAAAAALMAAAAQIzkAAJGiJAAAGmqi7/8AAGEAAAAACAAA/34A5N/CAAAAyHsAcAAAAAAAAAD/lABdpLwAy7F/AAAAjgAAAAAAAMmUggC9oQAAAAAAAAAAAgAAAAAAAPC/FlnRAH/Ef6WaKQCcAAAADwgA0odyAIgPRqd1noyhAABPAABOQi4fe8YYSAA/bWaDY1AcADUAEYV0YADqhCUPe3NgPSITGydW/wBHwrGSbYyTRgCUR2FRYOHuUf8qWov737iUAMGVeLD///9aABIAAACnwf//3qtn/3///0UAAFDX////DtLy///wtIQx//+b/////////wCN9/////GwgQD///+S/P//AAAANgDEjP//3JtyTQz//wAAAAABQAAHAAf///+pdE9AKgAAAAAAAHYHAAAAKlT/lGRPRUA7PQAAABRTAAAAABYAAA=="], // skill manual (flag)
+  ["__skip__", "vW43oFYin1cinlchnlYinlYinlYin1cjn1cjnlchnlchnlchnlYhnlcinlYhnlYhnlYhn1cfoVkjzHpDolsmolsnolsokFMjg0whkVMmklQlf0ccjVAiiVAkgUwhfkogbz0afEMakFQmhU0gj1MkoVsmo1onpF4op2AspmAsn18ublxIwq2Qv6SBqY1pjlo4nHRRy7ST3Mam2MOnu5t+pHJOvJl20K+NrYxuklcrp2AspmErqmYzqWc0klwwX2twuK2d89m68ti2zqqJoXFQ3sKg7dCt8da35Mano21RvZp86MWl3b2dhFMsqmcyqmcwr207r206kF03RFRfmJKI5cGc5L6WpnpVpXVUupNs2rCD5LyS2K6Gp3JUvIZhzp5xzZlzhVQvr206r205tHNBs3RBnWg+TlRajHt3u4Naq3hTZT4mZTAVfUcipWU4q2o9klkzXCUKgUEbiUsnfkopkFsytHNBtHNBuHtIuXtJtHhKZU8+YEU4UjAeNicmZj4ufk0qfE0oi1Upll8wkWA1oXFFwpBlfFw/fFAts3dJuXtJuXtIvoJTvoJSvYFQtH1OiGJDOjY3LyYtb05C1KFk3LJ03rN03rJz3a5l3KVa05xbl2Y/rnhMvYFSvYFSvoJRw4paw4laxIlatoNbQTc2KyowRz5FRDQ5omQ3vH1GwYJJwYRIwoFEx35BxHlBgU8qu4ZZwopbw4pbw4layJBiyJFiyZFiroBbMy0vLycmREJOOjE7YzYfi00nl1UuoWlCwH9NsWQ2m1kyckgoxpBjyJFiyZBjyY9hzplqzplqz5lquotlOjIxNS8xRUVYaU1OWCkUSyEOXC8WglA7qWEyaC8Tcjkbfk0wl21LuYhf0Jhqz5lq1J9x1KBy1KBzy5tyQjYxMTA3Q0ddgVlPm1MohkMcTSEPcUIqgkMbazMWlU8mm1gzSioaYT8m0J501aBx2qh72qh62ah9mXVWaEpAaEo9VUVIRzMtlFozjFxCwIpduYdSxJNZ0Z5g2aVm3alxnGxOVjEcyJpy2qd63q+C36+D262EYVJKYExUc0YtZz8mTTEihU8zUzgyxpJk1aRk16Rg1p5Y1ZZNyIVIk1UzVCoXxp14366D5LWM5LaM4bWKXVBNTEVWml00hUojMBsUTy4ZSDMvmF4/tXE6t3M9unY+wHQ9xndChkglUCUUzaWA5LaL6byT6byS57yTd2dbOzVAhEclfkAcLBYPMRoMOikrbDkhm1Qvo141vHxJrWU3ml46aD4pTDcrqY9037SL7sKb7sOY7sKboIZvJyIoWTAgaC8TLxIJSyIPOCEifkYrejsWdTkXo14ugEIdvbWnhYJ7ycq/k4t/1a6N9Mqf88mf88qf3rmVTD00OBwPQSIRJA0GPxkKLxMNWywXiEcmfkIjk1Qsdz8ai390fHpwo6OZsK6hw6OC9s+m9tCm9tCm9c6l4sCdzq2M1reUqI5zc1pGZU04YUk5ZUw7a046g2VNn4Jpn5iHiIZ+qKefvbuvxKKD+saY+dSs+dSt+tSr+tSs+NSt+tSt+dOr8s+m8M2l78yj8cyl8s2m89Cp9dKqvqOEpIxynIhwpo9z77OGAEhDQkJBQDk5Pz9AQUBER0dQSABgQzSAvnFt4YqSvc7//XO/kUxiezwuM6f/s2xCBf///5sAdP9YllVyEgtu//////YA/////wBz///ePFAAAGf/2///AAA3+//zAABcSeERGQAAF/+BAAD///8uAJn/////sgAAAAAA/////////+yemxIAzP8AAAAAAAAAff///xuMkIlXGQBzAAAAAAAAAAD/////igAAAAAAAP8AAAAACAAAAP////////+KAILj/wAAAABGNSAA///////////S////ZgAEDHxrUQT//////////////////ylHvaKDK////////wA3AAAAAHz/AIHv0ZX/////////AAAAAAAK//8EuP/8sP/////////////mw3f//zbu///E/////////////+v/////D9T//8Fl//////////////9KxexuoP//lgD/////////////////ZZow/79CAAApAP//////////7f90iA6BHQAAAAAAAAAAAAAAAADB////AA=="], // backpack (Backpack tab)
+  ["__skip__", "tGkxoFYjn1cin1YjoFYioFYin1Yin1cin1cjoFYhoFYhn1chnlchnlcinlcinlcinlcioFYhn1chq2Apo1soo1ooolspi1IlfE0mhU8kiU8kdT8WfUYdhFEnflErfFArZjwecT0agkshgVAmgk4lmlkoolwnolwop2Erp2EtoWEwbFxKwbKY2cCdxayGoXVTqnlX2L+f6tS069a238etrnpVxaF93buY27ycg1YypmEspmEuqmcyqmc0mmIzVF9jo56U8de48da1z62IpHJQzq6L58ii7NGx7s+tsYBionVb4L6c5MCfkWhIp2c1qmgysG07rm07nGQ7QUxUg4F/4ryX4byTqn9ZnW5OrIBb0qJ037OI3rOJonBNsXZSxY9jyJVsil06rGw8r206tHRBtHRCqW5CTlBOgXV4sHpSom5LakImVSUQazUWllcsol4xkVUwUSAJdTcWf0UgfEQie0slsXNCtHNBuXpJuXpJtnpKc1U6W0Q3UTAcKyEhXT00jFw2ils0kV0xnWc5oG4+qnpIxpVkrIZia0Yoq3NHuXtKuXpLvoJSvoJTvYJRun5Rk2hEPzY8NC0zUTo1ypVc2a9w3LFy3LFx3K1n2qRZ05pWtX1QkGE5vYJSv4JTv4JTw4pbwopaw4lbvYhbSTs5JCUpSD9HOjA6kVk1tXY+vH1Evn9FwYFGw3pAyHlAlFkvpnVMwYtaw4pcw4pax5FiyJFiyJFiu4phOTExKyUgQkBLPTZFUy4cgkcllFIpkVs1xolWrWIypV41aDobu4lgx5FhyZFiyJFhzZlpzphpzplqxpRqRTg2MCwrQkJUYU1YZjMaSiELUycPb0Izq2Q3cTcXZS4TilIvgls7pHhSzZhrzplq06Bx1KBy1KBy0J5yUEE5LisxQURacVZXm1QpkkwhXCgQWzQii0wiYywNjUsloVsyZDkkRSgVtIhh1Z9y2qh72qh62ah8pX5fZUc9bEo6WkpJPzAxiVMvhlQ6wYxfuIhUw5FX0Jtf2KNk3aprwY1pWDEdnHRS2qd83q6D3q6D3a2Cbl1QWEhSd0k0b0QqQScaiVQ0TC4otYVf1KFj1qNg1aBa1ZdQzItKsG9CVScUmHFS3q6F5LWK5LWL47SLbF1TRkJZj1Y0mVsrLRgQTy0aRjAnhFI8tG87t3M8unU9vHQ8xXZAq2M4Th0NnnhZ47SL6LuR6LuR6LuThnJhNzZCeUMnj0ohKxUNMxsMNiQkXDQllVEspFwxsXFFum87n2A5hE4zQSgehnFbzqiD7MGZ7sGZ7MKaspV5KCQoUC0hczcXKg0GTiQRNh0ZckIwejkXeDoYik4nl04cmYh1mZaMwsO4o6CWsJR688ig9Meh88ih5L+bVEQ4MhsTQx8OHwsFPxkKMhQKUSYXi0kli0opgEgmk04eZE0/nJyTo6KXs7KnoIt09c+l9s+l9s+k9c6k4b6awqSEzK2Mp4xwbFRBWkIxVD0tXEEzYEIwb1RBj3BUiXlmo6KYmpiPvr+1pJF++MWZ+dOr+dSs+tOq+NOq+NOr+dOr99Kp8cyl7cqi68ij68mj7Mmi8Mul9dCoyKqKo412k4NslYRs06iFAAAAAAAAAAAAAAAAAAAAAAAAAAA2AAAqUjMksHEfJjDOulVCXQceayQAAI7///8YGP////8A////byxZAAAI//////8A/////xcG//8JGzwAAAD/1f//AQAI6P//AAAwUHQADAAAAP+XAAD///9UFmj//////wAAAAAAuf////9qem0ZAAAUAP8AAAAAAAAAIv///wCoubOGPQIAhQAAAAAAAAD/////sAAAAAAAAMEAAAAAEw4AAP/////////VAHiN/wAAAABNQTMA//////////+Q////7QAHEoZ5XzL//////////////9b//wBMyrCQAP///////wATAAAABQD/D4v93Kf/////////OgAAAAAAY/8owv//xv////////////fTu2zY/wLu///Vr///////////////////bXX//8gA//////////////+hb9KRI///pgD///////////////99VKgb/8hNBgBoKv///////////3uHmh6OKwAAAAAAAAAAAAAAAABt////AA=="], // backpack (pack tile)
+  ["__skip__", "Qn6/J1SQJE6IIUqBH0d8IEN2LEVsXW2DMUFbeYWXRlVuQVFpfIeZLkVmH0R3IEd9IkqCI02GJFCKMGSiKlqWLFWQKVGKJk2EJEl9IkV5PlRzz8/QmpuelpebwMHCwcHCkJSVm5+tIkRzIkp/JU6CJ1CIKVKMK1WRMV2YMFqULVeNKlKHKE1/KEh1KEJhurvBrK2tYmZsw8XFycnLW11lqK+2KEZxKE+BK1KHLFWLLliRL1qUOGKcNV+WMVyTMFeJUmRimqKejpaKrrCjf39xxsa9oaCSm5uOxsfAlJN2dn1RME97LliIMVqPM16UNGCYO2iiOmWcNmKVN1l3p6hsvL+tuqlrsahmradkp6FirKZkrqdlqaNgta9LwLk+WmlXM1yONl+TOGOXOWabRHOtRXOqRHGqaXls5OOe5N636cp46M956d2D5+CA5uCC5dpv1LxBxKgj59lNxMJJSWuKRHGnRHKoQ3OpTH21TX21THurqqxi9fnM+Oav/tyC/d6A/OSC/vGO/vWP7d5gy6gcw6IU8OJN++9DipdkTnuxS320S321UoW6U4W6WXqT4tpn9Pvk+uKS+uF368xW379K9uFy/fKL7N1hupgVtpIQ6dlK+/FC4t5OW32OUoW8UoW5WYy+W4u+iJdx+PGA9vfc8dtsz6QyyJkswpIpv5Mp3sBT6tler4gSrYIO4MxD/PBB+/FDpq9hXIi2Wou/YJPDYI21v7RY+u2X+eWl+tlg3sBJtogfsXsZrXUVqnAUtIMfqHkPp3UK2b4/+/FB/PE/7OZQaouTYZTEaJvLX4Wlv4gr4J4n+8dL/MtL+85Q8NBXvpUspGsSpWUSpmEPpmcMpmwI07I4/PFC/PE/9OY8f5J+aJzKcKPRbZ7Jg3hd2I4X66ss/ctL/ctM/ctM+tNW27ZJqW4UpVoKp1kFq2EG1LA4+/FC/PA+59Q5co+McKPSeKvXeKvXcpy8mnhD3ZAY9b4+/cpO/ctM/ctL+81O9M9ZyJEysWkR2rJC+upQ/PFB+Oc6sapKdKDBeKvZfbLbfbPdfbPad5atrYA04psc/chK/ctM/stM/cpM/ctK/NFU+dRX+s9L/OVD/vBA59c0epKDfbLafrLbhLrghLvghLrhg7rdfY+XxIYl7q0u/cpM/ctL/MtL/cpL/MtL/8pK/ctN/c9I+OQ8u7NKgK3IhbrhhLrgi8DlisHmisHmisHnib7hg4Z50Y4j9bo89b4/8rY377Ax66gq6aIl5Z0e3JYfz6osgpJ5g7PUga/QhrnckcfskMjrkMjrj8nrksjqjcDejYNi040f244Y1owcy4gewIIfs4IvqYI+iXJMuK6Zl52Ym6GhrbOwgp+xls/xl8/wl8/wl8/xl8/wls/wjsHdhZOPh42Cf5SYfZ6tiK7AjLjQj8DceqG3Ul9iwsO5wMG2mZqSY3uGm9b1nNX0nNX0nNX0nNX0ndX0ndX0mtT0nNTxm9XzmtX0m9XznNX0ndXzeaCyr7WvkJKLZ2pmnJyTkqKnm9b6odr3odr4odr4odr4odr3oNr3otn5odn4oNn4odn4odr3oNr3otn3eZmog4yKgImIe4WEjpiYb46dAA4rSGR5bVOZsGRxtnd6Xkk5PABoRUBQZ3xL/////////5VnXltumltLSldxktf//5f//7X/qnFiaXeTOEBCWZz////1////////k25nanQRHjaR///////////////NZVtXUQAAAJn///////////////8gAAAAAAAA//////////////////8AAAAAAAT//////////////////xEAAAAA/////////////////////wAAAAD/////////////////////IwA2AP////////////////////+rEnQz/////////////////////1ZTrZQB////////////////////CpDavokE/////////////////2+UuP/hp11m////////////////F8Pq//yuaA///////////////8ImVdr//6NMDwD////////////ZnGzNP//wdiAAAAD////XUwAAh/+oyp1W/5wcAAAAAAAAAAAAAADspP//wmiqAAAAAAAAAAAAAAAAAP/////hhg=="], // VIP points
+  ["Mystery Points", "fzvJfjjIfzjHfzjIfjjHfjnHfjjHfzjHfzjHfzjHcDKqdjW3fzjHfzjHfzjHfzjHfzjIfTjIfzfIgTzKgzzJgzzJgzzJgzzJgzzKgzzKgjzJgzvIgz3JcTaoeFk8ZTtlgT3Hgj3KgzzKgzzKgzzKgT3Kgj3KgT3JhkLLhkLMhkPNhkLMh0LMh0LNh0LJgkHFaDKIb0Upso5Ah2k+bDaUhULLh0LLhkHLhkHLh0LMhkHLh0HLi0nOi0jOiUnOh0nHh0nIfkW5ZzZ0d1MvupwrnG0J5bMU2bMrmXAdaDlZgUW+iUjNiUnOiknPiknMikjNjk7QjU/QfEa0YEI6el9Qg2Exyacm27YnxpYQtH0H3qUUnHIU28c8xqUndE4qcD+Me0axhUy+j07QjU7RklbSk1bSj1PLYT00ongOvIwHvIgHw48P27RC3LVPxpY9zbA6i18OwJ4qxZwkrJZGqpNBfmI0f0uwk1bSl13Vl13Ull3RbEQ5zKQS2rEd06kd6tE5s3s9nVImmlAhzaRU589BypMOxpEH6tVJ0bI2lWgLbkKFmFzVnmXYnWXXlGDHh2Mfz6EXo20Kw5QS3r8n6NBM6dJPxY1MqWk02bc7t3wMvI4Xxp4rlWEMZUJDk17GnGXYo2zZom3af1Sds44etoURyp8Y58ge5som5csv5MdVq2YxxZZR6ttV4slQ0bxIzZ4iZzoOjWC5oW3Zom3ZqHXcp3TccU5syaEgsXoL4Lcd58ce5Mgh2rdWpmUxz6ld7+Bm7+Fb1L5F5tNWv4oRYzkponLTqHXdqHTarH3dl225elElvZUW48Qw48Ew2KsW5Mcm5spl7dpx7t5b7N1X38lU0LJM5c1XsngJbENNq3zbrXzerXzdp33PaEkqmWoHs44Y18I4rncR6sox7dthpWMz3sNn7N9X7eBYuYkgvpIuuIkSo2oGdVJssoTfsoTgsoTgsonaaEtkXTsMd00Gx6Mgz6kxvZMo7dlY1a9T7thV6tZU3MNI1rQ22LIk4so3towZg2CEt4zjt4zht4zjvJPltY7alXezcFJvcUwTxao44sVLyaJAw5Qg1rMq4MdI79hM6MMt4qsVxJAXwJMagl49t5HbvJPivJPkwZznwZvowZvou5fgimyaZUEeqoMhqIEe6tZQ5sY44bIe0ZYKxH4JpWcKfE8rclVOZ01Oro7OwJvnwZzmx6Lqx6Lrx6Lqx6Lrw6DmoYO3XUAtn38k+OxkwI4cq2kKhVEPdFFBiW2QtZPTvZ3gv5rexaHpxaLlxKLnzKnszKntzKntzanty6nuwJ/cq6GswLqgq5phwLSdloaEooa3pZSzxL3Cqpm1tKa4wrzBmYqmxr/Etqq50K7uz6/vzq7u0K/v0K/ur5fA0tDIo5+UkoZpvbu1oZWoy6vnxb7ChnqPu7e2wb+5vLuzlo2X0M7GqJ2o0rXw07Tw07Tw1LTx07XwspzF0M7Gu7mykYuRl5KYxcHBsJ29vbe/o52ktK+uy8vDqqijqKCooZqkzszI1bT017rz1rry17nz17rw0rbtuKfFvbDGs5/BwrTItqPEq56wtKHDwLTHuqXLuKfEwbLIs57Dv7THtZ/IAAAAAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAAAAAAR/+IAAAAAAAAAHgAAAAAAAAAApv///3IAAAAAAAAVAAAAAAAA+P////////8AAAAAAAAAACX////////////////AOwMAAAAAAP///////////////////2AAAAAA/////////////////////wAAAAD///////////////////8AAAAAXf//////////////////AAAAAAD///////////////////8AAAAaAP///////////////////wAAAAD/////////////////////Bw4TQf///////////////////8ktMj+XSQD//////////////////xtUZcGukkVw////////////////AHyM6s2oh00A/////////9sACxt3j6j/4LGLbAAAYqxRxRAAHwAAZizStf/bnXpdAEJC/wA3AQD/ACxDUeqM/76BYUwAFADYogAAADoAFxUFMPzLfVhMQRwAAAAAABcAAAAAAAAAAA=="], // Backpack tile
+  ["Lucky Gear Chest", "0H5HpVwmn1Ygn1Yen1YgnlYfnlYgn1Ygn1Ygn1YfnlYfnlYfnlYenlYfn1Yfn1Yfn1Ygn1YgqF4m1oNMpVsnoVomoVoloFoloVomolomoVomoVoloVomoVslolomoVomoVoooFomoVonoVomoFomololoFsnqF0ppV8qpV8qm1sslloqmFkrnlwtol4spV8tpF8ro18so18sol4sfEojbkIhc0YiekkjglApllkrpV8ppl8tqWUwj1oxUElJTE9VQ0NHTkY+bF9ObVA4a1I/cVtHeGBLdmBMVVZPSUpLNzo5JykoZWRebmFNlVwwqGYvqmo6U0U8S2aFWHWZWniaXG+CgIZ9lZeMwsS8zszCyMW6q6ueqaqctriqwsG1nZ2USExFg4d8cFtFp2o5pmxBRktVbIWjorvYqcTfepe2hZOXsriuyczC5+bc1tfNm56TpKaclpiPm56TzMq+iY+FU19aXmRdk2E2q3NGQkZPepKul7DNo7/Yo8DaaYacfYyGjpmU3eDZ1tjSu723uLq0g4uGTllYmp6cio2HMz0/MjY2kmM9tX5QRkhLaYKfmbHOrsngttLrfJq5QVFYTllatbe0sbOvqaqmiI6MRVBUYmlunZ+hZWprO0hLT1JQoXFJvodZUUxLaYGgoLrVqMTdpMDZfp26RFdjbHp7oKSkoaWlnJ+fXGVsTFlkjZOaj5WYUlldMTpBNDQwsX5Uxo9hallMSWB+j6rHqcTdrcrhh6fBPE5dQk5Wh4yPl5ubh42PTl1uZXmQcYGReoGHSlJXQk5SPzs1votfzJdofWRQRlp2SmGBWnORkabDiqHAPVFrOEVNYGhrZW1wUV5lSGJ5udDhX3yVO0xcLDhDPktQS0U8ypZp0p5xjG5SISo0PE5pXGd9bmtyX11mKzpaSE1dMz1GQEpWPUpaPFdymrLJXneQWWRyHyo2Nz8/TEAxzpxv2qV3zJ93VEQ3QURKa2JdgXNqcWtjGh0sIBcYKikuaG10b3aBVmF1ZXSJeIOQe4GJOEFLQzs0vJJu2KV3yZ54a1M8R0E6X1pUwLiwwr+0kJOQXUg8SDMmOyofgW5RoY5wloyAjI2Si4yTbnJ5Nj9EXF5XoH9h266DeF4/XEo2cWVYp6OZs7GokJSQRj46STMeUzQWfEwjomImuXEu0qZepJV2Z2prSlBRQUlKPUhKTEM43rOJelw1j2lBw7ao0sm8Y1hMcl1OWD8tSjMhVzkhj2I2iG9ejJKGr5t1jmtSSkZFKS8vMC8tNjYwaltI4biQjW1Jo241oXJOd1pEbVhJKCEcSDY0Wj8xTTYpZUs7XV9rSF9mcWReYkMzaE8+qYtvspR6mZGEt66e1a6L17OLhWI6k2AuazkXVjomkntkRjk9PiwxQCkiQi4oemhbmIZsh25Xa0830K2L78Wcnot1vr2wt7SmyaeF9cyk3rqUpolmn4Fh2LaT7cigjnVeW0AwWjclUDEeYk07clxEkHRZ4LyX9c2i6cahraSTxsW62tnMt5+G+sqe+dOq9tKq9tGp+tKt+dOs8s6o07STxqeI07OT58Wi4r+d8s6o+dOq+tOr9c+qwqaIm4Ztn4541ad/AJLN1dPY1tLU1tfZ2tbV1NHKggBijZ2pq6uss7CxrbCqsKyrpp2MUEhZjLKympCGjo6Nkv//////pWA/Fo3/////2f//4a+1/////++efhwA///////E6P/////////k/5+oAAD/////////////6P3Z4v+3/9hRAP///////9nz/////8D/7a7//zsA//////////////y9///s7P//AAD//////////+zs2f//2NL///8ADrj/////////ucCy////xv///wBFcP//////////////////////PYUu//////////////////////9qv2f///Cn9//////////01P//ALV3////u7+Z/////ztvs7X5//gA9Jb/v4ifmv///////wAZ////////uHii4f////////+jRP//////+v8ofZj///////////////9yAEmN397/////////////////AAChfJR+/xPk/wAA/////////wAAAExh/RiqGwAAAAAANJ07AAAAAAAAkv//AA=="], // Backpack tile
+  ["Mythic General Hero Lucky Box", "smgwolomoVsnolomolonoVkmolsnolsnoVomolsnoVomoVomoVsnolsnolomolonolonolsnolonolsnqWEspV8rpF8rpV0rpF8qpV8qpV8rpWArpV8qpGAspF8uo18upV8upF8tpV8rpV8rpF4rpGAspV8spWAqrWUxp2UwpmQwlVwwek0pj1gxh1YvoWIzfE8uY04/YldLbF1PemVPeV1EelY6clM7cWFQdFE3c1xEe1Arr2s3pGc5XUMwTlFZa3iEbXN5iZSbcm1nRmh2QnyUOniTQIScZZio1dvb3N3VqLW5UoOZUoSYbqCzrbays289hFY2SFZpLWSDNGSCQWmGfo2d4+3viL3PIXyUKYqfUaW2Y8XVhLnD9fbz8PXyWJSpJoeiJZmzabXHtnZEZUw5MFlzB1p7BFJ4BlmBNWiKtcbRzuvznuLlaMfWb8rZcs/dUbfL3+vr5ejikrzKG32cEn+eO7bPuntKYk1CJFVsCE90BUdzClWGHmGOi52x8vXxqdvfP564LJezKZKvMLHMrb7EwcfFlrfDHoSmGYGkJrLOv4FSZFFDKFVtB0xzBENyEleJGmCPWXqWxs3Nlb/KHYanGIWkFoamK7bRnrS7uL27krTAHY2rF42tJ7bQw4hWcFdFMVdtCFB0AkRyEFeHGGCPTXaUt9PhlszcHZGsGJWxFZS0LbrUnbK6sre1irfCJq7IHrDKLsLYyY5dhmVMPlZrKmGAE1Z5EluGFmGPSHWSn7TCjL/NIq/KLr/XJ7fUQMLYorO4rLCupMXLmNbio8/Yib3KzpVkkG5PSFhoW3GMVnKNRm2JNGWFTm+JpKirpL/Ek9jgqdDXpMrOm7m/oquppqmoqauqo6qtzN3gmZ+k05tssIVfR0BAS2B2TmeCXnWPYXiSY3eOpbzJq7rAlp2eu8zPvc7Pl52dnqKknJ6dh5COhZaZusjMho+W16Fz0590iW5YRlhrG1h0IFl3Ol98XXCEmrbDnrS6d42WtsLFqsPFWKa0Xp2rc46PzL6vs62ZlZSEjpqd3Kh72ql9knZgRFlvD1h4BFV8DVqAVXGJiI+YaKezSKK1a52rRai7FJ21JZKrmYF2+NfC+9y54q1l0pxT4a2CxJx3S0hJN1ZyEFh1BE91B1B4U3OOk62/YKi8HZq3FZewF5y3E42oIpKqYmNc4aJx77+I4KxZ36hN5bOItpNxS1JiOkxhL1BnJll8Dk9zT3CNncDRbLfIGZ22IZ+3Oq3ATY2Za29mqn1P4KZP4KhQ36lN4KpO6bmN1KyHYFRLPTw9ODxDS1hxP2F/UWeBnaauoL/Fh73Eo72/pqyto3dU0Io93aFG3qVK3qdL3alM4KZM7r6V6r6V2bGMvZt8uJl7bl9USlZscn2Oqqusm5uaj5COhIKAbGJZkVo+vnw7255E3aVJ3qhL36dMyo1U88Sa8MWf8cSd78Sc78Oa0K6MVk5LYWRrfXp2aGRedmdWlH1jvJt8mnlhjEwn2Zg+wnU2yYlJ0ZRJnX1t9sme88uh9cuh9Myh8syi8smf1bOPl39moYluyKmH5L6Z78ef8sqg3LeSf1Iwr2tBilRId09Ij2hgnYJtAAAAAAAAAAAAAAAAAAAAAAAAAMoEAAAAAAAAAAAAAAAAAAAAAC25/wAAAABZAAAAJnuAXxcMM3JE+P//AAD////a/4L//////////7qUGAAAif//////////////////pv/yJQD///////////////////+X//+2APT////////////////1/03//98A4////////////////2+xJf//7ACy////////////////T2I4////ADv///////////////8zEnGohAAwDf///////5v////nfAAAAAD/AGIA/////////8w4//sAAAAPAIYhknM7////////wZOTkNWZTVcAPADHsyX//////4X//8T///9j//////Q0////////0/////////+32P///wD/////////////////2fr/////jP///////23J/pEj//He7v/////2LQAA////QmWB8P///8bM8P///9l5Qx4A////////Nv//x//d/7nvbEEtIgsA/+wAAAAJAP//////xg=="], // pack tile
+  ["Mystery Points", "jr/wjr3wk4Htkk7ggTvIgTzJgTvKgDvIgTzJgDvJgDvKgDvJgDvJgDzGazOTc1NBZjSDgDzHgDvJgDvJjr/vjbvwlXLrkEvahUDKhUDKhEDIhT/Jhj/KhUDKhj/Khj/Igj/EbDaOckwyr41HcE1Kej6zhUDKhUDLjMDvjLnvlHDpklDciEfNiEfNiEfNiEfLh0fKiEfLgkS+aDd/akM9l3ElpnUM260puZItcUYwbDuOh0bIjL/vjLnulXDpk1Pdi0zPi0zPiU3KaDx6bklubEhpd1Q4s5Ms3bwzz6UgtoEK2aYVzq4w2b85lm8faTxYjb/wjbntlXDpl1ffj1HRkFLSj1HLYDpYj20nrokvvJAVx5cTuIcHzKEl1KgwsHwWlWkUo4Ac48o/tZAtjb/wjbnulXDom1vglVnTlFjSlFnTa0F+jWQK1KoSy58RzqIX5cVOvIM/s3A3x5RM6dBatpMmsn8VxpISjb/xjLnvlHDonV/immDWml/WmmDVbURpyKAhuYkSu4sWwpcW685OwZBFw5FQoFQkwJBH3784x5ELwY4Gjb/xjLnvlHDnoGXjn2fWoGjXnWfPck5D2rEll2AD3rck4MAl5css5s856dRTtHg+u4VC17o6vYsgvZgujb/wjLnulXDppGrkpG/ZpW7ZlWS9iGUr06kdpnIJ6Mch5cgg5cko5clKwo5Iol8r4sRl7d9a3MdP18BJjMDwjbjulXHnpm/lqHbbqXXbg1qWonkkypYRzZ4U58Mf5sYg5ss0vJJLwI5L6tJs799f7uBbzrdC5dBXjL/wjrjvlXDoqXPmrnzdmnG4ckw1qH0P4MU06c4+z5sR5MIh5MpC4sBx695l7d5Y5dRT1LtM0LNP3r9RjcDxjbjulXDorXjoroLWZERKj2QNm3AF2cI7qn8V0qQk7NVF3L9moWYw7dpr7N5Z8NxZs4QYwJAkt4oSjL/xjbjulXDosHzptIvfgWCLVzkfbUMJn3cO38E4t4wh07U+7NZp0KlB79xX5tJP1L0+2LQ227Yn5co8jb/xjbjvlHDntIHrvJLjto/dnXy7fWGHYj4ooHsg5s5QxJ4x0qxPwJMM27s65M1L7NNI58Mu4KsXxZQYjb/xjbnvlXHot4bswJvmwJrnv5rmvpjknn+4YEE8j2YWso0myKk44cU758Y23bMe1ZoOxoEIsW0MgFAhjb/wjbjvlHHouoruxqHqxqHqxqHoxqHqxJ/msJDNaU5UckkM079G9OFXxosRrWwJh1UPakkgZUxUiG+XjL/wjbjvlHHovY7wy6fsyqfsyqjsyqjsyqfsyqfqvJzacVZX3cRP2KYfg1IVaEs+oZmSxMK7kIuOpKOhjr/wjLnvlHHowJLvzq3tzqztz6ztz6zu0K3uz6ztza3sooerrYQvo3YhlXiTsJTJgHGNcG9txMS4xcW7jb/wi7nukXLjwZPy0bLv0bLv0bLw0bHv0bLv0rLu0bHwy63omn6Vl3yVy63rvKHXh3yOwcC6fHtzxsa9jb/xjLzvhXzYtIDw1rX11bbw1bfx1bfx1bfx1Lfx1bfy1bfx0rTt0rPt1bfwtJzJqKSltLOrlJKQkI6LAAAq3f////////////////////8AAFzq/////////////////////wAAYtP/////////////////////AABgxf/+//////////////////8AAF694Njp//////////////nNAAAAXbC8taz//////////7v/V5YpAABdoqeXhf/////////M/1DKcUQAAFuWmoZ8//////////+5U5IlAAAAV42Gdcr/////////sv9411wwAABYf3Ne/////////7aVxvLWKZoAAFRvaLf/////////uP//10wAQgAAT2Rj/////////97////4nwVCAABTVzj//////////8j//6ODl5YAAFtNKRKk///////N//////m2DAAAXTsEAAAAqv//////////5ff/AABsKwAAAAAAIf////////////8AAHwXAAAAAAAAAP//////HVeAwAAAlAAAAAAAAAAA8////wX//3z/AADMAAAAAAAAAAAA//8AAP8A/9MAEv9MAAAAAAAAAAAAAABdwk3/eg=="], // pack tile
+  ["Lucky Gear Chest", "sWUvn1YhnlYioFYhn1Yhn1YhoFYioFYioFYioFYioFYioFYioFYioFYin1Yin1Yin1Yin1YioFYiplwoolsmolsnolonolonoVsoolsoo1ono1ooolsoolsnolsoolsoolsnolspolopo1ooolsno1onolsnolonpmEtpWEtg1IseE0qdEcjg08oi1Mon14unV0tmVsqmFormFstYz0hPS0fSTMgTzUgZkUsfFg6n14tp2AsqmczeE8xRVBhSVpyR1dqS1VVgIB5Y1hKd2xgiH90kod6i4J0fHpxc3VyampnSEtKP0NCfn90ak0ypWY0pmk6RENIUWyOboqraYmrXnWRhIyEl5uPxMS81tLJ1dLHoqOWo6WXp6mbsrKkz87CeHt0XWZdh4qAgFYzomo+QUdUcYmnnLjWr83ika/Mc4iVrbeswse/6eff4+PZoKOZoKKao6afh42DsLGpurqwR1FMTlpaVUAtqXNHO0NNf5m2oLnUpcDZosDZboyqaHd2anNwz9LL0dHKxcjBtbaxiJCMQ05PeH1+nJ6bOEBCPEdMVT8qtn5SQUNIaICdlq7LpMDYsc3mhaPCQFJcSVRXoaSira6qqa2plZiWQ09TV11ll5qchIeHKzQ6WWVqbFA3wIhaTkhIX3iToLrWrMfgqsbdhKTBQFVicH+BjpKSoKKhmJubcHd8P05Zh42YkJSZdnt+KzU8Lzg8gF1AxpBgZFRJSFx6fJe0pMHdqsffi6rFPVBiPEdMeH+ClZmbiY+RTV5sZ4CWaH+Tb3qDVF1jMz1FSVNVlm5NzZhpc15NQFRvRl5+TWaGi565h5izRlt4P0hSTlheWmJnTldeQVZtobvMgZ23QVNnLTpJND9IPklIpXtZ055wj3FUICQpPVBoXGd7bGluXVdZKjdXQURRNj1HREtXSFNgM0lggp60a4SebHaHMjtGKTI6Ojgxq4Jf2Kd7yZx1UEQ7PD1AbmVbhXdshnpxGiExJBobHx0fXmJpcnmCYGh3Ym2Ac32OfoOOUFhjKCsupoJk1aV5vpVykYR1paSiZWRjp6GctLCnkJWTXUxAUzopPCkefGdHpo9moZN7ioqKio+Ue36EPURJU1tbcWVP1aeAm5KK9/j3/Pz6+/r7+fr5x8fHOzYyRzAdTzAUdkkgnV0jsmopy5VMwKh6aW5uT1JWOEBDPUdKMDY1tJFxPjQrp6Siw8XFbWxobWxpn5+eTUVATTUiUTceiWA0iGpUgI2KraGCl3RWXE1GKTAzKywsODQxV01A0KmEYFFBSTckOy8nSDgsaGRfHBwbIBsYWT0xTzYpZEo6W1RaRV1oaGhjZEQ2WT8udmVVnZeLhoBzs6qcqZB4f3Nn083Ktq+qt66p6efny8vMUU1VOys0PyoiOyklZ1VMsJ+CmYBnVjomsZJzuJ1/vbqveW5gkY6BrZ+MlX5nm5mW4uLi5OTj9vb13NvcV1FLWEA1ZUEuVzQgWEMzdGFJc1tCyaiH8sui3LuXtbGmf3hsxsW4k4Rv8smfnIRsbFpLWE5Cd3d2aFxMy6+Q0rGQvqGCyKiI48Ge27mX7Mmj99Kq+NOs6sein5B8i4FxlI9/qJN6AAAAAAAAAAAAAAAAAAAAAAAAAAARAAAAAAAAAAAAAAAAAAAAAAAAAAAAPlp6IwAAAAAAAK3///9xEAAAAI3/////9JST0eDU4e3J+//mTgAA////////////////////57b/AAD/////////////////////4NnBAP///////+nK////////+P///8wA/////////////////+X////bOgD+////////5/3//9H////s//8APKL/////////xP/0////++H/6wB5Zf//////////5f//////////EbAA////uNv//////////+z///9C9o///41ISP///+av8vPe4f//M/9fYfa+ts6m////pgAujcuu/9E5/7P////////////0fAA1rPr///+y/+z/p6qK/////7F0DTb/////q//V////9f////////////+9ak7/lFb/mG7/+P//////AGH/AACwV4/tAGz//////////////wDHUFNj/1//R///+f8AAAAAPwB/z9x9H40cBw=="], // pack tile
+];
+let SCAN_PIC_BUILTIN_R = null;
+const scanPicBuiltin = () => SCAN_PIC_BUILTIN_R || (SCAN_PIC_BUILTIN_R = SCAN_PIC_BUILTIN.map(([n, b]) => ({ n, r: scanPicFromB64(b) })).filter((e) => e.r));
+// The closest item to a tile's picture: { name, dist, next, icon (only a site icon
+// says so), skip }. Taught lessons with a picture (`p`) count like the built-in ones.
+// opts.only: names to look among (Island Ingredients); opts.noSkip: leave the
+// owner's "Skip" lessons out (packs).
+async function scanPicMatch(p, opts = {}) {
+  const icons = await scanPicIcons().catch(() => []);
+  const best = new Map();
+  const put = (n, d, icon) => { const b = best.get(n); if (!b || d < b.d) best.set(n, { d, icon }); };
+  const ok = (n) => !opts.only || opts.only.includes(n) || n === SCAN_SKIP;
+  icons.forEach((e) => {
+    const n = e.n[0];
+    if (!ok(n)) return;
+    let d = Infinity;
+    e.pls.forEach((r) => { const v = scanPicDist(p, r.c, r.a); if (v < d) d = v; });
+    put(n, d, true);
+  });
+  scanPicBuiltin().forEach((e) => { if (ok(e.n)) put(e.n, scanPicDist(p, e.r.c, e.r.a), false); });
+  SCAN_LEARNED.forEach((e) => {
+    if (!e.p || (opts.noSkip && e.n === SCAN_SKIP) || !ok(e.n)) return;
+    if (!e.pr) e.pr = scanPicFromB64(e.p);
+    if (e.pr) put(e.n, scanPicDist(p, e.pr.c, e.pr.a), false);
+  });
+  const list = [...best.entries()].sort((a, b) => a[1].d - b[1].d);
+  if (!list.length) return { name: null, dist: Infinity, next: Infinity, icon: false, skip: false };
+  const [n, b] = list[0];
+  return { name: n, dist: b.d, next: list[1] ? list[1][1].d : Infinity, icon: b.icon, skip: n === SCAN_SKIP };
+}
+// A tile the old match doesn't know: the item picture's answer, when it is clear.
+// { name, skip, sure: false } (always "please check": never a silent new reading), or null.
+// A clear answer: the picture explains the tile far better than its plain background
+// does, and no other item comes close.
+const SCAN_PIC_OK = 0.6, SCAN_PIC_GAP = 1.3;
+async function scanPicGuess(td, opts) {
+  const q = await scanPicMatch(scanPicOf(td), opts);
+  if (!q.name || q.dist > SCAN_PIC_OK || q.next < q.dist * SCAN_PIC_GAP) return null;
+  return q;
+}
+// A tile as a stored picture (lessons keep it as `p`, next to the old `f`).
+const scanPicB64Of = (td) => scanPicToB64(scanPicRef(scanPicOf(td)));
 async function scanLearnedSave(entries) {
   if (!IS_OWNER) return;
   await ensureSiteConfigKey("scan_learned");
@@ -344,7 +557,7 @@ async function scanItemTiles(worker, src, tiles, refs) {
     // gap: tiles between the item before it and this one (to know later whether a
     // screenshot showed the spot where it sits).
     const last = found.length ? found[found.length - 1] : null;
-    unk.push({ td: new Uint8ClampedArray(td), feat, rarity, after: last ? last.name : null, gap: last ? tileIdx - last.k - 1 : null, img: c.toDataURL("image/jpeg", 0.85) });
+    unk.push({ td: new Uint8ClampedArray(td), feat, pic: scanPicB64Of(td), rarity, after: last ? last.name : null, gap: last ? tileIdx - last.k - 1 : null, img: c.toDataURL("image/jpeg", 0.85) });
   };
   const t = scanCanvas(140, 140), tg = t.getContext("2d", { willReadFrequently: true });
   let tileIdx = -1;
@@ -360,6 +573,16 @@ async function scanItemTiles(worker, src, tiles, refs) {
     // A Gen's widget box with other things pictured inside (another Gen than the
     // learned S14 box): the cream "S15" in the corner still says what it is.
     if (m.dist > 20 && scanGenLabel(td)) { m.name = "Gen Widgets"; m.dist = 20; }
+    // Not known by the whole tile: the item's own picture (a site icon, a tile seen in
+    // another screen) may know it; always "please check". An item the site doesn't
+    // track (a key, VIP points …) is left out without a word.
+    let pic = null;
+    if (m.dist > 20 && !scanTopLabel(td)) {
+      const q = await scanPicGuess(td);
+      // a bundle of an item read from the Summary screen (Steel, Pet Food …): never asked about
+      if (q && (q.skip || SCAN_SUMMARY_ROWS.some(([, n]) => n === q.name))) { unknown++; continue; }
+      if (q) { pic = q; m.name = q.name; m.dist = 12.5; m.next = Infinity; }
+    }
     // Bundles with a size label on top (Meat / Wood / Coal / Iron / Gems, Hero XP,
     // Chief Stamina): their totals come from the Summary screen, never asked about.
     if (m.dist > 20) { unknown++; if (!scanTopLabel(td)) keepUnknown(td, feat); continue; }
@@ -388,8 +611,8 @@ async function scanItemTiles(worker, src, tiles, refs) {
     }
     const amount = await scanTileAmount(worker, td);
     const value = amount.value;
-    if (!amount.sure) sure = false;
-    found.push({ name: m.name, value, sure, k: tileIdx });
+    if (!amount.sure || pic) sure = false;
+    found.push({ name: m.name, value, sure, k: tileIdx, ...(pic ? { pic: true } : {}) });
     seq[tileIdx] = m.name;
   }
   return { found, unknown, unk, seq };
@@ -850,11 +1073,17 @@ async function scanIslStoreShot(worker, src) {
     // Every tile is orange, so different buildings can be only ~20 apart: a closer
     // match than the Backpack's (the same picture reads about 0–8 apart).
     if (m.key === SCAN_SKIP && m.dist <= 14) { unknown++; continue; }
+    // Not known by the tile: the Ingredients items by their own picture (please check).
+    if (m.dist > 14 && !placed) {
+      const q = await scanPicGuess(scanIslSquare(src, box, "centre").td, { only: SCAN_ISL_BUILTIN.map(([n]) => n) });
+      if (q && q.skip) { unknown++; continue; }
+      if (q) { const amount = await scanTileAmount(worker, td); items.push({ name: q.name, value: amount.value, sure: false }); continue; }
+    }
     if (m.dist > 14) {
       unknown++;
       const sq = scanIslSquare(src, box, "centre").c, pic = scanCanvas(96, 96);
       pic.getContext("2d").drawImage(sq, 0, 0, 96, 96);
-      unk.push({ td: new Uint8ClampedArray(td), feat, isl: true, placed, rarity: null, after: null, gap: null, img: pic.toDataURL("image/jpeg", 0.85) });
+      unk.push({ td: new Uint8ClampedArray(td), feat, pic: scanPicB64Of(scanIslSquare(src, box, "centre").td), isl: true, placed, rarity: null, after: null, gap: null, img: pic.toDataURL("image/jpeg", 0.85) });
       continue;
     }
     if (placed && /^isl:/.test(m.key)) { isl.push({ id: String(m.e.id), name: m.e.n, placed, value: null, sure: true }); continue; }
@@ -1457,9 +1686,10 @@ function openBackpackScanMain(groups, bp, done, more) {
         if (Number(u.amount) > 0) { bp[u.pick] = Number(u.amount); if (!known.has(u.pick) && !added.includes(u.pick)) added.push(u.pick); }
       });
       const skippedTiles = unknownList.filter((u) => u.skip);
-      const lesson = (u) => { const b = bldOf(u); return b ? { n: b.name, kind: "island", id: b.id, f: scanFeatToB64(u.feat), tab: "island" } : u.isl ? { n: u.pick, kind: "island", f: scanFeatToB64(u.feat), tab: "island" } : { n: u.pick, f: scanFeatToB64(u.feat), tab: u.tab, after: u.after, gap: u.gap }; };
+      const pp = (u) => (u.pic ? { p: u.pic } : {});
+      const lesson = (u) => { const b = bldOf(u); return b ? { n: b.name, kind: "island", id: b.id, f: scanFeatToB64(u.feat), tab: "island", ...pp(u) } : u.isl ? { n: u.pick, kind: "island", f: scanFeatToB64(u.feat), tab: "island", ...pp(u) } : { n: u.pick, f: scanFeatToB64(u.feat), tab: u.tab, after: u.after, gap: u.gap, ...pp(u) }; };
       if (taught.length || skippedTiles.length) scanLearnedSave(taught.map(lesson)
-        .concat(skippedTiles.map((u) => (u.isl ? { n: SCAN_SKIP, kind: "island", f: scanFeatToB64(u.feat), tab: "island" } : { n: SCAN_SKIP, f: scanFeatToB64(u.feat), tab: u.tab })))).catch((err) => toast(err.message || "Couldn't save", true));
+        .concat(skippedTiles.map((u) => (u.isl ? { n: SCAN_SKIP, kind: "island", f: scanFeatToB64(u.feat), tab: "island", ...pp(u) } : { n: SCAN_SKIP, f: scanFeatToB64(u.feat), tab: u.tab, ...pp(u) })))).catch((err) => toast(err.message || "Couldn't save", true));
       const lightSet = {};
       modal.querySelectorAll("[data-scanlighttick]").forEach((tick) => {
         const v = modal.querySelector(`[data-scanlight="${window.CSS.escape(tick.dataset.scanlighttick)}"]`).value.replace(/\D/g, "");
@@ -1773,6 +2003,15 @@ async function scanPackShot(worker, src, refs) {
           const gap = dt[k].x - dt[k - 1].x;
           if (gap > pitch * 1.7 && gap < pitch * 2.3) dt.splice(k, 0, { x: Math.round(dt[k - 1].x + gap / 2), y: dt[k - 1].y, w: dt[k - 1].w, h: dt[k - 1].h, s: 0 });
         }
+        // a tile found narrower than the others lost its right edge (where the amount is:
+        // Gear Weekly Card's daily Lucky Gear Chest "5" read as 4): the row's size
+        const full = dt.length > 2 ? dt.map((t) => Math.max(t.w, t.h)).sort((p, q) => p - q)[dt.length >> 1] : 0;
+        dt.forEach((t, k) => {
+          if (!full || t.w >= full * 0.94) return;
+          t.w = full;
+          const nx = dt[k + 1];
+          if (nx && t.x + t.w > nx.x - 2) t.x = Math.max(0, nx.x - 2 - t.w);
+        });
       }
       // Buy to get: a "x26" with no tile found beside it: the tile is the square left of the text
       if (!bt.length) {
@@ -1834,7 +2073,15 @@ async function scanPackShot(worker, src, refs) {
       tg.clearRect(0, 0, 140, 140);
       tg.drawImage(im.c, t.x, t.y, t.w, t.w, 0, 0, 140, 140);
       const td = tg.getImageData(0, 0, 140, 140).data;
-      const feat = scanTileFeature(td), m = scanPackMatchItem(feat, refs);
+      const feat = scanTileFeature(td);
+      let m = scanPackMatchItem(feat, refs), pic = null;
+      // not known by the whole tile: the item's own picture (always "please check");
+      // an item no pack table has is left out without a word
+      if (m.dist > 20) {
+        const q = await scanPicGuess(td, { noSkip: true });
+        if (q && q.skip) continue;
+        if (q) { pic = q; m = { name: q.name, dist: 20, next: Infinity }; }
+      }
       // a size label on top ("10K", "100", "1h"): from the page's text first, else read here
       const onTop = lines.filter((l) => { const cx = (l.x0 + l.x1) / 2, cy = (l.y0 + l.y1) / 2; return cx > t.x && cx < t.x + t.w && cy > t.y - 4 && cy < t.y + t.w * 0.33; }).map((l) => l.t.replace(/\s/g, "")).join("").replace(/^(\d+)hr?\(?s?\)?$/i, "$1h").replace(/^(\d+)min$/i, "$1m");
       const lt = /^\d+(\.\d)?[KkMm]?$|^\d+(m|h)$/.test(onTop) ? onTop : "";
@@ -1863,7 +2110,7 @@ async function scanPackShot(worker, src, refs) {
       let count = null;
       if (unit && m.dist <= 20 && SCAN_PK_BUNDLES.has(m.name) && amt.value != null) { count = amt.value; amt.value = unit * count; }
       const sm = scanCanvas(72, 72); sm.getContext("2d").drawImage(tl, 0, 0, 72, 72);
-      read.push({ name: m.name, part: t.part || null, dist: m.dist, next: m.next, top, label: lab, count, value: amt.value, sure: amt.sure, feat, img: sm.toDataURL("image/jpeg", 0.8), box: t });
+      read.push({ name: m.name, part: t.part || null, dist: m.dist, next: m.next, top, label: lab, count, value: amt.value, sure: amt.sure && !pic, ...(pic ? { pic: true } : {}), feat, pb: scanPicB64Of(td), img: sm.toDataURL("image/jpeg", 0.8), box: t });
     }
     packs.push({ box: b, card, price: prices[0] || null, prices, title: titled.length ? titled[0].t : "", titleH: titled.length ? titled[0].y1 - titled[0].y0 : 0, bag: above.map((l) => l.t).join(" "), gems: gems && !card ? gems.n : null, tiles: read });
     prev = bot;
@@ -2479,7 +2726,7 @@ function openPackScanMain(opts) {
         else if (x.count != null) { x.value = x.count; x.count = null; }
         s.remove(); remap(it);
         // the owner teaches Scan this picture for everyone (with its size label)
-        if (IS_OWNER) scanLearnedSave([{ n: sel, f: scanFeatToB64(x.feat), tab: "pack", ...(x.label ? { lab: x.label } : {}) }]).catch(() => {});
+        if (IS_OWNER) scanLearnedSave([{ n: sel, f: scanFeatToB64(x.feat), tab: "pack", ...(x.label ? { lab: x.label } : {}), ...(x.pb ? { p: x.pb } : {}) }]).catch(() => {});
         keepScroll(showCheck);
       }
     });
