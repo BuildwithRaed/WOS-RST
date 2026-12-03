@@ -3688,6 +3688,73 @@ const T = {
   pcf_your_amounts: { en: "Your amounts" },
   pcf_changed: { en: "{n} changed" },
   pcf_reset: { en: "Reset to site amounts" },
+  pks_btn: { en: "Scan packs from screenshots" },
+  pks_btn_line: { en: "Fix many packs at once — amounts read on your phone" },
+  pks_new: { en: "NEW" },
+  pks_title: { en: "Scan packs" },
+  pks_title_one: { en: "Scan this pack" },
+  pks_intro: { en: "Reads each pack's amounts from your game screenshots. Read on this phone, never uploaded." },
+  pks_s1: { en: "Open each pack in the game" },
+  pks_s1_hint: { en: "Any packs you want to fix" },
+  pks_s1_one: { en: "Open this pack in the game" },
+  pks_s1_one_hint: { en: "The step you want to fix" },
+  pks_s2: { en: "Screenshot it" },
+  pks_s2_hint: { en: "Tiles cut off? Scroll the item row and take a 2nd screenshot" },
+  pks_s3: { en: "Pick them all here" },
+  pks_s3_hint: { en: "The site finds which pack each one is" },
+  pks_pick: { en: "Pick screenshots" },
+  pks_ex_close: { en: "The whole pack with its item row · tap to close" },
+  pks_reading: { en: "Reading… {a} of {b}" },
+  pks_check: { en: "Please check" },
+  pks_check_sub: { en: "{n} packs found in {s} screenshots. Gold boxes = your game differs from the site." },
+  pks_none: { en: "No packs were found in these screenshots." },
+  pks_matched: { en: "matched" },
+  pks_wrong: { en: "Wrong pack?" },
+  pks_site: { en: "site {n}" },
+  pks_joined: { en: "{n} screenshots joined (row scrolled)" },
+  pks_price_unread: { en: "price not read" },
+  pks_price_check: { en: "price not matched · please check the step" },
+  pks_n_change: { en: "{n} to change" },
+  pks_all_match: { en: "already matches" },
+  pks_no_items: { en: "No items of this pack were read." },
+  pks_nf: { en: "Pack not found" },
+  pks_nf_hint: { en: "Not on the site? Create it as your own pack, or skip it." },
+  pks_shot_n: { en: "screenshot {n}" },
+  pks_pick_pack: { en: "Pick the pack" },
+  pks_create: { en: "Create it" },
+  pks_skip: { en: "Skip" },
+  pks_unknown: { en: "Unknown item ({n})" },
+  pks_unknown_hint: { en: "Not saved until you pick what it is" },
+  pks_what: { en: "What is this?" },
+  pks_skipped: { en: "Skipped tiles: {n} resource bundles (Meat, Wood, Coal, Iron …)" },
+  pks_later: { en: "Also set later steps the same way (×2, ×4, ×10, ×20)" },
+  pks_later_d: { en: "Step 2 = 2 × Step 1, and so on" },
+  pks_sum_change: { en: "{n} packs change" },
+  pks_sum_match: { en: "{n} already match" },
+  pks_save: { en: "Save my amounts" },
+  pks_edit: { en: "Edit pack" },
+  pks_best: { en: "Best match" },
+  pks_all: { en: "All packs" },
+  pks_pick_one: { en: "Pick" },
+  pks_not_listed: { en: "Not listed? Create a new pack" },
+  pks_not_listed_d: { en: "From this screenshot · lands in My packs" },
+  pks_what_t: { en: "What is this?" },
+  pks_what_from: { en: "Tile from the {p} screenshot" },
+  pks_amount_read: { en: "Amount read: {n}" },
+  pks_search_items: { en: "Search items" },
+  pks_kind_first: { en: "Items of this pack's kind first" },
+  pks_all_items: { en: "All items" },
+  pks_skip_tile: { en: "Skip this tile" },
+  pks_use: { en: "Use {n}" },
+  pks_use0: { en: "Pick an item" },
+  pks_saved: { en: "Saved · {n} packs use your own amounts" },
+  pks_saved1: { en: "Saved · 1 pack uses your own amounts" },
+  pks_scan: { en: "Scan" },
+  pks_reset: { en: "Reset" },
+  pks_edit_hint: { en: "Change the amounts to match your game · saved on this phone" },
+  pks_from_shot: { en: "from your screenshot" },
+  pks_made_note: { en: "Made from your screenshot · lands in My packs" },
+  pks_unknown_out: { en: "{n} tiles Scan didn't know were left out · add them with +" },
   pkw_edit_hint: { en: "Tap a number to change it · saved on this phone" },
   pkw_max_buy: { en: "Max buys of this step" },
   pkw_edit_pack: { en: "Edit the pack" },
@@ -13583,9 +13650,9 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 // running mismatched code; if it still doesn't match, the promise fails with
 // err.stale and the caller says so.
 const CODE_FILES = {
-  admin: "admin.min.js?v=f4cfe6f27d",
-  scan: "scan.min.js?v=d962a43eba",
-  packs: "packs.min.js?v=62b7baccb3",
+  admin: "admin.min.js?v=4f23b6a471",
+  scan: "scan.min.js?v=3e3eb4dba6",
+  packs: "packs.min.js?v=f86667b0de",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
   budgets: "budgets.min.js?v=6d13d80f0d",
@@ -13635,6 +13702,14 @@ async function pageCodeReady(name) {
 }
 let SCAN_CODE_OK = false;
 function loadScanCode() { return loadCode("scan").then(() => { SCAN_CODE_OK = true; }); }
+// The Packs page's "Scan packs" (step 159): loads scan.js (once), then opens it
+// (openPackScanMain in scan.js).
+async function openPackScan(opts) {
+  if (!SCAN_CODE_OK) {
+    try { await loadScanCode(); } catch (e) { toast(t(e && e.stale ? "scan_update_reload" : "no_connection_retry"), true); return; }
+  }
+  return openPackScanMain(opts);
+}
 // The Backpack's Scan button: loads scan.js (once), then opens Scan
 // (openBackpackScanMain in scan.js).
 async function openBackpackScan(groups, bp, done, more) {

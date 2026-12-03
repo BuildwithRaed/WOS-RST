@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "62b7baccb3";
+window.PACKS_BUILD = "f86667b0de";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -437,6 +437,16 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
     MP_NEW = { page: 1, kind: "ladder", tpl: null, title: "", named: false, groups: [], d: null, sel: 0, it: null };
     drawNew();
   });
+  // "+ Create it" from Scan packs (step 159): the New pack window, filled from the screenshot.
+  if (MP_SCAN_DRAFT && templates.length && (own || MY_PACKS.length < packMyPacksLimit())) {
+    const dr = MP_SCAN_DRAFT, kd = MPN_KINDS[0], tb = tplForKind(kd);
+    MP_SCAN_DRAFT = null;
+    if (tb) {
+      const items = dr.items.map((x) => x.name);
+      MP_NEW = { page: 1, kind: kd.k, tpl: String(tb.id), title: dr.title || "", named: !!dr.title, groups: [], sel: 0, it: null,
+        d: { items, rows: [{ p: mpnScanPrice(dr), g: dr.gems || 0, a: dr.items.map((x) => x.n) }], gems: true, picks: 3, reset: 7, buys: [], bud: true, start: "", win: "", fromScan: true, unknown: dr.unknown || 0 } };
+    }
+  }
   drawNew();
   if (own) {
     const inp = el.querySelector("[data-mplimit]");
@@ -661,6 +671,16 @@ function mpnKindsOff() {
 }
 const mpnKinds = () => (IS_OWNER ? MPN_KINDS.slice() : MPN_KINDS.filter((x) => !mpnKindsOff().includes(x.k)));
 const mpnCur = () => (typeof DISPLAY_CURRENCY === "string" && DISPLAY_CURRENCY) || "USD";
+// The price read from a screenshot in the shown currency, snapped to the game's price
+// list (step 159); none read → $4.99's.
+function mpnScanPrice(dr) {
+  const pps = mpnPP(), cur = mpnCur();
+  let n = Number(dr.price) || 0;
+  if (n > 0 && dr.code && dr.code !== cur) { const r = currencyRates(); n = r[dr.code] > 0 && r[cur] > 0 ? (n / r[dr.code]) * r[cur] : 0; }
+  if (!(n > 0)) return (pps[3] || {}).n || 0;
+  const near = pps.slice().sort((a, b) => Math.abs(a.n - n) - Math.abs(b.n - n))[0];
+  return near && Math.abs(near.n - n) <= n * 0.04 ? near.n : Math.round(n * 100) / 100;
+}
 // A draft from the kind's template: items, prices (in the shown currency), gems.
 function mpnDraftFrom(kind, tb) {
   const link = packLinkForBase(tb.id), eff = packEffectiveCols(tb), pc = link.priceCol || 0;
@@ -724,7 +744,7 @@ function mpnHtml(previewOf) {
     const chips = d.rows.map((x, i) => `<span class="mpn-stw"><button type="button" class="pwn-ch${i === sel ? " on" : ""}" data-mpnstep="${i}"><b>${esc(kind.seq || kind.pick ? t("pkd_step").replace("{n}", i + 1) : t("pkd_price_n").replace("{n}", i + 1))}</b><small>${esc(x.p.toFixed(2))}</small></button>${d.rows.length > 1 && !kind.card ? `<button type="button" class="mpn-stx" data-mpnrmstep="${i}" aria-label="${esc(t("mpn_rm_step"))}">&times;</button>` : ""}</span>`).join("") + (kind.card || !mpnFreePP(d, -1).length ? "" : `<button type="button" class="pwn-ch mpn-addst" data-mpnaddstep><b>+ ${esc(t("mpn_step_l"))}</b></button>`);
     const boxes = d.items.map((n, i) => `<button type="button" class="pwn-bx mpn-dsh${s.it === i ? " on" : ""}" data-mpnitem="${i}" title="${esc(materialDisplayName(n) || n)}"><span class="pwn-ic">${mpIconHtml(n)}</span><b>${esc(shortAmount(r.a[i] || 0))}</b></button>`).join("") + `<button type="button" class="pwn-bx mpn-dsh mpn-plus" data-mpnadditem aria-label="${esc(t("pkc_item"))}"><b>+</b></button>`;
     body = `<div class="mpn-win"><div class="mpn-wh"><small>${esc(t("mpn_k_" + kind.k))} &middot; ${esc(t("mpn_yours"))}</small><label class="mpn-nmw"><input class="mpn-nm" data-mpnname maxlength="60" value="${esc(s.title)}" placeholder="${esc(t("mpn_name_ph"))}" autocomplete="off" /><span aria-hidden="true">&#9998;</span></label></div>
-      <div class="mpn-wb"><div class="mpn-tip">&#9998; ${esc(t("mpn_tap_tip"))}</div>
+      <div class="mpn-wb">${d.fromScan ? `<div class="pks-made">&#128247; ${esc(t("pks_made_note"))}${d.unknown ? `<small>${esc(t("pks_unknown_out").replace("{n}", d.unknown))}</small>` : ""}</div>` : ""}<div class="mpn-tip">&#9998; ${esc(t("mpn_tap_tip"))}</div>
       <div class="pwn-chs mpn-chs" role="group">${chips}</div>
       <div class="mpn-gem${d.gems ? "" : " off"}"><span class="mpn-gv"><img src="${esc(MATERIAL_ICONS.gems)}" alt="" /><b>${d.gems ? esc(Math.round(r.g || 0).toLocaleString()) : esc(t("mpn_gems"))}</b></span><input type="checkbox" class="pkv-sw" data-mpngems ${d.gems ? "checked" : ""} aria-label="${esc(t("mpn_gems"))}" /></div>
       ${kind.pick ? `<div class="mpn-picks"><span>${esc(t("mpn_picks"))}</span><span class="mpn-stp"><button type="button" data-mpnpk="-1">&minus;</button><b>${d.picks}</b><button type="button" data-mpnpk="1">+</button></span></div><div class="pwn-lab b"><b>${esc(t("pkw_pick_of").replace("{n}", d.picks).replace("{m}", d.items.length))}</b> <small>${esc(t("pkw_step_amounts").replace("{n}", sel + 1))}</small></div>` : ""}
@@ -764,7 +784,7 @@ function mpnHtml(previewOf) {
     foot = `<button type="button" class="mpn-bk" data-mpnpage="1">&#8249; ${esc(t("mpn_back"))}</button><button type="button" class="mpn-go" data-mpnmake>&#10003; ${esc(t("mpn_create_pack"))}</button>`;
   }
   return `<div class="modal-overlay mpn-ov" data-mpnov><div class="modal-box mpn mpn2" role="dialog" aria-label="${esc(t("mpk_new"))}">
-    <div class="mpn-h"><div><small>${esc(t("mpk_new"))} &middot; ${esc(t("mpn_page_of").replace("{n}", s.page))}</small><b>${esc(s.page === 2 ? t("mpn_set_title").replace("{name}", s.title || "") : s.d ? t("mpn_fill") : t("mpn_choose"))}</b></div><button type="button" class="mpn-x" data-mpnclose aria-label="${esc(t("close_button"))}">&times;</button></div>
+    <div class="mpn-h"><div><small>${esc(t("mpk_new"))} &middot; ${esc(s.d && s.d.fromScan ? t("pks_from_shot") : t("mpn_page_of").replace("{n}", s.page))}</small><b>${esc(s.page === 2 ? t("mpn_set_title").replace("{name}", s.title || "") : s.d ? t("mpn_fill") : t("mpn_choose"))}</b></div><button type="button" class="mpn-x" data-mpnclose aria-label="${esc(t("close_button"))}">&times;</button></div>
     ${tabs}<div class="mpn-b">${body}</div><div class="mpn-f2${s.page === 2 ? " two" : ""}">${foot}</div>${sheet ? `<div class="mpn-shov" data-mpnshov>${sheet}</div>` : ""}</div></div>`;
 }
 // Packs page "Pack dates": every pack whose
@@ -1357,6 +1377,7 @@ function pkbByOrder(list, saved, idOf) {
   return known.concat(list.filter((x) => !pos.has(String(idOf(x)))));
 }
 // Pack tables in "⇅ Arrange" mode (a ⋮⋮ under each column to drag it), kept for the visit.
+let MP_SCAN_DRAFT = null; // "+ Create it" from Scan packs: { title, price, items, gems, unknown }
 const PK_ARRANGE = new Set();
 async function renderPacksPageMain() {
   const seq = RENDER_SEQ;
@@ -1376,6 +1397,7 @@ async function renderPacksPageMain() {
     <div class="pk-zone-note">ℹ️ ${esc(t("pk_zone_note"))}</div>
     <div class="panel pkb-top">
       <label class="pkb-search"><span aria-hidden="true">&#128269;</span><input type="search" id="pkbSearch" placeholder="${esc(t("pkb_search"))}" value="${esc(PKB_QUERY)}" autocomplete="off" enterkeyhint="search" /></label>
+      ${visitorCan("packscan") ? `<button type="button" class="pkb-scanb" data-pkbscan>&#128247; ${esc(t("pks_btn"))} <em class="mpn-new">${esc(t("pks_new"))}</em></button><div class="pkb-scanl">${esc(t("pks_btn_line"))}</div>` : ""}
       <div class="pkb-tri">
         <button type="button" class="pkb-tb" data-pkbdp="ng" hidden><span class="pkb-tb-ic" aria-hidden="true">&#11088;</span><span class="pkb-tb-t"><b>${esc(t("pkb_new_heroes"))}</b><small class="meta" data-pkbdpsub="ng"></small></span></button>
         <button type="button" class="pkb-tb" data-pkbdp="dates"><span class="pkb-tb-ic" aria-hidden="true">&#128197;</span><span class="pkb-tb-t"><b>${esc(t("pkb_dates_t"))}</b><small class="meta" data-pkbdpsub="dates"></small></span></button>
@@ -1395,6 +1417,8 @@ async function renderPacksPageMain() {
   if (calBtn) calBtn.addEventListener("click", () => goToTab("packcalendar"));
   // Packs B: search (pack names and the items they give) and the
   // "Pack dates & prices" window.
+  const pkbScanBtn = content.querySelector("[data-pkbscan]");
+  if (pkbScanBtn) pkbScanBtn.addEventListener("click", () => { if (PKB_HOOK && PKB_HOOK.scan) PKB_HOOK.scan(null); });
   const pkbSearchIn = document.getElementById("pkbSearch");
   let pkbSearchT = 0;
   pkbSearchIn.addEventListener("input", () => {
@@ -1630,6 +1654,8 @@ async function renderPacksPageMain() {
       if (!PKB_W.edit && !IS_OWNER) { renderAll(); return; }
       pkbInfoDraw(); return;
     }
+    const wsc = e.target.closest("[data-pkwscan]");
+    if (wsc) { if (IS_OWNER && PKB_OE && PKB_OE.dirty && !confirm(t("pkv_save_first"))) return; pkbScanOpen(wsc.dataset.pkwscan); return; }
     if (IS_OWNER && PKB_W.edit && pkbOEClick(e)) return;
     if (e.target.closest("[data-pkwreset]")) {
       const id = pkbWinTableId();
@@ -2860,10 +2886,12 @@ async function renderPacksPageMain() {
     const sw = u.opt ? pkbEvTickHtml(u.tbs, true) : pkbSwitchHtml(tb);
     // the price is on the chip picked (owner, 2 Dec 2026: no second total at the bottom)
     void priceLab; void price;
-    const foot = `${ownN ? `<span class="pwn-pr pwn-ownf"><b>${esc(t("pcf_changed").replace("{n}", ownN))}</b> &middot; <button type="button" class="pwn-edr" data-pkwreset>${esc(t("pcf_reset"))}</button></span>` : '<span class="pwn-pr"></span>'}${sw}`;
+    const foot = `${ownN ? `<span class="pwn-pr pwn-ownf"><b>&#9998; ${esc(t("pcf_changed").replace("{n}", ownN))}</b><button type="button" class="cg-bpbtn pwn-edrs sm" data-pkwreset>&#8634; ${esc(t("pks_reset"))}</button></span>` : '<span class="pwn-pr"></span>'}${sw}`;
     // Visitors: ✎ opens the pack table to change its amounts on their phone (as before 30 Nov 2026).
     const gear = IS_OWNER ? `<button type="button" class="pwn-hb pwn-set" data-pkwedit aria-label="${esc(t("pkw_edit_pack"))}" title="${esc(t("pkw_edit_pack"))}"><span>&#9998;</span></button><button type="button" class="pwn-hb pwn-set" data-pkbopen="${esc(String(tb.id))}" aria-label="${esc(t("pkw_settings"))}" title="${esc(t("pkw_settings"))}"><span>&#9881;</span></button>` : `<button type="button" class="pwn-hb pwn-set${ed ? " on" : ""}" data-pkwedit aria-pressed="${ed}" aria-label="${esc(t(ed ? "pkv_done" : "pkw_my_amounts"))}" title="${esc(t(ed ? "pkv_done" : "pkw_my_amounts"))}"><span>${ed ? "&#10003;" : "&#9998;"}</span></button>`;
-    const edLine = ed ? `<div class="pwn-edl"><span>${esc(t("pkw_edit_hint"))}</span>${(packMyEdits()[String(tb.id)] && Object.keys(packMyEdits()[String(tb.id)]).length) || packMyGifts()[String(tb.id)] || packMyRowMax()[String(tb.id)] ? `<button type="button" class="pwn-edr" data-pkwreset>${esc(t("pack_my_edits_reset"))}</button>` : ""}</div>` : "";
+    // Visitors' edit mode (step 159): the hint, then 📷 Scan (this pack) and ↺ Reset (grey when nothing changed).
+    const edMine = packOwnCount(tb.id) > 0 || !!((packMyEdits()[String(tb.id)] && Object.keys(packMyEdits()[String(tb.id)]).length) || packMyGifts()[String(tb.id)] || packMyRowMax()[String(tb.id)]);
+    const edLine = ed ? `<div class="pwn-edl"><span>${esc(t("pks_edit_hint"))}</span></div><div class="pwn-edb">${visitorCan("packscan") ? `<button type="button" class="cg-bpbtn pwn-edsc" data-pkwscan="${esc(String(tb.id))}">&#128247; ${esc(t("pks_scan"))}</button>` : ""}<button type="button" class="cg-bpbtn pwn-edrs" data-pkwreset ${edMine ? "" : "disabled"}>&#8634; ${esc(t("pks_reset"))}</button></div>` : "";
     const when = pkbWinWhen(tb, lk);
     return `<div class="pkb-ov pkb-dov" data-pkbinfoov><div class="pkd pkwin" role="dialog" aria-modal="true" aria-label="${esc(m.title)}" tabindex="-1">
       <div class="pwn-h"><span class="pwn-t"><small>${pkbWinSub(tb, lk, u, m.nOpt)}</small><b>${esc(m.title)}</b><span class="pwn-pls">${when ? `<span class="pwn-when">&#9201; ${when}</span>` : ""}<span class="pwn-when pwn-cur" title="${esc(t("pkb_prices_in").replace("{cur}", packLocalCode(lk.currency)))}">&#128177; ${esc(packLocalCode(lk.currency))}</span>${ownN ? `<span class="pwn-when pwn-own">&#9998; ${esc(t("pcf_your_amounts"))}</span>` : ""}</span></span><span class="pwn-hbs">${gear}${closeXHtml("data-pkbiclose", "pwn-hb pwn-x")}</span></div>
@@ -2971,7 +2999,7 @@ async function renderPacksPageMain() {
     let body = "";
     if (u.ev) body += `<div class="pwn-evt" role="tablist">${u.tbs.map((x, i) => `<button type="button" role="tab" class="pwn-evb${i === m.oi ? " on" : ""}" data-pkwev="${i}" aria-selected="${i === m.oi ? "true" : "false"}"><span class="pwn-evi">${pkbIcon(x, packLinkFor(x.id)) || "&#127873;"}</span><span class="pwn-evn">${esc(u.short(x) || x.title)}</span></button>`).join("")}</div>`;
     body += pkbOptTabs(m);
-    body += `<div class="pwn-edl"><span>${esc(t("pkw_oe_hint"))}</span></div>`;
+    body += `<div class="pwn-edl"><span>${esc(t("pkw_oe_hint"))}</span></div>${visitorCan("packscan") ? `<div class="pwn-edb"><button type="button" class="cg-bpbtn pwn-edsc" data-pkwscan="${esc(String(tb.id))}">&#128247; ${esc(t("pks_scan"))}</button></div>` : ""}`;
     body += pkbGiftLine({ ...lk, _id: tb.id, _ed: true, _own: true });
     // every step of the table, also one without a price yet
     body += `<div class="pwn-chs" role="group">${tb.rows.map((r, i) => { const pv = String((r.cells || [])[pc] ?? "").trim(); return `<button type="button" class="pwn-ch${i === ri ? " on" : ""}" data-pkoerow="${i}" aria-pressed="${i === ri}"><b>${esc(t("pkd_step").replace("{n}", i + 1))}</b><small>${esc(pv ? (parseNum(pv) > 0 ? pkbBare(parseNum(pv)) : t("pkb_free")) : "—")}</small></button>`; }).join("")}<button type="button" class="pwn-ch pwn-oeadd" data-pkoestep>+ ${esc(t("pkv_step"))}</button></div>`;
@@ -4163,7 +4191,42 @@ async function renderPacksPageMain() {
     PACKS_OPEN.clear();
     renderAll();
   }
+  // Scan packs (step 159): the page's tables, visitors' amounts saved, the owner's edit mode filled.
+  const pkbScanOpen = (onlyId) => openPackScan({
+    tables, onlyId,
+    save: (list) => {
+      const all = packMyEdits();
+      list.forEach(({ id, cells }) => {
+        const tb = tables.find((x) => String(x.id) === id);
+        if (!tb) return;
+        const mine = all[id] || {};
+        Object.entries(cells).forEach(([key, v]) => {
+          const [ri, ci] = key.split(",").map(Number), orig = String((((tb._orig || tb.rows)[ri] || {}).cells || [])[ci] ?? "");
+          if (String(v) === orig) delete mine[key]; else mine[key] = { v: String(v), was: orig };
+          if (tb.rows[ri]) tb.rows[ri].cells[ci] = String(v);
+        });
+        if (Object.keys(mine).length) all[id] = mine; else delete all[id];
+      });
+      packSaveMyEdits(all);
+      PACK_PLAN_CACHE.clear();
+      if (typeof budgetInvalidate === "function") budgetInvalidate();
+      const n = packOwnIds().size;
+      if (PKB_INFO) pkbInfoDraw(); else renderAll();
+      toast("\u2713 " + (n === 1 ? t("pks_saved1") : t("pks_saved").replace("{n}", n)));
+    },
+    fill: (id, ri, cells) => {
+      pkbFixHere({ id, ri: null, from: null });
+      const tb = tables.find((x) => String(x.id) === id);
+      if (!tb) return;
+      const o = pkbOEStart(tb);
+      Object.entries(cells).forEach(([key, v]) => { const [r, c] = key.split(",").map(Number); if (tb.rows[r]) { tb.rows[r].cells[c] = String(v); o.dirty = true; } });
+      if (ri != null) o.row = ri;
+      pkbInfoDraw();
+    },
+    create: (draft) => { MP_SCAN_DRAFT = draft; goToTab("mypacks"); },
+  });
   PKB_HOOK = {
+    scan: pkbScanOpen,
     open: pkbOpen,
     closeUi: () => pkbClose(false),
     history: (id, info) => {
