@@ -5,7 +5,7 @@
 // openBackpackScanMain()). Keep it that way: anything another page uses belongs in
 // app.js (SCAN_SIZE_COLORS, bpItemTab, SCAN_LEARNED, scanLearnedLoad …).
 // Build id: checked by loadScanCode() (written by tools/stamp.js, don't edit).
-window.SCAN_BUILD = "b098c1057e";
+window.SCAN_BUILD = "dc9e8706e6";
 
 
 // ---- Backpack: read game screenshots ----
@@ -1588,17 +1588,53 @@ async function scanPackPrice(worker, im, b) {
   return scanPackParsePrice(r.text);
 }
 function scanPackParsePrice(text) {
-  const s = String(text || "").replace(/\s+/g, " ").trim();
+  const s0 = String(text || "").replace(/\s+/g, " ").trim();
+  // letters the reader gives for digits inside / right after a number ("17.9Y" = 17.99)
+  const DIG = { O: "0", o: "0", Q: "0", D: "0", I: "1", l: "1", "|": "1", S: "5", B: "8", Y: "9", g: "9", Z: "2" };
+  let s = s0;
+  for (let k = 0; k < 3; k++) s = s.replace(/([\d.,])([OoQDIl|SBYgZ])/g, (_, a, b) => a + DIG[b]);
+  // "QART7.99": a "1" read as T / I / L right after the currency code (= QAR 17.99)
+  let alt = null;
+  const cm = /\b([A-Z]{3})([TIL|])\s?(?=\d)/.exec(s), rates = typeof currencyRates === "function" ? currencyRates() : {};
+  if (cm && (rates[cm[1]] > 0 || cm[1] === "USD")) { alt = s.replace(cm[0], cm[1] + " "); s = s.replace(cm[0], cm[1] + " 1"); }
+  const fixed = s !== s0;
   const m = /([A-Z]{2,4}|US\$|\$|€|£|¥|₩)?\s*(\d[\d.,]*)/.exec(s);
   if (!m) return null;
   let num = m[2].replace(/[.,]+$/, "");
+  // a separator with other than 2 digits after it ("17.9"): not a clean read
+  const lastSep = Math.max(num.lastIndexOf("."), num.lastIndexOf(","));
+  const odd = lastSep >= 0 && num.length - lastSep - 1 !== 2 && num.length - lastSep - 1 !== 3;
   const last = Math.max(num.lastIndexOf("."), num.lastIndexOf(","));
   if (last >= 0 && num.length - last - 1 === 2) num = num.slice(0, last).replace(/[.,]/g, "") + "." + num.slice(last + 1);
+  // "36.9": the last 9 of a game price lost (prices end in .99)
+  else if (last >= 0 && num.length - last - 1 === 1) num = num.slice(0, last).replace(/[.,]/g, "") + "." + num.slice(last + 1) + "9";
   else num = num.replace(/[.,]/g, "");
   const n = Number(num);
   if (!(n > 0)) return null;
   const code = (m[1] || "").replace("US$", "USD").replace("$", "USD").replace("€", "EUR").replace("£", "GBP");
-  return { code, n, text: s };
+  const out = { code, n, text: s0, sure: !fixed && !odd };
+  if (alt) { const a2 = scanPackParsePrice(alt); if (a2) out.alt = { ...a2, sure: false }; }
+  // "QAR 17": the ".99" lost (game prices end in .99)
+  if (!out.alt && lastSep < 0 && Number.isInteger(n) && n < 1000) { out.alt = { code, n: n + 0.99, text: s0, sure: false }; out.sure = false; }
+  return out;
+}
+// A shop tile's amount (built-in shop tiles): the white digits in its bottom-right corner,
+// cut from the screenshot itself (not the 140 px copy), or null.
+async function scanPackTileNum(worker, im, t) {
+  // two cuts (the digits sit right at the tile's edge, a little past the box found)
+  for (const [a0, aw, thr] of [[0.3, 0.85, 200], [0.35, 0.8, 190]]) {
+    const sx = t.x + t.w * a0, sy = t.y + t.w * 0.66, sw = Math.min(t.w * aw, im.w - sx), sh = t.w * 0.32;
+    const k = 64 / sh, c = scanCanvas(Math.round(sw * k) + 32, 96), g = c.getContext("2d", { willReadFrequently: true });
+    g.fillStyle = "#000"; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(im.c, sx, sy, sw, sh, 16, 16, Math.round(sw * k), 64);
+    const id = g.getImageData(0, 0, c.width, c.height), d = id.data;
+    for (let i = 0; i < d.length; i += 4) { const v = Math.min(d[i], d[i + 1], d[i + 2]) > thr ? 0 : 255; d[i] = d[i + 1] = d[i + 2] = v; }
+    g.putImageData(id, 0, 0);
+    const r = await scanRead(worker, c, { tessedit_pageseg_mode: "7", tessedit_char_whitelist: "0123456789," });
+    const n = String(r.text || "").replace(/[^\d]/g, "");
+    if (/^\d{1,5}$/.test(n) && Number(n) > 0) return Number(n);
+  }
+  return null;
 }
 // The text of a tile's size label on top ("10K", "100", "1h", "5m"), or "".
 async function scanPackTopLabel(worker, td) {
@@ -1611,11 +1647,28 @@ async function scanPackTopLabel(worker, td) {
   const r = await scanRead(worker, c, { tessedit_pageseg_mode: "7", tessedit_char_whitelist: "0123456789KMkmh" });
   return String(r.text || "").replace(/\s/g, "");
 }
+// Shop tiles Scan knows built in (owner, 3 Dec 2026; learned from the owner's Daily Deals
+// screenshot, shop tiles have orange / purple backgrounds): the blue chest = Mythic General
+// Hero Lucky Box, the red cube = Fire Crystal, the purple "?" badge = Mystery Points. The
+// number printed on them is the amount (not a size label); a chest with no number = 1.
+const SCAN_PACK_TILES = [
+  { n: "Mythic General Hero Lucky Box", f: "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" },
+  { n: "Mythic General Hero Lucky Box", f: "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" },
+  { n: "Mythic General Hero Lucky Box", f: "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" },
+  { n: "Fire Crystal", f: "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" },
+  { n: "Fire Crystal", f: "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" },
+  { n: "Fire Crystal", f: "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" },
+  { n: "Mystery Points", f: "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" },
+  { n: "Mystery Points", f: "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" }
+];
+let SCAN_PACK_TILES_G = null;
+const scanPackTilesG = () => SCAN_PACK_TILES_G || (SCAN_PACK_TILES_G = SCAN_PACK_TILES.map((e) => ({ ...e, g: scanB64ToFeat(e.f), tab: "pack", builtin: true })).filter((e) => e.g.length === SCAN_FEAT_W * SCAN_FEAT_H * 3));
+const scanPackBuiltinName = (n) => scanPackTilesG().some((e) => e.n === n);
 // scanMatchItem without the Backpack's "Skip" lessons (a tile skipped in the
 // Backpack can still be a pack's item).
 function scanPackMatchItem(feat, refs) {
   const keep = SCAN_LEARNED;
-  SCAN_LEARNED = keep.filter((e) => e.n !== SCAN_SKIP);
+  SCAN_LEARNED = keep.filter((e) => e.n !== SCAN_SKIP).concat(scanPackTilesG());
   try { return scanMatchItem(feat, refs); } finally { SCAN_LEARNED = keep; }
 }
 // One screenshot: the packs it shows, each { box, price, title, bag, gems, tiles }.
@@ -1649,6 +1702,7 @@ async function scanPackShot(worker, src, refs) {
     const price = await scanPackPrice(worker, im, b);
     const inBtn = lines.filter((l) => inBox(l, b)).map((l) => scanPackParsePrice(l.t)).filter(Boolean);
     const prices = [price].concat(inBtn).filter(Boolean);
+    prices.slice().forEach((q) => { if (q.alt) prices.push(q.alt); });
     const tl = scanCanvas(140, 140), tg = tl.getContext("2d", { willReadFrequently: true });
     const read = [];
     for (const t of tiles) {
@@ -1659,8 +1713,15 @@ async function scanPackShot(worker, src, refs) {
       // a size label on top ("10K", "100", "1h"): from the page's text first, else read here
       const onTop = lines.filter((l) => { const cx = (l.x0 + l.x1) / 2, cy = (l.y0 + l.y1) / 2; return cx > t.x && cx < t.x + t.w && cy > t.y - 4 && cy < t.y + t.w * 0.33; }).map((l) => l.t.replace(/\s/g, "")).join("");
       const lt = /^\d+(\.\d)?[KkMm]?$|^\d+(m|h)$/.test(onTop) ? onTop : "";
-      const top = !!lt || scanTopLabel(td), lab = lt || (top ? await scanPackTopLabel(worker, td) : "");
+      const bi = m.dist <= 20 && scanPackBuiltinName(m.name);
+      const top = !bi && (!!lt || scanTopLabel(td)), lab = top ? lt || await scanPackTopLabel(worker, td) : "";
       const amt = await scanTileAmount(worker, td);
+      if (bi) {
+        // built-in shop tiles: the small white number at the bottom right, read at the screenshot's own size
+        const v = await scanPackTileNum(worker, im, t);
+        if (v != null && v !== amt.value) { amt.value = v; amt.sure = false; }
+        if (amt.value == null && /Lucky Box/.test(m.name)) { amt.value = 1; amt.sure = false; }
+      }
       const sm = scanCanvas(72, 72); sm.getContext("2d").drawImage(tl, 0, 0, 72, 72);
       read.push({ name: m.name, dist: m.dist, next: m.next, top, label: lab, value: amt.value, sure: amt.sure, feat, img: sm.toDataURL("image/jpeg", 0.8), box: t });
     }
@@ -1762,7 +1823,10 @@ function openPackScanMain(opts) {
   const only = opts.onlyId != null ? tables.find((tb) => String(tb.id) === String(opts.onlyId)) : null;
   let shots = []; // { url, state: "wait" | "done" | "fail" }
   let items = []; // the packs read (joined)
-  let later = true; // "Also set later steps the same way"
+  let later = true; // "Work out the other steps from this one"
+  // the results window = design S1 (owner, 3 Dec 2026): filter, Match fold, shown step per pack
+  let filt = "all", matchOpen = false;
+  const shownStep = new Map(); // pack table -> index into items of the step shown
   const pic = (name) => pkIconHtml(name) || `<i class="pkd-cn">${esc(materialDisplayName(name) || name)}</i>`;
   const tbName = (tb) => packDisplayName(tb, purShortName ? purShortName(tb.title) : tb.title) || tb.title;
   // the amount now (with this person's own changes) and the site's own
@@ -1891,6 +1955,7 @@ function openPackScanMain(opts) {
           it.tiles.forEach((x) => { if (!same.tiles.some((y) => (y.pick || y.name) === (x.pick || x.name) && scanPkKnown(y) && scanPkKnown(x))) same.tiles.push(x); });
           if (!same.shots.includes(shot)) same.shots.push(shot);
           if (same.gems == null) same.gems = it.gems;
+          if (!same.priceOk && it.priceOk) { same.price = it.price; same.prices = it.prices; same.priceOk = true; }
           remap(same);
           return;
         }
@@ -1900,49 +1965,62 @@ function openPackScanMain(opts) {
     if (only && !items.length) { const it = { shots: [], title: only.title, prices: [], tiles: [], gems: null }; setPack(it, only); items.push(it); }
   };
   // the amounts this read would save: { "ri,ci": v } per table
+  // Each scanned step keeps its read value; with "Work out the other steps" on, every
+  // other step (earlier too) comes from the nearest scanned step of that table with
+  // the site's own ratio between them. Gems keep the site's amounts.
+  const scannedOf = (tb) => {
+    const vals = {};
+    items.forEach((o) => {
+      if (o.tb !== tb || o.skip || o.ri == null) return;
+      o.tiles.forEach((x) => { if (x.ci >= 0 && x.ci !== o.gemCi && x.value != null && x.value >= 0) (vals[o.ri] = vals[o.ri] || {})[x.ci] = x.value; });
+    });
+    return vals;
+  };
+  // "Your offer" packs (step 162): the price read is the one this player's game offers.
+  const offerPicks = () => items.forEach((it) => { if (it.tb && !it.skip && it.priceOk && it.ri != null && typeof packIsOneOffer === "function" && packIsOneOffer(it.tb.id)) packOfferSet(it.tb.id, it.ri); });
   const changesOf = (it) => {
     const out = {};
     if (!it.tb || it.skip || it.ri == null) return out;
-    const put = (ci, v) => {
+    const vals = later ? scannedOf(it.tb) : null;
+    const put = (ci, v, scale) => {
       if (ci < 0 || v == null || !(v >= 0)) return;
       const site = cellOf(it.tb, it.ri, ci);
       if (v !== site) out[`${it.ri},${ci}`] = v;
-      // later steps: the site's own ratio to this step (×2, ×4, ×10, ×20)
-      if (later && site > 0) it.tb.rows.forEach((r, k) => {
-        if (k <= it.ri) return;
+      if (!scale || !later || !(site > 0)) return;
+      it.tb.rows.forEach((r, k) => {
+        if (k === it.ri || (vals[k] && vals[k][ci] != null)) return; // scanned steps keep their own value
         const sk = scanPkNum((r.cells || [])[ci]);
-        if (sk > 0) { const nv = Math.round((v * sk) / site); if (nv !== sk) out[`${k},${ci}`] = nv; }
+        if (!(sk > 0)) return;
+        // the nearest scanned step with this item (a tie goes to the earlier one)
+        let near = null;
+        Object.keys(vals).map(Number).forEach((q) => { if (vals[q][ci] == null || !(cellOf(it.tb, q, ci) > 0)) return; if (near == null || Math.abs(q - k) < Math.abs(near - k) || (Math.abs(q - k) === Math.abs(near - k) && q < near)) near = q; });
+        if (near !== it.ri) return;
+        const nv = Math.round((v * sk) / site);
+        if (nv !== sk) out[`${k},${ci}`] = nv;
       });
     };
-    it.tiles.forEach((x) => { if (x.ci >= 0) put(x.ci, x.value); });
-    if (it.gemCi >= 0) put(it.gemCi, it.gems);
+    it.tiles.forEach((x) => { if (x.ci >= 0) put(x.ci, x.value, x.ci !== it.gemCi); });
+    if (it.gemCi >= 0) put(it.gemCi, it.gems, false);
     return out;
   };
-  const tileBox = (it, x, k) => {
-    const same = x.site != null && x.value === x.site;
-    return `<span class="pks-tw"><span class="pwn-bx pwn-bxe${same ? "" : " own"}"><span class="pwn-ic">${pic(x.nm)}</span><input inputmode="numeric" class="keep-w" data-pkst="${k}" value="${x.value == null ? "" : esc(String(x.value))}" aria-label="${esc(materialDisplayName(x.nm) || x.nm)}" />${same ? '<i class="pks-ok" aria-hidden="true">&#10003;</i>' : ""}</span>${x.orig != null && x.value !== x.orig ? `<small>${esc(t("pks_site").replace("{n}", x.orig.toLocaleString()))}</small>` : x.sure === false ? `<small class="chk">${esc(t("scan_check_short"))}</small>` : ""}</span>`;
+  // small table of every step of a card's pack (only when other steps are worked out)
+  const stepsTable = (it) => {
+    if (!later || !it.tb || it.skip || it.ri == null) return "";
+    const rows = it.tb.rows || [];
+    if (rows.length < 2) return "";
+    const own = items.filter((o) => o.tb === it.tb && !o.skip && o.ri != null);
+    if (own[0] !== it) return ""; // one table per pack, under its first card
+    const ch = {};
+    own.forEach((o) => Object.assign(ch, changesOf(o)));
+    const cols = [];
+    own.forEach((o) => o.tiles.forEach((x) => { if (x.ci >= 0 && x.ci !== o.gemCi && !cols.some((c) => c.ci === x.ci)) cols.push({ ci: x.ci, nm: x.nm }); }));
+    if (!cols.length) return "";
+    const scanned = new Set(own.map((o) => o.ri));
+    const lk = packLinkFor(it.tb.id), pc = lk.priceCol || 0;
+    const cell = (k, ci) => { const site = cellOf(it.tb, k, ci), v = ch[`${k},${ci}`]; return v == null ? `<td>${site > 0 ? site.toLocaleString() : "&ndash;"}</td>` : `<td class="pks-st-c"><b>${v.toLocaleString()}</b>${site > 0 && !scanned.has(k) ? ` <s>${site.toLocaleString()}</s>` : ""}</td>`; };
+    return `<div class="pks-st"><table><thead><tr><th>${esc(t("pks_st_step"))}</th>${cols.map((c) => `<th><span class="pks-st-ic">${pic(c.nm)}</span></th>`).join("")}</tr></thead><tbody>${rows.map((r, k) => { const p = scanPkNum((r.cells || [])[pc]); return `<tr${scanned.has(k) ? ' class="on"' : ""}><th>${esc(t("pkd_step").replace("{n}", k + 1))}<small>${p > 0 ? esc(packFmtMoney(packConvert(p, lk.currency).n, packLocalCode(lk.currency))) : ""}</small><i>${esc(t(scanned.has(k) ? "pks_st_scanned" : "pks_st_worked"))}</i></th>${cols.map((c) => cell(k, c.ci)).join("")}</tr>`; }).join("")}</tbody></table><div class="meta">${esc(t("pks_st_note"))}</div></div>`;
   };
   const rmBtn = (i) => `<button type="button" class="pks-rm" data-pksrm="${i}" aria-label="${esc(t("pks_remove"))}" title="${esc(t("pks_remove"))}">&#10005;</button>`;
-  const cardHtml = (it, i) => {
-    if (it.skip) return "";
-    if (!it.tb) {
-      return `<div class="pks-card warn">${rmBtn(i)}<div class="pks-nf"><b>&#9888; ${esc(t("pks_nf"))}</b><small>&ldquo;${esc(it.title || "?")}&rdquo; &middot; ${esc(t("pks_shot_n").replace("{n}", it.shots.map((s) => s + 1).join(", ")))}</small></div>
-        <div class="pks-act"><button type="button" class="cg-bpbtn pks-gold" data-pksfind="${i}">${esc(t("pks_pick_pack"))} &#8250;</button><button type="button" class="cg-bpbtn pks-green" data-pksmake="${i}">+ ${esc(t("pks_create"))}</button><button type="button" class="cg-bpbtn" data-pksskip="${i}">${esc(t("pks_skip"))}</button></div>
-        <div class="meta">${esc(t("pks_nf_hint"))}</div></div>`;
-    }
-    const known = it.tiles.map((x, k) => [x, k]).filter(([x]) => x.ci >= 0);
-    const step = it.ri != null ? t("pkd_step").replace("{n}", it.ri + 1) : "";
-    const lead = known.length ? known[0][0].nm : (packEffectiveCols(it.tb)[Object.keys(packEffectiveCols(it.tb)).find((k) => packEffectiveCols(it.tb)[k] !== "Gems")] || "");
-    const ch = Object.keys(changesOf(it)).length;
-    const lk = packLinkFor(it.tb.id), rp = it.ri != null ? scanPkNum(((it.tb.rows[it.ri] || {}).cells || [])[lk.priceCol || 0]) : 0;
-    const shown = it.priceOk && rp > 0 ? (it.price && it.price.code ? `${it.price.code} ${Number(scanPkLocal(rp, lk.currency, it.price.code) ?? rp).toFixed(2)}` : packFmtMoney(packConvert(rp, lk.currency).n, packLocalCode(lk.currency))) : priceTxt(it.price);
-    return `<div class="pks-card">${rmBtn(i)}<div class="pks-h"><span class="pks-pic">${lead ? pic(lead) : "&#127873;"}</span><span class="pks-t"><b>${esc(tbName(it.tb))}</b><small>${esc([step, shown].filter(Boolean).join(" · "))}</small></span>
-      <span class="pks-r"><span class="pur-cmp pur-cmp-budget">${esc(t("pks_matched"))} &#10003;</span>${it.edited ? `<span class="pur-cmp pur-cmp-both">&#10003; ${esc(t(it.edited === "saved" ? "pks_saved_tag" : "pks_edited_tag"))}</span>` : ""}${only ? "" : `<button type="button" class="pks-wrong" data-pksfind="${i}">${esc(t("pks_wrong"))} &#8250;</button>`}</span></div>
-      ${it.gemCi >= 0 && it.gems != null ? `<div class="pks-gem${it.gems !== it.gemSite ? " own" : ""}"><img src="${esc(MATERIAL_ICONS.gems)}" alt="" /> <input inputmode="numeric" class="keep-w" data-pksgem="${i}" value="${esc(String(it.gems))}" aria-label="${esc(t("gems_label") || "Gems")}" />${it.gems !== it.gemSite && it.gemSite != null ? `<small>${esc(t("pks_site").replace("{n}", it.gemSite.toLocaleString()))}</small>` : '<i class="pks-ok">&#10003;</i>'}</div>` : ""}
-      ${known.length ? `<div class="pks-tiles" data-pksi="${i}">${known.map(([x, k]) => tileBox(it, x, k)).join("")}</div>` : `<div class="meta">${esc(t("pks_no_items"))}</div>`}
-      <div class="meta pks-cm">${[it.shots.length > 1 ? t("pks_joined").replace("{n}", it.shots.length) : "", !it.priceOk && it.prices.length ? t("pks_price_check") : !it.prices.length ? t("pks_price_unread") : "", ch ? t("pks_n_change").replace("{n}", ch) : t("pks_all_match")].filter(Boolean).map(esc).join(" &middot; ")}</div>
-      ${IS_OWNER ? `<div class="pks-act"><button type="button" class="cg-bpbtn" data-pksedit="${i}">&#9998; ${esc(t("pks_edit"))} &#8250;</button></div>` : ""}</div>`;
-  };
   const unknowns = () => {
     const out = [];
     items.forEach((it, i) => { if (it.skip) return; it.tiles.forEach((x, k) => { if (x.ci < 0 && !x.skip && !x.resource && (x.pick || !scanPkKnown(x))) out.push([i, k]); }); });
@@ -1955,27 +2033,94 @@ function openPackScanMain(opts) {
     const unk = unknowns();
     const skipped = items.reduce((a, it) => a + it.tiles.filter((x) => x.resource).length, 0);
     const okItems = items.filter((it) => it.tb && !it.skip);
+    const nf = items.map((it, i) => [it, i]).filter(([it]) => !it.tb && !it.skip);
+    // one group per pack: its read steps; differ / match / nothing read
+    const groups = [];
+    okItems.forEach((it) => { let g = groups.find((x) => x.tb === it.tb); if (!g) { g = { tb: it.tb, sibs: [] }; groups.push(g); } g.sibs.push([it, items.indexOf(it)]); });
+    groups.forEach((g) => {
+      g.sibs.sort((a, b) => (a[0].ri ?? 0) - (b[0].ri ?? 0));
+      g.ch = g.sibs.reduce((a, [o]) => a + Object.keys(changesOf(o)).length, 0);
+      g.read = g.sibs.some(([o]) => o.tiles.some((x) => x.ci >= 0) || (o.gemCi >= 0 && o.gems != null));
+      g.kind = g.ch ? "differ" : g.read ? "match" : "noread";
+    });
     const nCh = okItems.filter((it) => Object.keys(changesOf(it)).length).length;
+    const offerN = okItems.filter((it) => it.priceOk && packIsOneOffer(it.tb.id)).length;
+    const cnt = (k) => groups.filter((g) => g.kind === k).length;
+    const nDiff = cnt("differ"), nMatch = cnt("match"), nNo = cnt("noread"), nNew = nf.length;
+    const nPacks = groups.length + nNew;
     const ladder = okItems.some((it) => (it.tb.rows || []).length > 1);
-    modal.innerHTML = `<div class="modal-box pks-box pks-chk">
-      <h2 style="margin:0 0 2px; font-size:16px;">${esc(t("pks_check"))}</h2>
-      <p class="desc" style="margin:0 0 8px;">${esc(t("pks_check_sub").replace("{n}", okItems.length).replace("{s}", shots.length))}</p>
-      ${items.length ? items.map(cardHtml).join("") : `<div class="meta">${esc(t("pks_none"))}</div>`}
-      ${unk.length ? `<div class="pks-card"><b>${esc(t("pks_unknown").replace("{n}", unk.length))}</b><div class="meta">${esc(t("pks_unknown_hint"))}</div>${unk.map(([i, k]) => { const x = items[i].tiles[k]; return `<div class="pks-uk"><img src="${esc(x.img)}" alt="" /><button type="button" class="cg-bpbtn" data-pkswhat="${i}|${k}">${esc(x.pick ? materialDisplayName(x.pick) || x.pick : t("pks_what"))} &#8250;</button><b>&times;${x.value == null ? "?" : esc(String(x.value))}</b>${items[i].tb ? `<small>${esc(tbName(items[i].tb))}</small>` : ""}<button type="button" class="pks-rm pks-rmt" data-pksrmt="${i}|${k}" aria-label="${esc(t("pks_remove"))}" title="${esc(t("pks_remove"))}">&#10005;</button></div>`; }).join("")}</div>` : ""}
-      ${skipped ? `<div class="meta pks-skp">${esc(t("pks_skipped").replace("{n}", skipped))}</div>` : ""}
-      ${ladder && !IS_OWNER ? `<label class="pks-later"><span><b>${esc(t("pks_later"))}</b><small>${esc(t("pks_later_d"))}</small></span><input type="checkbox" class="pkv-sw" data-pkslater ${later ? "checked" : ""} /></label>` : ""}
-      ${!IS_OWNER ? `<div class="meta pks-sum"><b>${esc(t("pks_sum_change").replace("{n}", nCh))}</b> &middot; ${esc(t("pks_sum_match").replace("{n}", okItems.length - nCh))}</div>` : ""}
-      <div class="pks-btns"><button class="btn ghost" type="button" data-scanclose>${esc(t(IS_OWNER ? "close_button" : "cancel"))}</button>${IS_OWNER ? "" : `<button class="btn" type="button" data-pkssave ${nCh ? "" : "disabled"}>${esc(t("pks_save"))}</button>`}</div></div>`;
+    const lk0 = (tb) => packLinkFor(tb.id);
+    const box38 = (nm, v, cls, attr, site) => `<span class="pks1-bw"><button type="button" class="pkl-bx pks1-bx${cls}" ${attr} title="${esc(materialDisplayName(nm) || nm)}">${pic(nm)}<b>${v == null ? "?" : esc(shortAmount(v))}</b></button>${site != null ? `<small>${esc(t("pks1_site").replace("{n}", site.toLocaleString()))}</small>` : ""}</span>`;
+    const stepPrice = (o) => { const lk = lk0(o.tb), rp = o.ri != null ? scanPkNum(((o.tb.rows[o.ri] || {}).cells || [])[lk.priceCol || 0]) : 0; return rp > 0 ? pkbBareTxt(packConvert(rp, lk.currency).n) : o.price ? Number(o.price.n).toFixed(2) : "—"; };
+    const pkbBareTxt = (n) => (Math.round(n * 100) / 100).toFixed(2);
+    const packCard = (g, same) => {
+      const tb = g.tb, multi = g.sibs.length > 1;
+      let si = shownStep.get(tb); if (si == null || !g.sibs.some(([, j]) => j === si)) si = (g.sibs.find(([o]) => Object.keys(changesOf(o)).length) || g.sibs[0])[1];
+      const it = items[si], i0 = g.sibs[0][1];
+      const firstKnown = g.sibs.map(([o]) => o.tiles.filter((x) => x.ci >= 0)).find((k) => k.length) || [];
+      const eff0 = packEffectiveCols(tb), lead = firstKnown.length ? firstKnown[0].nm : (eff0[Object.keys(eff0).find((k) => eff0[k] !== "Gems")] || "");
+      const nd = g.sibs.filter(([o]) => Object.keys(changesOf(o)).length).length;
+      const sub = multi ? [t("pks1_n_prices").replace("{n}", g.sibs.length), nd ? t("pks1_n_differ").replace("{n}", nd) : ""].filter(Boolean).join(" · ") : [it.ri != null ? t("pkd_step").replace("{n}", it.ri + 1) : "", !it.prices.length ? t("pks_price_unread") : !it.priceOk ? t("pks_price_check") : stepPrice(it)].filter(Boolean).join(" · ");
+      const chips = multi ? `<div class="pks1-chs">${g.sibs.map(([o, j]) => `<button type="button" class="pks1-ch${j === si ? " on" : ""}" data-pks1step="${j}">${esc(stepPrice(o))}${Object.keys(changesOf(o)).length ? '<i class="pks1-dot" aria-hidden="true"></i>' : ""}</button>`).join("")}</div>` : "";
+      const bx = [];
+      if (it.gemCi >= 0 && it.gems != null) { const d = it.gemSite != null && it.gems !== it.gemSite; bx.push(box38("Gems", it.gems, " gm" + (d ? " my" : ""), `data-pks1box="${si}|g"`, d ? it.gemSite : null)); }
+      it.tiles.forEach((x, k) => { if (x.ci < 0 || x.skip) return; const d = x.orig != null && x.value !== x.orig; bx.push(box38(x.nm, x.value, (d ? " my" : "") + (x.sure === false ? " chk" : ""), `data-pks1box="${si}|${k}"`, d ? x.orig : null)); });
+      const tags = [];
+      if (it.shots.length > 1) tags.push(t("pks_joined").replace("{n}", it.shots.length));
+      if (g.kind === "noread") tags.push(t("pks_found_no_items"));
+      const edited = g.sibs.map(([o]) => o.edited).find(Boolean);
+      return `<div class="pkl-card pks1-card${same || g.kind === "noread" ? " same" : ""}" data-pks1tb="${esc(String(tb.id))}">
+        <div class="pkl-l"><div class="pkl-rt"><span class="pkl-pic">${lead ? pic(lead) : "&#127873;"}</span><div class="pkl-cm"><b>${esc(tbName(tb))}</b><small class="pks1-sub">${esc(sub)}${only ? "" : ` &middot; <button type="button" class="pks1-wr" data-pksfind="${i0}">${esc(t("pks_wrong"))} &#8250;</button>`}</small></div></div>
+        ${chips}${bx.length ? `<div class="pkl-bxs pks1-bxs">${bx.join("")}</div>` : ""}
+        ${tags.length ? `<div class="meta pks1-tg">${tags.map(esc).join(" &middot; ")}</div>` : ""}
+        ${IS_OWNER ? `<button type="button" class="pks1-ed" data-pksedit="${i0}">&#9998; ${esc(t("pks_edit"))} &#8250;</button>` : ""}${edited ? ` <span class="pur-cmp pur-cmp-both">&#10003; ${esc(t(edited === "saved" ? "pks_saved_tag" : "pks_edited_tag"))}</span>` : ""}</div>
+        <div class="pkl-r">${same ? `<span class="pks1-same">&#10003; ${esc(t("pks1_same"))}</span>` : `<button type="button" class="pks-rm pks1-x" data-pksrmall="${i0}" aria-label="${esc(t("pks_remove"))}" title="${esc(t("pks_remove"))}">&#10005;</button>`}<span class="pkl-pb pks1-pb"><b>${esc(stepPrice(it))}</b></span></div></div>`;
+    };
+    const needRows = [];
+    if (filt === "all" || filt === "new") nf.forEach(([it, i]) => {
+      const lead = (it.tiles.find((x) => scanPkKnown(x)) || {}).name;
+      needRows.push(`<div class="pks1-need">${rmBtn(i).replace('class="pks-rm"', 'class="pks-rm pks1-nx"')}<span class="pkl-pic">${lead ? pic(lead) : "&#127873;"}</span><span class="pks1-nt"><b>${esc(it.title || "?")}</b><small>${esc(t("pks1_not_site"))} &middot; ${esc(t("pks_shot_n").replace("{n}", it.shots.map((x) => x + 1).join(", ")))}</small></span><span class="pks1-nb"><button type="button" class="cg-bpbtn pks1-pick" data-pksfind="${i}">${esc(t("pks1_pick"))} &#8250;</button><button type="button" class="cg-bpbtn pks-green" data-pksmake="${i}">+ ${esc(t("pks1_create"))}</button></span></div>`);
+    });
+    if (filt === "all") unk.forEach(([i, k]) => {
+      const x = items[i].tiles[k];
+      needRows.push(`<div class="pks1-need"><span class="pks1-uk"><img src="${esc(x.img)}" alt="" /><i>?</i></span><span class="pks1-nt"><b>${esc(x.pick ? materialDisplayName(x.pick) || x.pick : t("pks1_unknown"))}</b><small>${items[i].tb ? esc(t("pks1_in").replace("{name}", tbName(items[i].tb))) + " &middot; " : ""}&times;${x.value == null ? "?" : esc(String(x.value))}</small></span><span class="pks1-nb"><button type="button" class="cg-bpbtn pks-gold" data-pkswhat="${i}|${k}">${esc(t("pks_what"))}</button><button type="button" class="cg-bpbtn" data-pksrmt="${i}|${k}">${esc(t("pks_skip"))}</button></span></div>`);
+    });
+    const diffs = groups.filter((g) => g.kind === "differ"), matches = groups.filter((g) => g.kind === "match"), noreads = groups.filter((g) => g.kind === "noread");
+    const pill = (cls, n, k) => (n ? `<span class="pks1-pl ${cls}">${esc(t(k).replace("{n}", n))}</span>` : "");
+    const fb = (k, label, n) => `<button type="button" class="pks1-fb${filt === k ? " on" : ""}" data-pks1f="${k}" aria-pressed="${filt === k}">${esc(label)} ${n}</button>`;
+    const sec = (cls, label, n, right) => `<div class="pks1-sh ${cls}"><span><i aria-hidden="true"></i>${esc(label)} &middot; ${n}</span>${right || ""}</div>`;
+    let body = `<div class="pks1-sum"><div class="pks1-st"><div><b class="pks1-big">${esc(t(nPacks === 1 ? "pks1_1_pack" : "pks1_n_packs").replace("{n}", nPacks))}</b><small>${esc(t("pks1_read_from"))}</small></div><div class="pks1-pls">${pill("g", nDiff, "pks1_differ")}${pill("ok", nMatch, "pks1_match")}${pill("new", nNew, "pks1_new")}${pill("bad", unk.length, "pks1_unknown_n")}</div></div>
+      <div class="pks1-fbs">${fb("all", t("pkl_all"), nPacks)}${fb("differ", t("pks1_f_differ"), nDiff)}${fb("match", t("pks1_f_match"), nMatch)}${fb("new", t("pks1_f_new"), nNew)}</div></div>`;
+    if (needRows.length) body += sec("need", t("pks1_needs_you"), needRows.length) + needRows.join("");
+    if ((filt === "all" || filt === "differ") && diffs.length) body += sec("diff", t("pks1_differs"), diffs.length) + diffs.map((g) => packCard(g, false)).join("");
+    if (filt === "all" && noreads.length) body += sec("no", t("pks1_noread"), noreads.length) + noreads.map((g) => packCard(g, false)).join("");
+    if (filt === "match" && matches.length) body += matches.map((g) => packCard(g, true)).join("");
+    if (filt === "all" && matches.length) {
+      body += `<div class="pks1-sh"><span>${esc(t("pks1_same_site"))}</span></div><button type="button" class="pks1-mf" data-pks1mf aria-expanded="${matchOpen}"><span class="pkl-stk">${matches.slice(0, 3).map((g) => { const e = packEffectiveCols(g.tb), n = Object.values(e).find((v) => v !== "Gems"); return `<span>${n ? pic(n) : "&#127873;"}</span>`; }).join("")}</span><span class="pks1-mt"><b>&#10003; ${esc(t(matches.length === 1 ? "pks1_1_match" : "pks1_n_match").replace("{n}", matches.length))}</b><small>${esc(matches.slice(0, 3).map((g) => tbName(g.tb)).join(" · "))}</small></span><span class="pks1-ms">${esc(t(matchOpen ? "g1_hide" : "pks1_show"))} ${matchOpen ? "&#9652;" : "&#9656;"}</span></button>`;
+      if (matchOpen) body += matches.map((g) => packCard(g, true)).join("");
+    }
+    if (!nPacks) body += `<div class="meta">${esc(t("pks_none"))}</div>`;
+    if (filt === "all" && skipped) body += `<div class="meta pks-skp">${esc(t("pks_skipped").replace("{n}", skipped))}</div>`;
+    if (filt === "all" && ladder) body += `<label class="pks-later"><span><b>${esc(t("pks_later"))}</b><small>${esc(t("pks_later_d"))}</small></span><input type="checkbox" class="pkv-sw" data-pkslater ${later ? "checked" : ""} /></label>${okItems.filter((it) => (groups.find((g) => g.tb === it.tb) || {}).ch).map(stepsTable).join("")}`;
+    body += `<div class="meta pks1-foot">${esc(t("pks1_legend"))}</div>`;
+    const nSave = nCh;
+    modal.innerHTML = `<div class="modal-box pks-box pks-chk pks1">
+      <div class="pks1-h"><div><b>&#128247; ${esc(t("pks_check"))}</b><small>${esc(t("pks1_head_sub").replace("{s}", shots.length))}</small></div>${closeXHtml("data-scanclose", "pks1-hx")}</div>
+      <div class="pks1-b">${body}</div>
+      <div class="pks1-f"><button class="btn ghost" type="button" data-scanclose>${esc(t(IS_OWNER ? "close_button" : "cancel"))}</button>${IS_OWNER ? "" : `<button class="btn pks1-save" type="button" data-pkssave ${nSave || offerN ? "" : "disabled"}>${esc(nSave === 1 ? t("pks1_save1") : nSave ? t("pks1_save_n").replace("{n}", nSave) : t("pks_save"))}</button>`}</div></div>`;
     const box = modal.querySelector(".modal-box");
-    modal.querySelector("[data-scanclose]").onclick = close;
+    modal.querySelectorAll("[data-scanclose]").forEach((b) => { b.onclick = close; });
     box.addEventListener("change", (e) => {
-      const tl = e.target.closest("[data-pkst]");
-      if (tl) { const i = Number(tl.closest("[data-pksi]").dataset.pksi), x = items[i].tiles[Number(tl.dataset.pkst)]; x.value = tl.value.replace(/\D/g, "") === "" ? null : Number(tl.value.replace(/\D/g, "")); x.sure = true; keepScroll(showCheck); return; }
-      const gm = e.target.closest("[data-pksgem]");
-      if (gm) { items[Number(gm.dataset.pksgem)].gems = Number(gm.value.replace(/\D/g, "")) || 0; keepScroll(showCheck); return; }
       if (e.target.matches("[data-pkslater]")) { later = e.target.checked; keepScroll(showCheck); }
     });
     box.addEventListener("click", (e) => {
+      const fl = e.target.closest("[data-pks1f]");
+      if (fl) { filt = fl.dataset.pks1f; keepScroll(showCheck); return; }
+      if (e.target.closest("[data-pks1mf]")) { matchOpen = !matchOpen; keepScroll(showCheck); return; }
+      const sp = e.target.closest("[data-pks1step]");
+      if (sp) { const it = items[Number(sp.dataset.pks1step)]; shownStep.set(it.tb, Number(sp.dataset.pks1step)); keepScroll(showCheck); return; }
+      const bx = e.target.closest("[data-pks1box]");
+      if (bx) { const [j, k] = bx.dataset.pks1box.split("|"); amountSheet(Number(j), k); return; }
       const f = e.target.closest("[data-pksfind]");
       if (f) { pickPack(Number(f.dataset.pksfind)); return; }
       const sk = e.target.closest("[data-pksskip]");
@@ -1987,15 +2132,16 @@ function openPackScanMain(opts) {
       const ed = e.target.closest("[data-pksedit]");
       if (ed) {
         // a step inside Scan: the check screen hides (kept), the pack window edits on top, then comes back here
-        const it = items[Number(ed.dataset.pksedit)], cells = {}, y = box.scrollTop;
-        Object.entries(changesOf(it)).forEach(([key, v]) => { cells[key] = v; });
+        const it = items[Number(ed.dataset.pksedit)], cells = {}, sc = modal.querySelector(".pks1-b"), y = sc ? sc.scrollTop : 0;
+        items.filter((o) => o.tb === it.tb && !o.skip).forEach((o) => Object.entries(changesOf(o)).forEach(([key, v]) => { cells[key] = v; }));
         modal.style.display = "none";
+        offerPicks();
         const ok = opts.fill(String(it.tb.id), it.ri, cells, (kind) => {
           if (modal._scanRun !== run) return;
           it.edited = kind;
           modal.style.display = "flex";
           showCheck();
-          const b2 = modal.querySelector(".modal-box");
+          const b2 = modal.querySelector(".pks1-b");
           if (b2) b2.scrollTop = y;
         });
         if (ok === false) modal.style.display = "flex";
@@ -2003,17 +2149,38 @@ function openPackScanMain(opts) {
       }
       const rm = e.target.closest("[data-pksrm]");
       if (rm) { items[Number(rm.dataset.pksrm)].skip = true; keepScroll(showCheck); return; }
+      const rma = e.target.closest("[data-pksrmall]");
+      if (rma) { const tb0 = items[Number(rma.dataset.pksrmall)].tb; items.forEach((o) => { if (o.tb === tb0) o.skip = true; }); keepScroll(showCheck); return; }
       const rmt = e.target.closest("[data-pksrmt]");
       if (rmt) { const [i, k] = rmt.dataset.pksrmt.split("|").map(Number); items[i].tiles[k].skip = true; keepScroll(showCheck); return; }
       if (e.target.closest("[data-pkssave]")) save();
     });
+  };
+  // A gold box tapped: its amount in a small sheet (number box, ↺ Use site N, Done).
+  const amountSheet = (j, k) => {
+    const it = items[j]; if (!it) return;
+    const gem = k === "g", x = gem ? null : it.tiles[Number(k)];
+    const nm = gem ? "Gems" : x.nm, val = gem ? it.gems : x.value, site = gem ? it.gemSite : x.orig;
+    const s = sheet(`<div class="pks-sh-h pks1-ash"><span class="pkl-pic">${pic(nm)}</span><span class="pks1-nt"><b>${esc(materialDisplayName(nm) || nm)}</b><small>${esc(tbName(it.tb))}${it.ri != null ? " · " + esc(t("pkd_step").replace("{n}", it.ri + 1)) : ""}</small></span>${closeXHtml("data-pksx", "pks-x")}</div>
+      <label class="pks1-ain"><input inputmode="numeric" class="keep-w" data-pks1amt value="${val == null ? "" : esc(String(val))}" aria-label="${esc(materialDisplayName(nm) || nm)}" /><small>${esc(t("pks1_your_game"))}</small></label>
+      <div class="pks1-arow"><span>${site != null ? esc(t("pks1_site_has").replace("{n}", site.toLocaleString())) : ""}</span>${site != null ? `<button type="button" class="cg-bpbtn" data-pks1use>&#8634; ${esc(t("pks1_use_site").replace("{n}", site.toLocaleString()))}</button>` : ""}<button type="button" class="cg-bpbtn pks-green" data-pks1done>${esc(t("mpn_done"))}</button></div>`);
+    const inp = s.querySelector("[data-pks1amt]");
+    const put = (v) => { if (gem) it.gems = v == null ? 0 : v; else { x.value = v; x.sure = true; } };
+    const done = (v) => { put(v); s.remove(); keepScroll(showCheck); };
+    s.addEventListener("click", (e) => {
+      if (e.target.closest("[data-pksx]")) { s.remove(); return; }
+      if (e.target.closest("[data-pks1use]")) { done(site); return; }
+      if (e.target.closest("[data-pks1done]")) { const d = inp.value.replace(/\D/g, ""); done(d === "" ? null : Number(d)); }
+    });
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { const d = inp.value.replace(/\D/g, ""); done(d === "" ? null : Number(d)); } });
+    setTimeout(() => { try { inp.focus(); inp.select(); } catch (e) { /* */ } }, 50);
   };
   // a redraw while one runs (a box's change firing again as the old screen is replaced) is skipped
   let drawing = false;
   const keepScroll = (fn) => {
     if (drawing) return;
     drawing = true;
-    try { const b = modal.querySelector(".modal-box"), y = b ? b.scrollTop : 0; fn(); const b2 = modal.querySelector(".modal-box"); if (b2) b2.scrollTop = y; } finally { drawing = false; }
+    try { const q = () => modal.querySelector(".pks1-b") || modal.querySelector(".modal-box"), b = q(), y = b ? b.scrollTop : 0; fn(); const b2 = q(); if (b2) b2.scrollTop = y; } finally { drawing = false; }
   };
   // A small sheet over the check screen.
   const sheet = (html) => {
@@ -2044,7 +2211,7 @@ function openPackScanMain(opts) {
       if (e.target.closest("[data-pksx]")) { s.remove(); return; }
       if (e.target.closest("[data-pksnew]")) { s.remove(); makePack(i); return; }
       const p = e.target.closest("[data-pkspp]");
-      if (p) { const tb = tables.find((x) => String(x.id) === p.dataset.pkspp); s.remove(); it.skip = false; setPack(it, tb); keepScroll(showCheck); }
+      if (p) { const tb = tables.find((x) => String(x.id) === p.dataset.pkspp), old = it.tb; s.remove(); it.skip = false; if (old) items.forEach((o) => { if (o !== it && o.tb === old && !o.skip) setPack(o, tb); }); setPack(it, tb); keepScroll(showCheck); }
     });
   };
   const whatIs = (i, k) => {
@@ -2081,12 +2248,24 @@ function openPackScanMain(opts) {
     const it = items[i];
     const list = [];
     it.tiles.forEach((x) => { const n = x.pick || (scanPkKnown(x) ? packResourceByName(x.name) || x.name : null); if (n && !x.skip && x.value > 0) list.push({ name: n, n: x.value }); });
-    close();
-    opts.create({ title: it.title, price: it.price ? it.price.n : null, code: it.price ? it.price.code : "", items: list, gems: it.gems || 0, unknown: it.tiles.filter((x) => !scanPkKnown(x) && !x.pick && !x.resource && !x.skip).length });
+    // a step inside Scan (owner, 3 Dec 2026): the check screen hides (kept); ✕ / Back on the
+    // New pack window bring it back where it was
+    const y = (modal.querySelector(".pks1-b") || {}).scrollTop || 0;
+    modal.style.display = "none";
+    const back = () => {
+      if (modal._scanRun !== run) return;
+      modal.style.display = "flex";
+      showCheck();
+      const b2 = modal.querySelector(".pks1-b");
+      if (b2) b2.scrollTop = y;
+    };
+    opts.create({ back, sure: !!(it.price && it.price.sure !== false), title: it.title, price: it.price ? it.price.n : null, code: it.price ? it.price.code : "", items: list, gems: it.gems || 0, unknown: it.tiles.filter((x) => !scanPkKnown(x) && !x.pick && !x.resource && !x.skip).length });
   };
   const save = () => {
+    offerPicks();
     const list = items.filter((it) => it.tb && !it.skip).map((it) => ({ id: String(it.tb.id), cells: changesOf(it) })).filter((x) => Object.keys(x.cells).length);
-    if (!list.length) return;
+    const offN = items.filter((it) => it.tb && !it.skip && it.priceOk && packIsOneOffer(it.tb.id)).length;
+    if (!list.length && !offN) return;
     close();
     opts.save(list);
   };

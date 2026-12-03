@@ -3634,8 +3634,18 @@ const T = {
   mpn_pvnote_mix: { en: "You pick the items; buy any price, in any order." },
   mpn_pvnote_card: { en: "One price you can buy any time." },
   mpn_add_step: { en: "Add a step" },
-  mpn_add_step_note: { en: "Pick any game price not used yet. Steps stay in price order, lowest first." },
+  mpn_add_step_note: { en: "Tick one or more game prices not used yet. Steps stay in price order, lowest first." },
   mpn_add_step_ok: { en: "Add step" },
+  mpn_add_n_steps: { en: "Add {n} steps" },
+  ng_c_src_own: { en: "From your date ({date})" },
+  ng_c_src_state: { en: "From your state age" },
+  ng_c_src_site: { en: "From the site's dates" },
+  ng_c_hall: { en: "Hall of Heroes: {name}" },
+  ng_c_day: { en: "day" },
+  ng_c_days: { en: "days" },
+  ng_c_set: { en: "Set date" },
+  mpn_check_price: { en: "check price" },
+  mpn_check_price_l: { en: "Scan wasn't sure of this price. Pick the price your game shows." },
   mpn_step_l: { en: "step" },
   mpn_step_price: { en: "Step {n} price" },
   mpn_gems_step: { en: "Gems in this step" },
@@ -3741,6 +3751,42 @@ const T = {
   pks_n_change: { en: "{n} to change" },
   pks_all_match: { en: "already matches" },
   pks_no_items: { en: "No items of this pack were read." },
+  scan_check_short: { en: "check" },
+  pks1_head_sub: { en: "{s} screenshots read · nothing saved yet" },
+  pks1_n_packs: { en: "{n} packs" },
+  pks1_1_pack: { en: "1 pack" },
+  pks1_read_from: { en: "read from your screenshots" },
+  pks1_differ: { en: "{n} differ" },
+  pks1_match: { en: "{n} match" },
+  pks1_new: { en: "{n} new" },
+  pks1_unknown_n: { en: "{n} unknown" },
+  pks1_f_differ: { en: "Differ" },
+  pks1_f_match: { en: "Match" },
+  pks1_f_new: { en: "New" },
+  pks1_needs_you: { en: "Needs you" },
+  pks1_differs: { en: "Differs from the site" },
+  pks1_noread: { en: "Pack found · items not read" },
+  pks1_same_site: { en: "Same as the site" },
+  pks1_n_match: { en: "{n} packs match the site" },
+  pks1_1_match: { en: "1 pack matches the site" },
+  pks1_show: { en: "Show" },
+  pks1_same: { en: "Same" },
+  pks1_site: { en: "site {n}" },
+  pks1_n_prices: { en: "{n} prices read" },
+  pks1_n_differ: { en: "{n} differ" },
+  pks1_not_site: { en: "Not on the site" },
+  pks1_pick: { en: "Pick" },
+  pks1_create: { en: "Create" },
+  pks1_unknown: { en: "Unknown item" },
+  pks1_in: { en: "In {name}" },
+  pks1_legend: { en: "Gold box = your game differs · \"site 100\" = the site's amount now." },
+  pks1_save_n: { en: "Save {n} changes" },
+  pks1_save1: { en: "Save 1 change" },
+  pks1_your_game: { en: "your game" },
+  pks1_site_has: { en: "The site has {n}" },
+  pks1_use_site: { en: "Use site {n}" },
+  pks_found_no_items: { en: "Pack found · items not read" },
+  pks_n_steps_read: { en: "{n} steps read" },
   pks_nf: { en: "Pack not found" },
   pks_nf_hint: { en: "Not on the site? Create it as your own pack, or skip it." },
   pks_shot_n: { en: "screenshot {n}" },
@@ -3751,8 +3797,25 @@ const T = {
   pks_unknown_hint: { en: "Not saved until you pick what it is" },
   pks_what: { en: "What is this?" },
   pks_skipped: { en: "Skipped tiles: {n} resource bundles (Meat, Wood, Coal, Iron …)" },
-  pks_later: { en: "Also set later steps the same way (×2, ×4, ×10, ×20)" },
-  pks_later_d: { en: "Step 2 = 2 × Step 1, and so on" },
+  pks_later: { en: "Work out the other steps from this one" },
+  pks_later_d: { en: "Uses the site's own ratio between steps" },
+  pkoff_sw: { en: "Each player gets one price" },
+  pkoff_sw_d: { en: "Players pick the price their game offers; plans use only that one" },
+  pkoff_title: { en: "Pick your offer" },
+  pkoff_sub: { en: "Your game offers one price of this pack. Pick yours to plan it." },
+  pkoff_pick: { en: "Pick your offer" },
+  pkoff_your: { en: "your offer" },
+  pkoff_1_of: { en: "1 of {n} prices" },
+  pkoff_n_prices: { en: "{n} prices" },
+  pkoff_pop_t: { en: "Your game offers" },
+  pkoff_pop_s: { en: "Pick the price your game shows" },
+  pkoff_default: { en: "default: highest" },
+  pkoff_game_offers: { en: "Your game offers:" },
+  pkoff_each: { en: "Each player gets one price of this pack. Plans use only yours." },
+  pks_st_step: { en: "Step" },
+  pks_st_scanned: { en: "scanned" },
+  pks_st_worked: { en: "worked out" },
+  pks_st_note: { en: "Grey = the site's amount now · gems kept as the site's" },
   pks_sum_change: { en: "{n} packs change" },
   pks_sum_match: { en: "{n} already match" },
   pks_save: { en: "Save my amounts" },
@@ -12496,8 +12559,9 @@ function purNewGenTables(tables) { return (tables || []).filter((tb) => packIsNe
 // of one event (Same dates as) are one chip.
 let NG_SET_OPEN = false; // ✎ Set date panel open (for the visit)
 let NG_FACES_ASKED = false; // the heroes table was asked for the Hall faces once
-function renderPurNewGen(el, tables, onChange) {
+function renderPurNewGen(el, tables, onChange, opts) {
   if (!el) return;
+  const compact = !!(opts && opts.compact);
   const ngTables = purNewGenTables(tables);
   if (!ngTables.length) { el.innerHTML = ""; return; }
   const loc = LANG === "en" ? undefined : LANG;
@@ -12573,15 +12637,20 @@ function renderPurNewGen(el, tables, onChange) {
     const cls = i <= ci ? " done" : i === nextI ? " next" : "";
     return `<div class="ng-st${cls}"><span class="ng-dot" aria-hidden="true"></span><div class="ng-sh">${faceHtml(gen, "ng-sf")}<b>${gen ? esc(t("pur_gen").replace("{n}", gen)) : esc(fmtShort(starts[i]))}</b>${pill}</div>${rows}</div>`;
   }).join("");
-  el.innerHTML = `<div class="ng-n1">
+  // compact (the Packs page's Pack dates window, step 162): one gold-edged part, no "Packs by Gen"
+  const cSrc = own ? t("ng_c_src_own").replace("{date}", fmtShort(packParseDay(ng.last) || new Date())) : sg ? t("ng_c_src_state") : t(base ? "ng_c_src_site" : "ng_src_none");
+  if (compact) el.innerHTML = `<div class="ng-c"><div class="ng-ch">&#11088; ${esc(t("pkb_new_heroes"))}</div>
+    ${nx ? `<div class="ng-cr">${faceHtml(nx.gen, "ng-cf")}<div class="ng-ct2"><small>${esc(t("ng_next_lbl"))}</small><b>${nx.gen ? `${esc(t("pur_gen").replace("{n}", nx.gen))} · ` : ""}${esc(nxDay)}</b><span>${esc(t("pkb_ng_in").replace("{n}", nx.days))}${nx.hall ? ` · ${esc(t("ng_c_hall").replace("{name}", nx.hall))}` : ""}</span></div><span class="ng-cd"><b>${nx.days}</b><small>${esc(t(nx.days === 1 ? "ng_c_day" : "ng_c_days"))}</small></span></div>` : `<div class="ng-sub">${esc(t("pkb_ng_sub_set"))}</div>`}
+    <div class="ng-cs"><span>${esc(cSrc)}</span><button type="button" class="linklike ng-csb" data-ngset aria-expanded="${setOpen}">${esc(t("ng_c_set"))} &#8250;</button></div>${setHtml}</div>`;
+  else el.innerHTML = `<div class="ng-n1">
     <div class="panel ng-card">${ansTop}<div class="ng-src"><span>${srcTxt}</span><button type="button" class="btn small ghost ng-setbtn${setOpen ? " on" : ""}" data-ngset aria-expanded="${setOpen}">&#9998; ${esc(t("ng_set_date"))}</button></div>${setHtml}</div>
     ${tlHtml ? `<div class="panel ng-card"><div class="ng-ct">${esc(t("ng_by_gen"))}</div><div class="ng-tl">${tlHtml}</div></div>` : ""}
   </div>`;
-  const again = () => { renderPurNewGen(el, tables, onChange); if (onChange) onChange(); };
+  const again = () => { renderPurNewGen(el, tables, onChange, opts); if (onChange) onChange(); };
   // Hall faces: the heroes table (the Dashboard's same read) when not loaded yet.
-  if (!NG_FACES_ASKED && [nx && nx.gen, ...gens.map((i) => (cur ? cur + i : null))].some((g) => g && HALL_OF_HEROES_HERO[g] && !HERO_IMG_BY_NAME[HALL_OF_HEROES_HERO[g]])) {
+  if (!NG_FACES_ASKED && [nx && nx.gen, ...(compact ? [] : gens).map((i) => (cur ? cur + i : null))].some((g) => g && HALL_OF_HEROES_HERO[g] && !HERO_IMG_BY_NAME[HALL_OF_HEROES_HERO[g]])) {
     NG_FACES_ASKED = true;
-    ngHeroRows().then((rows) => { noteHeroImages(rows); if (el.isConnected) renderPurNewGen(el, tables, onChange); }).catch(() => {});
+    ngHeroRows().then((rows) => { noteHeroImages(rows); if (el.isConnected) renderPurNewGen(el, tables, onChange, opts); }).catch(() => {});
   }
   el.querySelectorAll("[data-ngset]").forEach((b) => b.addEventListener("click", () => {
     const box = el.querySelector(".ng-set");
@@ -13685,8 +13754,8 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 // err.stale and the caller says so.
 const CODE_FILES = {
   admin: "admin.min.js?v=4f23b6a471",
-  scan: "scan.min.js?v=b098c1057e",
-  packs: "packs.min.js?v=652db72d70",
+  scan: "scan.min.js?v=dc9e8706e6",
+  packs: "packs.min.js?v=f8e9eb36ef",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
   budgets: "budgets.min.js?v=6d13d80f0d",
@@ -15858,6 +15927,38 @@ function vipRowLevel(tableId, ri) {
   const v = packLinkRaw(tableId).l.vipRows;
   return Array.isArray(v) ? Number(v[ri]) || 0 : 0;
 }
+// "Your offer" packs (owner, 3 Dec 2026; step 162): the game shows each player
+// only ONE price of the pack (link `oneOffer: true`). Each person's pick is kept
+// on the phone in localStorage "pack_my_offer" = { tableId: rowIndex }; no pick
+// = the highest price row. Plans use only that row.
+function packIsOneOffer(tableId) { return packLinkRaw(tableId).l.oneOffer === true; }
+function packMyOffers() {
+  try { const v = JSON.parse(localStorage.getItem("pack_my_offer") || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch (e) { return {}; }
+}
+function packOfferPicked(tableId) {
+  if (!packIsOneOffer(tableId)) return null;
+  const v = packMyOffers()[String(tableId)];
+  return Number.isInteger(v) && v >= 0 ? v : null;
+}
+function packOfferSig() { try { return localStorage.getItem("pack_my_offer") || ""; } catch (e) { return ""; } }
+// The row index plans use: the pick when it is a row with a price, else the highest price.
+function packOfferRow(table) {
+  if (!table) return -1;
+  const pc = packLinkFor(table.id).priceCol || 0, rows = table.rows || [];
+  const priceOf = (ri) => packParseNum(((rows[ri] || {}).cells || [])[pc]);
+  const p = packOfferPicked(table.id);
+  if (p != null && priceOf(p) > 0) return p;
+  let best = -1;
+  rows.forEach((r, ri) => { if (priceOf(ri) > 0 && (best < 0 || priceOf(ri) > priceOf(best))) best = ri; });
+  return best;
+}
+function packOfferSet(tableId, ri) {
+  const all = packMyOffers();
+  if (ri == null) delete all[String(tableId)]; else all[String(tableId)] = Number(ri);
+  try { localStorage.setItem("pack_my_offer", JSON.stringify(all)); } catch (e) { /* private window */ }
+  PACK_PLAN_CACHE.clear();
+  if (typeof budgetInvalidate === "function") budgetInvalidate();
+}
 function packIsFirstBuy(tableId) { return packLinkRaw(tableId).l.firstBuy === true; }
 // The first purchase reward is planned only while its hero still needs unlocking
 // (the last hero shard plan has her with unlock shards): anyone who has her
@@ -15968,7 +16069,7 @@ function ngFirstApplyDated(res) {
 }
 // What the built pack list depends on besides the tables (new heroes' copies,
 // the VIP tier for the VIP rows).
-function packBuiltSig() { return `${ngHeroSig()}|vip${vipTierNow()}`; }
+function packBuiltSig() { return `${ngHeroSig()}|vip${vipTierNow()}|off${packOfferSig()}`; }
 function packMineFind(id) { return MY_PACKS.find((x) => x.id === String(id)) || null; }
 // Weekly cards a visitor already bought whose rewards are still coming ({ tableId: { d, on } }).
 let MY_CARDS_ACTIVE = {};
@@ -16456,6 +16557,7 @@ function packColMultiplier(link, ci) {
 }
 function packOffersFor(table, keepEmpty) {
   const link = packLinkFor(table.id);
+  const oneOff = packIsOneOffer(table.id) ? packOfferRow(table) : -1;
   const cols = packEffectiveCols(table);
   const mapped = Object.keys(cols).filter((i) => cols[i]);
   if (!mapped.length) return [];
@@ -16479,6 +16581,8 @@ function packOffersFor(table, keepEmpty) {
       // VIP packs: only the levels the person's VIP tier has reached.
       const vipLv = vipRowLevel(table.id, ri);
       if (vipLv && vipLv > vipTierNow()) return null;
+      // "Your offer" packs: only the price this person's game offers.
+      if (oneOff >= 0 && ri !== oneOff) return null;
       return { price, gives, label, row: ri };
     })
     .filter((o) => o && o.price > 0 && (keepEmpty || Object.keys(o.gives).length));
@@ -17114,7 +17218,7 @@ function packShiningBonusOf(tb, link) {
 // most tables, so each table is built once and reused (kept with the other
 // built groups in PACK_GROUPS_CACHE; the key covers labels, currency and day).
 function packTableGroups(tb) {
-  const cacheKey = [tb.id, LANG, DISPLAY_CURRENCY, new Date().toDateString(), vipTierNow(), petMarksBuyAs()].join("|");
+  const cacheKey = [tb.id, LANG, DISPLAY_CURRENCY, new Date().toDateString(), vipTierNow(), petMarksBuyAs(), packOfferPicked(tb.id)].join("|");
   const per = PACK_GROUPS_CACHE.perTable;
   if (per && per.has(cacheKey)) return per.get(cacheKey);
   const groups = [];
@@ -18040,7 +18144,9 @@ function placePop(pop, anchor, opts) {
   const shown = maxH == null ? h : Math.min(h, maxH);
   const aw = area.right - area.left;
   if (w > aw) w = aw;
-  let left = opts.align === "center" ? a.left + a.width / 2 - w / 2 : r0.left;
+  // align "end": the pop's end edge on the button's end edge (right, or left in Arabic)
+  const rtl = document.documentElement.dir === "rtl";
+  let left = opts.align === "center" ? a.left + a.width / 2 - w / 2 : opts.align === "end" ? (rtl ? a.left : a.right - w) : r0.left;
   left = Math.max(area.left, Math.min(area.right - w, left));
   const top = up ? a.top - gap - shown : a.bottom + gap;
   const st = pop.style;
