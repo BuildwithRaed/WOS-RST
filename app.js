@@ -2865,6 +2865,20 @@ const T = {
   budgets_view_cheapest: { en: "Cheapest" },
   budgets_view_budget: { en: "My budget" },
   b3_follow: { en: "My Purchases follows this plan" },
+  pkw_pop_picked: { en: "Picked {n} times:" },
+  bpk_line: { en: "{n} of {m} packs counted" },
+  bpk_line_sub: { en: "Fewer packs = faster, more personal plan" },
+  bpk_choose: { en: "Choose" },
+  bpk_title: { en: "Packs counted in Budgets" },
+  bpk_tip: { en: "Untick packs you'd never buy. The plan is worked out {fast} and only suggests packs you really buy." },
+  bpk_fast: { en: "faster" },
+  bpk_warn: { en: "If you untick a pack the plan uses because it is the cheapest, the plan can cost a bit more or take longer." },
+  bpk_count: { en: "{n} of {m} counted" },
+  bpk_tick_all: { en: "Tick all" },
+  bpk_grp_n: { en: "{n} of {m}" },
+  bpk_in_plan: { en: "in your plan" },
+  bpk_part: { en: "{n} of {m} on" },
+  bpk_save: { en: "Save · plan again" },
   b3_follow_pick: { en: "pick it here" },
   b3_follow_both: { en: "Pick the plan both pages follow" },
   b3_week_todo: { en: "This week · still to buy {v}" },
@@ -13797,10 +13811,10 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=4f23b6a471",
   scan: "scan.min.js?v=9d216aa67c",
-  packs: "packs.min.js?v=09e271c0dc",
+  packs: "packs.min.js?v=80016db061",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
-  budgets: "budgets.min.js?v=6d13d80f0d",
+  budgets: "budgets.min.js?v=f5f70ec8d6",
 };
 const CODE_P = {}, CODE_OK = {};
 function loadCode(name) {

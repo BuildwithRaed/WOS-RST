@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "09e271c0dc";
+window.PACKS_BUILD = "80016db061";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -2789,8 +2789,12 @@ async function renderPacksPageMain() {
       const o = pkbChoiceOutcomes(x.name);
       if (o.length) more = `<small>${esc(t("pkw_pop_choice"))} ${o.map((y) => `${esc(fmtNum(Math.round(x.n * y.per * 100) / 100))} ${esc(materialDisplayName(itemShortName(y.name)))}`).join(" / ")}</small>`;
     }
+    if (x.pick > 0) { const v = x.n * x.pick; more += `<small class="g">${esc(t("pkw_pop_picked").replace("{n}", x.pick))} <b>${pkbIsMin(x.name) ? esc(pkbMinTxt(v)) : `&times;${esc(fmtNum(Math.round(v * 1000) / 1000))}`}</b></small>`; }
     return `<b class="pwn-pn">${esc(label)}${k === "random" ? ` <span class="pwn-rt in">${esc(t("pkd_random"))}</span>` : ""}</b><b class="pwn-pa">${full}</b>${more}`;
   }
+  // Pick packs (Wishful, Mix & Match …): each box knows the pack's pick count, so its
+  // pop-over can say what picking that item every time gives (step 165).
+  function pkbPickMark(items, lk) { return lk.pickCols > 0 ? items.map((x) => ({ ...x, pick: lk.pickCols })) : items; }
   function pkbBoxPop(btn) {
     const box = btn.closest(".pkd");
     if (!box) return;
@@ -2980,7 +2984,7 @@ async function renderPacksPageMain() {
       const n = stepRows.length, sg = pkbSplitGems(pkbSumRows(tb, lk, stepRows));
       body += pkbGemStrip(sg.gems);
       if (pickN) {
-        body += `<div class="pwn-lab b"><b>${esc(t("pkw_pick_each_over").replace("{n}", pickN).replace("{m}", n))}</b></div>${pkbBoxes5(sg.items)}<div class="pwn-note gold">${esc(t("pkw_you_get_game").replace("{n}", pickN))}</div>`;
+        body += `<div class="pwn-lab b"><b>${esc(t("pkw_pick_each_over").replace("{n}", pickN).replace("{m}", n))}</b></div>${pkbBoxes5(pkbPickMark(sg.items, lk))}<div class="pwn-note gold">${esc(t("pkw_you_get_game").replace("{n}", pickN))}</div>`;
       } else body += pkbBoxes5(sg.items) + pkbChestLine(sg.items);
       price = sumAll;
       priceLab = seq ? t("pkd_tot_all").replace("{n}", n) : n === 2 ? t("pkw_both_prices") : t("pkw_all_prices").replace("{n}", n);
@@ -2992,7 +2996,7 @@ async function renderPacksPageMain() {
       if (k >= 0) body += `<div class="pwn-lab">${esc(t("pkw_gives").replace("{p}", pkbBare(pkbPriceOf(m, x))))}</div>`;
       if (pickN) {
         body += `<div class="pwn-lab b"><b>${esc(t("pkw_pick_of").replace("{n}", pickN).replace("{m}", sg.items.length))}</b> <small>${esc(t("pkw_step_amounts").replace("{n}", step + 1))}</small></div>`;
-        body += pkbBoxes5(sg.items);
+        body += pkbBoxes5(pkbPickMark(sg.items, lk));
       } else body += pkbBoxes5(sg.items) + pkbChestLine(sg.items);
       price = pkbPriceOf(m, x);
       if (k >= 0) { priceLab = t("pkw_shown_price"); note = t("pkw_daily_note"); }
