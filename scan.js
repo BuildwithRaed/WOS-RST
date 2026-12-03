@@ -5,7 +5,7 @@
 // openBackpackScanMain()). Keep it that way: anything another page uses belongs in
 // app.js (SCAN_SIZE_COLORS, bpItemTab, SCAN_LEARNED, scanLearnedLoad …).
 // Build id: checked by loadScanCode() (written by tools/stamp.js, don't edit).
-window.SCAN_BUILD = "021cc466f8";
+window.SCAN_BUILD = "d74fd8d63a";
 
 
 // ---- Backpack: read game screenshots ----
@@ -1585,7 +1585,21 @@ async function scanPackPrice(worker, im, b) {
   for (let i = 0; i < d.length; i += 4) { const v = Math.min(d[i], d[i + 1], d[i + 2]) > 200 ? 0 : 255; d[i] = d[i + 1] = d[i + 2] = v; }
   g.putImageData(id, 0, 0);
   const r = await scanRead(worker, c, { tessedit_pageseg_mode: "7", tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ$€£¥₩0123456789., " });
-  return scanPackParsePrice(r.text);
+  const p1 = scanPackParsePrice(r.text);
+  if (p1 && p1.sure !== false && /\.\d\d$/.test(String(p1.n.toFixed ? p1.n.toFixed(2) : p1.n)) && b.h < b.w * 0.45) return p1;
+  // a price that wraps onto two lines in a tall button ("QAR 369.9" / "9", owner 3 Dec 2026): read it as a block, join the lines
+  const k2 = Math.min(3, 130 / sh), c2 = scanCanvas(Math.round(sw * k2) + 32, Math.round(sh * k2) + 32), g2 = c2.getContext("2d", { willReadFrequently: true });
+  g2.fillStyle = "#fff"; g2.fillRect(0, 0, c2.width, c2.height);
+  g2.drawImage(im.c, sx, sy, sw, sh, 16, 16, Math.round(sw * k2), Math.round(sh * k2));
+  const id2 = g2.getImageData(0, 0, c2.width, c2.height), d2 = id2.data;
+  for (let i = 0; i < d2.length; i += 4) { const v = Math.min(d2[i], d2[i + 1], d2[i + 2]) > 200 ? 0 : 255; d2[i] = d2[i + 1] = d2[i + 2] = v; }
+  g2.putImageData(id2, 0, 0);
+  const r2 = await scanRead(worker, c2, { tessedit_pageseg_mode: "6", tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ$€£¥₩0123456789., " });
+  const ls = String(r2.text || "").split(/\n+/).map((x) => x.trim()).filter(Boolean);
+  const joined = ls.length > 1 && /^\d{1,2}$/.test(ls[ls.length - 1]) ? ls.slice(0, -1).join(" ") + ls[ls.length - 1] : ls.join(" ");
+  const p2 = scanPackParsePrice(joined);
+  if (p2 && /[.,]\d/.test(joined) && (!p1 || p1.sure === false || (b.h >= b.w * 0.45 && ls.length > 1))) return p2;
+  return p1 || p2;
 }
 function scanPackParsePrice(text) {
   const s0 = String(text || "").replace(/\s+/g, " ").trim();
@@ -1605,24 +1619,28 @@ function scanPackParsePrice(text) {
   const lastSep = Math.max(num.lastIndexOf("."), num.lastIndexOf(","));
   const odd = lastSep >= 0 && num.length - lastSep - 1 !== 2 && num.length - lastSep - 1 !== 3;
   const last = Math.max(num.lastIndexOf("."), num.lastIndexOf(","));
+  let oneDec = 0;
   if (last >= 0 && num.length - last - 1 === 2) num = num.slice(0, last).replace(/[.,]/g, "") + "." + num.slice(last + 1);
   // "36.9": the last 9 of a game price lost (prices end in .99)
-  else if (last >= 0 && num.length - last - 1 === 1) num = num.slice(0, last).replace(/[.,]/g, "") + "." + num.slice(last + 1) + "9";
+  else if (last >= 0 && num.length - last - 1 === 1) { oneDec = Math.floor(Number(num.slice(0, last).replace(/[.,]/g, ""))) + 0.99; num = num.slice(0, last).replace(/[.,]/g, "") + "." + num.slice(last + 1) + "9"; }
   else num = num.replace(/[.,]/g, "");
   const n = Number(num);
   if (!(n > 0)) return null;
   const code = (m[1] || "").replace("US$", "USD").replace("$", "USD").replace("€", "EUR").replace("£", "GBP");
   const out = { code, n, text: s0, sure: !fixed && !odd };
   if (alt) { const a2 = scanPackParsePrice(alt); if (a2) out.alt = { ...a2, sure: false }; }
+  // "369.5": a wrapped or misread last digit (game prices end in .99)
+  if (!out.alt && oneDec > 0 && oneDec !== n) out.alt = { code, n: oneDec, text: s0, sure: false };
   // "QAR 17": the ".99" lost (game prices end in .99)
   if (!out.alt && lastSep < 0 && Number.isInteger(n) && n < 1000) { out.alt = { code, n: n + 0.99, text: s0, sure: false }; out.sure = false; }
   return out;
 }
 // A shop tile's amount (built-in shop tiles): the white digits in its bottom-right corner,
 // cut from the screenshot itself (not the 140 px copy), or null.
-async function scanPackTileNum(worker, im, t) {
-  // two cuts (the digits sit right at the tile's edge, a little past the box found)
-  for (const [a0, aw, thr] of [[0.3, 0.85, 200], [0.35, 0.8, 190]]) {
+async function scanPackTileNum(worker, im, t, kmOnly) {
+  // two cuts (the digits sit right at the tile's edge, a little past the box found; a card's
+  // daily tiles sit close together, so not past it there)
+  for (const [a0, aw, thr] of t.part ? [[0.42, 0.58, 200], [0.46, 0.54, 190]] : [[0.3, 0.85, 200], [0.35, 0.8, 190]]) {
     const sx = t.x + t.w * a0, sy = t.y + t.w * 0.66, sw = Math.min(t.w * aw, im.w - sx), sh = t.w * 0.32;
     const k = 64 / sh, c = scanCanvas(Math.round(sw * k) + 32, 96), g = c.getContext("2d", { willReadFrequently: true });
     g.fillStyle = "#000"; g.fillRect(0, 0, c.width, c.height);
@@ -1634,6 +1652,7 @@ async function scanPackTileNum(worker, im, t) {
     // "10K" / "1.5M" (Steel's amount on the tile) as well as plain numbers
     const km = /^(\d{1,4}(?:\.\d)?)([KM])$/.exec(String(r.text || "").replace(/[\s,]/g, ""));
     if (km) return Math.round(Number(km[1]) * (km[2] === "M" ? 1e6 : 1e3));
+    if (kmOnly) continue;
     const n = String(r.text || "").replace(/[^\d]/g, "");
     if (/^\d{1,5}$/.test(n) && Number(n) > 0) return Number(n);
   }
@@ -1686,6 +1705,7 @@ const SCAN_PACK_TILES = [
   { n: "Coal", f: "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", bundle: true }, // green 1K bundle
   { n: "Iron", f: "InAdIG0cH2sbH2cbHGQaG2EZHF0ZGloXGlYYFD8XHy0pOT9GwsLDZGdmHC8doKagb3Judnp2ysrKPVk9GVQYGVkXG1sXG10YHmAZHGMaHmUbHmgaH2saIG0bKHQfJ3EgJG8fI20eIWgdHmQcH2EdH1sdGTsYMTg4OkNOOUJOVVthaG9xZWloOz06TlBOV1lYU1ZWOUI+GDkaHlkbH14bIGIdH2QcIWYcImkdIm0eJG8eJXAfK3okKnckKHUjJ3MhJm8hJG0hJGUgHD4bPUBAQ0lWP0hWQkxaWGJsYGhtcHR2dXd1dXd1dXd2YWdoYGlrTVZTHj8eI2IfJGofI20fJW8gKHEgKHMhKXUiKXckMoMpMoMqMoMpMoMpM4MrM30rLFElU1VRWltmVF1uVF9xWWRziI6Sm52bnZ6coKKes7Svx8jCrLGtipGQfoeIYmtpKEwjM3wrNIMrM4MqM4MqM4MpM4MpMoMqN4ktOIktOIguOIguOYMtK1AlT1NWWltnV1tqUlxvSlZlYGlym56cnaCcqquoyMnC09TM1dbP1dXPx8nCpqunhoyOY2xpLFYnOoYuOIguOIguN4gtOIgtOIktPI0yPI0yPI0xPYkyK1ImR05UTVRmVFhmS1NlPUdYRFJdYWpypqmlubu20tPM1NXP1NXQ1dbR1NXQ0dLMzM3EvsG5ipCSQlBOL2coPYwyPIwyPYwzPYwyPI0xQpI3QpI3QpI3Nm0sOEVGTFVoTlVoUVVlPkRWPEdUQlJebHd8xsjB1NXM1NXP09TP0dLNzM7J0tPO0dLO0NHLzc/Hu7+5a3R8M0k3PoM0QpI3QpI3QpI3QpI3SJg7SJg8SJI7KUMpRE5eTFVpUVdoS09bNDpGQE5bRlNge4WIz9LI0NLHz9DH0tTPzc7Kw8XAyMrEzc7J0NHM0NHMz9DKlJqdWmRsLlIqSJQ8SJg8SJg8SJg8TZw+Tp0/OnAuMjw+RE5gSlNnSk9ePUFMO0JNQk5dTVppXWpzmqCfyszC0NLG09XN09TPyMnEw8bAyszGycvFzc7I0NHLxMfEb3mCR1NRPnY0Tp1ATZ0+Tp0/U6JEU6FFM1wpRUtVRlBjSFFlNj9TPD9KO0JLQ0tZRU5dSVhoW2lzlZ6cztHG0dPI0tPM0dLNyMrE0dLN0dLNzc7Jzs/K0dLLoKWlZG14NEw4TZJAU6JDU6JEWadIWadHRn84Lzs6RU5iO0dbNkBVTVNfNT9MNDtJREpYR1FjT2BtYXF4m6OhztDEztDEzs/Jz9DL1NXQ09TP0dLN0dLNz9HLxsjDdn6FVWBnNFwtWaZIWadHXaxMXaxMWqJKJTonPkdZNkBUV2JwVF5tHyk9FRwvOUBOREtaTFhqXW55X252nKShy87BzM7Cz9DK09PP0dLN0dLMz9DL0NHK0NHKoqenSFVgJDkkW6RKX6xLY7JQY7JQY7BPN18vPUZSXmd2YGt5U19uLz5RGiM1ICg3P0ZUQ0xdVmN0XWx3YXB3nqaizM7DzM7Ey83GycvGzM7Izs/Ky8zFzM7IiI+TQVBdJTgpXqZOY7FQaLdVaLhVaLdVPms1UFpoXWl6Xmx7YW15ZXF7RlBdICs5JzA+QEhWRE5hTV5yV2l2aXqAoqqnx8rBxMe+ycvFysvGztDIzc/HwMO8dH6DQE9eKTwvYqhRaLdVbb1abr1abbxZV5BHRlRUZG97aHN+bHeAZ3J7ZnB4V2JsOUFNO0JNOkRWOkpfP1BlRlhrWGl3mKKky8/Fzc/Fzs/IzM3E0tPKzM3HX2pzQlBfMEM8YqRRbr1ZdMFdc8FedMFdbLFXNU4zS1FZTVNcTlRdUFhgT1hiTlllTFZhT1hkS1ZlRVNlPk1hPk5iPU9iQlJmb3qDt7y3ztDHzc7FyMrBwcO9VGBsQlBfNEZCYqFQdMFeeshiechie8hieMVgWZJIMEwpL0MsKzgtLzc3SlhqUmN2UmN1Xm6AYnKDe4eRXmlzOEZXPk9iPk9jPU5iSllpkJeayMzFyMrDtLe0S1hkQU1bK0IubbFZesdi", bundle: true }, // green 1K bundle
   { n: "Iron", f: "InAdIG0cH2sbH2cbHGQaG2EZHF0ZGloXGlYYFD8XHy0pOT9GwsLDZGdmHC8doKagb3Judnp2ysrKPVk9GVQYGVkXG1sXG10YHmAZHGMaHmUbHmgaH2saIG0bKHQfJ3EgJG8fI20eIWgdHmQcH2EdH1sdGTsYMTg4OkNOOUJOVVthaG9xZWloOz06TlBOV1lYU1ZWOUI+GDkaHlkbH14bIGIdH2QcIWYcImkdIm0eJG8eJXAfK3okKnckKHUjJ3MhJm8hJG0hJGUgHD4bPUBAQ0lWP0hWQkxaWGJsYGhtcHR2dXd1dXd1dXd2YWdoYGlrTVZTHj8eI2IfJGofI20fJW8gKHEgKHMhKXUiKXckMoMpMoMqMoMpMoMpM4MrM30rLFElU1VRWltmVF1uVF9xWWRziI6Sm52bnZ6coKKes7Svx8jCrLGtipGQfoeIYmtpKEwjM3wrNIMrM4MqM4MqM4MpM4MpMoMqN4ktOIktOIguOIguOYMtK1AlT1NWWltnV1tqUlxvSlZlYGlym56cnaCcqquoyMnC09TM1dbP1dXPx8nCpqunhoyOY2xpLFYnOoYuOIguOIguN4gtOIgtOIktPI0yPI0yPI0xPYkyK1ImR05UTVRmVFhmS1NlPUdYRFJdYWpypqmlubu20tPM1NXP1NXQ1dbR1NXQ0dLMzM3EvsG5ipCSQlBOL2coPYwyPIwyPYwzPYwyPI0xQpI3QpI3QpI3Nm0sOEVGTFVoTlVoUVVlPkRWPEdUQlJebHd8xsjB1NXM1NXP09TP0dLNzM7J0tPO0dLO0NHLzc/Hu7+5a3R8M0k3PoM0QpI3QpI3QpI3QpI3SJg7SJg8SJI7KUMpRE5eTFVpUVdoS09bNDpGQE5bRlNge4WIz9LI0NLHz9DH0tTPzc7Kw8XAyMrEzc7J0NHM0NHMz9DKlJqdWmRsLlIqSJQ8SJg8SJg8SJg8TZw+Tp0/OnAuMjw+RE5gSlNnSk9ePUFMO0JNQk5dTVppXWpzmqCfyszC0NLG09XN09TPyMnEw8bAyszGycvFzc7I0NHLxMfEb3mCR1NRPnY0Tp1ATZ0+Tp0/U6JEU6FFM1wpRUtVRlBjSFFlNj9TPD9KO0JLQ0tZRU5dSVhoW2lzlZ6cztHG0dPI0tPM0dLNyMrE0dLN0dLNzc7Jzs/K0dLLoKWlZG14NEw4TZJAU6JDU6JEWadIWadHRn84Lzs6RU5iO0dbNkBVTVNfNT9MNDtJREpYR1FjT2BtYXF4m6OhztDEztDEzs/Jz9DL1NXQ09TP0dLN0dLNz9HLxsjDdn6FVWBnNFwtWaZIWadHXaxMXaxMWqJKJTonPkdZNkBUV2JwVF5tHyk9FRwvOUBOREtaTFhqXW55X252nKShy87BzM7Cz9DK09PP0dLN0dLMz9DL0NHK0NHKoqenSFVgJDkkW6RKX6xLY7JQY7JQY7BPN18vPUZSXmd2YGt5U19uLz5RGiM1ICg3P0ZUQ0xdVmN0XWx3YXB3nqaizM7DzM7Ey83GycvGzM7Izs/Ky8zFzM7IiI+TQVBdJTgpXqZOY7FQaLdVaLhVaLdVPms1UFpoXWl6Xmx7YW15ZXF7RlBdICs5JzA+QEhWRE5hTV5yV2l2aXqAoqqnx8rBxMe+ycvFysvGztDIzc/HwMO8dH6DQE9eKTwvYqhRaLdVbb1abr1abbxZV5BHRlRUZG97aHN+bHeAZ3J7ZnB4V2JsOUFNO0JNOkRWOkpfP1BlRlhrWGl3mKKky8/Fzc/Fzs/IzM3E0tPKzM3HX2pzQlBfMEM8YqRRbr1ZdMFdc8FedMFdbLFXNU4zS1FZTVNcTlRdUFhgT1hiTlllTFZhT1hkS1ZlRVNlPk1hPk5iPU9iQlJmb3qDt7y3ztDHzc7FyMrBwcO9VGBsQlBfNEZCYqFQdMFeeshiechie8hieMVgWZJIMEwpL0MsKzgtLzc3SlhqUmN2UmN1Xm6AYnKDe4eRXmlzOEZXPk9iPk9jPU5iSllpkJeayMzFyMrDtLe0S1hkQU1bK0IubbFZesdi", bundle: true }, // green 1K bundle
+  { n: "Food", f: "OWikOWikOGilOGagJjtYMyorQC4pkGg+oXxNiGpEd15AYVI9T0lDSEVDUkk9bFQ2kW5AsIVOuolPtoZLtYRKsIBHonNAsIJPXFJBNV6RO2elOWelOGilOmilPGyoPWyoPWynMVB3NDA1MSYnOiopcVIztYhPxJZcx5pdx5xgxJpew5hdwpdbv5JWvpFVvZFUuYtPtIZLr4BHq3pDmGg4kmIzlHVLM090PWynPWyoPWyoPWyoQXCsQXCrO2SWKzE9Oy4vMykqQi4nfGNFpH1MyJtfwJNYwpZZw5hcxZlcxJhcwZRauotTt4hPsIFIqXpEp3dBqntFpndEnm8/mnNENEheQXCqQXCrQXCrQHCrRXWuRnWuN1uELywwLiQkOCwrV0EvgWlJhGVAvpFXvI5UuYtRuoxSu41Uu41UuYlTrn1IrHxHrn9Is4RNt4lQtYdPqXpGlWU2mW9APEpYRnStRnWvRnWuRnWuSnmySnqxRnOnN1h+IzFDOiokb1k/gWlJeFs8sINOvI5WuIlSu41UwJNZw5VdxphfwZNdv5FavItVuIdStYVQsIBMoXI/lGQ0jmAySE5WS3muSnqySnqxSnqxTn62TX61TX61SXirLjlKQi0if2ZIgWpJd10/qHxJvpFXvI1VuYpTu4tVvY1Yv5BcvY9ew5hny6Vz0q561bF0yZ9htopUnG07rH9JWE9DTXmrTX62Tn62TX62UYS5UoS5UoS5TXemNTM4TjMmiG5NhGtKdFY6k2Q0rn5FuYpQxJZb06t048GN7NOk8tyz89628d6z8Nus8dia1a9rw5hdqXtGonZBcVk6SW+YUoO5UoO6UoO6WIi9WIi9WIi9R2mMOSklXkQvinFOhGpIdVU2pndDtIZMuohP5sWC79ag8Nmo79yx79668N++7tmy8Nuy79qo3L5/vZJUsYNKpndCiWc9RF95WYi8V4m9WIi9XI3AXI2/XIy+OlNrQCojbFE4jHNPhm1Nfl4+tIVNvI5Tr31G379/7NWf7dqt58ec37OG8du51I9U4K588N638NigyqJgtohOtYdQrIRRR1FZXIu7XI2/W42/YJLDYJLDYJHANUZXRCkefmNFjHJPiG9OgGFBpXdCtodOtoRN1K9s69Sg7duy365904RI58Cb0oxU26Jx58KW7c2Z1K5rtIZKrX1Em2w5XVFDW4mzYJLDYZPEZZfHZZfIY5PBMz1HSC0fjHFQjXNQhm1Mf2A9soNKtYZLuYlRw5lU6tOc6cqe6MKb4K2F47SQ4K2E8dOy0YtS4rV/3Lx+rX5Dq3tBq3tEfmI+VnmZZpfHZZjHapzMapzMZJO+NTk/TjQiknhVjXNPhWxMhGA+qHdAq3lAsIBIuIxK686T0pJa0pJh4bCF0oNF1IJF1pVh7Muk8Nux6c6StohLtIZLt4lPoXxKVWx9apzMap3Mb6LQb6LQZZG5NDAxWD0pk3pVjnVQh3BPhmM/nm85qnpCsYFItIVG6s2O6cqa5ruS04ZL1oJC1oJD1YJC2qNy79257tWcvZFPsoRIqXpEnHI/UFlbbqDOb6LQdKfTdKfUZZC0Ni8tXkMuknlUjnRRiG9PiGdCsIBJrn9Gs4VKr4BD4MB+69am37aKz3s+1H8/04JD04FA3at97t2579ijxJpWroBEq31Fp3tGU1dScqTPdKfUeazXeazXYYeoPDg4X0k0kXhUjHNQiG9Pg2E+uYpRs4RLsYFJsoBH0qpp6tKd6s+l0JJg2J9v7dGt6cqj79287Nu07Naew5lXpnc9oXI9m248UVBJd6fQeq3YfLLab5u+domXtre3Rz0vcl5Cc19EfGhLelo6lWg4p3hDqntGoXVFsohQ4b6E6tWl7dqz7d687N++7uC/7ty30LiOroxapXc/pXY+oXQ/elEoTk5JeazTfLLbcJe0kZ6p7O3u8vPzxsbF19XS0M7KqqWebFhEi2I0j2Q0oHI/glgwmW5Axp1f4caL2MGRy7KLt553oYJai2U7i18xnG47oXI8o3Q9pHU/flYuSVJUf7PZgbfe" }, // Pet Food bag
   // shop tiles no pack table has (VIP points, Hero XP bottles, a chest's resource chest, empty pick slots): skipped silently
   { n: "__skip__", f: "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" }, // vip
   { n: "__skip__", f: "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" }, // vip
@@ -1725,6 +1745,49 @@ async function scanPackShot(worker, src, refs) {
   let prev = 0;
   for (const b of btns) {
     const list = b.x > W * 0.55;
+    // a Weekly / Monthly card (owner, 3 Dec 2026): "Buy to get:" (one tile + "x26" beside it) and
+    // "Login daily to obtain:" (tiles with their own numbers) above its button
+    const inR = (l) => l.y0 >= prev - 2 && l.y1 <= b.y + 4;
+    const buyL = lines.find((l) => inR(l) && /buy\s*to\s*ge/i.test(l.t));
+    const dayL = buyL ? lines.find((l) => inR(l) && l.y0 > buyL.y0 && /login\s*dai/i.test(l.t)) : null;
+    let card = null;
+    if (buyL) {
+      const cx1 = W * 0.52, bEnd = dayL ? dayL.y0 : b.y - 5;
+      // the box around the tiles has long edges: Buy to get is looked for in a narrow strip under its label
+      let bt = scanPackTiles(im, buyL.x0 - W * 0.02, buyL.y1, buyL.x0 + W * 0.13, bEnd, 0.3);
+      if (!bt.length) bt = scanPackTiles(im, W * 0.03, buyL.y1, cx1, bEnd, 0.3);
+      const dY1 = dayL ? Math.min(b.y - 5, dayL.y1 + W * 0.17) : 0;
+      const dt = dayL ? scanPackTiles(im, W * 0.03, dayL.y1, cx1, dY1, 0.3) : [];
+      if (dt.length) {
+        // weaker tiles in the same row (a dark Steel tile)
+        const med = dt.map((t) => t.w).sort((p, q) => p - q)[dt.length >> 1];
+        scanPackTiles(im, W * 0.03, dayL.y1, cx1, dY1, 0.12).forEach((c) => {
+          if (Math.abs(c.w - med) > med * 0.18 || !dt.some((t) => Math.abs(t.y - c.y) < med * 0.15)) return;
+          if (dt.some((o) => !(c.x + c.w <= o.x || o.x + o.w <= c.x || c.y + c.h <= o.y || o.y + o.h <= c.y))) return;
+          dt.push(c);
+        });
+        dt.sort((p, q) => p.x - q.x);
+        // tiles sit evenly spaced: a gap of two places holds a tile the edges didn't show (a dark Steel tile)
+        const pitch = dt.length > 1 ? Math.min(...dt.slice(1).map((t, k) => t.x - dt[k].x)) : med * 1.18;
+        for (let k = dt.length - 1; k > 0; k--) {
+          const gap = dt[k].x - dt[k - 1].x;
+          if (gap > pitch * 1.7 && gap < pitch * 2.3) dt.splice(k, 0, { x: Math.round(dt[k - 1].x + gap / 2), y: dt[k - 1].y, w: dt[k - 1].w, h: dt[k - 1].h, s: 0 });
+        }
+      }
+      // Buy to get: a "x26" with no tile found beside it: the tile is the square left of the text
+      if (!bt.length) {
+        const xl = lines.find((q) => q.y0 > buyL.y1 && q.y1 < (dayL ? dayL.y0 : b.y) && /^[x×X]\d[\d,.]*[KM]?$/.test(q.t.replace(/\s/g, "")));
+        if (xl) { const w = dt.length ? Math.round(dt[0].w * 1.2) : Math.round(W * 0.095), cy = (xl.y0 + xl.y1) / 2; bt = [{ x: Math.max(0, Math.round(xl.x0 - w - W * 0.02)), y: Math.round(cy - w / 2), w, h: w, s: 0 }]; }
+      }
+      const vd = lines.find((l) => l.y0 > b.y && l.y0 < b.y + b.h + W * 0.08 && /valid/i.test(l.t));
+      const vm = vd && /(\d+)\s*day/i.exec(vd.t);
+      card = { days: vm ? Number(vm[1]) : null };
+      // the "x26" beside a Buy to get tile
+      const xOf = (t) => { const l = lines.find((q) => (q.y0 + q.y1) / 2 > t.y && (q.y0 + q.y1) / 2 < t.y + t.h && q.x0 > t.x + t.w * 0.8 && q.x0 < t.x + t.w * 2.2 && /^[x×X]?\d[\d,.]*[KM]?$/.test(q.t.replace(/\s/g, ""))); if (!l) return null; const m = /([\d,.]+)\s*([KM]?)/.exec(l.t.replace(/^[x×X]/, "")); return m ? Math.round(Number(m[1].replace(/,/g, "")) * (m[2] === "M" ? 1e6 : m[2] === "K" ? 1e3 : 1)) : null; };
+      bt.forEach((t) => { t.part = "buy"; t.cnt = xOf(t); });
+      dt.forEach((t) => { t.part = "day"; });
+      var cardTiles = bt.concat(dt);
+    }
     // a list row: tiles beside the button (two rows of tiles in a chest's grade: reach higher, not into the pack above)
     const lTop = Math.max(prev, b.y - W * 0.17);
     let tiles = list ? scanPackTiles(im, W * 0.1, lTop, b.x, b.y + b.h + W * 0.06, 0.55) : scanPackTiles(im, W * 0.03, Math.max(prev, b.y - W * 0.5), W * 0.97, b.y - 5, 0.55);
@@ -1740,6 +1803,7 @@ async function scanPackShot(worker, src, refs) {
       });
       tiles.sort((p, q) => (Math.abs(p.y - q.y) < med / 2 ? p.x - q.x : p.y - q.y));
     }
+    if (card) tiles = cardTiles;
     // a tile cut by the screen's edge isn't read
     tiles = tiles.filter((t) => t.x > 4 && t.x + t.w < W - 4);
     const top = prev, bot = b.y + b.h, tTop = tiles.length ? Math.min(...tiles.map((t) => t.y)) : b.y;
@@ -1749,7 +1813,9 @@ async function scanPackShot(worker, src, refs) {
     const words = (l) => (l.t.match(/[A-Za-z]{2,}/g) || []);
     // a pack's description (body text: mostly lower-case words) is never its title (owner, 3 Dec 2026)
     const sentence = (l) => { const w = String(l.t).match(/[A-Za-z]{3,}/g) || []; return w.length >= 3 && w.filter((x) => /^[a-z]/.test(x)).length >= w.length * 0.4; };
-    const titled = above.filter((l) => words(l).join("").length >= 5 && !sentence(l)).sort((p, q) => (q.y1 - q.y0) - (p.y1 - p.y0));
+    let titled = above.filter((l) => words(l).join("").length >= 5 && !sentence(l)).sort((p, q) => (q.y1 - q.y0) - (p.y1 - p.y0));
+    // a card: its title is the line right above "Buy to get" (not the shop's tabs)
+    if (card && buyL) { const near = titled.filter((l) => l.y1 <= buyL.y0 + 2).sort((p, q) => q.y1 - p.y1)[0]; if (near) titled = [near].concat(titled.filter((l) => l !== near)); }
     // Gems: a number like "2,500" outside the tiles and the button's gem bubble.
     let gems = null;
     above.concat(reg.filter((l) => l.y0 > tTop)).forEach((l) => {
@@ -1770,7 +1836,7 @@ async function scanPackShot(worker, src, refs) {
       const td = tg.getImageData(0, 0, 140, 140).data;
       const feat = scanTileFeature(td), m = scanPackMatchItem(feat, refs);
       // a size label on top ("10K", "100", "1h"): from the page's text first, else read here
-      const onTop = lines.filter((l) => { const cx = (l.x0 + l.x1) / 2, cy = (l.y0 + l.y1) / 2; return cx > t.x && cx < t.x + t.w && cy > t.y - 4 && cy < t.y + t.w * 0.33; }).map((l) => l.t.replace(/\s/g, "")).join("");
+      const onTop = lines.filter((l) => { const cx = (l.x0 + l.x1) / 2, cy = (l.y0 + l.y1) / 2; return cx > t.x && cx < t.x + t.w && cy > t.y - 4 && cy < t.y + t.w * 0.33; }).map((l) => l.t.replace(/\s/g, "")).join("").replace(/^(\d+)hr?\(?s?\)?$/i, "$1h").replace(/^(\d+)min$/i, "$1m");
       const lt = /^\d+(\.\d)?[KkMm]?$|^\d+(m|h)$/.test(onTop) ? onTop : "";
       const bi = m.dist <= 20 && scanPackBuiltinName(m.name);
       // shop tiles no pack table has (VIP points, Hero XP bottles, empty pick slots …): left out silently
@@ -1784,14 +1850,22 @@ async function scanPackShot(worker, src, refs) {
         if (v != null && v !== amt.value) { amt.value = v; amt.sure = false; }
         if (amt.value == null && /Lucky Box/.test(m.name)) { amt.value = 1; amt.sure = false; }
       }
+      // "50K" at the bottom of any tile (Pet Food, owner 3 Dec 2026): the reader alone gives 50
+      if (!bi && !t.part && (amt.value == null || amt.value < 1000)) { const v = await scanPackTileNum(worker, im, t, amt.value != null); if (v != null && v !== amt.value) { amt.value = v; amt.sure = false; } }
+      if (t.part === "buy") { amt.value = t.cnt != null ? t.cnt : 1; amt.sure = t.cnt != null; }
+      else if (t.part === "day") {
+        // the small daily tiles: the close cut wins when the reader's number only adds a digit to it ("601" for "60", "78" for "8")
+        const v = await scanPackTileNum(worker, im, t), a = amt.value;
+        if (v != null && (a == null || (String(a) !== String(v) && (String(a).endsWith(String(v)) || String(a).startsWith(String(v))) && String(a).length === String(v).length + 1) || v >= 1000 && a < 1000)) { amt.value = v; amt.sure = false; }
+      }
       // a resource bundle: the size on top ("10K") × how many (owner, 3 Dec 2026: Meat 10K × 130 = 1,300,000)
       const unit = scanPkUnit(lab);
       let count = null;
       if (unit && m.dist <= 20 && SCAN_PK_BUNDLES.has(m.name) && amt.value != null) { count = amt.value; amt.value = unit * count; }
       const sm = scanCanvas(72, 72); sm.getContext("2d").drawImage(tl, 0, 0, 72, 72);
-      read.push({ name: m.name, dist: m.dist, next: m.next, top, label: lab, count, value: amt.value, sure: amt.sure, feat, img: sm.toDataURL("image/jpeg", 0.8), box: t });
+      read.push({ name: m.name, part: t.part || null, dist: m.dist, next: m.next, top, label: lab, count, value: amt.value, sure: amt.sure, feat, img: sm.toDataURL("image/jpeg", 0.8), box: t });
     }
-    packs.push({ box: b, price: prices[0] || null, prices, title: titled.length ? titled[0].t : "", titleH: titled.length ? titled[0].y1 - titled[0].y0 : 0, bag: above.map((l) => l.t).join(" "), gems: gems ? gems.n : null, tiles: read });
+    packs.push({ box: b, card, price: prices[0] || null, prices, title: titled.length ? titled[0].t : "", titleH: titled.length ? titled[0].y1 - titled[0].y0 : 0, bag: above.map((l) => l.t).join(" "), gems: gems && !card ? gems.n : null, tiles: read });
     prev = bot;
   }
   return { packs, w: im.w, h: im.h };
@@ -1831,7 +1905,7 @@ function scanPkPriceRows(tb, prices) {
     if (!(p > 0)) return;
     const locs = [packConvert(p, lk.currency).n];
     prices.forEach((q) => { const v = q.code ? scanPkLocal(p, lk.currency, q.code) : null; if (v != null) locs.push(v); });
-    const near = (q) => locs.some((v) => Math.abs(q.n - v) < 0.02) || Math.abs(q.n - p) < 0.02;
+    const near = (q) => locs.some((v) => Math.abs(q.n - v) < 0.005) || Math.abs(q.n - p) < 0.005;
     const pre = (q) => { const qd = String(q.n).replace(".", ""); return qd.length >= 3 && locs.some((v) => Number(v).toFixed(2).replace(".", "").startsWith(qd)); };
     const hit = prices.some(near) ? 2 : prices.some(pre) ? 1 : 0;
     if (hit) out.push({ ri, hit });
@@ -1982,15 +2056,55 @@ function openPackScanMain(opts) {
     x.ci = ci; x.nm = packEffectiveCols(it.tb)[ci];
     if (it.ri != null) { x.site = cellOf(it.tb, it.ri, ci); x.orig = siteOf(it.tb, it.ri, ci); }
   };
+  // A card's tiles go to the table's columns in order: "Buy to get" to the columns that aren't
+  // daily rewards, "Every day" to the daily ones (a leading purple Gems tile has no column).
+  const mapCard = (it) => {
+    const tb = it.tb, lk = packLinkFor(tb.id), eff = packEffectiveCols(tb), pc = lk.priceCol || 0;
+    const dayC = ((lk.daily && lk.daily.cols) || []).filter((c) => c < tb.columns.length && c !== pc);
+    const buyC = tb.columns.map((_, c) => c).filter((c) => c !== pc && eff[c] !== "Gems" && !dayC.includes(c));
+    const buyT = it.tiles.filter((x) => x.part === "buy" && x.box)[0];
+    const put = (list, cols, row) => {
+      list = list.filter((x) => !x.skip).sort((a, b) => (a.box ? a.box.x : 0) - (b.box ? b.box.x : 0));
+      list.forEach((x) => { x.ci = -1; x.site = null; x.gemDay = false; });
+      // each tile's place in its row (a tile the reader missed keeps the others in place)
+      let slot = list.map((x, k) => k);
+      if (row && list.length && list[0].box) {
+        const w = list[0].box.w, x0 = buyT ? buyT.box.x + (buyT.box.w - w) / 2 : list[0].box.x, pitch = w * 1.18;
+        slot = list.map((x) => Math.max(0, Math.round((x.box.x - x0) / pitch)));
+      }
+      // tiles the reader knows go to their own column first; the rest by place
+      const taken = new Set(), byName = new Map();
+      list.forEach((x, k) => { if (x.dist > 24 || x.name === SCAN_SKIP) return; const nm = packResourceByName(x.name) || x.name; const ci = cols.find((c) => !taken.has(c) && (eff[c] === nm || eff[c] === x.name)); if (ci != null) { taken.add(ci); byName.set(k, ci); } });
+      const n = Math.max(list.length, slot.length ? Math.max(...slot) + 1 : 0);
+      // the purple Gems tile comes first in the daily row when the row has more tiles than columns
+      const extra = row && n > cols.length ? 1 : Math.max(0, n - cols.length);
+      const free = cols.filter((c) => !taken.has(c));
+      list.forEach((x, k) => {
+        const sk = slot[k];
+        if (!byName.has(k) && sk < extra) { x.gemDay = true; return; }
+        // a tile known as something the table doesn't have (a resource chest) gets no column
+        if (!byName.has(k) && x.dist <= 20 && x.name !== SCAN_SKIP && !(row && sk === 0)) return;
+        const ci = byName.has(k) ? byName.get(k) : free.shift();
+        if (ci == null) return;
+        x.ci = ci; x.nm = eff[ci];
+        if (it.ri != null) { x.site = cellOf(tb, it.ri, ci); x.orig = siteOf(tb, it.ri, ci); }
+      });
+    };
+    put(it.tiles.filter((x) => x.part === "buy"), buyC);
+    put(it.tiles.filter((x) => x.part === "day"), dayC, true);
+  };
   const remap = (it) => {
     const used = new Set();
+    if (it.card && it.tb && packLinkFor(it.tb.id).daily) { mapCard(it); it.gemCi = -1; return; }
     it.tiles.forEach((x) => mapTile(it, x, used));
     it.gemCi = -1;
     if (it.tb && it.gems != null) { const eff = packEffectiveCols(it.tb); const g = Object.keys(eff).map(Number).find((k) => eff[k] === "Gems"); if (g != null) { it.gemCi = g; it.gemSite = it.ri != null ? cellOf(it.tb, it.ri, g) : null; } }
   };
   const setPack = (it, tb) => {
     it.tb = tb; it.notFound = !tb; it.wrong = false;
-    if (tb) { const rows = scanPkPriceRows(tb, it.prices || []); it.ri = rows.length ? rows.sort((a, b) => b.hit - a.hit)[0].ri : (tb.rows || []).findIndex((r) => scanPkNum((r.cells || [])[packLinkFor(tb.id).priceCol || 0]) > 0); if (it.ri < 0) it.ri = 0; it.priceOk = rows.length > 0; }
+    if (tb) { const rows = scanPkPriceRows(tb, it.prices || []); // the price not matched: no step is guessed (owner, 3 Dec 2026: the person picks it), unless the pack has only one
+      const priced = (tb.rows || []).map((r, k) => k).filter((k) => scanPkNum(((tb.rows[k] || {}).cells || [])[packLinkFor(tb.id).priceCol || 0]) > 0);
+      it.ri = rows.length ? rows.sort((a, b) => b.hit - a.hit)[0].ri : priced.length === 1 ? priced[0] : null; it.priceOk = rows.length > 0; }
     remap(it);
   };
   const looksPack = (s) => /\b(pack|card|chest|set|trove|special|forging|blessing|supply|bundle|deal)/i.test(s || "");
@@ -2008,17 +2122,22 @@ function openPackScanMain(opts) {
       packs.forEach((p) => {
         let found = only ? { tb: only, ri: null } : scanPackFind(p, tables);
         // a step of the pack above it (Daily Deals' rows, a chest's grades)
-        if (!found && prevTb && scanPkPriceRows(prevTb, p.prices || []).length && !(p.title && looksPack(p.title) && scanPkTokens(p.title).length >= 2 && !scanPkTokens(prevTb.title).some((w) => scanPkHas(scanPkTokens(p.title), w)))) found = { tb: prevTb };
+        const overl = !!(p.title && prevTb && scanPkTokens(prevTb.title).some((w) => scanPkHas(scanPkTokens(p.title), w)));
+        if (!found && prevTb && scanPkPriceRows(prevTb, p.prices || []).length && !(p.title && looksPack(p.title) && scanPkTokens(p.title).length >= 2 && !overl)) found = { tb: prevTb };
+        // a grade of the pack above whose price wasn't read ("Majestic Custom Chest"): its step is picked on the check screen
+        if (!found && prevTb && overl && p.tiles.length) found = { tb: prevTb };
         if (!found && !(p.title && looksPack(p.title) && p.tiles.length)) return; // not a pack (tabs, a card cut off)
         const clean = (p.title || "").replace(/[^A-Za-z0-9'’ :&-]+/g, " ").replace(/\s+/g, " ").replace(/^[^A-Za-z]+/, "").trim(), cut = /^(.*?\b(?:pack|card|set|chest|trove|special|forging|blessing|bundle|deals?))\b/i.exec(clean);
-        const it = { shots: [shot], title: cut ? cut[1] : clean, prices: p.prices || [], price: p.price, gems: p.gems, tiles: p.tiles.map((x) => ({ ...x })) };
+        const it = { shots: [shot], card: p.card || null, title: cut ? cut[1] : clean, prices: p.prices || [], price: p.price, gems: p.gems, tiles: p.tiles.map((x) => ({ ...x })) };
         setPack(it, found ? found.tb : null);
         if (found && found.ri != null && found.tb === it.tb) { it.ri = found.ri; remap(it); }
         if (found) prevTb = found.tb;
         // the same pack and step in another screenshot (item row scrolled): joined
-        const same = it.tb && items.find((o) => o.tb === it.tb && o.ri === it.ri);
+        const same = it.tb && it.ri != null && items.find((o) => o.tb === it.tb && o.ri === it.ri);
         if (same) {
-          it.tiles.forEach((x) => { if (!same.tiles.some((y) => (y.pick || y.name) === (x.pick || x.name) && scanPkKnown(y) && scanPkKnown(x))) same.tiles.push(x); });
+          // a card read twice: the first read's parts stay (its tiles go to the columns by place)
+          if (same.card || it.card) { ["buy", "day"].forEach((pt) => { if (!same.tiles.some((y) => y.part === pt)) it.tiles.filter((x) => x.part === pt).forEach((x) => same.tiles.push(x)); }); if (!same.card) same.card = it.card; }
+          else it.tiles.forEach((x) => { if (!same.tiles.some((y) => (y.pick || y.name) === (x.pick || x.name) && scanPkKnown(y) && scanPkKnown(x))) same.tiles.push(x); });
           if (!same.shots.includes(shot)) same.shots.push(shot);
           if (same.gems == null) same.gems = it.gems;
           if (!same.priceOk && it.priceOk) { same.price = it.price; same.prices = it.prices; same.priceOk = true; }
@@ -2089,7 +2208,7 @@ function openPackScanMain(opts) {
   const rmBtn = (i) => `<button type="button" class="pks-rm" data-pksrm="${i}" aria-label="${esc(t("pks_remove"))}" title="${esc(t("pks_remove"))}">&#10005;</button>`;
   const unknowns = () => {
     const out = [];
-    items.forEach((it, i) => { if (it.skip) return; it.tiles.forEach((x, k) => { if (x.ci < 0 && !x.skip && !x.resource && (x.pick || !scanPkKnown(x))) out.push([i, k]); }); });
+    items.forEach((it, i) => { if (it.skip) return; it.tiles.forEach((x, k) => { if (x.ci < 0 && !x.skip && !x.resource && !(it.card && it.tb && x.part) && (x.pick || !scanPkKnown(x))) out.push([i, k]); }); });
     return out;
   };
   const showCheck = () => {
@@ -2105,7 +2224,7 @@ function openPackScanMain(opts) {
     const groups = [];
     okItems.forEach((it) => { let g = groups.find((x) => x.tb === it.tb); if (!g) { g = { tb: it.tb, sibs: [] }; groups.push(g); } g.sibs.push([it, items.indexOf(it)]); });
     groups.forEach((g) => {
-      g.sibs.sort((a, b) => (a[0].ri ?? 0) - (b[0].ri ?? 0));
+      g.sibs.sort((a, b) => (a[0].ri ?? 1e9) - (b[0].ri ?? 1e9));
       g.ch = g.sibs.reduce((a, [o]) => a + Object.keys(changesOf(o)).length, 0);
       g.read = g.sibs.some(([o]) => o.tiles.some((x) => x.ci >= 0) || (o.gemCi >= 0 && o.gems != null));
       g.kind = g.ch ? "differ" : g.read ? "match" : "noread";
@@ -2117,28 +2236,44 @@ function openPackScanMain(opts) {
     const nPacks = groups.length + nNew;
     const ladder = okItems.some((it) => (it.tb.rows || []).length > 1);
     const lk0 = (tb) => packLinkFor(tb.id);
-    const box38 = (nm, v, cls, attr, site) => { const tm = pkSpeedTime(nm), ic = tm && pkItemIcon(nm) ? `<i class="pkl-tm">${esc(tm)}</i><img src="${esc(pkItemIcon(nm))}" alt="" loading="lazy" />` : pic(nm); return `<span class="pks1-bw"><button type="button" class="pkl-bx pks1-bx${cls}${tm ? " spd" : ""}" ${attr} title="${esc(materialDisplayName(nm) || nm)}">${ic}<b>${v == null ? "?" : esc(shortAmount(v))}</b></button>${site != null ? `<small>${esc(t("pks1_site").replace("{n}", site.toLocaleString()))}</small>` : ""}</span>`; };
-    const stepPrice = (o) => { const lk = lk0(o.tb), rp = o.ri != null ? scanPkNum(((o.tb.rows[o.ri] || {}).cells || [])[lk.priceCol || 0]) : 0; return rp > 0 ? pkbBareTxt(packConvert(rp, lk.currency).n) : o.price ? Number(o.price.n).toFixed(2) : "—"; };
+    const box38 = (nm, v, cls, attr, site) => { const tm = pkSpeedTime(nm), ic = tm && pkItemIcon(nm) ? `<i class="pkl-tm">${esc(tm)}</i><img src="${esc(pkItemIcon(nm))}" alt="" loading="lazy" />` : pic(nm); return `<span class="pks1-bw"><button type="button" class="pkl-bx pks1-bx${cls}${tm ? " spd" : ""}"${tm ? ` style="--ring:${pkTimeRing(tm)}"` : ""} ${attr} title="${esc(materialDisplayName(nm) || nm)}">${ic}<b>${v == null ? "?" : esc(shortAmount(v))}</b></button>${site != null ? `<small>${esc(t("pks1_site").replace("{n}", site.toLocaleString()))}</small>` : ""}</span>`; };
+    const stepPrice = (o) => { const lk = lk0(o.tb), rp = o.ri != null ? scanPkNum(((o.tb.rows[o.ri] || {}).cells || [])[lk.priceCol || 0]) : 0; return rp > 0 ? pkbBareTxt(packConvert(rp, lk.currency).n) : "—"; };
     const pkbBareTxt = (n) => (Math.round(n * 100) / 100).toFixed(2);
     const packCard = (g, same) => {
       const tb = g.tb, multi = g.sibs.length > 1;
-      let si = shownStep.get(tb); if (si == null || !g.sibs.some(([, j]) => j === si)) si = (g.sibs.find(([o]) => Object.keys(changesOf(o)).length) || g.sibs[0])[1];
+      let si = shownStep.get(tb); if (si == null || !g.sibs.some(([, j]) => j === si)) si = (g.sibs.find(([o]) => Object.keys(changesOf(o)).length) || g.sibs.find(([o]) => o.ri != null) || g.sibs[0])[1];
       const it = items[si], i0 = g.sibs[0][1];
       const firstKnown = g.sibs.map(([o]) => o.tiles.filter((x) => x.ci >= 0)).find((k) => k.length) || [];
       const eff0 = packEffectiveCols(tb), lead = firstKnown.length ? firstKnown[0].nm : (eff0[Object.keys(eff0).find((k) => eff0[k] !== "Gems")] || "");
       const nd = g.sibs.filter(([o]) => Object.keys(changesOf(o)).length).length;
       const sub = multi ? [t("pks1_n_prices").replace("{n}", g.sibs.length), nd ? t("pks1_n_differ").replace("{n}", nd) : ""].filter(Boolean).join(" · ") : [it.ri != null ? t("pkd_step").replace("{n}", it.ri + 1) : "", !it.prices.length ? t("pks_price_unread") : !it.priceOk ? t("pks_price_check") : stepPrice(it)].filter(Boolean).join(" · ");
-      const chips = multi ? `<div class="pks1-chs">${g.sibs.map(([o, j]) => `<button type="button" class="pks1-ch${j === si ? " on" : ""}" data-pks1step="${j}">${esc(stepPrice(o))}${Object.keys(changesOf(o)).length ? '<i class="pks1-dot" aria-hidden="true"></i>' : ""}</button>`).join("")}</div>` : "";
+      // every step as a chip (tap the shown one = which step / price it is) + "+ step" (owner, 3 Dec 2026)
+      const chipTxt = (o) => (o.ri == null ? t("pks1_pick_step") : stepPrice(o));
+      const nRows = (tb.rows || []).length, used = new Set(g.sibs.map(([o]) => o.ri).filter((r) => r != null));
+      const chips = `<div class="pks1-chs">${g.sibs.map(([o, j]) => `<button type="button" class="pks1-ch${j === si ? " on" : ""}${o.ri == null ? " nost" : ""}" data-pks1step="${j}">${esc(chipTxt(o))}${j === si ? ' <i class="pks1-ed2" aria-hidden="true">&#9662;</i>' : ""}${Object.keys(changesOf(o)).length ? '<i class="pks1-dot" aria-hidden="true"></i>' : ""}</button>`).join("")}${used.size < nRows ? `<button type="button" class="pks1-ch pks1-add" data-pks1addstep="${i0}">+ ${esc(t("pks1_step"))}</button>` : ""}</div>`;
       const bx = [];
       if (it.gemCi >= 0 && it.gems != null) { const d = it.gemSite != null && it.gems !== it.gemSite; bx.push(box38("Gems", it.gems, " gm" + (d ? " my" : ""), `data-pks1box="${si}|g"`, d ? it.gemSite : null)); }
       it.tiles.forEach((x, k) => { if (x.ci < 0 || x.skip) return; const d = x.orig != null && x.value !== x.orig; bx.push(box38(x.nm, x.value, (d ? " my" : "") + (x.sure === false ? " chk" : ""), `data-pks1box="${si}|${k}"`, d ? x.orig : null)); });
+      // a card: "Buy to get · once" and "Every day · ×7 days" with the total of the days (mock-up 3)
+      let cardHtml = "";
+      if (it.card && packLinkFor(tb.id).daily) {
+        const lk = packLinkFor(tb.id), days = Number((lk.daily || {}).days) || it.card.days || 7;
+        const bxOf = (part) => it.tiles.map((x, k) => [x, k]).filter(([x]) => x.part === part && !x.skip && (x.ci >= 0 || x.gemDay)).map(([x, k]) => {
+          if (x.gemDay) return box38("Gems", x.value, " gm", `data-pks1nobox="1"`, null);
+          const d = x.orig != null && x.value !== x.orig;
+          return box38(x.nm, x.value, (d ? " my" : "") + (x.sure === false ? " chk" : ""), `data-pks1box="${si}|${k}"`, d ? x.orig : null);
+        });
+        const tot = it.tiles.filter((x) => x.part === "day" && !x.skip && (x.ci >= 0 || x.gemDay) && x.value > 0).map((x) => `${(x.value * days).toLocaleString()} ${materialDisplayName(x.gemDay ? "Gems" : x.nm) || x.nm}`);
+        const sec = (lab, right, b2) => `<div class="pks1-cs"><div class="pks1-csh"><b>${esc(lab)}</b><em>${esc(right)}</em></div>${b2.length ? `<div class="pkl-bxs pks1-bxs">${b2.join("")}</div>` : `<div class="meta">${esc(t("pks_found_no_items"))}</div>`}</div>`;
+        cardHtml = sec(t("pks1_buy_get"), t("pks1_once"), bxOf("buy")) + sec(t("pks1_every_day"), t("pks1_x_days").replace("{n}", days), bxOf("day")) + (tot.length ? `<div class="pks1-ctot">${esc(t("pks1_days_eq").replace("{n}", days))} ${esc(tot.join(" · "))}</div>` : "");
+      }
       const tags = [];
       if (it.shots.length > 1) tags.push(t("pks_joined").replace("{n}", it.shots.length));
       if (g.kind === "noread") tags.push(t("pks_found_no_items"));
       const edited = g.sibs.map(([o]) => o.edited).find(Boolean);
       return `<div class="pkl-card pks1-card${same || g.kind === "noread" ? " same" : ""}" data-pks1tb="${esc(String(tb.id))}">
         <div class="pkl-l"><div class="pkl-rt"><span class="pkl-pic">${lead ? pic(lead) : "&#127873;"}</span><div class="pkl-cm"><b>${esc(tbName(tb))}</b><small class="pks1-sub">${esc(sub)}${only ? "" : ` &middot; <button type="button" class="pks1-wr" data-pksfind="${i0}">${esc(t("pks_wrong"))} &#8250;</button>`}</small></div></div>
-        ${chips}${bx.length ? `<div class="pkl-bxs pks1-bxs">${bx.join("")}</div>` : ""}
+        ${chips}${cardHtml || (bx.length ? `<div class="pkl-bxs pks1-bxs">${bx.join("")}</div>` : "")}
         ${tags.length ? `<div class="meta pks1-tg">${tags.map(esc).join(" &middot; ")}</div>` : ""}
         ${IS_OWNER ? `<button type="button" class="pks1-ed" data-pksedit="${i0}">&#9998; ${esc(t("pks_edit"))} &#8250;</button>` : ""}${edited ? ` <span class="pur-cmp pur-cmp-both">&#10003; ${esc(t(edited === "saved" ? "pks_saved_tag" : "pks_edited_tag"))}</span>` : ""}</div>
         <div class="pkl-r">${same ? `<span class="pks1-same">&#10003; ${esc(t("pks1_same"))}</span>` : `<button type="button" class="pks-rm pks1-x" data-pksrmall="${i0}" aria-label="${esc(t("pks_remove"))}" title="${esc(t("pks_remove"))}">&#10005;</button>`}<span class="pkl-pb pks1-pb"><b>${esc(stepPrice(it))}</b></span></div></div>`;
@@ -2185,7 +2320,13 @@ function openPackScanMain(opts) {
       if (fl) { filt = fl.dataset.pks1f; keepScroll(showCheck); return; }
       if (e.target.closest("[data-pks1mf]")) { matchOpen = !matchOpen; keepScroll(showCheck); return; }
       const sp = e.target.closest("[data-pks1step]");
-      if (sp) { const it = items[Number(sp.dataset.pks1step)]; shownStep.set(it.tb, Number(sp.dataset.pks1step)); keepScroll(showCheck); return; }
+      if (sp) {
+        const j = Number(sp.dataset.pks1step), it = items[j];
+        if (sp.classList.contains("on") || it.ri == null) { stepSheet(j, false); return; }
+        shownStep.set(it.tb, j); keepScroll(showCheck); return;
+      }
+      const ad = e.target.closest("[data-pks1addstep]");
+      if (ad) { stepSheet(Number(ad.dataset.pks1addstep), true); return; }
       const bx = e.target.closest("[data-pks1box]");
       if (bx) { const [j, k] = bx.dataset.pks1box.split("|"); amountSheet(Number(j), k); return; }
       const f = e.target.closest("[data-pksfind]");
@@ -2224,6 +2365,32 @@ function openPackScanMain(opts) {
     });
   };
   // A gold box tapped: its amount in a small sheet (number box, ↺ Use site N, Done).
+  // Which step a read step is (the pack's own prices), or a step to add from the site's amounts.
+  const stepSheet = (j, add) => {
+    const it0 = items[j]; if (!it0 || !it0.tb) return;
+    const tb = it0.tb, lk = packLinkFor(tb.id), pc = lk.priceCol || 0;
+    const taken = new Set(items.filter((o) => o.tb === tb && !o.skip && o !== (add ? null : it0)).map((o) => o.ri).filter((r) => r != null));
+    const rowsH = (tb.rows || []).map((r, k) => { const p = scanPkNum((r.cells || [])[pc]); if (!(p > 0)) return ""; const on = !add && it0.ri === k, dis = taken.has(k);
+      return `<button type="button" class="mpn-pp${on ? " on" : ""}" data-pks1row="${k}" ${dis ? "disabled" : ""}><span>${esc(t("pkd_step").replace("{n}", k + 1))} &middot; ${esc((Math.round(packConvert(p, lk.currency).n * 100) / 100).toFixed(2))}</span>${dis ? `<em class="pkoe-asa">${esc(t("pks1_step_used"))}</em>` : on ? "<b>&#10003;</b>" : ""}</button>`; }).join("");
+    const s = sheet(`<div class="pks-sh-h"><b>${esc(add ? t("pks1_add_step") : t("pks1_which_step"))}</b>${closeXHtml("data-pksx", "pks-x")}</div>
+      <div class="meta" style="margin-bottom:8px;">${esc(add ? t("pks1_add_step_d") : (it0.price ? t("pks1_read_as").replace("{p}", it0.price.text || it0.price.n) : t("pks_price_unread")))}</div>
+      <div class="mpn-ppl">${rowsH}${!add ? `<button type="button" class="mpn-pp${it0.ri == null ? " on" : ""}" data-pks1row="-1"><span>${esc(t("pks1_not_read"))}</span></button>` : ""}</div>`);
+    s.addEventListener("click", (e) => {
+      if (e.target.closest("[data-pksx]")) { s.remove(); return; }
+      const b = e.target.closest("[data-pks1row]"); if (!b || b.disabled) return;
+      const k = Number(b.dataset.pks1row);
+      if (add) {
+        // a new step: its items start from the site's amounts for that step
+        const eff = packEffectiveCols(tb), cells = (tb.rows[k] || {}).cells || [];
+        const tiles = Object.keys(eff).map(Number).filter((ci) => ci !== pc && eff[ci] !== "Gems" && scanPkNum(cells[ci]) > 0).map((ci) => ({ name: eff[ci], dist: 0, next: 99, value: scanPkNum(cells[ci]), sure: true, added: true, img: "", feat: null }));
+        const gi = Object.keys(eff).map(Number).find((ci) => eff[ci] === "Gems");
+        const it = { shots: [], card: it0.card || null, title: it0.title, prices: [], price: null, gems: gi != null ? scanPkNum(cells[gi]) || null : null, tiles };
+        it.tb = tb; it.notFound = false; it.ri = k; it.priceOk = true; remap(it);
+        items.push(it); shownStep.set(tb, items.length - 1);
+      } else { it0.ri = k < 0 ? null : k; it0.priceOk = k >= 0; remap(it0); shownStep.set(tb, j); }
+      s.remove(); keepScroll(showCheck);
+    });
+  };
   const amountSheet = (j, k) => {
     const it = items[j]; if (!it) return;
     const gem = k === "g", x = gem ? null : it.tiles[Number(k)];
