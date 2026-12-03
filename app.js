@@ -3468,6 +3468,27 @@ const T = {
   pkb_dates_n: { en: "{n} packs" },
   pkb_dates_none: { en: "None yet" },
   pkb_dates_empty: { en: "No pack here has its own date to set." },
+  pkl_all: { en: "All" },
+  pkl_mine: { en: "Mine" },
+  pkl_more: { en: "More" },
+  pkl_cal: { en: "Pack calendar" },
+  pkl_dates_sub: { en: "the day each pack comes to your state" },
+  pkl_next_gen: { en: "next Gen {date}" },
+  pkl_not_checked: { en: "{n} not checked" },
+  pkl_yours: { en: "{n} yours" },
+  pkl_on_now: { en: "On now" },
+  pkl_later: { en: "Later" },
+  pkl_scanned: { en: "scanned {date}" },
+  pkl_scanned0: { en: "scanned" },
+  pkl_edited: { en: "edited {date}" },
+  pkl_edited0: { en: "edited" },
+  pkl_scanned_tip: { en: "Your own amounts, read by Scan" },
+  pkl_edited_tip: { en: "Your own amounts" },
+  pkl_not_tip: { en: "Not checked against your game yet" },
+  pkl_n_cards: { en: "{n} cards" },
+  pkl_step_of: { en: "Step {n} of {m}" },
+  pkl_price_step: { en: "Price step" },
+  pkl_step_n: { en: "Step {n}" },
   pkb_ng_sub: { en: "Gen {gen} · {date}" },
   pkb_ng_sub_set: { en: "Set the date" },
   pkb_on_now: { en: "on now" },
@@ -13665,7 +13686,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=4f23b6a471",
   scan: "scan.min.js?v=b098c1057e",
-  packs: "packs.min.js?v=22c8806229",
+  packs: "packs.min.js?v=652db72d70",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=0849c1c5d5",
   budgets: "budgets.min.js?v=6d13d80f0d",
@@ -16292,6 +16313,24 @@ function packOwnIds() {
   [packMyEdits(), packMyGifts(), packMyRowMax()].forEach((all) => Object.keys(all || {}).forEach((id) => { const v = all[id]; if (v && typeof v === "object" && Object.keys(v).length) out.add(String(id)); }));
   return out;
 }
+// Where a visitor's own amounts came from (step 161): localStorage pack_my_src =
+// { tableId: { k: "scan" | "edit", on: "yyyy-mm-dd" } }, latest wins, cleared on Reset.
+// Own amounts without an entry count as edited (no date).
+function packMySrc() {
+  try { const v = JSON.parse(localStorage.getItem("pack_my_src") || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch (e) { return {}; }
+}
+function packSrcSet(ids, k) {
+  if (IS_OWNER) return;
+  const all = packMySrc(), on = packDayKey(packStartOfToday());
+  (ids || []).forEach((id) => { all[String(id)] = { k, on }; });
+  try { localStorage.setItem("pack_my_src", JSON.stringify(all)); } catch (e) { /* blocked */ }
+}
+function packSrcClear(id) {
+  const all = packMySrc();
+  if (!(String(id) in all)) return;
+  delete all[String(id)];
+  try { localStorage.setItem("pack_my_src", JSON.stringify(all)); } catch (e) { /* blocked */ }
+}
 // How many things a visitor changed in one table (cells + free items + Max).
 function packOwnCount(id) {
   if (IS_OWNER) return 0;
@@ -18270,6 +18309,8 @@ function pgSwMineCount() {
 function pgSwSync(c) {
   const key = PG_SW_PAIRS[TAB];
   const old = c.querySelector(":scope > [data-pgsw]");
+  // the Packs page has its own small "All | Mine N" switch in its title row (step 161)
+  if (TAB === "packs") { if (old) old.remove(); return; }
   if (!key || !pgSwShown("packs") || !pgSwShown("mypacks")) { if (old) old.remove(); return; }
   const head = c.querySelector(":scope > .page-head, :scope > .plx-head");
   if (!head) return;
