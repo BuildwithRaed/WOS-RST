@@ -5,7 +5,7 @@
 // code and the Budgets state other pages read (My Purchases, the Menu, the Dashboard,
 // recordBudgetNeeds / budgetInvalidate, admin.js / scan.js / the planner worker) stay
 // in app.js. The site loads the packed copy budgets.min.js (tools/stamp.js).
-window.BUDGETS_BUILD = "7758d72d11";
+window.BUDGETS_BUILD = "6d13d80f0d";
 
 // Order of the Budgets page tiles (owner picked A, 22 Nov 2026): per person in
 // calc_state budget_page_order = { order: [calcKeys] }; display only. Pages
@@ -935,7 +935,7 @@ async function renderBudgetsPageMain(opts = {}) {
           const w = when(pc.days);
           return `<div class="bw-pks">${one ? "" : `<span class="bw-pkc">${qty(mine)}&times;</span>`}<div class="bw-pkt"><div class="bw-pkd"><b>${esc(w || "—")}</b>${notes.length ? ` · ${esc(notes.join(" · "))}` : ""}</div>${steps.length ? `<div class="bw-pkst">${esc(steps.join(" · "))}</div>` : ""}</div>${one ? "" : `<b class="bw-pkv">${packFmtLocal(val(pc), r.currency, false, r.price)}</b>`}</div>`;
         }).join("");
-        return `<div class="bw-pkw"><div class="bw-pkr"><span class="bw-pkc">${qty(cnt)}&times;</span><span class="bw-pkn2" title="${esc(r0.title)}">${esc(n)}</span><b>${packFmtLocal(sum, r0.currency, false, r0.price)}</b></div>${subs}</div>`;
+        return `<div class="bw-pkw"><div class="bw-pkr"><span class="bw-pkc">${qty(cnt)}&times;</span><span class="bw-pkn2" title="${esc(r0.title)}">${esc(n)}</span><b>${packFmtLocal(sum, r0.currency, false, r0.price)}</b></div>${subs}${packFixLinkHtml(pcs.map((pc) => pc.r), false)}</div>`;
       }).join("");
       return `${g.title ? `<div class="bud-shg"><span class="bud-line-bar" style="background:${g.late ? "var(--danger)" : "var(--good)"};"></span><b>${esc(g.title)}</b><span>${packFmtLocal(whole[gi], cur, true, smp)}</span></div>` : ""}${rows}`;
     }).join("");
