@@ -5,7 +5,7 @@
 // openBackpackScanMain()). Keep it that way: anything another page uses belongs in
 // app.js (SCAN_SIZE_COLORS, bpItemTab, SCAN_LEARNED, scanLearnedLoad …).
 // Build id: checked by loadScanCode() (written by tools/stamp.js, don't edit).
-window.SCAN_BUILD = "9d216aa67c";
+window.SCAN_BUILD = "ce1ab103c5";
 
 
 // ---- Backpack: read game screenshots ----
@@ -2236,10 +2236,13 @@ function scanPackFind(p, tables) {
   const bag = scanPkTokens(p.bag + " " + p.title), tt = scanPkTokens(p.title);
   const items = p.tiles.filter(scanPkKnown).map((x) => x.name);
   let best = null;
+  const seen = []; // every table's words the screenshot shows (for same-titled tables below)
   tables.forEach((tb) => {
     const tok = scanPkTokens(tb.title), head = scanPkTokens(String(tb.title).split(":")[0]);
     if (!tok.length) return;
-    let rec = tok.filter((w) => scanPkHas(bag, w)).length / tok.length;
+    const hit = tok.filter((w) => scanPkHas(bag, w));
+    let rec = hit.length / tok.length;
+    seen.push({ tb, tok, hit });
     const recT = tok.filter((w) => scanPkHas(tt, w)).length / tok.length;
     const prec = tt.length ? tt.filter((w) => scanPkHas(tok, w)).length / tt.length : 0;
     // "Daily Deals" for "Daily Deals: Hero Shards": the part before ":" said whole
@@ -2251,6 +2254,21 @@ function scanPackFind(p, tables) {
     if (!best || score > best.score) best = { tb, score, rec, prec, itf, rows };
   });
   if (!best || best.score < 1.1) return null;
+  // same-titled tables: one whose title holds every word the best one matched, plus
+  // words the screenshot doesn't say (Artisans Trove Chief Gears / Charms: Sublime),
+  // takes its place when the read items fit its columns better
+  const bHit = seen.find((x) => x.tb === best.tb).hit;
+  seen.forEach(({ tb, tok }) => {
+    if (tb === best.tb || !bHit.every((w) => scanPkHas(tok, w))) return;
+    const prec = tt.length ? tt.filter((w) => scanPkHas(tok, w)).length / tt.length : 0;
+    if (prec < best.prec - 1e-9) return;
+    const itf = items.length ? items.filter((n) => scanPkColOf(tb, n) >= 0).length / items.length : 0;
+    if (itf <= best.itf + 1e-9) return;
+    const rows = scanPkPriceRows(tb, p.prices || []);
+    if (best.rows.length && !rows.length) return;
+    const score = best.rec + 0.6 * prec + (rows.length ? (rows.some((r) => r.hit === 2) ? 0.5 : 0.25) : 0) + 0.4 * itf;
+    best = { tb, score: Math.max(score, best.score), rec: best.rec, prec, itf, rows };
+  });
   // the step: a row with the read price; several → the one whose amounts match best
   let ri = best.rows.length ? best.rows.filter((r) => r.hit === Math.max(...best.rows.map((x) => x.hit)))[0].ri : null;
   if (best.rows.length > 1) {
