@@ -5,7 +5,7 @@
 // openBackpackScanMain()). Keep it that way: anything another page uses belongs in
 // app.js (SCAN_SIZE_COLORS, bpItemTab, SCAN_LEARNED, scanLearnedLoad …).
 // Build id: checked by loadScanCode() (written by tools/stamp.js, don't edit).
-window.SCAN_BUILD = "1f81adf476";
+window.SCAN_BUILD = "c24c4b9946";
 
 
 // ---- Backpack: read game screenshots ----
@@ -2654,12 +2654,13 @@ function openPackScanMain(opts) {
       if (g.kind === "noread") tags.push(t("pks_found_no_items"));
       const edited = g.sibs.map(([o]) => o.edited).find(Boolean);
       const ext = extrasOf(tb), extHtml = ext.length ? `<div class="pks1-adds"><div class="pks1-addh">${esc(t("pks1_add_h"))}</div>${ext.map((e) => { const steps = Object.keys(e.cells).map((r) => t("pkd_step").replace("{n}", Number(r) + 1)); return `<label class="pks1-addr"><input type="checkbox" data-pks1addc="${esc(String(tb.id))}|${esc(e.name)}" ${e.on ? "checked" : ""} /><span class="pks1-addp">${pic(e.name)}</span><span class="pks1-addt"><b>${esc(t("pks1_add_col").replace("{item}", materialDisplayName(e.name) || e.name))}</b><small>&times;${esc(Object.values(e.cells).map((v) => Number(v).toLocaleString()).join(" / ") || String(e.tiles[0].value))}${steps.length ? ` &middot; ${esc(steps.join(", "))}` : ""}</small></span></label>`; }).join("")}<div class="meta">${esc(t("pks1_add_hint"))}</div></div>` : "";
+      // under the step row, across the whole card: the "Add <item>?" box, tags, Edit pack + ✓ edited (the ✕ / price column stays beside the step's items)
+      const edRow = (IS_OWNER ? `<button type="button" class="pks1-ed" data-pksedit="${i0}">&#9998; ${esc(t("pks_edit"))} &#8250;</button>` : "") + (edited ? `<span class="pur-cmp pur-cmp-both">&#10003; ${esc(t(edited === "saved" ? "pks_saved_tag" : "pks_edited_tag"))}</span>` : "");
+      const ft = extHtml + (tags.length ? `<div class="meta pks1-tg">${tags.map(esc).join(" &middot; ")}</div>` : "") + (edRow ? `<div class="pks1-edr">${edRow}</div>` : "");
       return `<div class="pkl-card pks1-card${same || g.kind === "noread" ? " same" : ""}" data-pks1tb="${esc(String(tb.id))}">
         <div class="pkl-l"><div class="pkl-rt"><span class="pkl-pic">${lead ? pic(lead) : "&#127873;"}</span><div class="pkl-cm"><b>${esc(tbName(tb))}</b><small class="pks1-sub">${esc(sub)}${only ? "" : ` &middot; <button type="button" class="pks1-wr" data-pksfind="${i0}">${esc(t("pks_wrong"))} &#8250;</button>`}</small></div></div>
-        ${chips}${cardHtml || (bx.length ? `<div class="pkl-bxs pks1-bxs">${bx.join("")}</div>` : "")}${extHtml}
-        ${tags.length ? `<div class="meta pks1-tg">${tags.map(esc).join(" &middot; ")}</div>` : ""}
-        ${IS_OWNER ? `<button type="button" class="pks1-ed" data-pksedit="${i0}">&#9998; ${esc(t("pks_edit"))} &#8250;</button>` : ""}${edited ? ` <span class="pur-cmp pur-cmp-both">&#10003; ${esc(t(edited === "saved" ? "pks_saved_tag" : "pks_edited_tag"))}</span>` : ""}</div>
-        <div class="pkl-r">${same ? `<span class="pks1-same">&#10003; ${esc(t("pks1_same"))}</span>` : `<button type="button" class="pks-rm pks1-x" data-pksrmall="${i0}" aria-label="${esc(t("pks_remove"))}" title="${esc(t("pks_remove"))}">&#10005;</button>`}<span class="pkl-pb pks1-pb"><b>${esc(stepPrice(it))}</b></span></div></div>`;
+        ${chips}${cardHtml || (bx.length ? `<div class="pkl-bxs pks1-bxs">${bx.join("")}</div>` : "")}</div>
+        <div class="pkl-r">${same ? `<span class="pks1-same">&#10003; ${esc(t("pks1_same"))}</span>` : `<button type="button" class="pks-rm pks1-x" data-pksrmall="${i0}" aria-label="${esc(t("pks_remove"))}" title="${esc(t("pks_remove"))}">&#10005;</button>`}<span class="pkl-pb pks1-pb"><b>${esc(stepPrice(it))}</b></span></div>${ft ? `<div class="pks1-ft">${ft}</div>` : ""}</div>`;
     };
     const needRows = [];
     if (filt === "all" || filt === "new") nf.forEach(([it, i]) => {
