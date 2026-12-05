@@ -5,7 +5,7 @@
 // openBackpackScanMain()). Keep it that way: anything another page uses belongs in
 // app.js (SCAN_SIZE_COLORS, bpItemTab, SCAN_LEARNED, scanLearnedLoad …).
 // Build id: checked by loadScanCode() (written by tools/stamp.js, don't edit).
-window.SCAN_BUILD = "ce1ab103c5";
+window.SCAN_BUILD = "b95eaa9218";
 
 
 // ---- Backpack: read game screenshots ----
@@ -184,6 +184,11 @@ function scanTextMask(td, x0, y0, x1, y1, digits) {
     c.thin = shapes.map((b) => b.w < b.h * 0.45);
     // A digit cut by the strip's left edge: the number may go on further left.
     c.edge = shapes.some((b) => b.x <= 0);
+    // Commas between the digits (short marks on the digits' line): how many digit shapes
+    // stand before each one. The reader can take a comma for a digit ("50,279" → 504279).
+    const mid = (b) => b.x + b.w / 2;
+    c.commas = blobs.filter((b) => !shapes.includes(b) && !shapes.some((d) => b.x >= d.x && b.x + b.w <= d.x + d.w) && b.h < tall * 0.7 && b.w <= tall * 0.8 && b.y >= foot - tall - 2 && b.y + b.h >= foot - 8 && b.y + b.h <= foot + 8 && shapes.some((d) => mid(d) < mid(b)) && shapes.some((d) => mid(d) > mid(b)))
+      .map((b) => shapes.filter((d) => mid(d) < mid(b)).length).sort((a, z) => a - z);
   }
   return c;
 }
@@ -460,7 +465,9 @@ function scanItemData() {
 }
 // Closest learned item and how far it is (average colour difference), and
 // the closest different item, to tell a clear match from a close call.
-function scanMatchItem(feat, refs) {
+// noSpeed (the Backpack's item tabs): lessons for speedup tiles (taught in Scan packs) are
+// left out; a Speedup-tab screenshot goes to the speedup reader (size by colour, type by mark).
+function scanMatchItem(feat, refs, noSpeed) {
   const n = feat.length, best = new Map();
   SCAN_ITEM_NAMES.forEach((name, k) => {
     if ((k + 1) * (n / 3) * 4 > refs.length) return; // an older copy of the picture: no row yet
@@ -471,6 +478,7 @@ function scanMatchItem(feat, refs) {
   });
   SCAN_LEARNED.forEach((e) => {
     if (e.kind === "island") return; // Island Storehouse tiles (scanIslMatch)
+    if (noSpeed && /speedup/i.test(e.n)) return;
     let sum = 0;
     for (let i = 0; i < n; i++) sum += Math.abs(feat[i] - e.g[i]);
     const d = sum / n;
@@ -539,10 +547,19 @@ async function scanTileAmount(worker, td) {
       rebuilt = true;
     }
   }
-  const raw = res.text.replace(/\s/g, "").replace(/\./g, ",");
+  let raw = res.text.replace(/\s/g, "").replace(/\./g, ",");
+  // A comma read as a digit: exactly one digit too many for each comma seen, the commas
+  // 3 digits apart from the end. Take out the digit at each comma's place (please check).
+  let commaFix = false;
+  const cm = num.commas || [], d0 = raw.replace(/\D/g, "");
+  if (cm.length && d0.length === num.count + cm.length && cm.every((k, i) => num.count - k === 3 * (cm.length - i))) {
+    let out = "", di = 0;
+    for (let k = 0; k <= num.count; k++) { if (cm.includes(k)) { di++; if (k < num.count) out += ","; } if (k < num.count) out += d0[di++]; }
+    raw = out; commaFix = true;
+  }
   const digits = raw.replace(/\D/g, "");
   if (!digits) return { value: null, sure: false };
-  return { value: Number(digits), sure: !rebuilt && !num.edge && /^\d{1,3}(,\d{3})*$/.test(raw) && res.conf >= 70 && (num.ones || digits.length >= num.count) };
+  return { value: Number(digits), sure: !rebuilt && !commaFix && !num.edge && /^\d{1,3}(,\d{3})*$/.test(raw) && res.conf >= 70 && (num.ones || digits.length >= num.count) };
 }
 // Other Backpack tabs: tiles that match a learned item, with their amounts.
 async function scanItemTiles(worker, src, tiles, refs) {
@@ -569,7 +586,7 @@ async function scanItemTiles(worker, src, tiles, refs) {
     tg.clearRect(0, 0, 140, 140);
     tg.drawImage(src, box.x, box.y, box.w, box.h, 0, 0, 140, 140);
     const td = tg.getImageData(0, 0, 140, 140).data;
-    const feat = scanTileFeature(td), m = scanMatchItem(feat, refs);
+    const feat = scanTileFeature(td), m = scanMatchItem(feat, refs, true);
     // A tile the owner marked "Skip — never ask again".
     if (m.name === SCAN_SKIP && m.dist <= 20) { unknown++; continue; }
     // A Gen's widget box with other things pictured inside (another Gen than the
@@ -2012,6 +2029,9 @@ const SCAN_PACK_TILES = [
   { n: "__skip__", f: "bjgFcj8MjGMsj2UukGYwkGcvkWkwk2sylm41mHA2mnI3nXY4n3o7oXw9o38+pYE/poNAp4NApoJApYE/o38+oXw9n3o7nHY5mnI3mG82lm41k2szkWkwkWcvbjkGcz8NjWMtkGYukGcvkWgwk2oylW00mHA2mnM2nXY5oXs8pH4+p4JAqYZEupxN18Ni2cdj1sFiuJhMqYVCpoJApH4+oHo7nXc5mnI3mG81lm0zk2oykWgwbzoHckANjWMtkWcukWcwk2kxlWwymG4zmnI2nXc5oXs8pYBAqYRBrYlFspBG7d5y/v2B/v6A/vyA5tVtsI1GrYlFqIRBpX8/oHs8nXY5mnI2l24zlWsylGkycDwJdEIOjmQukWgvk2kxlGsylm0zmXA1nXU4oHo6pH8/qYVCropGs49Iu5pM9+56/v6C/v6D/v6C8uV2uJZKs49KropGqYRBo4A+oHs7nHU5mXA1lm0zlGszcTwIdUIMj2Qukmgwk2kxlWwyl24zmnI2nnc5o309qIJArolEtJBJu5ZNw6JS+PF//f6H/v6I/v6G9Ol7wJ1QuZVMs49IrYhGp4JAo3w9nng5mnI2mG4zlmszcj0JdUMMkGQuk2kwlGoylm0ymW81nHQ4oHk7pn8/rIZCso9HupZLwp9Rzqxa+/SG/v6P//6R/v6P+O6CzKlYwZ5QuZVLsY5HqoVCpX4/oHk7nHQ4mG80lm0ycj0HdkMNkGUtkmkwlGoyl24zmXE1nXY5onw9qIJAvJ1N5NNr7N1y8ON39up+/vyT/v6g/v6l/v6g/fuR9uh98OJ27N1x4tBquZlKp4BAons8nXU4mnA2mG0zcz0IdkMNkGUuk2kylWszl24zmnI1nnc5pH09qYRA49Nq/v6A/v6D/v6I/v6R/v6i/v64/v7B/v62/v6h/v6Q/v6G/v6C/v2A28dkqIJAo309nnY4mnE2l24zcz4Id0MOkWUulGoylmwxl24zm3I2n3c5pH0+qoZB59xv/v6B/v+D/v+J/v6T/v6r//7F//7K/v7C/v6n/v6S/v+I/v+D/v6A4M9oqYNApH09n3c5m3I2mW4zdD4Id0QOkmUulGkylmsyl24zm3I2n3c5pH09qYQ/5thu//6A/v6D/v6I/v6S/v6l/v69//7G/v67/v6j/v6S/v6I//6C/v6A3sxnqYJApH09nnc5m3I2mG4zdT4Jd0MOkmUulGowlmsymG80mnE1nnc5o3w9qYNBya1W9Op3+vJ9+/SB/PeJ/v6Y/v6m/v6s/v6m/v2V/PeI+/SB+vJ98uh3w6dTqIJAo3w9nnU4m3E2mW40dD0JeEMPkmUtlGkxlWsxmW0zmnA0nXU4oXo8poA/rYhDuJZKwJ5PyqdV1rVe+/aH//6T//6W/v6T+vCD07FcyKZVwJ5Pt5RJrIdDpoA/oXo7nXU3m3A0mm0zdT4JeUQPkmUtlWkwlmowmGwymm81nHQ3oHk6pX49qoNBsItGtpFKvZhOx6VU+fJ//v6I/v6J/v6I9up8xKBSvZhNtZBIr4pFqYNApH0+oHg6nHM3m281mWwydj4JeUMOk2QtlWgvlmowl2symW40m3I2nnc4ons8p4A/q4VDsYtHtpFKvpxN+O98/v6D/v6D/v+C8uZ3u5hLtpFJsYxGq4VCpn8/ons8n3Y4m3E1mm40mWwydD0IeUMMkmUslWgvlWkwl2sxmG0zmnA0nHQ4oHg6pH09qIFArIVEsItGtpRI8uZ1/v6A/v6A//6A7d1wtJBHsItFrIVDp4BAo3w9n3g6nXQ3m281mW0zl2sxdD0HeEINkWUrlGculWgvlmkxmWwymm40nHE2nnU4oHk6pHw9p4A/qoRBrYhCya1V6t5w7OJy6dxwxahSrYdDqoRApn8/o3w9oHg6nXU3m3E1mm40mWwyl2owdD0HeEIMkmUslWgvlWgvlmkvmGsxmm0zm281nHI2nnU4oHk6o3w9pX4+p4A/qoRArIdBrIhCrIdBqoNBp4A/pX4+ons8oHg6nXU4m3I2mXA0l20yl2sxlmkv" }, // empty slot
   { n: "__skip__", f: "nmQvnmUun2Utn2cvn2kvoWsyo200pG41pXA2p3M3qHU5qnc6qng8rHo8rHs9rHs8rHs8qno8qnk7qXc6qHU5p3I3pm82pG41om00oWsyoGkvn2cvn2Uvn2UvnmQvn2Uun2cun2kvoWsyo200pG41pnE3qHU5qnc6q3o7rXw9rn4+r38/sIA/sYFBsIA+r38/rn4+rHw9qno8qXc7qHQ5pXE3pG41om0zoWsxn2kwn2Yun2UvnmUvnmcun2guoGoxo2wzpG81pnE3qHU5qng8rHs8rn4+sIE/soRBvJNIx6RRyKVRx6JQuo9Gs4NBsYE/rn49rHs8qng6qHU5pXE2pG80omwzoGoxn2cun2Yun2Yun2cuoGkwomwypG42pnE3qHU5qnk8rX0+sIA/soRBtYdEwJdK8eJz/vp//vt//vh+6tZtu5BHtoZEsoNBr38+rXw8qng7qHU5pXE2pG41omsyn2kwnmcvn2Yun2guoGoxomwzpW81qHQ4qXg7rXw9sYFAtIRDt4lFuo1H0a9X/vl///+B//+B//6B+/N7xqBOuYxHtolFs4RCsIBArHw8qng7p3Q4pG41omwzoGoxoGcwn2Yun2kvomwzpG41pnI3qXY6q3s8r38/s4VCuIlFu45HwJNL17dc/vuB/v6E/v+E/v+D/PV+zahUwJNMuo1Ht4hFs4NBr34+q3s7qXY5pnE2o200oWsyn2kvn2cvoGowomwzpW82p3Q4qng7rX09soJAtolFu45IwZRMx5tR3b1h/vyF/v6J/v+J/v+I/feE1K9bxppQwJNMuo1HtodFsYJArX09qXg7p3M3pG41omwzoGkwn2gvoGoyo200pXA2qHY5rHo8r38/tIZCuY5Fv5VKx5xQz6VX5Mdp/v2M//6R/v6T/v6R/vqK3bpizaNUxZtPvpRKuYxGtIRCr38+qno8qHU5pW82omwzoGown2kvomwzo200pnE3qHc6rHw9soJAwpxM6NNr8eFz9OR29+h8+/OG/v6X/v6i/v6l/v6g/v2V+fCE9uh89ON48eBz5MxovpRIsYE/rHs8qXY6pXA2pG00oWsyoGkwomwzpG40pnI3qng6rX09s4VB6NNr//yA//6C/v6F/v6L/v6V/v6l/v65/v69/v62/v6j/v6U/v6K/v6E//6B/vuA2sBfsoJBrX09qnc7pnE3o240oWsyoGkwomwzpG80p3M3qng6rn4+s4dC7d9x//+A//+C/v+H/v+N/v6b/v6w//7G//7K/v7E/v6s/v6Y/v6L/v+F//+C/v5/4MpksoNBrX09qnc7p3I4pG40oWsyoGkwomwzo280p3Q4qng7r30+tIdC7d9x//6A//+C/v6G/v6N/v6Z/v6w///G/v7K/v7C/v6r/v6Y/v6L/v6F/v+C/v6A4MlksoNBrX09qnc7p3M3pG40oWsyoGkvomwzpG40pnI3qng7rX09s4VB4sxp/vt///2B/v6F/v6K//6V/v6l/v60/v66/v6x/v6h//6S/v6I/v6D/v2B/fl+1rpdsYJArHw8qXc6pnA3o200omsxoGgvoWsypG40pXE2qXY6rHw9sIFAvJRJ3MBi5M1o6tJt7tlz9uqA/v6V/v6e/v6i/v6e/v2T9OR87thy6NFq5cxo2LpeuY9FsIA+rHs8qXY5pnA2o200oWsyoGcvoGoxo200pXA2qHU5q3o9r38+tIVCuYtGvpJKxZlPzaFV48Vn/v2K/v6P/v6R/v6P/vmI3LZfy6BUxJhOvZBKuIpHs4RCrn4+q3o6qHQ5pW82omwzoGoxoGcvoGoxomwzpW41p3M4q3g7rX08soFAtohEuo1HwJNLxppP27xg/vuE/v6H/f6I/f6H/feC0q1ZxJhQv5JKuoxHtYdFsYFArXw9qXc7pnI3pG41omszoGkwnmYun2kvoWwypG00pnE2qHY6q3o8rn8+s4NAt4hFuo1Iv5JL1rVb/vuB//+D//6D//+D/PV/y6ZTvpFKu4xIt4dFsoNCrn4+q3o7qHU5pXA2o200oWsyoGkv" }, // empty slot
   { n: "__skip__", f: "KleaKVeaKFeaKFeaKVeaKFeaKFeaK1eaKleaKVeZKVeaKVeZKFeaKFeaKleZKVeZJ1eaKVeZKleZK1eZK1eZKVeZKFeZKFeaKFeaKVeaKVeaKlqcN3CyV6DkK1mcKlmcKlmbK1mbK1mcK1mcKVmbK1mbK1mcKlmcK1mbK1mbK1mbKlmcKlmcK1mbLVmbKlmcKlmcK1mbLFmbK1mbKlmcKlmbKlqbKlmbLFmcK1mcKlqcNm+xLlydLVyeLVydLVydLlydLVydLVydLlycLVydLVydLlydLlydLlycLFyeLVydLVydLVydLVycLlydLlydLVyeLVudLVydLVydLVudLVydLVydLVudLVyeLl2fMV6fMV6fMF6fMF+fMV+fMV+fMV+eMF+eMV+eMl+eMl6eMl+eMl+eMV6eMV6eMF6fMV+gMV+fMl6fMl+fMV+fMF+eMl6gMF+fMF+fMF+fMF+eMF+fMl+fMF6fNGGcNmCeNmKgNmGfNGKfNGOgNmGfMluQKkp0JEBkIzxfJD1fJT9jKEVqK0dwLUt3MFOENVyWLlCCK0huMFODM1uSL1GCL1WGNGGcNGKfM2OgNGKhM2KgNGKgL0BTNUhfKUduK0VmLEhsNFqMLk14GiMyJCEjLyoqNzIzPDg7QD9BS0tOT1JRSk5NS1BVOkRNIycwUlNYMjhDKzRBPEFJU1phLDxOKkhwNV+VNmajNmajNmakQktZTVJaPEJLX2JjXV9dQEBHcllOpnVav4RduoBSsnpJpHJAjGI2WEIuiYZ5t7inmZqNrq6dj35pel9HXUM0RjQnOy4lTEhDkpCGfYB5NERXN2GUOmmlOmmlS1x7SF59RFx4Qk9igYR/oaGUvamW3Z5t551Y4ppV35pU66lf8bZ03rSEemxXp6mZr7WlmJ2PtbCX4rJ46q1t5axx0JhTi2c0Z11PqKmfo6WhMUVhPWmhPWypc2hxbGV0bG+GYXKRXWp0rbGlzc7G2MGi7LV39smU7caY8tWz/vHb/vPc0r+hcnBirriqi5OIn6eau5527alX5aVj8q5l6aZPg1kueHxxeX54SlJYOV2LQXCrf3B4eGx4gXqPhIOdW2qIj5aWoKObtber49rH/u/X+dy227aS+du5886n5rmKa1dCoqqglp+VjJaMnZN93ptQ4JhP4ptV55tFx4M4YVpMgIuCZGtmKkJbRnSrgHN/e3B+g32SiYifb3SLaXiCu8W3usS2yL+q88yl772Jzphk57KE5K154KBlelIyXF9dWmBhUVpcXlxXy41S2JBN0YlL3I9F2Yk5XUUyTlleRU5UIzJDR3SngXWBfnWEhH6UjIukdXSLW22DmaOcmqSZnJSF3qt636BhzItN0I9a1ZBU0YdFeUkpTExOT1VZSlJWVVRUvYJSz4hMwnxI0YVJy387Vj0wRE5YR09WIjFASXangXaBgXqKgn6Tj5Cpcm+EZ3WSTVNWXGJfaGFXx4pT1YtGyIJCvHY/yX9AvnM4aDkfSERITFBXR01WUVBUtXtSyINNu3ZJx31Lsmo7SDYzRk9YeHyBJzZFTXmpgHV/g32NgHyPkZOrcGyAcH2aR0xSV1pXZV1Xt3tGy4A6xHo7tG84w3c7sWgzYzQeSENHTE1WR0xWUlBWtHpUw4BTuHVPv3dRoWFCPzc8O0hURkxWIjFCVICxf3N+hX6PfXiJkpOscm6BdoKgQkdQdHFtin54sXNBx3k2vnE2tGk1v3I4qmAvYjEgTERJTE1VSEtWVFFYtHlau3tesHRjtXRik11SNjdIPEteMz5KLUVcWIe4e3B7iYCRenODkZKqdW+EdYCfQUROWFBQbl5crW0+xXUyvG0xtGUzumw2qFwuYy8hUkNKTUxTSUpXVlJbpnNjjG9yjH+Oj3+NcWNxL0FaO0tfMjtJNlFtW4u9RVFpWV5yXl5wiYqid3SKdH+dQkRPTEZHWUdGqmg4wW4ntWQtsmg9t2tAoVUxZjEnWERKUUpUSUpXT1VkdHaFV3qeiLXTdKfJSG6TMEtqXmp5PkhXQ2SGXpHC" }, // resource chest
+  // the alliance gift chest at the end of a pack (silver, and red with a "5"; owner, 5 Dec 2026: a gift for alliance members, never a pack item): skipped silently
+  { n: "__skip__", f: "ZWtvZWtwYGt1SWJ3WXKCX3eHY3mJYHaGXXCHUGR5fYqPlaGfkqOdkaGblKSflKOek6OdgZGMg5SPg5SPfo6KfYqKfIqIeoqHdIWFa31+bH5/a318Y2tvZWtvaW9zaW9zaHWAVHaQRWSBU3SVVneZV3qcXH+iUHGGXXV7fJGOf5WSZ3x6aX17aX58Z3x6ZXt5ZHl3Ynd2YHV0XnJyXHFxW29vWGxuWGxvYnd4a32BZm1zaW90bnR4bnR4aXV/VXaVR2mHV3ufWH6iW4GkYYmsWn6ZXHV8Ynd2bYSDZXp5Y3l4ZXl4Y3h4Ynd1YHV0X3NzXnFwXG9vW2xsV2ptVGdoVmtsUmRpVmZranJ3bXV5c3l9c3l9cXh/a3mIVVxnYWRwa3WIaXuVZYSlZIuvWnJ8XnNxX3JxYG9tWFxZTFpgRGGFQ16IQ2CNVWqPPluSN1mXPFiUXklIWz8tUUA2Y09EZWlqcnh8c3l9d32Bd32BeH2Cenl7dmRkaFNRf21ugnR9f32RdoCbYVtgZko1ZEYzckw0glAtXUNJN2rJOW/NPnDIuMbiYoXPRXXOTXfOg1hPhE4pd0Ujjl47e3l4d32AeH2Be4GFe4KFfIGFfX+BeWdlWUhIYlRZYlhfYlpmeHaMgmhnklcriFEqfUongkwnWT9DQnfRfJ7YtsLa2tzex9Dcqr7hVHzMgFdIhlInekgkk2VCf4CAe4KFfIGGgYaKgYaKgYeKgoWHfm9scFtabHOCSF93cm6AhYSdhGxtlVkpklsulGA0l2ExaEtIQHTPbpPQ3N/euMHT1Nfcg6HQV3vIk2NJl1sqh1AmmW5KhIWGgYaLgYaKhouPhouPhouPh4qNgXVzXl5pOkpWMk1iV0pQgX2ShW9xn2ApomQrpGYqpWUpZ0ZDPG/NXoXKzdPYt7/R19nal63TU3fDiV1CiVEijlUnmHFUiIqNhouPhouOi5CUipCTi5CUi4+Ug3l4ZHWJMEhaNEtgRjs7dm9+hXFzn18ooWMrm2AplVomWD5AOGnJgJ3Uv8bW1NbYqrbRhJ/UU3K+mWlJnGIuklgnm3ZcjY+Ti5CUi5CUkJWZkJaZkJaZkJWYg3x+Z32SKkBUKTZCNignal9ohXN3nl8qpGgxoGs7oGc4XEFENWbGPm7GQ23Brr3bT3fFPmzJZ2eTn2Q3m10qk1gnnXpfkZWYkJaZkJaZlpuelpuelpuelpqeg3+DWG2EN0VWR1pnSD9HaFhghXR6n2Ero2UtomMqoGEre0szRUl6NV61NGXEQ2/EOWXCSE1+hVU4k1wti1MmkVconn5il5qdlpqflpuem6Cjmp+im6Cjm5+ih4SGQ1RqTVZkQFNgTUhTYVFZgXF4nl8rnmArkFcpjVYreEUkaT0lTjQ5P0h9QFqqZlFkj1cypWYyomIsllkoklgon4Bmm5+hmp+jmp+ioKWnn6WooKWooKSni4ODX3KHVXCJOkFHUz8/Zltlf252nV4roWIsm2IznGEzk1krjlYri1Mqg0wsfk04mFsroWMrn2ErmV0oilIjklcooYNqoaSnoKWooKWnpaqspaqtpamtpamsj4aEYlheWV1paWNpe3B/iIabf293nF0pomEpn18ooWAqoWEsml4qjVQmhVAljlYrkVosklwukV0tmGIxjVYpkVcopYVspqmspaqspaqtqq6yqq+yqq+yqq6wjoODcFxZe2x1bGBqZFhjcmx7f210m1wonF8rilYrh1Qug1IskF81nGY4oGc0pGg0pGUvomIto2IroWAplVgmj1Uop4Rqq66wq66yqa+yr7S3rrO2r7S2oqatgHd6cFpQe2hmd2lyg3mIgX6Tfm11m14oomQvp208qGs3qGcvo2Ioo2IopGMppWUqpWUppGQqo2IroWEqilgug2BBmol5nqiqrrS2r7S2tLi7tLi7s7i7e4ufSV55PEFQX1VccWNqfnF/gHmMfWtxnV4qomEqoF4no2Eno2Mno2Mno2IooGAoml8smGc8l3FOkHpfioBtcXVuZXRzWGlpdICBtLm7tLi7" },
+  { n: "__skip__", f: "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" },
 ];
 let SCAN_PACK_TILES_G = null;
 const scanPackTilesG = () => SCAN_PACK_TILES_G || (SCAN_PACK_TILES_G = SCAN_PACK_TILES.map((e) => ({ ...e, g: scanB64ToFeat(e.f), tab: "pack", builtin: true })).filter((e) => e.g.length === SCAN_FEAT_W * SCAN_FEAT_H * 3));
