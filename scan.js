@@ -5,7 +5,7 @@
 // openBackpackScanMain()). Keep it that way: anything another page uses belongs in
 // app.js (SCAN_SIZE_COLORS, bpItemTab, SCAN_LEARNED, scanLearnedLoad …).
 // Build id: checked by loadScanCode() (written by tools/stamp.js, don't edit).
-window.SCAN_BUILD = "b95eaa9218";
+window.SCAN_BUILD = "1f81adf476";
 
 
 // ---- Backpack: read game screenshots ----
@@ -2223,7 +2223,9 @@ const scanPkHas = (bag, tok) => bag.some((w) => w === tok || (tok.length >= 5 &&
 // A read item's column in a table (or -1).
 function scanPkColOf(tb, name, used) {
   const eff = packEffectiveCols(tb), nm = packResourceByName(name) || name;
-  for (const [ci, v] of Object.entries(eff)) { if ((v === name || v === nm) && !(used && used.has(Number(ci)))) return Number(ci); }
+  // A Gen's widget box ("S14", read as "Gen Widgets" / "Gen 14 Widgets") is the pack's Gen widget column.
+  const gen = typeof genBoxIs === "function" && genBoxIs(name);
+  for (const [ci, v] of Object.entries(eff)) { if ((v === name || v === nm || (gen && genBoxIs(v))) && !(used && used.has(Number(ci)))) return Number(ci); }
   return -1;
 }
 const scanPkNum = (v) => { const n = parseFloat(String(v == null ? "" : v).replace(/[^0-9.-]/g, "")); return Number.isFinite(n) ? n : 0; };
@@ -2430,7 +2432,7 @@ function openPackScanMain(opts) {
       }
       // tiles the reader knows go to their own column first; the rest by place
       const taken = new Set(), byName = new Map();
-      list.forEach((x, k) => { if (x.dist > 24 || x.name === SCAN_SKIP) return; const nm = packResourceByName(x.name) || x.name; const ci = cols.find((c) => !taken.has(c) && (eff[c] === nm || eff[c] === x.name)); if (ci != null) { taken.add(ci); byName.set(k, ci); } });
+      list.forEach((x, k) => { if (x.dist > 24 || x.name === SCAN_SKIP) return; const nm = packResourceByName(x.name) || x.name; const ci = cols.find((c) => !taken.has(c) && (eff[c] === nm || eff[c] === x.name || (genBoxIs(nm) && genBoxIs(eff[c])))); if (ci != null) { taken.add(ci); byName.set(k, ci); } });
       const n = Math.max(list.length, slot.length ? Math.max(...slot) + 1 : 0);
       // the purple Gems tile comes first in the daily row when the row has more tiles than columns
       const extra = row && n > cols.length ? 1 : Math.max(0, n - cols.length);

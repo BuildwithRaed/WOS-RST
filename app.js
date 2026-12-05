@@ -12199,7 +12199,7 @@ let PACK_SETTINGS_FOCUS = null;
 // A purchase of a pack where you choose what you get (Benefit Card, Mix &
 // Match, Myriad Bazaar...) remembers that choice: its label, price and items
 // are saved on the purchase line (choice: { label, price, gives }).
-function purchaseGives(p, tb) { return p.choice && p.choice.gives ? p.choice.gives : packPurchaseGives(tb, p.row, p.from, p.extra); }
+function purchaseGives(p, tb) { return genBoxRename(p.choice && p.choice.gives ? p.choice.gives : packPurchaseGives(tb, p.row, p.from, p.extra), p.date); }
 function purchasePrice(p, tb) { return p.choice && Number.isFinite(Number(p.choice.price)) ? Number(p.choice.price) : packPurchasePrice(tb, p.row, p.from, p.extra); }
 // `from`: a buy-in-order pack bought from that step on (the rest of a ladder
 // already partly bought); missing = from the first step.
@@ -12312,6 +12312,8 @@ function packPurchaseUse(groups) {
     const rows = new Set(g.offers.map((o) => o.row));
     list.forEach((p) => {
       if (!(g.tables || []).includes(String(p.table))) return;
+      // A pack split at a new Gen's day (Gen widget box): each part counts only its own days' buys.
+      if ((g.dayFrom && String(p.date || "") < g.dayFrom) || (g.dayTo && String(p.date || "") >= g.dayTo)) return;
       const n = Math.max(1, Math.floor(Number(p.count) || 1));
       if (!(g.ladder || rows.has(undefined) || rows.has(p.row) || coversRow(p, g))) return;
       // Bought in an earlier copy of a repeating pack (a weekly pack bought on
@@ -13216,6 +13218,7 @@ function bpIcon(item) {
   if (itemRegIcon(name)) return itemRegIcon(name);
   const hm = /^(.+) (Shards|Widgets)$/.exec(String(name));
   if (hm && HERO_IMG_BY_NAME[hm[1]]) return hm[2] === "Widgets" ? HERO_ITEM_ICON.widget : HERO_ITEM_ICON.shard(HERO_RARITY_BY_NAME[hm[1]]);
+  if (genBoxIs(name)) return HERO_ITEM_ICON.widget;
   if (EXPERT_INVENTORY_ICONS[name]) return EXPERT_INVENTORY_ICONS[name];
   if (BP_CHEST_ICONS[name]) return BP_CHEST_ICONS[name];
   if (BP_SHARD_ICONS[name]) return BP_SHARD_ICONS[name];
@@ -13819,10 +13822,10 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 // err.stale and the caller says so.
 const CODE_FILES = {
   admin: "admin.min.js?v=4f23b6a471",
-  scan: "scan.min.js?v=b95eaa9218",
+  scan: "scan.min.js?v=1f81adf476",
   packs: "packs.min.js?v=6298ffb081",
   gallery: "gallery.min.js?v=28a7717641",
-  purchases: "purchases.min.js?v=0849c1c5d5",
+  purchases: "purchases.min.js?v=46ea19c326",
   budgets: "budgets.min.js?v=974a82beef",
 };
 const CODE_P = {}, CODE_OK = {};
@@ -14704,6 +14707,56 @@ function packPageLabel(key) {
   const entry = NAV_PAGE_LABELS[{ chief_gear: "chiefgear", charm: "charmscalc", hero_gear: "herogearcalc", research_center: "researchcenter", t11_helios: "t11helios", t12_research: "t12research", pets: "petsdata", pets_refine: "refinepage", experts: "expertspage", experts_research: "expertsresearchpage" }[key]];
   return entry ? (entry[LANG] || entry.en) : key;
 }
+// ---- Gen widget box (owner, 5 Dec 2026) ----
+// A pack column "Gen Widgets" (Exclusive Gear Enhancement Special: the "S14" box) gives
+// the widgets of the Gen out in the person's state: "Gen 14 Widgets" now (any hero of
+// that Gen), the next Gen's from the day it comes out (newGenStarts). packEffectiveCols
+// shows it as the current Gen's; packTableGroups splits the pack's runs at the next
+// Gens' start days, so buys from then on give that Gen's widgets.
+const GEN_WIDGET_BOX = "Gen Widgets";
+const genBoxIs = (n) => /^Gen( \d+)? Widgets$/i.test(String(n || "").trim());
+const genBoxName = (g) => `Gen ${g} Widgets`;
+let GEN_BOX_MEMO = null;
+function genBoxGens() {
+  const cur = newGenGen(), base = newGenBaseDay(), today = packDayKey(packStartOfToday());
+  const key = `${cur}|${base}|${today}`;
+  if (GEN_BOX_MEMO && GEN_BOX_MEMO.key === key) return GEN_BOX_MEMO.v;
+  let v = null;
+  if (cur) {
+    const t0 = packStartOfToday(), st = base ? newGenStarts(base, 3) : [];
+    const at = (i) => (st[i] ? { gen: cur + i, key: packDayKey(st[i]), off: Math.round((st[i] - t0) / 86400000) } : null);
+    const next = at(1);
+    v = { cur, next: next && next.off > 0 ? next : null, after: next && next.off > 0 ? at(2) : null };
+  }
+  GEN_BOX_MEMO = { key, v };
+  return v;
+}
+function genBoxNow() { const g = genBoxGens(); return g ? genBoxName(g.cur) : GEN_WIDGET_BOX; }
+// The Gen box's item on a day (yyyy-mm-dd; missing = today).
+function genBoxOn(dateKey) {
+  const g = genBoxGens();
+  if (!g) return GEN_WIDGET_BOX;
+  if (g.after && dateKey && dateKey >= g.after.key) return genBoxName(g.after.gen);
+  if (g.next && dateKey && dateKey >= g.next.key) return genBoxName(g.next.gen);
+  return genBoxName(g.cur);
+}
+// Gives worked out for today, moved to the Gen box of that day (a "will buy" after Dec 21).
+function genBoxRename(gives, dateKey) {
+  const now = genBoxNow();
+  if (!gives || !(now in gives)) return gives;
+  const to = genBoxOn(dateKey);
+  if (to === now) return gives;
+  const out = { ...gives };
+  out[to] = (out[to] || 0) + out[now];
+  delete out[now];
+  return out;
+}
+// The items a pack column can give (its contents; the Gen box also the next Gens').
+function packColSupplies(r) {
+  const out = Object.keys(packBundleContents(r));
+  if (r === genBoxNow()) { const g = genBoxGens(); if (g) [g.next, g.after].forEach((x) => { if (x) out.push(genBoxName(x.gen)); }); }
+  return out;
+}
 // Every resource a pack column can be mapped to, grouped by the page that
 // uses it, so the dropdown reads in a sensible order.
 const PACK_RESOURCE_NAMES = [
@@ -14718,7 +14771,7 @@ const PACK_RESOURCE_NAMES = [
   "Lucky Gear Chest", "Random Chief Gear Chest", "Random Charm Chest",
   "Fire Crystal", "FC Chest", "FC Crate", "Pet Chest", "Common Marks", "Advanced Marks", "Gems",
   "Mythic General Hero Shard", "Epic General Hero Shard", "Rare General Hero Shard", "Mythic General Hero Lucky Box",
-  "Marks of Valor", "Widget Chest", "Mystery Points", "Lucky Chip", "Mark of Revival", "Glorious Tome", "Lucky Glorious Tome Chest", "General Accessory Construction Contract", "Mythic Island Shards",
+  "Marks of Valor", "Widget Chest", GEN_WIDGET_BOX, "Mystery Points", "Lucky Chip", "Mark of Revival", "Glorious Tome", "Lucky Glorious Tome Chest", "General Accessory Construction Contract", "Mythic Island Shards",
   "Research Speedups (minutes)", "Troop Speedups (minutes)", "Construction Speedups (minutes)", "Expert Speedups (minutes)",
   "Expert Speedup 1m", "Expert Speedup 5m", "Expert Speedup 1h", "Expert Speedup 3h", "Expert Speedup 8h",
   "Research Speedup 1m", "Research Speedup 5m", "Research Speedup 1h", "Research Speedup 3h", "Research Speedup 8h",
@@ -14783,6 +14836,7 @@ function chestOddsOf(name) { const r = itemReg(name); return (r && r.odds && Arr
 const chestOddsAvg = (rows) => rows.reduce((a, [n, p]) => a + (Number(n) || 0) * (Number(p) || 0) / 100, 0);
 // The plain materials a resource name ends up giving (itself, or its contents).
 function packBundleContents(name) {
+  if (name === GEN_WIDGET_BOX) return { [genBoxNow()]: 1 };
   // Admin -> Pack Resources can override what a built-in item gives.
   const ov = packResourceConfig().gives[name];
   if (ov && typeof ov === "object") return Object.keys(ov).length ? ov : { [name]: 1 };
@@ -14862,6 +14916,7 @@ const PACK_RESOURCE_ALIASES = {
 function packResourceByName(name) {
   const raw = String(name || "").trim();
   if (!raw || packIsNonResourceColumn(raw)) return "";
+  if (genBoxIs(raw)) return GEN_WIDGET_BOX;
   const lower = raw.toLowerCase();
   if (PACK_RESOURCE_ALIASES[lower]) return PACK_RESOURCE_ALIASES[lower];
   return packAllResourceNames().find((r) => r.toLowerCase() === lower || materialDisplayName(r).toLowerCase() === lower)
@@ -14884,6 +14939,8 @@ function packEffectiveCols(table) {
     if (Number(ci) === link.priceCol) return;
     if (v) out[ci] = v; else delete out[ci];
   });
+  // The Gen widget box reads as the current Gen's widgets ("Gen 14 Widgets").
+  Object.keys(out).forEach((ci) => { if (genBoxIs(out[ci])) out[ci] = genBoxNow(); });
   return out;
 }
 let PACK_LINKS = null;          // { [tableId]: { pages:[], priceCol:0, cols:{ idx:name } } }
@@ -16676,6 +16733,14 @@ function packStackText(reset) {
   return st ? t("pack_stack_text").replace("{d}", st.days).replace("{cap}", st.cap).replace("{n}", st.atOnce) : "";
 }
 function packResetOffsets(reset, day, horizon, win) {
+  // "anchor~from~until": only the runs from `from` up to (not on) `until` (the Gen widget
+  // box's runs split at a new Gen's day). Either may be empty.
+  if (typeof day === "string" && day.includes("~")) {
+    const [a, f, u] = day.split("~"), t0 = packStartOfToday();
+    const offOf = (k) => { const d = packParseDay(k || ""); return d ? Math.round((d - t0) / 86400000) : null; };
+    const lo = offOf(f), hi = offOf(u);
+    return packResetOffsets(reset, a || null, horizon, win).filter((o) => (lo == null || o >= lo) && (hi == null || o < hi));
+  }
   const out = [];
   // Stacked cards: purchase k's rewards have all arrived on day k*days-1.
   const st = packStackInfo(reset);
@@ -16812,6 +16877,9 @@ function packStartOfToday() {
 }
 function packParseDay(day) {
   if (typeof day !== "string" || !day) return null;
+  // "anchor~from~until" (a pack's runs cut at given days, packTableGroups): the anchor.
+  if (day.includes("~")) day = day.split("~")[0];
+  if (!day) return null;
   const d = new Date(day + "T00:00:00Z");
   return Number.isNaN(d.getTime()) ? null : d;
 }
@@ -17284,14 +17352,15 @@ function packShiningBonusOf(tb, link) {
 // most tables, so each table is built once and reused (kept with the other
 // built groups in PACK_GROUPS_CACHE; the key covers labels, currency and day).
 function packTableGroups(tb) {
-  const cacheKey = [tb.id, LANG, DISPLAY_CURRENCY, new Date().toDateString(), vipTierNow(), petMarksBuyAs(), packOfferPicked(tb.id)].join("|");
+  const gb = genBoxGens();
+  const cacheKey = [tb.id, LANG, DISPLAY_CURRENCY, new Date().toDateString(), vipTierNow(), petMarksBuyAs(), packOfferPicked(tb.id), gb ? `${gb.cur}:${gb.next ? gb.next.key : ""}:${gb.after ? gb.after.key : ""}` : ""].join("|");
   const per = PACK_GROUPS_CACHE.perTable;
   if (per && per.has(cacheKey)) return per.get(cacheKey);
   const groups = [];
   const link = packLinkFor(tb.id);
   // Shining City Pack: the first buy of each event day also gives free Glorious Tomes.
   const bonus = packShiningBonusOf(tb, link);
-  const done = () => { if (bonus) groups.forEach((g) => { g.dayBonus = bonus; }); if (per) per.set(cacheKey, groups); return groups; };
+  const done = () => { if (bonus) groups.forEach((g) => { g.dayBonus = bonus; }); packGenBoxSplit(tb, link, groups); if (per) per.set(cacheKey, groups); return groups; };
   if (link.pickCols > 0) { packPickGroups(tb, link).forEach((g) => groups.push(g)); return done(); }
   if (link.colOptions) { const g = packColumnOptionGroup(tb); if (g) { g.tables = [String(tb.id)]; groups.push(g); } return done(); }
   const offers = packOffersFor(tb, link.sequential).map((o) => ({ ...o, tableTitle: link.group && link.group !== (tb.title || "") ? link.group + " · " + (tb.title || t("packs_title")) : (tb.title || t("packs_title")), currency: link.currency }));
@@ -17326,6 +17395,27 @@ function packTableGroups(tb) {
     });
   }
   return done();
+}
+// The Gen widget box (Exclusive Gear Enhancement Special): the pack's runs before the next
+// Gen's day give this Gen's widgets, the runs from then on (up to the Gen after it) that
+// Gen's. Each group becomes one part per Gen, its runs cut with "anchor~from~until"
+// (packResetOffsets) and its buys counted per part (dayFrom / dayTo, packPurchaseUse).
+function packGenBoxSplit(tb, link, groups) {
+  const gb = genBoxGens(), now = genBoxNow();
+  if (!gb || !gb.next || gb.next.off > PACK_HORIZON_DAYS) return;
+  if (!(typeof link.reset === "number" && link.reset > 0 && link.reset < PACK_ONE_TIME_DAYS)) return;
+  if (!groups.some((g) => g.offers.some((o) => now in (o.gives || {})))) return;
+  const parts = [{ to: gb.next.key }, { gen: gb.next.gen, from: gb.next.key, to: gb.after ? gb.after.key : "" }];
+  const out = [];
+  groups.forEach((g) => {
+    if (!g.offers.some((o) => now in (o.gives || {}))) { out.push(g); return; }
+    const a = g.resetDay || "";
+    parts.forEach((pt) => {
+      const offers = pt.gen ? g.offers.map((o) => (now in (o.gives || {}) ? { ...o, gives: genBoxRename(o.gives, pt.from) } : o)) : g.offers;
+      out.push({ ...g, resetDay: `${a}~${pt.from || ""}~${pt.to || ""}`, offers, ...(pt.from ? { dayFrom: pt.from } : {}), ...(pt.to ? { dayTo: pt.to } : {}) });
+    });
+  });
+  groups.splice(0, groups.length, ...out);
 }
 function packGroupsForRaw(tables) {
   const groups = [];
@@ -18733,7 +18823,7 @@ async function renderPackCostBlock(containerEl, calcKey, groups, owned) {
   const base = PACK_COST_MODE === "full" ? needFull : (traded ? traded.still : needStill);
   const packGroups = packGroupsFor(tables, calcKey);
   const supplied = new Set();
-  tables.forEach((tb) => Object.values(packEffectiveCols(tb)).forEach((r) => { if (r === "Gems" && !packGemsCountFor(calcKey)) return; Object.keys(packBundleContents(r)).forEach((n) => supplied.add(n)); }));
+  tables.forEach((tb) => Object.values(packEffectiveCols(tb)).forEach((r) => { if (r === "Gems" && !packGemsCountFor(calcKey)) return; packColSupplies(r).forEach((n) => supplied.add(n)); }));
   const viaTrades = packNeedViaTrades(calcKey, base, supplied, targetDays);
   packSplitUncoverable(packGroups, viaTrades, calcKey);
   const need = viaTrades.need;
@@ -20741,6 +20831,8 @@ async function heroShardBudget() {
     if (r.notOut && r.notOut.date) {
       const rel = Math.max(0, Math.round((r.notOut.date - packStartOfToday()) / 86400000));
       rule("Mystery Points", wd, HERO_RULES.mysteryGive, HERO_RULES.mysteryGet, 1e6, { wk0: Math.max(1, Math.ceil(rel / 7)) });
+      // Its Gen's widgets only come from the Gen widget box bought on / after its release day.
+      rule(r.gKey, wd, 1, 1, 0);
       return;
     }
     rule(r.gKey, wd, 1, 1, 0);
@@ -21262,7 +21354,7 @@ async function budgetForPage(calcKey, targetDays, opts = {}) {
   await ensurePetMarksState();
   const packGroups = packGroupsFor(tables, calcKey);
   const supplied = new Set();
-  tables.forEach((tb) => Object.values(packEffectiveCols(tb)).forEach((r) => { if (r === "Gems" && !packGemsCountFor(calcKey)) return; Object.keys(packBundleContents(r)).forEach((n) => supplied.add(n)); }));
+  tables.forEach((tb) => Object.values(packEffectiveCols(tb)).forEach((r) => { if (r === "Gems" && !packGemsCountFor(calcKey)) return; packColSupplies(r).forEach((n) => supplied.add(n)); }));
   const viaTrades = packNeedViaTrades(calcKey, needStill, supplied, targetDays);
   packSplitUncoverable(packGroups, viaTrades, calcKey);
   const need = viaTrades.need;
@@ -24208,6 +24300,7 @@ function materialIconSrc(name) {
   if (heroOwnShardIcon(name)) return heroOwnShardIcon(name);
   const hm = /^(.+) (Shards|Widgets)$/.exec(String(name));
   if (hm && HERO_IMG_BY_NAME[hm[1]]) return hm[2] === "Widgets" ? HERO_ITEM_ICON.widget : HERO_ITEM_ICON.shard(HERO_RARITY_BY_NAME[hm[1]]);
+  if (genBoxIs(name)) return HERO_ITEM_ICON.widget;
   if (/^Research Speedups/.test(name)) return "icons/speedup-research.png";
   if (BP_EXTRA_ICONS[name] || BP_SHARD_ICONS[name]) return BP_EXTRA_ICONS[name] || BP_SHARD_ICONS[name];
   const custom = packCustomResource(name), lower = String(name).toLowerCase();

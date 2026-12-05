@@ -5,7 +5,7 @@
 // live here; anything another page (Budgets, the Menu, the Dashboard, admin.js /
 // scan.js / the planner worker) uses stays in app.js. The site loads the packed copy
 // purchases.min.js (tools/stamp.js).
-window.PURCHASES_BUILD = "0849c1c5d5";
+window.PURCHASES_BUILD = "46ea19c326";
 
 function packOpenSettingsOnPacks(id) {
   PACK_SETTINGS_FOCUS = String(id);
@@ -535,7 +535,7 @@ async function renderPurchasesPageMain() {
       const cells = ((tb.rows || [])[ri] || {}).cells || [];
       Object.keys(cols).forEach((ci) => { if (!cols[ci]) return; const q = packParseNum(cells[ci]) * packColMultiplier(link, ci); if (q > 0) out[cols[ci]] = (out[cols[ci]] || 0) + q; });
     });
-    return Object.keys(out).length ? out : purchaseGives(p, tb);
+    return Object.keys(out).length ? genBoxRename(out, p.date) : purchaseGives(p, tb);
   };
   const mainIcon = (gives) => { for (const k of Object.keys(gives || {})) { if (k === "Gems") continue; const ic = bpIcon({ name: k.replace(/ \(minutes\)$/, "") }); if (ic) return ic; } return ""; };
   // The plan a "will buy" came from (older ones have none).
