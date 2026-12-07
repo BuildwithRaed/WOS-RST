@@ -5,7 +5,7 @@
 // openBackpackScanMain()). Keep it that way: anything another page uses belongs in
 // app.js (SCAN_SIZE_COLORS, bpItemTab, SCAN_LEARNED, scanLearnedLoad …).
 // Build id: checked by loadScanCode() (written by tools/stamp.js, don't edit).
-window.SCAN_BUILD = "596639b403";
+window.SCAN_BUILD = "3d8fe4b982";
 
 
 // ---- Backpack: read game screenshots ----
@@ -180,6 +180,9 @@ function scanTextMask(td, x0, y0, x1, y1, digits) {
     const tall = Math.max(...blobs.map((b) => b.h)), foot = Math.max(...blobs.filter((b) => b.h >= tall * 0.6).map((b) => b.y + b.h));
     const shapes = blobs.filter((b) => b.h >= tall * 0.6 && b.y + b.h >= foot - 3).sort((a, b) => a.x - b.x);
     c.count = shapes.length;
+    // Each digit shape on its own, drawn big (read one by one when the whole
+    // number reads with more digits than there are shapes: "50,442" → 5044472).
+    c.shapeCanvas = (k) => { const b = shapes[k]; if (!b) return null; const z = 4, pad = 24, cv = scanCanvas(b.w * z + pad * 2, b.h * z + pad * 2), g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = "#000"; b.px.forEach((p) => { const x = p % w; g.fillRect(pad + (x - b.x) * z, pad + ((p - x) / w - b.y) * z, z, z); }); return cv; };
     // Which digit shapes are thin "1"s, left to right (the reader can lose them: "171" → "7").
     c.thin = shapes.map((b) => b.w < b.h * 0.45);
     // A digit cut by the strip's left edge: the number may go on further left.
@@ -557,9 +560,34 @@ async function scanTileAmount(worker, td) {
     for (let k = 0; k <= num.count; k++) { if (cm.includes(k)) { di++; if (k < num.count) out += ","; } if (k < num.count) out += d0[di++]; }
     raw = out; commaFix = true;
   }
-  const digits = raw.replace(/\D/g, "");
+  let digits = raw.replace(/\D/g, "");
+  // More digits than there are digit shapes (a comma or a bit of the edge read as one or
+  // two digits: "50,442" → 5044472): look for a reading with exactly one digit a shape,
+  // from the tight cuts (commas taken out the same way) or each shape read on its own.
+  let shapeFix = false;
+  if (!num.ones && num.count && digits.length > num.count) {
+    const dropCommas = (txt) => {
+      const d = txt.replace(/\D/g, "");
+      if (d.length !== num.count + cm.length || !cm.length) return d;
+      let o = "", di = 0;
+      for (let k = 0; k <= num.count; k++) { if (cm.includes(k)) di++; if (k < num.count) o += d[di++]; }
+      return o;
+    };
+    let one = "";
+    for (let k = 0; k < num.count; k++) {
+      const sc = num.shapeCanvas(k);
+      const r = sc && (await scanRead(worker, sc, { tessedit_pageseg_mode: "10", tessedit_char_whitelist: "0123456789" })).text.replace(/\D/g, "");
+      if (!r || r.length !== 1) { one = ""; break; }
+      one += r;
+    }
+    const cands = [];
+    for (const mode of ["7", "8"]) cands.push(dropCommas((await read(num.tight, mode)).text));
+    // A tight reading that agrees with the shapes read one by one wins; else the shapes.
+    const pick = one ? (cands.find((d) => d === one) || one) : cands.find((d) => d.length === num.count);
+    if (pick) { digits = pick; shapeFix = true; }
+  }
   if (!digits) return { value: null, sure: false };
-  return { value: Number(digits), sure: !rebuilt && !commaFix && !num.edge && /^\d{1,3}(,\d{3})*$/.test(raw) && res.conf >= 70 && (num.ones || digits.length >= num.count) };
+  return { value: Number(digits), sure: !rebuilt && !commaFix && !shapeFix && !num.edge && /^\d{1,3}(,\d{3})*$/.test(raw) && res.conf >= 70 && (num.ones || digits.length >= num.count) };
 }
 // Other Backpack tabs: tiles that match a learned item, with their amounts.
 async function scanItemTiles(worker, src, tiles, refs, marks) {
@@ -1263,7 +1291,31 @@ async function scanShot(worker, file, marks, refs, mode) {
   const items = scanSummaryText(text);
   if (items.length) return { kind: "summary", items };
   // Squares but no speedups and no Summary rows: another Backpack tab.
-  return { kind: /speedup/i.test(text) && /\bmin\b/i.test(text) ? "speedsummary" : tiles.length ? "other" : "unknown", items: [] };
+  // The Summary's Speedup tab: its totals per type are only a check on the Speedup tab's tiles.
+  if (/speedup/i.test(text) && /\bmin\b/i.test(text)) return { kind: "speedsummary", items: [], speedSum: scanSpeedSummaryText(text) };
+  return { kind: tiles.length ? "other" : "unknown", items: [] };
+}
+
+// The Summary's Speedup tab, "487 day(s)3 hr(s)22 min" per type → { type: minutes }
+// (type = the speedup tiles' kind: "" General, Troop, Construction, Research, Expert, Healing).
+// A name can wrap onto the line before the time ("Troop Training / Speedup").
+// Minutes as "487d 3h 22m".
+const scanDhm = (v) => { const d = Math.floor(v / 1440), h = Math.floor((v % 1440) / 60), m = v % 60; return [d && `${d.toLocaleString("en-US")}d`, h && `${h}h`, `${m}m`].filter(Boolean).join(" "); };
+const SCAN_SPEED_SUM_ROWS = [[/general/i, ""], [/training/i, "Troop"], [/construct/i, "Construction"], [/research/i, "Research"], [/learning/i, "Expert"], [/healing/i, "Healing"]];
+function scanSpeedSummaryText(text) {
+  const lines = text.split("\n"), rows = [];
+  lines.forEach((line, i) => {
+    const m = /(?:(\d+)\s*day\(?s?\)?\s*)?(?:(\d+)\s*hr\(?s?\)?\s*)?(\d+)\s*min\b/i.exec(line);
+    if (!m || (!m[1] && !m[2] && !/^\s*\d+\s*min/i.test(line.slice(m.index)))) return;
+    const prev = i > 0 && !/min\b/i.test(lines[i - 1]) ? lines[i - 1] : "";
+    const hit = SCAN_SPEED_SUM_ROWS.find(([re]) => re.test(line.slice(0, m.index))) || SCAN_SPEED_SUM_ROWS.find(([re]) => re.test(prev));
+    rows.push({ kind: hit ? hit[1] : null, min: (Number(m[1]) || 0) * 1440 + (Number(m[2]) || 0) * 60 + Number(m[3]) });
+  });
+  // The game always lists the six types in the same order: a name not read takes its row's place.
+  if (rows.length === SCAN_SPEED_SUM_ROWS.length) rows.forEach((r, i) => { if (r.kind === null) r.kind = SCAN_SPEED_SUM_ROWS[i][1]; });
+  const out = {};
+  rows.forEach((r) => { if (r.kind !== null && !(r.kind in out)) out[r.kind] = r.min; });
+  return Object.keys(out).length ? out : null;
 }
 
 // more.canAdd(name): a hero's shards or a Gen's widgets that aren't on the
@@ -1309,6 +1361,8 @@ function openBackpackScanMain(groups, bp, done, more) {
   // offered as "set to 0".
   const seen = new Set();
   let sawItems = false, sawSpeed = false;
+  // Summary Speedup totals { type: minutes } and every speedup tile read { name: amount }.
+  const speedSum = {}, speedRaw = new Map();
   let unknownTiles = 0;
   const unknownList = []; // tiles Scan didn't know: { td, feat, rarity, after, img, tab, pick, amount }
   // Mythic Gear = boxes (Other tab) + orange hero gear pieces (Gear tab).
@@ -1392,7 +1446,7 @@ function openBackpackScanMain(groups, bp, done, more) {
       let shot;
       try { shot = await scanShot(worker, files[i], marks, refs, islMode ? "island" : ""); } catch (e) { shot = { kind: "unknown", items: [] }; }
       if (!live()) return;
-      if (shot.kind === "speedsummary") notes.add(t("scan_speed_summary"));
+      if (shot.kind === "speedsummary") { if (shot.speedSum) Object.assign(speedSum, shot.speedSum); else notes.add(t("scan_speed_summary")); }
       else if (shot.kind === "other") notes.add(t("scan_other_items"));
       if (shot.kind === "items") {
         sawItems = true;
@@ -1449,6 +1503,8 @@ function openBackpackScanMain(groups, bp, done, more) {
         if (!live()) return;
       }
       shot.items.forEach((it) => seen.add(it.name));
+      // Every speedup tile read (also types not in the Backpack), for the Summary check.
+      shot.items.forEach((it) => { if (/Speedup \d+[mh]$/.test(it.name) && (!speedRaw.has(it.name) || it.value !== null)) speedRaw.set(it.name, it.value); });
       if (shot.unknown) unknownTiles += shot.unknown;
       else if (shot.kind === "unknown") notes.add(t("scan_unknown"));
       else if (shot.kind === "summary") notes.add(t("scan_rounded"));
@@ -1482,7 +1538,43 @@ function openBackpackScanMain(groups, bp, done, more) {
         if (!had || it.value !== null) results.set(it.name, { value: it.value, sure: it.sure });
       });
     }
+    speedSumCheck();
     if (live()) showReview();
+  };
+  // The Summary's Speedup totals (minutes per type) against the Speedup tab's tiles:
+  // never saved, only a check. A type that doesn't add up: one tile whose reading can
+  // explain it (a digit or two too many: "50,442" read 5044472, or a number not read)
+  // takes the value that makes it add up; else that type's tiles are marked please check.
+  const speedSumCheck = () => {
+    if (!speedRaw.size) { if (Object.keys(speedSum).length) notes.add(t("scan_speed_summary")); return; }
+    const sizeMin = (n) => { const m = /(\d+)([mh])$/.exec(n); return m ? Number(m[1]) * (m[2] === "h" ? 60 : 1) : 0; };
+    const kindOf = (n) => n.replace(/\s*Speedup \d+[mh]$/, "");
+    const dhm = scanDhm;
+    // Digits of b left after taking 1 or 2 digits out of a (in order).
+    const fromDrop = (a, b) => { if (b.length < a.length - 2 || b.length >= a.length) return false; let i = 0; for (const ch of a) if (ch === b[i]) i++; return i === b.length; };
+    Object.entries(speedSum).forEach(([kind, sumMin]) => {
+      const tiles = [...speedRaw.entries()].filter(([n]) => kindOf(n) === kind);
+      if (!tiles.length) return;
+      const tot = tiles.reduce((a, [n, v]) => a + (v || 0) * sizeMin(n), 0);
+      // Adds up to the minute: the Summary confirms every size of that type.
+      if (tot === sumMin) { if (tiles.every(([, v]) => v !== null)) tiles.forEach(([n]) => { const r = results.get(n); if (r) r.sure = true; }); return; }
+      const fixes = tiles.map(([n, v]) => {
+        const mins = sizeMin(n), rest = sumMin - (tot - (v || 0) * mins);
+        if (!mins || rest < 0 || rest % mins) return null;
+        const nv = rest / mins;
+        return v === null || fromDrop(String(v), String(nv)) ? [n, v, nv] : null;
+      }).filter(Boolean);
+      const label = kind || "General";
+      if (fixes.length === 1) {
+        const [n, v, nv] = fixes[0];
+        speedRaw.set(n, nv);
+        if (results.has(n)) results.set(n, { value: nv, sure: false });
+        notes.add(t("scan_sum_fixed").replace("{tile}", `${label} ${n.replace(/^.*Speedup /, "")}`).replace("{a}", v === null ? "?" : v.toLocaleString("en-US")).replace("{b}", nv.toLocaleString("en-US")).replace("{sum}", dhm(sumMin)));
+        return;
+      }
+      tiles.forEach(([n]) => { const r = results.get(n); if (r) r.sure = false; });
+      notes.add(t("scan_sum_off").replace("{type}", label).replace("{sum}", dhm(sumMin)).replace("{tiles}", dhm(tot)));
+    });
   };
   const showReview = () => {
     const names = [...results.keys()].sort((a, b) => {
@@ -1491,9 +1583,23 @@ function openBackpackScanMain(groups, bp, done, more) {
     });
     const unsure = names.filter((n) => !results.get(n).sure).length;
     const label = (n) => { const it = known.get(n); return !it ? addable.get(n).label : /speedup/i.test(n) ? n.replace(/^Speedup/, "General Speedup") : materialDisplayName(it.name); };
+    // Speedups: a slim header above each type's sizes (mock-up A): the type's total time with
+    // the amounts on screen, the Backpack's total now and the change in days (kept live by sphSync).
+    const spKind = (n) => { const m = /^(.*?)\s*Speedup (\d+[mh])$/.exec(n); return m && known.has(n) ? m[1] : null; };
+    const spKinds = [...new Set(names.map(spKind).filter((k) => k !== null))];
+    const sphHtml = (kind) => {
+      const first = names.find((n) => spKind(n) === kind), ic = bpIcon(known.get(first)), check = names.some((n) => spKind(n) === kind && !results.get(n).sure);
+      return `<div class="scan-sph${check ? " check" : ""}" data-scansph="${esc(kind)}">
+        ${ic ? `<img src="${esc(ic)}" alt="" />` : `<span class="scan-img"></span>`}
+        <span class="scan-sph-n"><b>${esc(kind || t("scan_sph_general"))}</b><span class="meta" data-sphnow></span></span>
+        <span class="scan-sph-t"><b data-sphnew></b><span class="meta"><span data-sphchg></span>${check ? ` · <em>${esc(t("scan_sph_check"))}</em>` : ""}</span></span>
+      </div>`;
+    };
+    const sphDone = new Set();
     const rows = names.map((n) => {
       const r = results.get(n), old = Number(bp[n]) || 0, ic = known.has(n) ? bpIcon(known.get(n)) : addable.get(n).icon;
-      return `<label class="scan-row${r.sure ? "" : " unsure"}">
+      const k = spKind(n), head = k !== null && !sphDone.has(k) ? (sphDone.add(k), sphHtml(k)) : "";
+      return `${head}<label class="scan-row${r.sure ? "" : " unsure"}">
         <input type="checkbox" data-scantick="${esc(n)}" checked />
         ${ic ? `<img src="${esc(ic)}" alt="" />` : `<span class="scan-img"></span>`}
         <span class="scan-name"><b>${esc(label(n))}</b><span class="meta">${esc(t("scan_now").replace("{n}", old.toLocaleString()))}${known.has(n) || addable.get(n).listed ? "" : ` · ${esc(t("scan_will_add"))}`}${n === "Mythic Gear" ? ` · ${esc(t("scan_mg_parts").replace("{box}", mgParts.box ?? "?").replace("{gear}", mgParts.gear ?? "?"))}` : ""}${r.sure ? "" : ` · <em>${esc(t("scan_please_check"))}</em>`}</span></span>
@@ -1685,6 +1791,26 @@ function openBackpackScanMain(groups, bp, done, more) {
       const r = results.get(el.dataset.scanval), v = el.value.replace(/\D/g, "");
       r.value = v ? Number(v) : null; r.sure = true;
     }));
+    // Speedup type headers: now (the Backpack) → with what is ticked and typed (unticked = keeps Now).
+    const sphSync = () => spKinds.forEach((kind) => {
+      const h = modal.querySelector(`[data-scansph="${window.CSS.escape(kind)}"]`);
+      if (!h) return;
+      const sizes = Object.keys(BP_MINUTES).map((z) => [`${kind ? kind + " " : ""}Speedup ${z}`, BP_MINUTES[z]]);
+      let now = 0, neu = 0;
+      sizes.forEach(([n, mins]) => {
+        const had = Number(bp[n]) || 0, tick = modal.querySelector(`[data-scantick="${window.CSS.escape(n)}"]`), box = modal.querySelector(`[data-scanval="${window.CSS.escape(n)}"]`);
+        const v = box ? box.value.replace(/\D/g, "") : "";
+        now += had * mins; neu += (tick && tick.checked && v !== "" ? Number(v) : had) * mins;
+      });
+      const day = (v) => `${Math.floor(v / 1440).toLocaleString("en-US")}d`;
+      h.querySelector("[data-sphnow]").textContent = t("scan_now").replace("{n}", scanDhm(now));
+      h.querySelector("[data-sphnew]").textContent = scanDhm(neu);
+      const c = h.querySelector("[data-sphchg]");
+      c.textContent = `${day(now)} \u2192 ${day(neu)}`;
+      c.className = neu < now ? "dn" : neu > now ? "up" : "";
+    });
+    modal.querySelectorAll("[data-scanval], [data-scantick]").forEach((el) => { el.addEventListener("input", sphSync); el.addEventListener("change", sphSync); });
+    sphSync();
     modal.querySelectorAll("[data-scangx]").forEach((el) => el.addEventListener("input", () => {
       const b = modal.querySelector(`[data-gotot="${window.CSS.escape(el.dataset.scangx)}"]`);
       if (b) b.textContent = goLine(Number(el.value.replace(/\D/g, "")) || 0, Number(b.dataset.goxp), Number(b.dataset.goes));

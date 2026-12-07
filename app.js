@@ -1871,6 +1871,10 @@ const T = {
   scan_lab_unread: { en: "Research Lab screen: couldn't read Weekly Super Refinements. Try a sharper screenshot." },
   scan_rounded: { en: "Summary numbers are rounded by the game." },
   scan_speed_summary: { en: "Speedup totals from the Summary aren't used. Add the Backpack Speedup tab instead." },
+  scan_sum_fixed: { en: "{tile}: read as {a}, set to {b} so the tiles match the Summary total ({sum}). Please check." },
+  scan_sph_general: { en: "General" },
+  scan_sph_check: { en: "check" },
+  scan_sum_off: { en: "{type} speedups: the Summary says {sum}, the tiles add up to {tiles}. Please check them." },
   scan_other_items: { en: "A Backpack screenshot had no items the page knows yet." },
   scan_unknown_tiles: { en: "{n} tiles skipped (not on your list, or not learned yet)." },
   scan_items: { en: "Backpack → Resources, Gear and Other tabs" },
@@ -13837,7 +13841,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 // err.stale and the caller says so.
 const CODE_FILES = {
   admin: "admin.min.js?v=4f23b6a471",
-  scan: "scan.min.js?v=596639b403",
+  scan: "scan.min.js?v=3d8fe4b982",
   packs: "packs.min.js?v=5f4c65adb8",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=46ea19c326",
