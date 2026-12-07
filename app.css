@@ -7841,3 +7841,16 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 .bpa-h.on small{ color:var(--muted); font-weight:500; }
 .bpsg-foot{ position:sticky; bottom:-14px; display:flex; justify-content:flex-end; gap:8px; margin:10px -14px -14px; padding:10px 14px 14px; background:var(--panel); border-top:1px solid var(--line); }
 .bpa .bpsg-foot .bpa-done{ flex:1; font-weight:700; }
+/* Hero shards by Gen: the heroes' own shard pictures fanned out (tilted, soft shadow). */
+.bp-tile .bp-fan{ position:relative; display:block; width:76px; height:44px; max-width:100%; }
+.bp-grid .bp-tile .bp-fan img{ position:absolute; top:1px; left:calc(50% - 21px + var(--dx, 0px)); width:42px; height:42px; object-fit:contain; border:0; border-radius:0; transform:rotate(var(--rot, 0deg)); filter:drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
+.bp-fan em{ position:absolute; inset-inline-end:-6px; bottom:-2px; z-index:9; font-style:normal; font-size:10px; font-weight:700; color:var(--frost); background:var(--panel-2); border:1px solid var(--line); border-radius:8px; padding:0 4px; line-height:15px; }
+.bp-fan.hd{ position:relative; display:block; width:58px; height:38px; flex:none; }
+.bp-fan.hd img{ position:absolute; top:2px; left:calc(50% - 17px + var(--dx, 0px)); width:34px; height:34px; object-fit:contain; transform:rotate(var(--rot, 0deg)); filter:drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
+/* Widgets sheet: a Gen's box; a single hero's widgets = its Gen box with the hero's shard piece in the corner. */
+.bpw-pic{ position:relative; width:40px; height:40px; flex-shrink:0; }
+.bpw-pic img{ width:40px; height:40px; object-fit:contain; }
+.bpw-pic img.hc-own{ position:absolute; inset-inline-end:-7px; bottom:-6px; width:24px; height:24px; filter:drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
+/* A hero's own shard picture as the corner mark (a Gen widget box): no round face frame. */
+img.hc-own.pk-hface, img.hc-own.bud-face, img.hc-own.bp-face{ border-radius:0 !important; border:0 !important; background:none !important; object-fit:contain !important; filter:drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
+.pk-hdi img.hc-own.pk-hface{ inset-inline-start:auto; inset-inline-end:-6px; top:auto; bottom:-6px; width:18px; height:18px; }

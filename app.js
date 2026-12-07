@@ -13239,12 +13239,13 @@ const BP_EXTRA_ICONS = { "Life Essence": "icons/life-essence.png", "Mythic Islan
 function bpIcon(item) {
   if (item && item.name === MOV_OLD) item = { ...item, name: "Marks of Valor" };
   if (heroOwnShardIcon(item.name)) return heroOwnShardIcon(item.name);
+  if (heroWidgetIcon(item.name)) return heroWidgetIcon(item.name);
   if (item.icon) return item.icon;
   const name = item.name;
   if (itemRegIcon(name)) return itemRegIcon(name);
   const hm = /^(.+) (Shards|Widgets)$/.exec(String(name));
+  if (genBoxIs(name)) return genBoxIcon(name);
   if (hm && HERO_IMG_BY_NAME[hm[1]]) return hm[2] === "Widgets" ? HERO_ITEM_ICON.widget : HERO_ITEM_ICON.shard(HERO_RARITY_BY_NAME[hm[1]]);
-  if (genBoxIs(name)) return HERO_ITEM_ICON.widget;
   if (EXPERT_INVENTORY_ICONS[name]) return EXPERT_INVENTORY_ICONS[name];
   if (BP_CHEST_ICONS[name]) return BP_CHEST_ICONS[name];
   if (BP_SHARD_ICONS[name]) return BP_SHARD_ICONS[name];
@@ -13275,6 +13276,7 @@ async function renderInventory() {
     RFC_LAB_STATE ? null : loadCalcState("rfc_lab").catch(() => null),
   ]);
   if (seq !== RENDER_SEQ) return;
+  noteHeroImages(heroes); // Gens for the hero widgets' boxes
   const bp = saved || {};
   // Heroes whose shards this person tracks (they add them one by one).
   const myHeroes = Array.isArray(savedHeroes) ? savedHeroes.slice() : [];
@@ -13365,7 +13367,17 @@ async function renderInventory() {
   const sgLabel = (sg) => (sg.rarity !== "Legendary" ? t(sg.rarity === "Epic" ? "bp_epic" : "bp_rare") : sg.gen ? t("bp_gen_n").replace("{n}", sg.gen) : t("bp_nogen"));
   const sgTitle = (sg) => (sg.rarity !== "Legendary" ? t(sg.rarity === "Epic" ? "backpack_epic_heroes" : "backpack_rare_heroes") : sg.gen ? t("bp_gen_heroes").replace("{n}", sg.gen) : t("bp_nogen_heroes"));
   const sgTotal = (items) => items.reduce((a, it) => a + (Number(bp[it.name]) || 0), 0);
+  // Up to 3 of the group's own shard pictures fanned out (tilted, soft shadow), "+N" for
+  // more; null when one of those heroes has no own picture (then the old look).
+  const sgFan = (sg, cls) => {
+    const pics = sg.items.slice(0, 3).map((it) => heroOwnShardIcon(it.name));
+    if (!pics.length || pics.some((x) => !x)) return null;
+    const pos = { 1: [[0, 0]], 2: [[-9, -6], [9, 6]], 3: [[-13, -10], [0, 0], [13, 10]] }[pics.length], more = sg.items.length - pics.length;
+    return `<span class="bp-fan${cls ? ` ${cls}` : ""}">${pics.map((u, i) => `<img src="${esc(u)}" alt="" loading="lazy" style="--dx:${pos[i][0]}px;--rot:${pos[i][1]}deg;z-index:${i + 1}" />`).join("")}${more > 0 && !cls && sg.rarity !== "Legendary" ? `<em>+${more}</em>` : ""}</span>`;
+  };
   const sgTile = (sg) => {
+    const fan = sgFan(sg);
+    if (fan) { const v = sgTotal(sg.items); return `<button type="button" class="bp-tile bp-sgrp bp-${esc(sg.rarity.toLowerCase())}" data-bpsgrp="${esc(sg.key)}" title="${esc(sgTitle(sg))}">${fan}<span class="bp-qty${v ? "" : " zero"}">${fmtShort(v)}</span><span class="bp-name">${esc(sgLabel(sg))} · ${sg.items.length}</span></button>`; }
     const v = sgTotal(sg.items), faces = sg.items.map((it) => heroByName(it.heroKey).image_url).filter(Boolean), more = sg.items.length - Math.min(3, faces.length);
     return `<button type="button" class="bp-tile bp-sgrp bp-${esc(sg.rarity.toLowerCase())}" data-bpsgrp="${esc(sg.key)}" title="${esc(sgTitle(sg))}"><span class="bp-sgpic"><img class="bp-item" src="${esc(HERO_ITEM_ICON.shard(sg.rarity))}" alt="" loading="lazy" />${faces.length ? `<span class="bp-sgf">${faces.slice(0, 3).map((u) => `<img src="${esc(u)}" alt="" loading="lazy" />`).join("")}${more > 0 ? `<em>+${more}</em>` : ""}</span>` : ""}</span><span class="bp-qty${v ? "" : " zero"}">${fmtShort(v)}</span><span class="bp-name">${esc(sgLabel(sg))} · ${sg.items.length}</span></button>`;
   };
@@ -13533,16 +13545,17 @@ async function renderInventory() {
     const rowHtml = (r) => {
       if (r.startsWith("g:")) {
         const g = Number(r.slice(2)), fs = genFaces(g), label = `${t("gen_prefix")} ${g}`;
+        const box = genWidgetIcon(g);
         return `<div class="bpw-row">
-          <span class="bpw-faces">${fs.map((h) => (h.image_url ? `<img src="${esc(h.image_url)}" alt="" loading="lazy" />` : "")).join("")}</span>
+          ${box ? `<span class="bpw-pic"><img src="${esc(box)}" alt="" loading="lazy" /></span>` : `<span class="bpw-faces">${fs.map((h) => (h.image_url ? `<img src="${esc(h.image_url)}" alt="" loading="lazy" />` : "")).join("")}</span>`}
           <span class="bpw-name"><b>${esc(t("bpw_gen_row").replace("{g}", label))}</b><span class="meta">${esc(t("bpw_any_hero"))}${rosterGens.includes(g) ? ` · ${esc(t("bpw_roster"))}` : ""}</span></span>
           <input type="number" min="0" inputmode="numeric" data-bpwqty="${esc(r)}" value="${draft[r] || ""}" placeholder="0" />
           <button type="button" class="bpw-x" data-bpwrm="${esc(r)}" aria-label="${esc(t("backpack_remove_hero"))}">&times;</button>
         </div>`;
       }
-      const h = byName(r);
+      const h = byName(r), hBox = HERO_SHARD_OWN_ICON[h.name] ? genWidgetIcon(h.generation) : "";
       return `<div class="bpw-row">
-          <span class="bpw-face">${h.image_url ? `<img src="${esc(h.image_url)}" alt="" loading="lazy" />` : ""}</span>
+          ${hBox ? `<span class="bpw-pic"><img src="${esc(hBox)}" alt="" loading="lazy" /><img class="hc-own" src="${esc(HERO_SHARD_OWN_ICON[h.name])}" alt="" loading="lazy" /></span>` : `<span class="bpw-face">${h.image_url ? `<img src="${esc(h.image_url)}" alt="" loading="lazy" />` : ""}</span>`}
           <span class="bpw-name"><b>${esc(dataName(r))}</b>${h.generation ? `<span class="meta">${esc(t("gen_prefix"))} ${h.generation} · ${esc(t("bpw_one_hero"))}</span>` : ""}</span>
           <input type="number" min="0" inputmode="numeric" data-bpwqty="${esc(r)}" value="${draft[r] || ""}" placeholder="0" />
           <button type="button" class="bpw-x" data-bpwrm="${esc(r)}" aria-label="${esc(t("backpack_remove_hero"))}">&times;</button>
@@ -13613,7 +13626,7 @@ async function renderInventory() {
       const tot = sgTotal(rows);
       const sum = rows.length === 1 ? t("bp_sg_sum1").replace("{s}", tot.toLocaleString()) : t("bp_sg_sum").replace("{n}", rows.length).replace("{s}", tot.toLocaleString());
       ov.innerHTML = `<div class="modal-box xs bpsg" role="dialog" aria-labelledby="bpSgT"><div class="xs-grab" data-cgwgrab aria-hidden="true"></div>
-        <div class="xs-h"><img class="bpsg-hi" src="${esc(shardIc)}" alt="" /><b id="bpSgT">${esc(sgTitle(sg))}<small>${esc(sum)}</small></b>${closeXHtml("data-bpsgclose", "xs-x")}</div>
+        <div class="xs-h">${sgFan({ ...sg, items: rows }, "hd") || `<img class="bpsg-hi" src="${esc(shardIc)}" alt="" />`}<b id="bpSgT">${esc(sgTitle(sg))}<small>${esc(sum)}</small></b>${closeXHtml("data-bpsgclose", "xs-x")}</div>
         <div class="bpsg-rows">${rows.map((it) => {
           const v = Number(bp[it.name]) || 0, h = heroByName(it.heroKey), own = heroOwnShardIcon(it.name);
           return `<div class="bpsg-r"><span class="bp-heroic"><img class="bp-item" src="${esc(own || shardIc)}" alt="" loading="lazy" />${!own && h.image_url ? `<img class="bp-face" src="${esc(h.image_url)}" alt="" loading="lazy" />` : ""}</span>
@@ -13968,10 +13981,10 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=4f23b6a471",
   scan: "scan.min.js?v=3d8fe4b982",
-  packs: "packs.min.js?v=2fd1ed1d22",
+  packs: "packs.min.js?v=da39b4471a",
   gallery: "gallery.min.js?v=28a7717641",
-  purchases: "purchases.min.js?v=46ea19c326",
-  budgets: "budgets.min.js?v=72002de826",
+  purchases: "purchases.min.js?v=91a9cff5cf",
+  budgets: "budgets.min.js?v=ade9c9b1fd",
 };
 const CODE_P = {}, CODE_OK = {};
 function loadCode(name) {
@@ -24424,16 +24437,44 @@ const BAR_SUMMARY_HOST = { t12_research: "t12Need", t11_helios: "t11Need", resea
 const BAR_AFTER_CHANGE = {}; // { calcKey: fn } called after an owned amount changes
 // Picture for an item name (chests, custom pack items, materials).
 // Hero pictures by name, for "<hero> Shards" / "<hero> Widgets" items (filled when the hero list loads).
-const HERO_IMG_BY_NAME = {}, HERO_RARITY_BY_NAME = {};
-function noteHeroImages(heroes) { (heroes || []).forEach((h) => { if (h && h.name && h.image_url) { HERO_IMG_BY_NAME[h.name] = h.image_url; HERO_RARITY_BY_NAME[h.name] = h.rarity; } }); return heroes; }
+const HERO_IMG_BY_NAME = {}, HERO_RARITY_BY_NAME = {}, HERO_GEN_BY_NAME = {};
+function noteHeroImages(heroes) { (heroes || []).forEach((h) => { if (h && h.name && h.image_url) { HERO_IMG_BY_NAME[h.name] = h.image_url; HERO_RARITY_BY_NAME[h.name] = h.rarity; } if (h && h.name && Number(h.generation) > 0) HERO_GEN_BY_NAME[h.name] = Number(h.generation); }); return heroes; }
 // A hero's own shards / widgets show the item (the rarity's shard, the widget
 // box), with the hero's face in the corner.
 // Heroes whose own shards have their own picture (the face is in it, so no
 // face badge in the corner).
-const HERO_SHARD_OWN_ICON = { Natalia: "icons/heroes/natalia-shards.png", Jeronimo: "icons/heroes/jeronimo-shards.png" };
+// The owner's game pictures (icons/heroes/<name, lower case, spaces as "-">-shards.png).
+const HERO_SHARD_OWN_NAMES = ["Natalia", "Jeronimo", "Jasser", "Bahiti", "Seo-yoon", "Patrick", "Charlie", "Eugene", "Smith", "Lumak Bokan", "Jessie", "Gina", "Sergey", "Ling Xue", "Cloris", "Zinman", "Molly", "Flint", "Alonso", "Philly", "Greg", "Mia", "Logan", "Lynn", "Reina", "Ahmose", "Gwen", "Hector", "Norah", "Renee", "Wu Ming", "Wayne", "Bradley", "Edith", "Gordon", "Hendrik", "Sonya", "Gatot", "Xura", "Fred", "Magnus", "Blanchette", "Freya", "Gregory", "Lloyd", "Eleonora", "Rufus", "Hervor", "Ligeia", "Karol", "Vulcanus", "Flora", "Gisela", "Cara", "Elif", "Dominic"];
+const HERO_SHARD_OWN_ICON = Object.fromEntries(HERO_SHARD_OWN_NAMES.map((n) => [n, `icons/heroes/${n.toLowerCase().replace(/\s+/g, "-")}-shards.png`]));
 function heroOwnShardIcon(name) {
   const hm = /^(.+) Shards$/.exec(String(name || ""));
   return (hm && HERO_SHARD_OWN_ICON[hm[1]]) || "";
+}
+// A Gen's widget box (the game's S2 … S14 boxes; Gen 1 = the plain widget box);
+// "" for a Gen with no picture yet.
+function genWidgetIcon(g) { g = Number(g) || 0; return g === 1 ? "icons/hero-widgets.png" : g >= 2 && g <= 14 ? `icons/widgets/gen${g}.png` : ""; }
+// "Gen 14 Widgets" → its box; the generic "Gen Widgets" pack item → the current Gen's box.
+function genBoxIcon(name) {
+  const m = /^Gen (\d+) Widgets$/i.exec(String(name || "").trim()) || /^Gen (\d+) Widgets$/i.exec(genBoxIs(name) ? String(genBoxNow()) : "");
+  return (m && genWidgetIcon(m[1])) || HERO_ITEM_ICON.widget;
+}
+// "<hero> Widgets": the hero's Gen box (the hero's own shard picture goes in its corner,
+// heroCornerPic); "" when the hero has no shard picture or no Gen box (old look).
+function heroWidgetIcon(name) {
+  const hm = /^(.+) Widgets$/.exec(String(name || ""));
+  return hm && HERO_SHARD_OWN_ICON[hm[1]] ? genWidgetIcon(HERO_GEN_BY_NAME[hm[1]]) : "";
+}
+// The small picture in the corner of a hero's shards / widgets item: none for shards with
+// their own picture, the hero's shard picture on a Gen widget box, else the round face.
+function heroCornerHtml(name, cls) {
+  const c = heroCornerPic(name);
+  return c ? `<img class="${cls}${c.own ? " hc-own" : ""}" src="${esc(c.src)}" alt="" loading="lazy" />` : "";
+}
+function heroCornerPic(name) {
+  const hm = /^(.+) (Shards|Widgets)$/.exec(String(name || ""));
+  if (!hm || heroOwnShardIcon(name)) return null;
+  if (hm[2] === "Widgets" && heroWidgetIcon(name)) return { src: HERO_SHARD_OWN_ICON[hm[1]], own: true };
+  return HERO_IMG_BY_NAME[hm[1]] ? { src: HERO_IMG_BY_NAME[hm[1]], own: false } : null;
 }
 const HERO_ITEM_ICON = {
   widget: "icons/hero-widgets.png",
@@ -24443,9 +24484,10 @@ function materialIconSrc(name) {
   if (name === MOV_OLD) name = "Marks of Valor";
   if (itemRegIcon(name)) return itemRegIcon(name);
   if (heroOwnShardIcon(name)) return heroOwnShardIcon(name);
+  if (heroWidgetIcon(name)) return heroWidgetIcon(name);
   const hm = /^(.+) (Shards|Widgets)$/.exec(String(name));
+  if (genBoxIs(name)) return genBoxIcon(name);
   if (hm && HERO_IMG_BY_NAME[hm[1]]) return hm[2] === "Widgets" ? HERO_ITEM_ICON.widget : HERO_ITEM_ICON.shard(HERO_RARITY_BY_NAME[hm[1]]);
-  if (genBoxIs(name)) return HERO_ITEM_ICON.widget;
   if (/^Research Speedups/.test(name)) return "icons/speedup-research.png";
   if (BP_EXTRA_ICONS[name] || BP_SHARD_ICONS[name]) return BP_EXTRA_ICONS[name] || BP_SHARD_ICONS[name];
   const custom = packCustomResource(name), lower = String(name).toLowerCase();
