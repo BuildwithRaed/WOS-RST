@@ -2900,19 +2900,16 @@ const T = {
   bpk_nu_none: { en: "Every pack is in a plan or gives something your ticked pages need." },
   bpk_not_any: { en: "not in any plan" },
   bpk_after: { en: "{n} of {m} counted after saving" },
-  fn_ups_title: { en: "upgrades your Backpack pays for now" },
+  fn_top: { en: "upgrades free now · {n} pages" },
+  fn_goals_up: { en: "{n} of {m} goals can go up" },
+  fn_part_tag: { en: "part" },
+  fn_open_page: { en: "Open page" },
+  fn_nothing_yet: { en: "Nothing yet · {n} pages" },
+  fn_share_line: { en: "Pages share your Backpack · the first in the list gets it first" },
   fn_sub: { en: "every page · goals and Budgets ticks ignored" },
   fn_sub_packs: { en: "every page, Backpack + this week's packs · goals and Budgets ticks ignored" },
-  fn_ranked: { en: "Ranked by:" },
-  fn_all: { en: "All" },
-  fn_do: { en: "Do it" },
-  fn_full: { en: "full" },
-  fn_part: { en: "part way" },
-  fn_more: { en: "+ {n} more" },
   fn_none: { en: "Nothing your Backpack can pay for yet." },
-  fn_share_title: { en: "How your Backpack is shared" },
   fn_share_n: { en: "shared by {n} upgrades" },
-  fn_share_first: { en: "the first ones in the list get it first." },
   fn_share_left: { en: "{name} gets only what's left (part way)." },
   fn_share_note: { en: "Doing one upgrade in the game changes the others: update your Backpack, then look again." },
   bpk_title: { en: "Packs counted in Budgets" },
@@ -11018,7 +11015,9 @@ const CDA_PAGES = [
         gain: (i, lv) => tr.gain(i, lv ? view(lv) : lv),
         needs: tr.needs ? (k) => { const r = tr.needs(k); return r && r.map((req) => req.map((opt) => opt.map(([x, l]) => [`${n}|${x}`, l]))); } : undefined }));
     });
-    return tracks.length ? { tracks, bar: "hero_gear" } : null;
+    // The piece's own picture (ids are "<Set N|>troop|piece|table").
+    const pic = (tr) => { const p = String(tr.id).split("::").pop().split("|"), i = p.length - 3; return i >= 0 ? `icons/hero-gear-icons/hero-gear-${String(p[i]).toLowerCase()}-${String(p[i + 1]).toLowerCase()}.png` : ""; };
+    return tracks.length ? { tracks, bar: "hero_gear", pic } : null;
   } },
   { key: "pets", tab: "petsdata", unit: "rch_u_pets", async build() {
     await ensurePetsData();
@@ -11286,8 +11285,8 @@ async function cdaBuildPage(pg) {
 let CDA_BUILT = null;   // { key: { tracks, have, conv, pic, step } | { none } | { err } } for this visit of the page
 let CDA_LOADED = 0;
 let CDA_SET = null;     // { off: Set, skip: Set, packs }
-let CDA_FILT = "all"; // Free now's page filter (for the visit)
-let CDA_MORE = false; // "+ N more" opened (for the visit)
+let CDA_PG_OPEN = null; // Free now's page cards opened (Set, for the visit); null = the first one
+const CDA_ROW_OPEN = new Set(); // upgrade lines opened (their items + Open page)
 let CDA_NOTE = null;    // { page, html }: where the items of an upgrade left out went
 let CDA_PLAN_MEMO = null;
 async function cdaLoadSettings() {
@@ -11564,52 +11563,41 @@ function cdaRowsOf(P) {
   });
   return rows.sort((x, y) => x.at - y.at);
 }
-function cdaRowHtml(r, i, P) {
-  const b = CDA_BUILT[r.pg.key], tr = r.tr;
-  let pic = "";
-  try { pic = b.pic ? b.pic(tr, r.lv) || "" : ""; } catch (e) { pic = ""; }
-  const troop = tr.troop && tr.troop !== "all" ? troopDisplayName(reachTroopKey(tr.troop)) : "";
-  const nm = `${troop && !String(tr.name || "").includes(troop) ? troop + " " : ""}${tr.name || ""}`;
-  const gain = reachGainText(reachTroopGain([tr], P.plan));
-  const its = Object.entries(r.cost).slice(0, 4).map(([n, q]) => { const ic = cdaItemIcon(n, tr), v = /\(minutes\)$/.test(n) ? bsTime(q) : shortAmount(q); return `<span title="${esc(cdaItemName(n, tr))}">${ic ? `<img src="${esc(ic)}" alt="" loading="lazy" />` : ""}${esc(v)}</span>`; }).join("");
-  const per = Number.isFinite(r.per) ? `<span class="adv-cc"><em class="${r.per < 5 ? "g" : r.per <= 20 ? "a" : "r"}">${bidiNum(`$${r.per.toFixed(2)}/1%`)}</em></span>` : "";
-  return `<div class="fn-r"><span class="fn-i">${i + 1}</span>${pic ? `<img class="fn-p" src="${esc(pic)}" alt="" loading="lazy" />` : `<span class="fn-p"></span>`}<div class="fn-m">
-      <div class="fn-n"><b>${esc(nm)}</b> <span>${esc(cdaStep(b, tr, r.lv))}</span></div>
-      <div class="fn-l2"><span class="fn-pg">${esc(t(`cda_s_${r.pg.key}`))}</span>${gain ? `<span class="fn-g">${esc(gain)}</span>` : ""}<span class="fn-k ${r.full ? "full" : "part"}" title="${esc(t(r.full ? "fn_full" : "fn_part"))}" aria-label="${esc(t(r.full ? "fn_full" : "fn_part"))}">${r.full ? "&#10003;" : MK_HALF}</span></div>
-      ${its ? `<div class="fn-it">${its}</div>` : ""}
-    </div><div class="fn-rt">${per}<button type="button" class="fn-do" data-cdago="${esc(r.pg.go || r.pg.tab)}">${esc(t("fn_do"))} &#8250;</button></div></div>`;
+// Free now = option B "Grouped by page" (owner, 7 Dec 2026): one card per page, slim lines inside.
+const cdaPer = (per) => (Number.isFinite(per) ? `<span class="adv-cc"><em class="${per < 5 ? "g" : per <= 20 ? "a" : "r"}">${bidiNum(`$${per.toFixed(2)}/1%`)}</em></span>` : "");
+function cdaRowName(r) {
+  const tr = r.tr, troop = tr.troop && tr.troop !== "all" ? troopDisplayName(reachTroopKey(tr.troop)) : "";
+  return `${troop && !String(tr.name || "").includes(troop) ? troop + " " : ""}${tr.name || ""}`;
 }
-function cdaShareHtml(rows, P) {
+// The line's picture: the piece / node / expert, else the page's own (never an empty box).
+function cdaRowPic(r) {
+  const b = CDA_BUILT[r.pg.key];
+  let pic = "";
+  try { pic = b.pic ? b.pic(r.tr, r.lv) || "" : ""; } catch (e) { pic = ""; }
+  return pic || cdaPagePic(r.pg);
+}
+function cdaRowHtml(r, P) {
+  const b = CDA_BUILT[r.pg.key], tr = r.tr, open = CDA_ROW_OPEN.has(tr.id), pic = cdaRowPic(r);
+  const gain = reachGainText(reachTroopGain([tr], P.plan));
+  const its = Object.entries(r.cost).map(([n, q]) => { const ic = cdaItemIcon(n, tr), v = /\(minutes\)$/.test(n) ? bsTime(q) : shortAmount(q); return `<span title="${esc(cdaItemName(n, tr))}">${ic ? `<img src="${esc(ic)}" alt="" loading="lazy" />` : `${esc(cdaItemName(n, tr))} `}${esc(v)}</span>`; }).join("");
+  return `<div class="fn-r2${open ? " open" : ""}"><button type="button" class="fn-rb" data-cdarow="${esc(tr.id)}" aria-expanded="${open}">${pic ? `<img class="fn-p" src="${esc(pic)}" alt="" loading="lazy" />` : ""}<span class="fn-m"><span class="fn-n"><b>${esc(cdaRowName(r))}</b> <span>${esc(cdaStep(b, tr, r.lv))}</span>${r.full ? "" : ` <em class="fn-pt">${esc(t("fn_part_tag"))}</em>`}</span>${gain ? `<span class="fn-g">${esc(gain)}</span>` : ""}</span>${cdaPer(r.per)}<span class="fn-ar" aria-hidden="true">${open ? "&#9662;" : "&#8250;"}</span></button>
+    ${open ? `<div class="fn-x">${its ? `<div class="fn-it">${its}</div>` : ""}<button type="button" class="fn-do" data-cdago="${esc(r.pg.go || r.pg.tab)}">${esc(t("fn_open_page"))} &#8250;</button></div>` : ""}</div>`;
+}
+// How the Backpack is shared, as short lines for the (i) beside "Pages share your Backpack".
+function cdaShareTip(rows, P) {
   const by = {};
   rows.forEach((r) => Object.keys(r.cost).forEach((n) => { (by[n] = by[n] || []).push(r); }));
-  // Items used by the same upgrades are one line ("Alloy, Polish, Design · 3 upgrades share them").
   const grp = new Map();
   Object.entries(by).filter(([, rs]) => rs.length > 1).forEach(([n, rs]) => { const k = rs.map((r) => r.tr.id).join("|") + "#" + (P.plan.blocker[rs[rs.length - 1].tr.id] === n ? n : ""); const g = grp.get(k); if (g) g.ns.push(n); else grp.set(k, { ns: [n], rs }); });
-  const list = [...grp.values()].sort((a, b) => b.rs.length - a.rs.length).slice(0, 4).map((g) => [g.ns, g.rs]);
-  if (!list.length) return "";
-  const nm = (r) => `${r.tr.troop && r.tr.troop !== "all" && !String(r.tr.name || "").includes(troopDisplayName(reachTroopKey(r.tr.troop))) ? troopDisplayName(reachTroopKey(r.tr.troop)) + " " : ""}${r.tr.name || ""}`;
-  return `<div class="panel fn-sh"><div class="fn-sh-h">&#127890; ${esc(t("fn_share_title"))}</div>${list.map(([ns, rs]) => {
-    const n = ns[ns.length - 1], last = rs[rs.length - 1], ic = cdaItemIcon(ns[0], rs[0].tr);
-    const names = rs.slice(0, 3).map(nm).join(", ") + (rs.length > 3 ? " …" : "");
-    const left = !last.full && P.plan.blocker[last.tr.id] === n ? ` ${t("fn_share_left").replace("{name}", nm(last))}` : "";
-    return `<div class="fn-sh-r">${ic ? `<img src="${esc(ic)}" alt="" loading="lazy" />` : "<span></span>"}<div><b>${esc(ns.map((x) => cdaItemName(x, rs[0].tr)).join(", "))}</b> · ${esc(t("fn_share_n").replace("{n}", rs.length))}<small>${esc(`${names} — ${t("fn_share_first")}${left}`)}</small></div></div>`;
-  }).join("")}<div class="meta fn-sh-note">${esc(t("fn_share_note"))}</div></div>`;
+  const list = [...grp.values()].sort((a, b) => b.rs.length - a.rs.length).slice(0, 5);
+  return list.map(({ ns, rs }) => {
+    const last = rs[rs.length - 1], n = ns[ns.length - 1];
+    const left = !last.full && P.plan.blocker[last.tr.id] === n ? ` ${t("fn_share_left").replace("{name}", cdaRowName(last))}` : "";
+    return `<p><b>${esc(ns.map((x) => cdaItemName(x, rs[0].tr)).join(", "))}</b> · ${esc(t("fn_share_n").replace("{n}", rs.length))}: ${esc(rs.slice(0, 3).map(cdaRowName).join(", ") + (rs.length > 3 ? " …" : ""))}.${esc(left)}</p>`;
+  }).join("") + `<p>${esc(t("fn_share_note"))}</p>`;
 }
-function cdaDrawSheet(host) {
-  const keepX = (host.querySelector(".cda-chips") || {}).scrollLeft || 0;
-  host.innerHTML = cdaSheetInner();
-  const chips = host.querySelector(".cda-chips");
-  if (chips && keepX) chips.scrollLeft = keepX;
-  if (!cdaReady()) cdaDrawBar();
-  cdaWire(host);
-}
-function cdaDrawBar() {
-  const el = document.getElementById("cdaBar");
-  if (!el) return;
-  const n = CDA_PAGES.length;
-  el.innerHTML = `<span>${esc(t("cda_working").replace("{n}", n))}</span><span class="cda-bar"><i style="width:${Math.round((CDA_LOADED / n) * 100)}%;"></i></span><span>${CDA_LOADED}/${n}</span>`;
-}
-// Free now (step 168): settings, the count, page filter chips, one ranked list, how items are shared.
+const cdaInfoHtml = (html) => `<span class="has-info fn-ib"><button type="button" class="cg-i" data-info aria-expanded="false" aria-label="${esc(t("info_more"))}">${INFO_SVG}</button><span class="cg-tip" role="tooltip" data-infotip hidden>${html}</span></span>`;
+// Free now (step 168): summary, compact settings, one card per page, "Nothing yet", one (i) line.
 function cdaBodyHtml() {
   const ready = cdaReady();
   const best = UPGRADE_ORDER.mode === "best";
@@ -11619,35 +11607,49 @@ function cdaBodyHtml() {
   const rows = P ? cdaRowsOf(P) : [];
   const avail = (pg) => CDA_BUILT && CDA_BUILT[pg.key] && CDA_BUILT[pg.key].tracks;
   const wp = CDA_PACKS;
-  const cnt = {};
-  rows.forEach((r) => { cnt[r.pg.key] = (cnt[r.pg.key] || 0) + 1; });
-  if (CDA_FILT !== "all" && !cnt[CDA_FILT]) CDA_FILT = "all";
-  const chip = (key, label, n, pic) => `<button type="button" class="cda-ch${CDA_FILT === key ? " on" : ""}" data-cdafilt="${esc(key)}" aria-pressed="${CDA_FILT === key}">${pic ? `<img src="${esc(pic)}" alt="" />` : ""}${esc(label)} <span class="c">${n}</span></button>`;
-  const shown = rows.filter((r) => CDA_FILT === "all" || r.pg.key === CDA_FILT);
-  const cap = CDA_MORE ? shown.length : 12;
+  // Cards in the order their first upgrade comes in the plan; lines inside in plan order.
+  const cards = [];
+  rows.forEach((r) => { let c = cards.find((x) => x.pg === r.pg); if (!c) { c = { pg: r.pg, rows: [] }; cards.push(c); } c.rows.push(r); });
+  cards.forEach((c) => { const ps = c.rows.map((r) => r.per).filter(Number.isFinite); c.best = ps.length ? Math.min(...ps) : NaN; c.top = c.rows.find((r) => r.per === c.best) || c.rows[0]; });
+  const isOpen = (c, i) => (CDA_PG_OPEN ? CDA_PG_OPEN.has(c.pg.key) : i === 0);
+  const cardHtml = (c, i) => {
+    const open = isOpen(c, i), pic = cdaPagePic(c.pg), b = CDA_BUILT[c.pg.key];
+    const sub = open ? "" : `<small>${esc(`${cdaRowName(c.top)} ${cdaStep(b, c.top.tr, c.top.lv)}`)}${c.rows.length > 1 ? ` · +${c.rows.length - 1}` : ""}</small>`;
+    return `<div class="fn-pc${open ? " open" : ""}"><button type="button" class="fn-ph" data-cdapg="${esc(c.pg.key)}" aria-expanded="${open}">${pic ? `<img src="${esc(pic)}" alt="" loading="lazy" />` : ""}<span class="fn-pn"><span><b>${esc(cdaPageName(c.pg))}</b> <em>${c.rows.length}</em></span>${sub}</span>${cdaPer(c.best)}<span class="fn-ar" aria-hidden="true">${open ? "&#9662;" : "&#9656;"}</span></button>${open ? `<div class="fn-rows">${c.rows.map((r) => cdaRowHtml(r, P)).join("")}</div>` : ""}</div>`;
+  };
   const gs = P ? cdaGoalStates(P).filter((s) => s.k !== "?") : [];
-  const goalsLine = gs.length ? `<div class="fn-gl">&#128681; ${esc(t("cdb_goals_up").replace("{n}", gs.filter((s) => s.k === "full" || s.k === "part").length).replace("{m}", gs.length))} · <a href="#" data-b3sheetgo="goals">${esc(t("b3t_goals"))} &#8250;</a></div>` : "";
-  const notSet = P ? CDA_PAGES.filter((pg) => avail(pg) && !budgetPageSetUp(pg.key)).map(cdaPageName) : [];
+  const goalsLine = gs.length ? `<small>&#128681; ${esc(t("fn_goals_up").replace("{n}", gs.filter((s) => s.k === "full" || s.k === "part").length).replace("{m}", gs.length))} · <a href="#" data-b3sheetgo="goals">${esc(t("b3t_goals"))} &#8250;</a></small>` : "";
   const noneP = P ? P.pages.filter((pg) => infos[pg.key].st === "none") : [];
+  const nonePic = noneP.length ? cdaPagePic(noneP[0]) : "";
+  const noneHtml = noneP.length ? `<div class="fn-pc fn-nothing"><div class="fn-ph">${nonePic ? `<img src="${esc(nonePic)}" alt="" loading="lazy" />` : ""}<span class="fn-pn"><b>${esc(t("fn_nothing_yet").replace("{n}", noneP.length))}</b>${noneP.map((pg) => { const i = infos[pg.key]; return `<small>${esc(cdaPageName(pg))}${i.firstItem ? ` · ${esc(t("cdp_short").replace("{item}", cdaItemName(i.firstItem, i.firstTr)))}` : ""} <button type="button" class="cda-gm" data-cdagm="${esc(pg.key)}">${esc(t("cda_get_more"))} &#8250;</button></small>`; }).join("")}</span></div></div>` : "";
+  const notSet = P ? CDA_PAGES.filter((pg) => avail(pg) && !budgetPageSetUp(pg.key)).map(cdaPageName) : [];
   const naP = ready ? CDA_PAGES.filter((pg) => !avail(pg)).map(cdaPageName) : [];
-  const foot = !P ? "" : `<div class="cda-off">
-      ${noneP.length ? `<div>${esc(t("cda_nothing_yet"))} ${noneP.map((pg) => { const i = infos[pg.key]; return `${esc(cdaPageName(pg))}${i.firstItem ? ` (${esc(t("cdp_short").replace("{item}", cdaItemName(i.firstItem, i.firstTr)))} · ${cdaGetMoreHtml(pg)})` : ""}`; }).join(", ")}</div>` : ""}
-      ${notSet.length ? `<div>${esc(t("cda_not_setup_l"))} ${esc(notSet.join(", "))}</div>` : ""}
-      ${naP.length ? `<div>${esc(t("cda_not_avail"))} ${esc(naP.join(", "))}</div>` : ""}
-    </div>`;
+  const foot = notSet.length || naP.length ? `<div class="cda-off">${notSet.length ? `<div>${esc(t("cda_not_setup_l"))} ${esc(notSet.join(", "))}</div>` : ""}${naP.length ? `<div>${esc(t("cda_not_avail"))} ${esc(naP.join(", "))}</div>` : ""}</div>` : "";
+  const notes = `${cdaBestNoteHtml(best)}<p>${esc(t(CDA_SET.packs ? "fn_sub_packs" : "fn_sub"))}</p>${visitorCan("bestupgrades") ? `<p>${esc(t("cda_same_best"))} ${esc(t("cda_same_best_l"))}</p>` : ""}`;
   return `<div class="cdp cda fn">
-    <div class="fn-top"><b>${P ? rows.length.toLocaleString() : "…"}</b><span><b>${esc(t("fn_ups_title"))}</b><small>${esc(t(CDA_SET.packs ? "fn_sub_packs" : "fn_sub"))}</small></span></div>
-    ${goalsLine}
-    <div class="fn-rk"><span class="meta">${esc(t("fn_ranked"))}</span><div class="rch-seg"><button type="button" data-cdamode="order" class="${best ? "" : "on"}">${esc(t("rch_my_order"))}</button><button type="button" data-cdamode="best" class="${best ? "on" : ""}">${esc(t("rch_best"))}</button></div>${best ? "" : `<button type="button" class="cda-ord" data-cdaorder>${esc(t("cda_edit_order"))} &#8250;</button>`}</div>
-    ${cdaBestNoteHtml(best)}
-    ${visitorCan("bestupgrades") ? `<small class="meta fn-same">${esc(t("cda_same_best"))} <a href="#" data-cdago="bestupgrades" style="color:var(--ice); font-weight:700; text-decoration:none;">${esc(t("cda_same_best_l"))}</a></small>` : ""}
-    <label class="cda-sw"><input type="checkbox" class="bset-sw" data-cdapacks${CDA_SET.packs ? " checked" : ""} /><span><b>${esc(t("cda_packs"))}</b><small>${esc(CDA_SET.packs && wp ? t("cda_packs_n").replace("{b}", wp.bought).replace("{p}", wp.planned) : t("cda_packs_d"))}</small></span></label>
+    <div class="fn-top"><b>${P ? rows.length.toLocaleString() : "…"}</b><span><b>${esc(t("fn_top").replace("{n}", cards.length))}</b>${goalsLine}</span></div>
+    <div class="fn-rk"><div class="rch-seg"><button type="button" data-cdamode="order" class="${best ? "" : "on"}">${esc(t("rch_my_order"))}</button><button type="button" data-cdamode="best" class="${best ? "on" : ""}">${esc(t("rch_best"))}</button></div>${best ? "" : `<button type="button" class="cda-ord" data-cdaorder>${esc(t("cda_edit_order"))} &#8250;</button>`}${cdaInfoHtml(notes)}</div>
+    <label class="cda-sw fn-pk"><input type="checkbox" class="bset-sw" data-cdapacks${CDA_SET.packs ? " checked" : ""} /><span><b>${esc(t("cda_packs"))}</b>${CDA_SET.packs && wp ? `<small>${esc(t("cda_packs_n").replace("{b}", wp.bought).replace("{p}", wp.planned))}</small>` : ""}</span></label>
     ${ready ? "" : `<div class="cda-ld" id="cdaBar"></div>`}
-    ${P && rows.length ? `<div class="cda-chips">${chip("all", t("fn_all"), rows.length, "")}${CDA_PAGES.filter((pg) => cnt[pg.key]).map((pg) => chip(pg.key, t(`cda_s_${pg.key}`), cnt[pg.key], cdaPagePic(pg))).join("")}</div>
-    <div class="panel fn-list">${shown.slice(0, cap).map((r, i) => cdaRowHtml(r, i, P)).join("")}${shown.length > cap ? `<button type="button" class="cda-more fn-more" data-cdamore>${esc(t("fn_more").replace("{n}", shown.length - cap))} &#9662;</button>` : ""}</div>
-    ${cdaShareHtml(rows, P)}` : P ? `<div class="meta fn-none">${esc(t("fn_none"))}</div>` : ""}
+    ${P && rows.length ? cards.map(cardHtml).join("") : P ? `<div class="meta fn-empty">${esc(t("fn_none"))}</div>` : ""}
+    ${noneHtml}
+    ${P && rows.length ? `<div class="fn-shl">${cdaInfoHtml(cdaShareTip(rows, P))}<span>${esc(t("fn_share_line"))}</span></div>` : ""}
     ${foot}
   </div>`;
+}
+// Keeps the sheet's scroll place inside its cards (the sheet box scrolls, not the page).
+function cdaDrawSheet(host) {
+  const box = host.closest(".b3-sheet"), y = box ? box.scrollTop : 0;
+  host.innerHTML = cdaSheetInner();
+  if (box) box.scrollTop = y;
+  if (!cdaReady()) cdaDrawBar();
+  cdaWire(host);
+}
+function cdaDrawBar() {
+  const el = document.getElementById("cdaBar");
+  if (!el) return;
+  const n = CDA_PAGES.length;
+  el.innerHTML = `<span>${esc(t("cda_working").replace("{n}", n))}</span><span class="cda-bar"><i style="width:${Math.round((CDA_LOADED / n) * 100)}%;"></i></span><span>${CDA_LOADED}/${n}</span>`;
 }
 function cdaWire(host) {
   const box = host.querySelector(".cda");
@@ -11682,9 +11684,16 @@ function cdaClick(ev) {
   if (md) { if (UPGRADE_ORDER.mode !== md.dataset.cdamode) { UPGRADE_ORDER.mode = md.dataset.cdamode; saveUpgradeOrder(); CDA_NOTE = null; cdaRedraw(); } return; }
   if (ev.target.closest("[data-cdaorder]")) { cdaOrderSheet(); return; }
   if (!cdaReady()) return;
-  const f = ev.target.closest("[data-cdafilt]");
-  if (f) { CDA_FILT = f.dataset.cdafilt; CDA_MORE = false; const h = document.querySelector("[data-cdasheet]"); if (h) cdaDrawSheet(h); return; }
-  if (ev.target.closest("[data-cdamore]")) { CDA_MORE = true; const h = document.querySelector("[data-cdasheet]"); if (h) cdaDrawSheet(h); }
+  const redraw = () => { const h = document.querySelector("[data-cdasheet]"); if (h) cdaDrawSheet(h); };
+  const pgb = ev.target.closest("[data-cdapg]");
+  if (pgb) {
+    const k = pgb.dataset.cdapg;
+    if (!CDA_PG_OPEN) { CDA_PG_OPEN = new Set(); const first = document.querySelector("[data-cdasheet] .fn-pc.open [data-cdapg]"); if (first) CDA_PG_OPEN.add(first.dataset.cdapg); }
+    if (CDA_PG_OPEN.has(k)) CDA_PG_OPEN.delete(k); else CDA_PG_OPEN.add(k);
+    redraw(); return;
+  }
+  const rb = ev.target.closest("[data-cdarow]");
+  if (rb) { const k = rb.dataset.cdarow; if (CDA_ROW_OPEN.has(k)) CDA_ROW_OPEN.delete(k); else CDA_ROW_OPEN.add(k); redraw(); }
 }
 // "Get more ›": the page, with its Pack cost opened.
 function cdaGetMore(key) {
