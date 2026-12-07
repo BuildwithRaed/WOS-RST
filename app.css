@@ -7705,3 +7705,87 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 .pwn-oths{ display:flex; flex-direction:column; gap:6px; }
 .pwn-oth{ display:flex; align-items:center; justify-content:space-between; gap:8px; inline-size:100%; padding:4px 2px; border:0; background:none; color:var(--frost); font:inherit; text-align:start; cursor:pointer; }
 .pwn-oth > b{ font-size:13px; } .pwn-oth .pkl-bxs{ flex:0 0 auto; margin:0; }
+/* Step 168: Budgets top = option A (short total card, plan chips with ✓, the bar and lines folded behind Show, three square tiles). */
+.b3-hd-t1{ align-items:baseline; }
+.b3-hd-t1 > div{ display:flex; align-items:baseline; flex-wrap:wrap; gap:0 8px; padding-bottom:0; }
+.b3-hd-t1 small{ display:inline; }
+.b3-hd .bud-seg.b3-chips{ gap:6px; padding:0; background:none; }
+.b3-chips button{ padding:4px 2px; border:1px solid var(--line); border-radius:10px; background:var(--panel-2); font-size:11px; line-height:1.25; }
+.b3-chips button b{ font-size:13px; }
+.b3-chips button span{ font-size:11px; }
+.b3-chips button.on{ border-color:var(--ice); background:var(--ice-dim); }
+.b3-hd-f{ display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; margin-top:6px; }
+.b3-hd-f .b3-coming{ min-height:32px; }
+.b3-hd-fr{ display:flex; align-items:center; gap:8px; margin-inline-start:auto; }
+.b3-hd-f .b3-fol{ margin:0; font-size:11.5px; }
+.b3-hd.g1-folded .b3-fx{ display:none; }
+.b3-fx .b3-splitrow{ margin:8px 0 2px; }
+.b3-trio{ order:2; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; }
+.b3-trio.n2{ grid-template-columns:repeat(2, minmax(0, 1fr)); }
+.b3-trio.n1{ grid-template-columns:minmax(0, 1fr); }
+.b3t{ display:flex; flex-direction:column; align-items:flex-start; gap:1px; min-height:104px; padding:8px 10px; }
+.b3t-k{ font-size:12px; color:var(--muted); white-space:nowrap; }
+.b3t-v{ font-size:19px; font-weight:800; line-height:1.2; white-space:nowrap; }
+.b3t-v small{ font-size:13px; font-weight:700; color:var(--muted); }
+.b3t-v.g{ color:var(--good); }
+.b3t-s{ font-size:11.5px; color:var(--muted); line-height:1.3; }
+.b3t-go{ margin-top:auto; font-size:12px; font-weight:700; color:var(--ice); }
+.b3t.fz{ border-color:rgba(76,209,138,.45); background:rgba(76,209,138,.07); }
+.b3t-f{ display:flex; margin-top:auto; }
+.b3t-f img{ width:24px; height:24px; object-fit:contain; border-radius:6px; background:var(--panel-2); border:1px solid var(--line); }
+.b3t-f img + img{ margin-inline-start:-6px; }
+.b3t-f img.face{ object-fit:cover; border-radius:50%; }
+/* Packs counted window: All | In a plan | Not used. */
+.pkl-seg.bpk-seg{ display:flex; width:100%; margin-top:12px; }
+.bpk-seg button{ flex:1 1 0; }
+.bpk-seg button[disabled]{ opacity:.5; cursor:default; }
+.bpk-ut{ color:#e0b25a; }
+.bpk-ut[disabled]{ opacity:.45; }
+.bpk-nud{ margin:0 0 2px; font-size:12px; line-height:1.4; }
+.bpk-nu{ font-style:normal; color:#e0b25a; }
+.bpk-after{ flex:none; text-align:center; font-size:12px; padding-top:6px; }
+.bpk-after:empty{ display:none; }
+/* Free now = option B: one ranked list over every page. */
+.fn-top{ display:flex; align-items:center; gap:12px; padding:10px 12px; border:1px solid rgba(76,209,138,.45); border-radius:14px; background:rgba(76,209,138,.07); }
+.fn-top > b{ font-size:30px; font-weight:800; color:var(--good); line-height:1; }
+.fn-top > span{ display:flex; flex-direction:column; min-width:0; }
+.fn-top > span b{ font-size:14px; color:var(--frost); }
+.fn-top > span small{ font-size:12px; color:var(--muted); }
+.fn-gl{ margin:8px 2px 0; font-size:12.5px; color:var(--good); font-weight:600; }
+.fn-gl a{ color:var(--ice); text-decoration:none; }
+.fn-rk{ display:flex; align-items:center; flex-wrap:wrap; gap:6px 8px; margin-top:10px; }
+.fn-rk .cda-ord{ min-height:32px; padding:0; border:0; background:none; color:var(--ice); font:inherit; font-size:12px; font-weight:600; cursor:pointer; }
+.fn-same{ display:block; margin:2px 2px 0; font-size:12px; }
+.fn .cda-chips{ margin:12px 0 8px; }
+.fn-list{ padding:2px 10px; }
+.fn-r{ display:flex; align-items:flex-start; gap:8px; padding:9px 0; border-top:1px solid var(--line); }
+.fn-r:first-child{ border-top:0; }
+.fn-i{ flex:none; width:16px; padding-top:12px; font-size:11.5px; color:var(--muted); text-align:center; }
+.fn-p{ flex:none; width:40px; height:40px; object-fit:contain; border-radius:8px; background:var(--panel-2); }
+.fn-m{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:3px; }
+.fn-n{ font-size:13.5px; line-height:1.3; }
+.fn-n b{ color:var(--frost); }
+.fn-n span{ color:var(--ice); }
+.fn-l2{ display:flex; align-items:center; flex-wrap:wrap; gap:3px 6px; font-size:12px; }
+.fn-pg{ padding:0 6px; border-radius:6px; background:var(--panel-2); color:var(--muted); }
+.fn-g{ color:var(--good); font-weight:700; }
+.fn-k{ display:inline-flex; align-items:center; gap:3px; padding:0 6px; border-radius:6px; font-weight:700; font-size:11.5px; }
+.fn-k.full{ color:var(--good); border:1px solid rgba(76,209,138,.45); }
+.fn-k.part{ color:#7cc4ff; border:1px solid rgba(124,196,255,.45); }
+.fn-it{ display:flex; flex-wrap:wrap; gap:2px 10px; font-size:12px; color:var(--muted); }
+.fn-it span{ display:inline-flex; align-items:center; gap:3px; }
+.fn-it img{ width:16px; height:16px; object-fit:contain; }
+.fn-rt{ flex:none; display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
+.fn-rt .adv-cc em{ margin-top:0; }
+.fn-do{ min-height:30px; padding:0 10px; border:1px solid var(--line); border-radius:9px; background:none; color:var(--ice); font:inherit; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap; }
+.fn-more{ display:block; width:100%; min-height:36px; border:0; border-top:1px solid var(--line); background:none; color:var(--ice); font:inherit; font-size:12.5px; font-weight:700; cursor:pointer; }
+.fn-none{ margin:12px 4px; font-size:13px; }
+.fn-sh{ margin-top:10px; padding:10px 12px; }
+.fn-sh-h{ font-size:13.5px; font-weight:800; margin-bottom:4px; }
+.fn-sh-r{ display:flex; gap:10px; padding:7px 0; border-top:1px solid var(--line); font-size:12.5px; }
+.fn-sh-r img, .fn-sh-r > span{ flex:none; width:22px; height:22px; object-fit:contain; }
+.fn-sh-r small{ display:block; color:var(--muted); font-size:11.5px; line-height:1.35; }
+.fn-sh-note{ margin-top:6px; font-size:11.5px; line-height:1.4; }
+.fn-k{ justify-content:center; min-width:20px; height:18px; padding:0 4px; }
+.fn-rk > .meta{ font-size:12px; }
+.b3-chips button{ font-size:10.5px; }
