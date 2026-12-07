@@ -5,7 +5,7 @@
 // openBackpackScanMain()). Keep it that way: anything another page uses belongs in
 // app.js (SCAN_SIZE_COLORS, bpItemTab, SCAN_LEARNED, scanLearnedLoad …).
 // Build id: checked by loadScanCode() (written by tools/stamp.js, don't edit).
-window.SCAN_BUILD = "7b4ceb4ff1";
+window.SCAN_BUILD = "0f31a34755";
 
 
 // ---- Backpack: read game screenshots ----
@@ -2465,6 +2465,14 @@ async function scanPackShot(worker, src, refs) {
       // A Gen's widget box not learned (another Gen than S14): the cream "S15" in its corner
       // says which Gen; it goes to the pack's Gen widget column (always "please check").
       if (m.dist > 20 && !t.part) { const g = await scanGenNumber(worker, td); if (g) m = { name: `Gen ${g} Widgets`, dist: 20, next: Infinity }; }
+      // the owner: a Gen box whose Gen has no site picture keeps its tile (cleaned on the check
+      // screen, like Backpack Scan's "Use this picture for Gen N on the site")
+      let genPic = null;
+      if (IS_OWNER && !t.part && m.dist <= 20) {
+        const gm = /^Gen (\d+) Widgets$/.exec(m.name);
+        const g = gm ? Number(gm[1]) : m.name === "Gen Widgets" ? await scanGenNumber(worker, td) : null;
+        if (g && !genWidgetIcon(g)) genPic = { gen: g, gtd: new Uint8ClampedArray(td) };
+      }
       // not known by the whole tile: the item's own picture (always "please check");
       // an item no pack table has is left out without a word
       if (m.dist > 20) {
@@ -2502,7 +2510,7 @@ async function scanPackShot(worker, src, refs) {
       let count = null;
       if (unit && m.dist <= 20 && SCAN_PK_BUNDLES.has(m.name) && amt.value != null) { count = amt.value; amt.value = unit * count; }
       const sm = scanCanvas(72, 72); sm.getContext("2d").drawImage(tl, 0, 0, 72, 72);
-      read.push({ name: m.name, part: t.part || null, dist: m.dist, next: m.next, top, label: lab, count, value: amt.value, sure: amt.sure && !pic, ...(pic ? { pic: true } : {}), feat, pb: scanPicB64Of(td), img: sm.toDataURL("image/jpeg", 0.8), box: t });
+      read.push({ name: m.name, part: t.part || null, dist: m.dist, next: m.next, top, label: lab, count, value: amt.value, sure: amt.sure && !pic, ...(pic ? { pic: true } : {}), feat, pb: scanPicB64Of(td), img: sm.toDataURL("image/jpeg", 0.8), box: t, ...(genPic || {}) });
     }
     packs.push({ box: b, card, price: prices[0] || null, prices, title: titled.length ? titled[0].t : "", titleH: titled.length ? titled[0].y1 - titled[0].y0 : 0, bag: above.map((l) => l.t).join(" "), gems: gems && !card ? gems.n : null, tiles: read });
     prev = bot;
@@ -2655,6 +2663,9 @@ function openPackScanMain(opts) {
   let filt = "all", matchOpen = false;
   const setTab = new Map(); // a pack not on the site with options -> the option tab shown
   const shownStep = new Map(); // pack table -> index into items of the step shown
+  // Gen widget box pictures for the site (owner, like Backpack Scan): Gen -> cleaned picture,
+  // switch off, saved
+  const genClean = new Map(), genOff = new Set(), genSaved = new Set(), genBusy = new Set();
   const pic = (name) => pkIconHtml(name) || `<i class="pkd-cn">${esc(materialDisplayName(name) || name)}</i>`;
   const tbName = (tb) => packDisplayName(tb, purShortName ? purShortName(tb.title) : tb.title) || tb.title;
   // the amount now (with this person's own changes) and the site's own
@@ -2928,12 +2939,43 @@ function openPackScanMain(opts) {
     });
     return out;
   };
+  // Save the owner's Gen box pictures (site_config "gen_widget_pics", merged, the same save as
+  // Backpack Scan); gens = the ones to save, else every one shown, switched on and not saved yet.
+  const saveGenPics = (gens) => {
+    if (!IS_OWNER) return;
+    const list = (gens || [...genClean.keys()]).filter((g) => genClean.get(g) && !genOff.has(g) && !genSaved.has(g) && !genBusy.has(g));
+    if (!list.length) return;
+    const pics = {};
+    list.forEach((g) => { pics[String(g)] = genClean.get(g); genBusy.add(g); });
+    if (gens && live()) keepScroll(showCheck);
+    saveSiteConfig("gen_widget_pics", Object.assign({}, siteConfig("gen_widget_pics", null) || {}, pics))
+      .then(() => { list.forEach((g) => genSaved.add(g)); })
+      .catch((err) => toast(err.message || "Couldn't save", true))
+      .finally(() => { list.forEach((g) => genBusy.delete(g)); if (gens && live()) keepScroll(showCheck); });
+  };
   const showCheck = () => {
     if (!live()) return;
     // tiles with a size label on top ("10K", "100"): resource bundles, not asked about
     // ("10K" bundles are asked about: a picked Meat / Steel … counts size × count)
     items.forEach((it) => it.tiles.forEach((x) => { if (!scanPkKnown(x) && !x.pick) x.resource = !!x.top && !/^\d+(m|h)$/i.test(x.label || "") && !scanPkUnit(x.label); }));
     const unk = unknowns();
+    // a Gen box with no site picture (owner): one switch a Gen, on the card of the pack with its
+    // biggest tile (cleaned once, ~0.15 s)
+    const genHost = new Map(); // Gen -> { i, w }
+    items.forEach((it, i) => { if (it.skip) return; it.tiles.forEach((x) => { if (!x.gtd || x.skip || (!genSaved.has(x.gen) && genWidgetIcon(x.gen))) return; const w = x.box ? x.box.w : 0, h = genHost.get(x.gen); if (!h || w > h.w) genHost.set(x.gen, { i, w, x }); }); });
+    const genShown = new Set();
+    const genRowHtml = (g) => {
+      if (genSaved.has(g)) { genShown.add(g); return genSavedHtml(g); }
+      if (!genClean.has(g)) { try { genClean.set(g, scanCleanGenBox(genHost.get(g).x.gtd)); } catch (e) { genClean.set(g, null); } }
+      const clean = genClean.get(g);
+      if (!clean) return "";
+      genShown.add(g);
+      const on = !genOff.has(g), lab = t("scan_gen_use_pic").replace("{n}", g);
+      return `<div class="scan-nc-pic pks1-gp"><span class="scan-nc-chip"><img src="${esc(clean)}" alt="" /></span><span class="scan-nc-pt"><b><i>${esc(t("scan_owner_tag"))}</i> ${esc(lab)}</b><small>${esc(t("scan_gen_use_pic_d"))}</small></span><span class="pks1-gpc"><input type="checkbox" class="pkv-sw" data-pks1genpic="${g}" ${on ? "checked" : ""} aria-label="${esc(lab)}" /><button type="button" class="cg-bpbtn pks1-gps" data-pks1gensave="${g}" ${on && !genBusy.has(g) ? "" : "disabled"}>${esc(t(genBusy.has(g) ? "pks1_gen_saving" : "pks1_gen_save"))}</button></span></div>`;
+    };
+    const genSavedHtml = (g) => `<div class="pks1-gpok">&#10003; ${esc(t("pks1_gen_saved").replace("{n}", g))}</div>`;
+    // the rows for the packs with these items (indices)
+    const genFor = (idx) => { const set = new Set(idx); return [...genHost.entries()].filter(([, h]) => set.has(h.i)).map(([g]) => genRowHtml(g)).join(""); };
     const skipped = items.reduce((a, it) => a + it.tiles.filter((x) => x.resource).length, 0);
     const okItems = items.filter((it) => it.tb && !it.skip);
     const nf0 = items.map((it, i) => [it, i]).filter(([it]) => !it.tb && !it.skip);
@@ -2998,7 +3040,7 @@ function openPackScanMain(opts) {
       const ext = extrasOf(tb), extHtml = ext.length ? `<div class="pks1-adds"><div class="pks1-addh">${esc(t("pks1_add_h"))}</div>${ext.map((e) => { const steps = Object.keys(e.cells).map((r) => t("pkd_step").replace("{n}", Number(r) + 1)); return `<label class="pks1-addr"><input type="checkbox" data-pks1addc="${esc(String(tb.id))}|${esc(e.name)}" ${e.on ? "checked" : ""} /><span class="pks1-addp">${pic(e.name)}</span><span class="pks1-addt"><b>${esc(t("pks1_add_col").replace("{item}", materialDisplayName(e.name) || e.name))}</b><small>&times;${esc(Object.values(e.cells).map((v) => Number(v).toLocaleString()).join(" / ") || String(e.tiles[0].value))}${steps.length ? ` &middot; ${esc(steps.join(", "))}` : ""}</small></span></label>`; }).join("")}<div class="meta">${esc(t("pks1_add_hint"))}</div></div>` : "";
       // under the step row, across the whole card: the "Add <item>?" box, tags, Edit pack + ✓ edited (the ✕ / price column stays beside the step's items)
       const edRow = (IS_OWNER ? `<button type="button" class="pks1-ed" data-pksedit="${i0}">&#9998; ${esc(t("pks_edit"))} &#8250;</button>` : "") + (edited ? `<span class="pur-cmp pur-cmp-both">&#10003; ${esc(t(edited === "saved" ? "pks_saved_tag" : "pks_edited_tag"))}</span>` : "");
-      const ft = extHtml + (tags.length ? `<div class="meta pks1-tg">${tags.map(esc).join(" &middot; ")}</div>` : "") + (edRow ? `<div class="pks1-edr">${edRow}</div>` : "");
+      const ft = genFor(g.sibs.map(([, j]) => j)) + extHtml + (tags.length ? `<div class="meta pks1-tg">${tags.map(esc).join(" &middot; ")}</div>` : "") + (edRow ? `<div class="pks1-edr">${edRow}</div>` : "");
       return `<div class="pkl-card pks1-card${same || g.kind === "noread" ? " same" : ""}" data-pks1tb="${esc(String(tb.id))}">
         <div class="pkl-l"><div class="pkl-rt"><span class="pkl-pic">${lead ? pic(lead) : "&#127873;"}</span><div class="pkl-cm"><b>${esc(tbName(tb))}</b><small class="pks1-sub">${esc(sub)}${only ? "" : ` &middot; <button type="button" class="pks1-wr" data-pksfind="${i0}">${esc(t("pks_wrong"))} &#8250;</button>`}</small></div></div>
         ${chips}${cardHtml || (bx.length ? `<div class="pkl-bxs pks1-bxs">${bx.join("")}</div>` : "")}</div>
@@ -3028,7 +3070,7 @@ function openPackScanMain(opts) {
         <div class="pks1-setr">${read}</div>
         <button type="button" class="pks1-setgo" data-pks1setmake="${esc(g.key)}">+ ${esc(t("pks1_set_create").replace("{n}", n))}</button>
         <button type="button" class="pks1-setpk" data-pksfind="${i}">${esc(t("pks1_set_pick"))} &#8250;</button>
-        ${others.length ? `<div class="meta pks1-setn">${esc(t("pks1_set_note").replace("{list}", others.join(", ")))}</div>` : ""}</div>`;
+        ${others.length ? `<div class="meta pks1-setn">${esc(t("pks1_set_note").replace("{list}", others.join(", ")))}</div>` : ""}${genFor(g.list.map(([, j]) => j))}</div>`;
     };
     const setOf = (key) => nfSets.find((x) => x.key === key);
     showCheck._setOf = setOf;
@@ -3048,6 +3090,7 @@ function openPackScanMain(opts) {
     const sec = (cls, label, n, right) => `<div class="pks1-sh ${cls}"><span><i aria-hidden="true"></i>${esc(label)} &middot; ${n}</span>${right || ""}</div>`;
     let body = `<div class="pks1-sum"><div class="pks1-st"><div><b class="pks1-big">${esc(t(nPacks === 1 ? "pks1_1_pack" : "pks1_n_packs").replace("{n}", nPacks))}</b><small>${esc(t("pks1_read_from"))}</small></div><div class="pks1-pls">${pill("g", nDiff, "pks1_differ")}${pill("ok", nMatch, "pks1_match")}${pill("new", nNew, "pks1_new")}${pill("bad", unk.length, "pks1_unknown_n")}</div></div>
       <div class="pks1-fbs">${fb("all", t("pkl_all"), nPacks)}${fb("differ", t("pks1_f_differ"), nDiff)}${fb("match", t("pks1_f_match"), nMatch)}${fb("new", t("pks1_f_new"), nNew)}</div></div>`;
+    const sumLen = body.length;
     if (needRows.length) body += sec("need", t("pks1_needs_you"), needRows.length) + needRows.join("");
     if ((filt === "all" || filt === "differ") && diffs.length) body += sec("diff", t("pks1_differs"), diffs.length) + diffs.map((g) => packCard(g, false)).join("");
     if (filt === "all" && noreads.length) body += sec("no", t("pks1_noread"), noreads.length) + noreads.map((g) => packCard(g, false)).join("");
@@ -3060,6 +3103,10 @@ function openPackScanMain(opts) {
     if (filt === "all" && skipped) body += `<div class="meta pks-skp">${esc(t("pks_skipped").replace("{n}", skipped))}</div>`;
     if (filt === "all" && ladder) body += `<label class="pks-later"><span><b>${esc(t("pks_later"))}</b><small>${esc(t("pks_later_d"))}</small></span><input type="checkbox" class="pkv-sw" data-pkslater ${later ? "checked" : ""} /></label>${okItems.filter((it) => (groups.find((g) => g.tb === it.tb) || {}).ch).map(stepsTable).join("")}`;
     body += `<div class="meta pks1-foot">${esc(t("pks1_legend"))}</div>`;
+    // a Gen box whose pack card isn't shown (a new pack, a folded match, another filter): right
+    // under the summary
+    const genLeft = [...genHost.keys()].filter((g) => !genShown.has(g)).map((g) => `<div class="pks1-need pks1-gpw">${genRowHtml(g)}</div>`).join("");
+    if (genLeft) body = body.slice(0, sumLen) + genLeft + body.slice(sumLen);
     const nSave = nCh;
     modal.innerHTML = `<div class="modal-box pks-box pks-chk pks1">
       <div class="pks1-h"><div><b>&#128247; ${esc(t("pks_check"))}</b><small>${esc(t("pks1_head_sub").replace("{s}", shots.length))}</small></div>${closeXHtml("data-scanclose", "pks1-hx")}</div>
@@ -3069,6 +3116,7 @@ function openPackScanMain(opts) {
     modal.querySelectorAll("[data-scanclose]").forEach((b) => { b.onclick = close; });
     box.addEventListener("change", (e) => {
       if (e.target.matches("[data-pkslater]")) { later = e.target.checked; keepScroll(showCheck); }
+      if (e.target.matches("[data-pks1genpic]")) { const g = Number(e.target.dataset.pks1genpic); if (e.target.checked) genOff.delete(g); else genOff.add(g); const b = box.querySelector(`[data-pks1gensave="${g}"]`); if (b) b.disabled = !e.target.checked || genBusy.has(g); }
       if (e.target.matches("[data-pks1addc]")) {
         const v = e.target.dataset.pks1addc, cut = v.indexOf("|"), tid = v.slice(0, cut), nm = v.slice(cut + 1);
         const tb = (items.find((o) => o.tb && String(o.tb.id) === tid) || {}).tb;
@@ -3128,7 +3176,9 @@ function openPackScanMain(opts) {
       if (rma) { const tb0 = items[Number(rma.dataset.pksrmall)].tb; items.forEach((o) => { if (o.tb === tb0) o.skip = true; }); keepScroll(showCheck); return; }
       const rmt = e.target.closest("[data-pksrmt]");
       if (rmt) { const [i, k] = rmt.dataset.pksrmt.split("|").map(Number); items[i].tiles[k].skip = true; keepScroll(showCheck); return; }
-      if (e.target.closest("[data-pkssave]")) save();
+      const gs = e.target.closest("[data-pks1gensave]");
+      if (gs) { saveGenPics([Number(gs.dataset.pks1gensave)]); return; }
+      if (e.target.closest("[data-pkssave]")) { saveGenPics(); save(); }
     });
   };
   // A gold box tapped: its amount in a small sheet (number box, ↺ Use site N, Done).

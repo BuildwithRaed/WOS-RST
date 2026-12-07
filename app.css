@@ -7570,6 +7570,10 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 .pks1-card{ flex-wrap:wrap; }
 .pks1-card > .pkl-l{ flex:1 1 0; }
 .pks1-ft{ flex:1 0 100%; min-width:0; display:flex; flex-direction:column; gap:7px; }
+/* the Packs list card is a grid: the step chips and the footer take whole rows (they overlapped the Edit pack row) */
+.pkl-card.pks1-card > .pkl-l > .pks1-chs, .pkl-card.pks1-card > .pks1-ft{ grid-column:1 / -1; }
+.pkl-card.pks1-card > .pkl-l > .pks1-chs{ grid-row:2; }
+.pkl-card.pks1-card > .pkl-l > .pkl-bxs, .pkl-card.pks1-card > .pkl-r{ grid-row:3; }
 .pks1-ft > .pks1-adds{ margin-top:0; }
 .pks1-adds .meta{ font-size:12px; line-height:1.35; }
 .pks1-edr{ display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
@@ -7872,3 +7876,9 @@ img.hc-own.pk-hface, img.hc-own.bud-face, img.hc-own.bp-face{ border-radius:0 !i
 .scan-nc-pt b{ font-size:13px; } .scan-nc-pt small{ font-size:11.5px; color:var(--muted); }
 .scan-nc-pt i{ font-style:normal; font-size:10px; font-weight:800; text-transform:uppercase; color:#1a1305; background:#e8b04a; border-radius:5px; padding:0 4px; margin-inline-end:3px; }
 .scan-nc .scan-name .meta{ font-size:12.5px; }
+.pks1-gp{ margin-top:8px; }
+.pks1-gpc{ flex:none; display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
+.pks1-gpc .pks1-gps{ min-height:30px; padding:0 10px; font-size:12px; white-space:nowrap; }
+.pks1-gpw{ display:block; }
+.pks1-gpw .scan-nc-pic{ margin-top:0; padding-top:0; border-top:0; }
+.pks1-gpok{ margin-top:8px; font-size:12.5px; font-weight:600; color:var(--good); }
