@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "5f4c65adb8";
+window.PACKS_BUILD = "2fd1ed1d22";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -3857,7 +3857,7 @@ async function renderPacksPageMain() {
       : `<button type="button" class="pkl-pb pkl-off pick" data-pkloffer="${esc(key)}" aria-haspopup="true"><b>${esc(t("pkoff_pick"))} &#8250;</b></button><small class="pkl-when mu">${esc(t("pkoff_n_prices").replace("{n}", rows.length))}</small>`)
       : `<${many ? `button type="button" data-pklstep="${esc(stKey)}" aria-haspopup="true"` : "span"} class="pkl-pb${si > 0 ? " sel" : ""}"><b>${esc(pTxt)}${many ? '<u aria-hidden="true">&#9662;</u>' : ""}</b><small>${esc(!many && row && mode === "opt" ? t("pkl_one_price") : pkbPrice(tb, lk, true))}</small></${many ? "button" : "span"}>`;
     const w = pkbWhen(lk, tb.id);
-    const st = w.done ? `<small class="pkl-when mu">${esc(w.doneText)}</small>` : w.on ? `<small class="pkl-when on">&#9679; ${esc(t("pkb_on_now"))}</small>` : w.next ? `<small class="pkl-when mu">${esc(t("pkb_next").replace("{date}", w.next))}</small>` : "";
+    const st = w.done ? `<small class="pkl-when pkl-dt mu">${esc(w.doneText)}</small>` : w.on ? `<small class="pkl-when pkl-dt on">&#9679; ${esc(t("pkb_on_now"))}</small>` : w.next ? `<small class="pkl-when pkl-dt mu">${esc(t("pkb_next").replace("{date}", w.next))}</small>` : "";
     const hid = IS_OWNER && tabs.some((x) => packLinkFor(x.id).hideVisitors) ? `<small class="pkb-hid">${esc(t("pk_hidden_tag"))}</small>` : "";
     const off = tabs.every((x) => !packInBudgets(x.id) && !packLinkFor(x.id).template);
     const attrs = isU ? `data-pkbev="${esc(lid)}" data-pkbevtap="${esc(lid)}"` : `data-pkrow="${u.lead.ti}" data-pkrowid="${esc(lid)}"`;
