@@ -5,7 +5,7 @@
 // code and the Budgets state other pages read (My Purchases, the Menu, the Dashboard,
 // recordBudgetNeeds / budgetInvalidate, admin.js / scan.js / the planner worker) stay
 // in app.js. The site loads the packed copy budgets.min.js (tools/stamp.js).
-window.BUDGETS_BUILD = "974a82beef";
+window.BUDGETS_BUILD = "72002de826";
 
 // Order of the Budgets page tiles (owner picked A, 22 Nov 2026): per person in
 // calc_state budget_page_order = { order: [calcKeys] }; display only. Pages
@@ -53,9 +53,6 @@ function cdaBudgetsAfterDraw() {
     if (seq !== RENDER_SEQ || TAB !== "budgets") return;
     cdaEnsure().then(() => { if (seq === RENDER_SEQ && TAB === "budgets" && cdaReady()) cdaFillBudgets(); }).catch((e) => console.warn("cando", e));
   }, 60);
-}
-function cdaTileHtml() {
-  return visitorCan("cando") ? `<button type="button" class="b3-tile b3-free" data-cdatile data-b3sheet="cando">${cdaTileInner()}</button>` : "";
 }
 // Packs counted in Budgets (step 165): a slim line under the total tile and a
 // window with a Count in Budgets switch per pack (the Packs page's tick, calc_state
@@ -106,35 +103,65 @@ function budPackPic(tb) {
   }
   return "";
 }
-function budPackLineHtml(pu) {
-  if (!pu.units.length) return "";
-  const on = pu.units.filter((u) => u.ids.some((id) => packInBudgets(id))).length;
-  return `<button type="button" class="b3-tile b3-pkl" data-b3pkopen><span class="b3-pkl-ic" aria-hidden="true">&#128230;</span><span class="b3-pkl-t"><b>${esc(t("bpk_line").replace("{n}", on).replace("{m}", pu.units.length))}</b><small>${esc(t("bpk_line_sub"))}</small></span><span class="b3-pkl-go">${esc(t("bpk_choose"))} &#8250;</span></button>`;
+// Not used (step 168): the units no plan uses that also give nothing the ticked pages need
+// (directly, through any trade of those pages, chained, or inside a bundle / chest).
+function budPackNotUsed(pu, planIds, pages) {
+  const want = new Set();
+  pages.forEach((pg) => Object.entries(pg.needStill || pg.need || {}).forEach(([k, v]) => { if (Number(v) > 0) want.add(k); }));
+  const rules = pages.flatMap((pg) => { try { return tradeRatesFor(pg.calcKey) || []; } catch (e) { return []; } });
+  for (let grew = true; grew;) { grew = false; rules.forEach((x) => { if (x && want.has(x.to) && !want.has(x.from)) { want.add(x.from); grew = true; } }); }
+  const needed = (k, d = 0) => want.has(k) || (d < 2 && PACK_BUNDLES[k] && Object.keys(PACK_BUNDLES[k]).some((c) => needed(c, d + 1)));
+  const gives = (tb) => { try { return packOffersFor(tb).some((o) => Object.keys(o.gives || {}).some((k) => !/^gems$/i.test(k) && o.gives[k] > 0 && needed(k))); } catch (e) { return true; } };
+  // The New Gen pattern packs are bought as their per-hero copies ("ng-…"): in a plan when a copy is.
+  const ngIn = [...planIds].some((id) => id.startsWith("ng-"));
+  return pu.units.filter((u) => !u.ids.some((id) => planIds.has(id)) && !(ngIn && u.ids.some((id) => packIsNewGen(packLinkFor(id)))) && !u.tbs.some(gives));
 }
-function budPackSheetBody(pu, planIds) {
+let BUDGET_PK_FILT = "all"; // the window's filter: "all" | "plan" | "unused" (for the visit)
+function budPackAfterHtml(pu) {
+  const off = BUDGET_PK_DRAFT || new Set();
+  const n = pu.units.filter((u) => u.ids.some((id) => !off.has(id))).length;
+  const was = pu.units.filter((u) => u.ids.some((id) => packInBudgets(id))).length;
+  return n !== was || pu.units.some((u) => u.ids.some((id) => off.has(id) === packInBudgets(id))) ? esc(t("bpk_after").replace("{n}", n).replace("{m}", pu.units.length)) : "";
+}
+function budPackSheetBody(pu, planIds, notUsed) {
   const off = BUDGET_PK_DRAFT || new Set();
   const isOn = (u) => u.ids.some((id) => !off.has(id));
   const onN = pu.units.filter(isOn).length;
+  const inPlanU = (u) => u.ids.some((id) => planIds.has(id));
+  const nu = notUsed ? new Set(notUsed) : null;
+  let f = BUDGET_PK_FILT;
+  if (f === "unused" && !nu) f = "all";
   const row = (u) => {
     const tb = u.tbs[0], nOn = u.ids.filter((id) => !off.has(id)).length;
     let often = "";
     try { often = packSaleInfo(tb.id).often || ""; } catch (e) { often = ""; }
     const sub = [often, u.ids.length > 1 ? (u.ids.length === 2 ? t("pkd_sides") : t("pkd_options").replace("{n}", u.ids.length)) : ""].filter(Boolean).join(" · ");
-    const inPlan = u.ids.some((id) => planIds.has(id));
+    const inPlan = inPlanU(u);
     const part = nOn > 0 && nOn < u.ids.length ? ` · ${t("bpk_part").replace("{n}", nOn).replace("{m}", u.ids.length)}` : "";
-    return `<label class="bpk-row"><span class="bpk-pic">${budPackPic(tb)}</span><span class="bpk-t"><b title="${esc(u.name)}">${esc(u.name)}</b><small>${esc(sub + part)}${inPlan ? ` <em class="bpk-in">${esc(t("bpk_in_plan"))}</em>` : ""}</small></span><input type="checkbox" class="pkv-sw" data-bpksw="${esc(u.ids.join(","))}" ${isOn(u) ? "checked" : ""} aria-label="${esc(t("pk_in_budgets"))}: ${esc(u.name)}" /></label>`;
+    const tag = inPlan ? ` <em class="bpk-in">${esc(t("bpk_in_plan"))}</em>` : nu && nu.has(u) ? `${sub || part ? " · " : ""}<em class="bpk-nu">${esc(t("bpk_not_any"))}</em>` : "";
+    return `<label class="bpk-row"><span class="bpk-pic">${budPackPic(tb)}</span><span class="bpk-t"><b title="${esc(u.name)}">${esc(u.name)}</b><small>${esc(sub + part)}${tag}</small></span><input type="checkbox" class="pkv-sw" data-bpksw="${esc(u.ids.join(","))}" ${isOn(u) ? "checked" : ""} aria-label="${esc(t("pk_in_budgets"))}: ${esc(u.name)}" /></label>`;
   };
+  const show = (u) => (f === "plan" ? inPlanU(u) : f === "unused" ? nu.has(u) : true);
+  const planN = pu.units.filter(inPlanU).length;
+  const segB = (k, lab, n, dis) => `<button type="button" data-bpkfilt="${k}" class="${f === k ? "on" : ""}" aria-pressed="${f === k}"${dis ? " disabled" : ""}>${esc(lab)} ${n}</button>`;
+  const seg = `<div class="pkl-seg bpk-seg" role="group">${segB("all", t("bpk_f_all"), pu.units.length)}${segB("plan", t("bpk_f_plan"), planN)}${segB("unused", t("bpk_f_unused"), nu ? nu.size : "…", !nu)}</div>`;
+  let head;
+  if (f === "unused") {
+    const left = notUsed.filter(isOn).length;
+    head = `<div class="bpk-cnt"><b>${esc(t("bpk_nu_title").replace("{n}", notUsed.length))}</b>${notUsed.length ? `<button type="button" class="b3-a bpk-ut" data-bpkuntick ${left ? "" : "disabled"}>${esc(t("bpk_untick_all").replace("{n}", notUsed.length))}</button>` : ""}</div><p class="meta bpk-nud">${esc(t(notUsed.length ? "bpk_nu_desc" : "bpk_nu_none"))}</p>`;
+  } else head = `<div class="bpk-cnt"><b>${esc(t("bpk_count").replace("{n}", onN).replace("{m}", pu.units.length))}</b><button type="button" class="b3-a" data-bpkall ${onN === pu.units.length ? "disabled" : ""}>${esc(t("bpk_tick_all"))}</button></div>`;
   return `<p class="bpk-tip">${esc(t("bpk_tip")).replace("{fast}", `<em>${esc(t("bpk_fast"))}</em>`)}</p>
     <div class="bpk-warn">&#9888;&#65039; ${esc(t("bpk_warn"))}</div>
-    <div class="bpk-cnt"><b>${esc(t("bpk_count").replace("{n}", onN).replace("{m}", pu.units.length))}</b><button type="button" class="b3-a" data-bpkall ${onN === pu.units.length ? "disabled" : ""}>${esc(t("bpk_tick_all"))}</button></div>
-    ${pu.groups.map((g) => `<div class="bpk-gh"><span>${esc(g.g || t("packs_filter_none"))}</span><span>${esc(t("bpk_grp_n").replace("{n}", g.units.filter(isOn).length).replace("{m}", g.units.length))}</span></div>${g.units.map(row).join("")}`).join("")}`;
+    ${seg}${head}
+    ${pu.groups.map((g) => { const us = g.units.filter(show); return us.length ? `<div class="bpk-gh"><span>${esc(g.g || t("packs_filter_none"))}</span><span>${esc(t("bpk_grp_n").replace("{n}", us.filter(isOn).length).replace("{m}", us.length))}</span></div>${us.map(row).join("")}` : ""; }).join("")}`;
 }
-function budPackSheetHtml(pu, planIds) {
+function budPackSheetHtml(pu, planIds, notUsed) {
   const title = t("bpk_title");
   return `<div class="modal-overlay adm-sheet-wrap b3-sheet-wrap" data-b3bg><div class="modal-box adm-sheet b3-sheet bpk" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <div class="gs-head"><b style="flex:1; font-size:16px;">&#128230; ${esc(title)}</b>${closeXHtml("data-b3close")}</div>
-    <div class="bpk-body">${budPackSheetBody(pu, planIds)}</div>
+    <div class="bpk-body">${budPackSheetBody(pu, planIds, notUsed)}</div>
     <div class="bpk-foot"><button type="button" class="btn ghost" data-b3close>${esc(t("cancel"))}</button><button type="button" class="btn" data-bpksave disabled>${esc(t("bpk_save"))}</button></div>
+    <div class="meta bpk-after" data-bpkafter>${budPackAfterHtml(pu)}</div>
   </div></div>`;
 }
 // Budgets plan lines: the pack's own name only (no category, no option list); full title in the tooltip.
@@ -1540,6 +1567,8 @@ async function renderBudgetsPageMain(opts = {}) {
     return ps.slice(0, 8).map(one).join("") + (ps.length > 8 ? `<details class="bud-spend-more"><summary class="meta">${esc(t("spend_show_all").replace("{n}", ps.length))}</summary>${ps.slice(8).map(one).join("")}</details>` : "");
   };
   // The plan cards under the big total.
+  // The plan picked here carries a ✓ (My Purchases follows it); the note sits on the card's last line (step 168).
+  let b3FolHtml = "";
   const viewCardsHtml = (() => {
     if ((!combinedRaw.chosen && !startOnly) || viewKeys.length < 2) return "";
     const title = (k) => k === "budget" ? t("budgets_view_budget") : k === "fastest" ? t("budgets_view_fastest") : k === "cheapest" ? t("budgets_view_cheapest") : dlPlan ? t("budgets_view_dates") : (reachable ? t("budgets_view_target") : t("budgets_view_cheapest"));
@@ -1548,12 +1577,12 @@ async function renderBudgetsPageMain(opts = {}) {
       if (!viewReady(k)) return `<button type="button" data-budgetview="${k}" class="${k === BUDGET_VIEW ? "on" : ""}" title="${esc(`${title(k)} · ${t("budgets_working")}`)}">${esc(title(k))}<b class="bud-pending small">&hellip;</b><span>&nbsp;</span></button>`;
       if (k === "budget" && !(spendBest && spendBest.ok)) return `<button type="button" data-budgetview="budget" class="${k === BUDGET_VIEW ? "on" : ""} late">${esc(title(k))}<b>—</b><span>&nbsp;</span></button>`;
       const v = viewData(k), late = targetDays != null && v.days > targetDays;
-      return `<button type="button" data-budgetview="${k}" class="${k === BUDGET_VIEW ? "on" : ""}${late ? " late" : ""}" title="${esc(`${title(k)} · ${fmtDate(v.days)}`)}">${esc(title(k))}<b>${packFmtLocal(Math.ceil(v.total), v.sample?.currency, true, v.sample?.price)}</b><span>${v.days === 0 ? esc(t("pack_ready_now")) : esc(shortDate(v.days))}</span></button>`;
+      return `<button type="button" data-budgetview="${k}" class="${k === BUDGET_VIEW ? "on" : ""}${late ? " late" : ""}" title="${esc(`${title(k)} · ${fmtDate(v.days)}`)}">${k === BUDGET_VIEW ? "&#10003; " : ""}${esc(title(k))}<b>${packFmtLocal(Math.ceil(v.total), v.sample?.currency, true, v.sample?.price)}</b><span>${v.days === 0 ? esc(t("pack_ready_now")) : esc(shortDate(v.days))}</span></button>`;
     };
     // My Purchases follows the plan picked here (one plan for both pages).
-    const fol = BUDGET_FOCUS_VIEW ? `<div class="meta b3-fol pick">&#8593; ${esc(t("b3_follow_both"))}</div>` : `<div class="meta b3-fol"><span class="good">&#10003; ${esc(t("b3_follow"))}</span> · ${esc(t("b3_follow_pick"))}</div>`;
+    b3FolHtml = BUDGET_FOCUS_VIEW ? `<span class="meta b3-fol pick">&#8593; ${esc(t("b3_follow_both"))}</span>` : `<span class="meta b3-fol">&#10003; = ${esc(t("b3_follow_short"))}</span>`;
     return `${targetDays != null && !reachable ? `<div class="meta" style="font-size:11px; margin-top:8px; color:var(--danger);">${esc(t("budgets_cant_target").replace("{date}", fmtDate(targetDays)))}</div>` : ""}
-      <div class="bud-seg${BUDGET_FOCUS_VIEW ? " flash" : ""}">${viewKeys.map(seg).join("")}</div>${fol}`;
+      <div class="bud-seg b3-chips${BUDGET_FOCUS_VIEW ? " flash" : ""}">${viewKeys.map(seg).join("")}</div>`;
   })();
   // Items shared by pages from one Backpack amount count it once (see budgetSharedOwnedExtra).
   Object.values(budgetSharedOwnedExtra(pagesRaw.filter((pg) => !pg.missing && included(pg.calcKey)))).forEach((m) => Object.entries(m).forEach(([n, q]) => { grandMats[n] = (grandMats[n] || 0) + q; }));
@@ -1566,7 +1595,8 @@ async function renderBudgetsPageMain(opts = {}) {
   };
 
   // Order of goals (admin): see budgetGoalList / budgetGoalDates.
-  let goalsCardHtml = "", goalFlagsHtml = "", goalsInfoHtml = "";
+  let goalsCardHtml = "", goalsInfoHtml = "";
+  let goalTile = null; // { n, next, faces } for the Goals tile under the total (step 168)
   BUDGET_GOAL_MATCH = null;
   void (() => {
     if (!visitorCan("goals")) return "";
@@ -1582,6 +1612,7 @@ async function renderBudgetsPageMain(opts = {}) {
     const goals = budgetGoalList(pagesRaw, keys0, false, covKeys);
     const nGoals = goals.filter((g) => !g.rest).length;
     if (!nGoals && !keys.length && !included("hero_shards")) return "";
+    goalTile = { n: nGoals, next: null, faces: [], wait: true };
     const ck = "__budget:" + incKeys.join(",");
     // Pages the plan knows can't make the main target: without a date of their own they are bought the cheapest way after it.
     const lateKeys = split ? split.late.keys : [];
@@ -1653,10 +1684,7 @@ async function renderBudgetsPageMain(opts = {}) {
     });
     const cur = plan && plan.rows[0] ? plan.rows[0].currency : grandCurrency, smp = plan && plan.rows[0] ? plan.rows[0].price : undefined;
     const money = (v) => packFmtLocal(Math.ceil(v), cur, true, smp);
-    // B3 goal flags header (the flags follow once the dates are worked out).
-    const railHead = `<div class="b3-rail-l"><span class="b3-lbl">${esc(t("b3_flags"))}</span><button type="button" class="b3-a" data-b3sheet="goals">&#8645; ${esc(t("b3_goals_n").replace("{n}", nGoals))} &#8250;</button></div>`;
-    goalFlagsHtml = `<div class="b3-rail">${railHead}${workHtml("div", "small")}</div>`;
-    // (with the goals' dates, the plan beside it is the plain main one, whatever view is on screen)
+        // (with the goals' dates, the plan beside it is the plain main one, whatever view is on screen)
     const total = plan ? packPlanLocal(plan) : 0, baseTotal = dlPlan ? viewDataPlain("main").total : basePlan ? packPlanLocal(basePlan) : 0;
     const shortD = (d) => (d === 0 ? t("pcl_today") : fmtDate(d));
     const nameOf = budgetGoalName;
@@ -1899,6 +1927,7 @@ async function renderBudgetsPageMain(opts = {}) {
     goalsCardHtml = goalsCard;
     // The explanations sit behind the (i) beside the sheet's title (C3).
     goalsInfoHtml = `<p>${esc(t("gu_desc"))}</p><p>${esc(t("gu_info_date"))}</p>${sumHtml}`;
+    if (!planPending && (!plan || !dates) && !dlPending) goalTile.wait = false;
     if (planPending || !plan || !dates) return goalsCard;
     // My Purchases tags its lines with the goal each pack is bought for.
     BUDGET_GOAL_MATCH = budgetGoalMatcher(goals, dates, pagesRaw, plan);
@@ -1921,12 +1950,10 @@ async function renderBudgetsPageMain(opts = {}) {
         const x = new Date(packStartOfToday().getTime() + d * 86400000), loc = LANG === "en" ? undefined : LANG;
         return x.getUTCFullYear() !== y0 ? `${x.toLocaleDateString(loc, { month: "short", timeZone: "UTC" })} \u2019${String(x.getUTCFullYear()).slice(2)}` : x.toLocaleDateString(loc, { day: "numeric", month: "short", timeZone: "UTC" });
       };
-      const stopHtml = (st) => {
-        const ics = st.gs.slice(0, 2).map((g) => { const ic = budgetGoalIcon(g, pagesRaw); return ic.src ? `<img class="${ic.face ? "" : "ct"}" src="${esc(ic.src)}" alt="" loading="lazy" />` : `<i>${esc(nameOf(g).charAt(0))}</i>`; }).join("") + (st.gs.length > 2 ? `<em>+${st.gs.length - 2}</em>` : "");
-        const cls = st.day < 0 ? " ok" : !st.gs.length ? " tg" : targetDays != null && st.day > targetDays ? " later" : "";
-        return `<button type="button" class="b3-stop${cls}${st.tg ? " has-tg" : ""}" data-b3sheet="goals" title="${esc(st.gs.map(nameOf).join(" \u00b7 ") || t("b3_target"))}"><span class="b3-ics">${st.gs.length ? ics : "<b>&#127919;</b>"}</span><small>${st.day < 0 ? "&#10003; " : st.tg && st.gs.length ? "&#127919; " : ""}${esc(lbl(st.day))}</small></button>`;
-      };
-      goalFlagsHtml = list.length ? `<div class="b3-rail">${railHead}<div class="b3-stops">${list.map(stopHtml).join("")}</div></div>` : "";
+      const nx = list.find((st) => st.day >= 0 && st.gs.length);
+      goalTile.wait = false;
+      goalTile.next = nx ? lbl(nx.day) : null;
+      goalTile.faces = list.filter((st) => st.day >= 0).flatMap((st) => st.gs).slice(0, 3).map((g) => budgetGoalIcon(g, pagesRaw));
     }
     return goalsCard;
   })();
@@ -2009,21 +2036,26 @@ async function renderBudgetsPageMain(opts = {}) {
   // "My Purchases follows" line, the bar and the notes under the list stay; only the lines fold.
   // Remembered with the other Hide choices (calc_state "bar_hidden", key "bud:dates": its old name,
   // kept so an earlier choice still counts).
+  // Step 168 (owner picked A): the bar, the lines and the notes under them fold behind Show
+  // on the card's last line; folded until the person opens them (BAR_DEFAULT_HIDDEN).
+  barFoldDefault("bud:dates");
   const linesHid = !!b3Lines && BAR_SHOW_ALL["bud:dates"] === false;
+  let b3FoldBtn = "";
   if (b3Lines) {
-    const btn = `<button type="button" class="g1-fold" data-g1fold="bud:dates" aria-expanded="${!linesHid}">${esc(t(linesHid ? "g1_show" : "g1_hide"))} ${linesHid ? "&#9662;" : "&#9652;"}</button>`;
-    b3Split = `<div class="b3-splitrow${b3Split ? "" : " b3-foldrow"}">${b3Split}${btn}</div>`;
+    b3FoldBtn = `<button type="button" class="g1-fold" data-g1fold="bud:dates" aria-expanded="${!linesHid}">${esc(t(linesHid ? "g1_show" : "g1_hide"))} ${linesHid ? "&#9662;" : "&#9652;"}</button>`;
+    if (b3Split) b3Split = `<div class="b3-splitrow">${b3Split}</div>`;
     b3Lines = `<div class="b3-lns">${b3Lines}</div>`;
   }
   const matsN = Object.keys(grandMats).length;
   const partialHtml = (() => { const noPlan = ticked.filter((pg) => pg.missing).length; return noPlan && !planPending ? `<div class="meta bud-partial">${esc(t("budgets_total_partial").replace("{n}", ticked.length - noPlan).replace("{m}", ticked.length))}</div>` : ""; })();
-  const comingHtml = (() => { const n = (PACK_PURCHASES.list || []).filter(purPlannedCounts).length; return n ? `<button type="button" class="b3-a b3-coming" data-gototab="purchases">&#128722; ${esc(t("pur_budget_line").replace("{n}", n))}</button>` : ""; })();
+  const comingHtml = (() => { const n = (PACK_PURCHASES.list || []).filter(purPlannedCounts).length; return n ? `<button type="button" class="b3-a b3-coming" data-gototab="purchases" title="${esc(t("pur_budget_line").replace("{n}", n))}">&#128722; ${esc(t("b3_coming_short").replace("{n}", n))}</button>` : ""; })();
   const totalHtml = `<div class="b3-tile b3-hd${linesHid ? " g1-folded" : ""}">
       <div class="b3-hd-l"><span>${esc(t("b3_total_ticked").replace("{n}", ticked.length))}</span>${matsN ? `<button type="button" class="b3-a" data-b3sheet="mats">${esc(t("b3_materials").replace("{n}", matsN))} &#8250;</button>` : ""}${grandDeltas.length ? `<button type="button" class="b3-a" data-b3sheet="stats">${esc(t("b3_stat_gain"))} &#8250;</button>` : ""}</div>
-      <div class="b3-hd-t"><b>${planPending ? workHtml("span") : anyPlan ? packFmtLocal(Math.ceil(grandTotal), grandCurrency, true) : "—"}</b>${anyPlan && !planPending ? `<div><span class="${lateAll ? "rd" : "ok"}">${grandDays === 0 ? esc(t("pack_ready_now")) : `${esc(t("bud_done_by"))} ${esc(fmtDate(grandDays))}`}</span>${grandDays ? `<small>${grandDays} ${esc(t("pack_days_short_long"))}</small>` : ""}</div>` : ""}</div>
-      ${partialHtml}${comingHtml}
+      <div class="b3-hd-t b3-hd-t1"><b>${planPending ? workHtml("span") : anyPlan ? packFmtLocal(Math.ceil(grandTotal), grandCurrency, true) : "—"}</b>${anyPlan && !planPending ? `<div><span class="${lateAll ? "rd" : "ok"}">${grandDays === 0 ? esc(t("pack_ready_now")) : `${esc(t("bud_done_by"))} ${esc(fmtDate(grandDays))}`}</span>${grandDays ? `<small>${grandDays} ${esc(t("pack_days_short_long"))}</small>` : ""}</div>` : ""}</div>
+      ${partialHtml}
       ${viewCardsHtml}
-      ${b3Split}${b3Lines}${b3After}
+      ${comingHtml || b3FolHtml || b3FoldBtn ? `<div class="b3-hd-f">${comingHtml}<span class="b3-hd-fr">${b3FolHtml}${b3FoldBtn}</span></div>` : ""}
+      ${b3Lines ? `<div class="b3-fx">${b3Split}${b3Lines}${b3After}</div>` : `${b3Split}${b3After}`}
     </div>`;
   // Each page as a tile: picture, name, tick, its price, when it's done (by
   // the target / after it) and a ring = how much of what it needs you
@@ -2329,6 +2361,29 @@ async function renderBudgetsPageMain(opts = {}) {
   const pkUnits = budPackUnits();
   const pkPlanIds = new Set();
   [combined.chosen].concat(pages_.filter((pg) => combined.dropped.includes(pg.calcKey)).map((pg) => pg.chosen)).forEach((pl) => { ((pl && pl.rows) || []).forEach((r) => (r.tables || []).forEach((id) => pkPlanIds.add(String(id)))); });
+  // Not used (step 168): no plan uses the pack (every view's plan, dropped pages' and the dated plan)
+  // and it gives nothing the ticked pages need, directly, through a trade or inside a chest.
+  const pkPlanAll = new Set(pkPlanIds);
+  if (!planPending) {
+    const addPl = (pl) => ((pl && pl.rows) || []).forEach((r) => (r.tables || []).forEach((id) => pkPlanAll.add(String(id))));
+    ["fastest", "main", "cheapest", "budget"].forEach((k) => { try { addPl(viewDataPlain(k).plan); combinedRaw.dropped.forEach((dk) => { const pg = pagesRaw.find((x) => x.calcKey === dk); if (pg) addPl(pickDropped(pg, k)); }); } catch (e) { /* view not worked out */ } });
+    addPl(dlPlan);
+    if (split) { addPl(split.target && split.target.plan); Object.values(split.late || {}).forEach((v) => addPl(v && v.plan)); }
+  }
+  const pkNotUsed = planPending ? null : budPackNotUsed(pkUnits, pkPlanAll, pagesRaw.filter((pg) => included(pg.calcKey) && !pg.missing));
+  const b3TrioHtml = (() => {
+    const tiles = [];
+    if (pkUnits.units.length) {
+      const on = pkUnits.units.filter((u) => u.ids.some((id) => packInBudgets(id))).length;
+      tiles.push(`<button type="button" class="b3-tile b3t pk" data-b3pkopen title="${esc(t("bpk_line_sub"))}"><span class="b3t-k">&#128230; ${esc(t("b3t_packs"))}</span><b class="b3t-v">${on}<small>/${pkUnits.units.length}</small></b><small class="b3t-s">${esc(t("b3t_counted"))}</small><span class="b3t-go">${esc(t("bpk_choose"))} &#8250;</span></button>`);
+    }
+    if (visitorCan("cando")) tiles.push(`<button type="button" class="b3-tile b3t fz" data-cdatile data-b3sheet="cando">${cdaTileInner()}</button>`);
+    if (goalTile && goalsCardHtml) {
+      const g = goalTile, faces = g.faces.filter((x) => x && x.src).map((x) => `<img class="${x.face ? "face" : ""}" src="${esc(x.src)}" alt="" loading="lazy" />`).join("");
+      tiles.push(`<button type="button" class="b3-tile b3t gl" data-b3sheet="goals"><span class="b3t-k">&#128681; ${esc(t("b3t_goals"))}</span><b class="b3t-v">${esc(t("b3t_n_goals").replace("{n}", g.n))}</b><small class="b3t-s">${g.wait ? "&hellip;" : g.next ? esc(t("b3t_next").replace("{d}", g.next)) : "&nbsp;"}</small>${faces ? `<span class="b3t-f">${faces}</span>` : ""}</button>`);
+    }
+    return tiles.length ? `<div class="b3-trio n${tiles.length}">${tiles.join("")}</div>` : "";
+  })();
   if (BUDGET_SHEET === "packs" && !BUDGET_PK_DRAFT) BUDGET_PK_DRAFT = new Set(pkUnits.units.flatMap((u) => u.ids).filter((id) => !packInBudgets(id)));
   const sheet = (() => {
     const sh = BUDGET_SHEET;
@@ -2338,7 +2393,7 @@ async function renderBudgetsPageMain(opts = {}) {
     if (sh === "goals" && visitorCan("goals") && goalsCardHtml) return { title: t("goals_title"), info: goalsInfoHtml, html: goalsCardHtml };
     if (sh === "settings") return { title: t("t12x_settings"), html: settingsHtml };
     if (sh === "cando" && visitorCan("cando")) return { title: t("cdb_sheet_title"), html: `<div data-cdasheet>${cdaSheetInner()}</div>` };
-    if (sh === "packs" && pkUnits.units.length) return { title: t("bpk_title"), full: budPackSheetHtml(pkUnits, pkPlanIds) };
+    if (sh === "packs" && pkUnits.units.length) return { title: t("bpk_title"), full: budPackSheetHtml(pkUnits, pkPlanAll, pkNotUsed) };
     if (sh === "missing" && missing.length && !startMode) return { title: missLabel, html: missing.map(missRow).join("") };
     if (sh.startsWith("page:")) { const x = B3_PAGES.find((y) => "page:" + y.pg.calcKey === sh); if (x) return x.bw || x.pg.missing || isNothing(x) ? { title: x.label, full: bwPageSheet(x) } : { title: x.pg.calcKey === "shining_skins" ? t("cs_page") : (x.glabel ? `${x.glabel} · ` : "") + x.label, html: pageSheet(x) }; }
     return null;
@@ -2352,7 +2407,7 @@ async function renderBudgetsPageMain(opts = {}) {
       <div class="plx-head b3-head"><h2>${esc(t("budgets_title"))}</h2>${setBtnHtml}<button type="button" class="b3-sq hd-btn" data-budgetrecalc title="${esc(t("budgets_recalc_hint"))}" aria-label="${esc(t("budgets_recalc"))}">&#8635;</button></div>
       <p class="desc">${esc(t("budgets_desc"))}</p>
       <div class="b3-cols">
-        ${startMode ? startHtml : `<div class="b3-left">${totalHtml}${budPackLineHtml(pkUnits)}${cdaTileHtml()}${goalFlagsHtml}${lrHtml}</div>
+        ${startMode ? startHtml : `<div class="b3-left">${totalHtml}${b3TrioHtml}${lrHtml}</div>
         <div class="b3-right">${tilesHtml}${missHtml}</div>`}
       </div>
       ${sheetHtml}
@@ -2512,14 +2567,14 @@ async function renderBudgetsPageMain(opts = {}) {
   content.querySelectorAll("[data-b3startgoal]").forEach((b) => b.addEventListener("click", () => { BUDGET_SHEET = "goals"; BUDGET_GOAL_ADD = {}; b3Redraw(); }));
   const b3bg = content.querySelector("[data-b3bg]");
   if (b3bg) b3bg.addEventListener("click", (e) => { if (e.target === b3bg || e.target.closest("[data-b3close]")) { BUDGET_SHEET = null; BUDGET_PK_DRAFT = null; b3bg.remove(); } });
-  content.querySelectorAll("[data-b3pkopen]").forEach((b) => b.addEventListener("click", () => { BUDGET_PK_DRAFT = null; BUDGET_SHEET = "packs"; b3Redraw(); }));
+  content.querySelectorAll("[data-b3pkopen]").forEach((b) => b.addEventListener("click", () => { BUDGET_PK_DRAFT = null; BUDGET_PK_FILT = "all"; BUDGET_SHEET = "packs"; b3Redraw(); }));
   const bpk = content.querySelector(".bpk");
   if (bpk) {
     const body = bpk.querySelector(".bpk-body"), saveB = bpk.querySelector("[data-bpksave]");
     const allIds = pkUnits.units.flatMap((u) => u.ids);
     const start = new Set(allIds.filter((id) => !packInBudgets(id)));
     const changed = () => allIds.some((id) => start.has(id) !== BUDGET_PK_DRAFT.has(id));
-    const redraw = () => { const y = body.scrollTop; body.innerHTML = budPackSheetBody(pkUnits, pkPlanIds); body.scrollTop = y; saveB.disabled = !changed(); };
+    const redraw = (top) => { const y = top ? 0 : body.scrollTop; body.innerHTML = budPackSheetBody(pkUnits, pkPlanAll, pkNotUsed); body.scrollTop = y; saveB.disabled = !changed(); const af = bpk.querySelector("[data-bpkafter]"); if (af) af.innerHTML = budPackAfterHtml(pkUnits); };
     saveB.disabled = !changed();
     body.addEventListener("change", (e) => {
       const sw = e.target.closest("[data-bpksw]");
@@ -2527,7 +2582,12 @@ async function renderBudgetsPageMain(opts = {}) {
       sw.dataset.bpksw.split(",").forEach((id) => { if (sw.checked) BUDGET_PK_DRAFT.delete(id); else BUDGET_PK_DRAFT.add(id); });
       redraw();
     });
-    body.addEventListener("click", (e) => { if (e.target.closest("[data-bpkall]")) { allIds.forEach((id) => BUDGET_PK_DRAFT.delete(id)); redraw(); } });
+    body.addEventListener("click", (e) => {
+      if (e.target.closest("[data-bpkall]")) { allIds.forEach((id) => BUDGET_PK_DRAFT.delete(id)); redraw(); return; }
+      const f = e.target.closest("[data-bpkfilt]");
+      if (f && !f.disabled) { BUDGET_PK_FILT = f.dataset.bpkfilt; redraw(true); return; }
+      if (e.target.closest("[data-bpkuntick]") && pkNotUsed) { pkNotUsed.forEach((u) => u.ids.forEach((id) => BUDGET_PK_DRAFT.add(id))); redraw(); }
+    });
     saveB.addEventListener("click", () => {
       if (!changed()) return;
       allIds.forEach((id) => { if (BUDGET_PK_DRAFT.has(id)) PACK_BUDGET_OFF[id] = true; else delete PACK_BUDGET_OFF[id]; });
