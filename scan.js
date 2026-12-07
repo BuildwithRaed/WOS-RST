@@ -5,7 +5,7 @@
 // openBackpackScanMain()). Keep it that way: anything another page uses belongs in
 // app.js (SCAN_SIZE_COLORS, bpItemTab, SCAN_LEARNED, scanLearnedLoad …).
 // Build id: checked by loadScanCode() (written by tools/stamp.js, don't edit).
-window.SCAN_BUILD = "3d8fe4b982";
+window.SCAN_BUILD = "0f31a34755";
 
 
 // ---- Backpack: read game screenshots ----
@@ -521,6 +521,134 @@ function scanGenLabel(td) {
   blobs.forEach((b) => b.px.forEach((p) => { const x = p % w; g.fillRect(pad + x * k, pad + ((p - x) / w) * k, k, k); }));
   return c;
 }
+// The Gen number of a widget box from its "S15" label (null when none or not read).
+async function scanGenNumber(worker, td) {
+  const label = scanGenLabel(td);
+  if (!label) return null;
+  const g = /\d+/.exec((await scanRead(worker, label, { tessedit_pageseg_mode: "7", tessedit_char_whitelist: "0123456789" })).text);
+  return g && Number(g[0]) >= 1 && Number(g[0]) <= 40 ? Number(g[0]) : null;
+}
+// A tile (140 × 140 RGBA) as a picture to show.
+function scanTdUrl(td) {
+  const c = scanCanvas(140, 140);
+  c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(td), 140, 140), 0, 0);
+  return c.toDataURL("image/jpeg", 0.85);
+}
+// A Gen widget box cut out of its tile (owner, 7 Dec 2026, the method of the owner's cut-outs):
+// the tile's square background and frame taken away (a smooth colour fit of the tile's edge),
+// the count at the bottom right painted out from its neighbours, the "S15" label kept, soft
+// edges; 128 px PNG with transparency (data URL). td = the tile at 140 × 140 (RGBA).
+function scanCleanGenBox(td) {
+  const F = 2, S0 = 140, B = 2, N = (S0 - 2 * B) * F, STEP = 7;
+  // 1. inside the frame, at 2× (bilinear)
+  const a = new Float32Array(N * N * 3);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const sx = B + (x + 0.5) / F - 0.5, sy = B + (y + 0.5) / F - 0.5, x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0;
+    for (let c = 0; c < 3; c++) {
+      const p = (xx, yy) => td[(Math.min(S0 - 1, yy) * S0 + Math.min(S0 - 1, xx)) * 4 + c];
+      a[(y * N + x) * 3 + c] = p(x0, y0) * (1 - fx) * (1 - fy) + p(x0 + 1, y0) * fx * (1 - fy) + p(x0, y0 + 1) * (1 - fx) * fy + p(x0 + 1, y0 + 1) * fx * fy;
+    }
+  }
+  const idx = (x, y) => y * N + x;
+  // 2. the count (white digits) at the bottom right, painted out from the pixels around it
+  let dig = new Uint8Array(N * N);
+  for (let y = Math.floor(N * 0.7); y < N; y++) for (let x = Math.floor(N * 0.76); x < N; x++) {
+    const i = idx(x, y) * 3, mn = Math.min(a[i], a[i + 1], a[i + 2]), mx = Math.max(a[i], a[i + 1], a[i + 2]);
+    if (mn > 185 && mx - mn < 60) dig[idx(x, y)] = 1;
+  }
+  const grow = (m, r) => { // square dilation
+    const o = new Uint8Array(N * N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (m[idx(x, y)]) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < N && yy < N) o[idx(xx, yy)] = 1; }
+    return o;
+  };
+  const shrink = (m, r) => { const inv = m.map((v) => 1 - v); return grow(inv, r).map((v) => 1 - v); };
+  dig = grow(dig, 4 * F); // its dark outline too
+  { // fill from the edge of the hole inwards (onion peel)
+    let left = dig.slice(), any = true;
+    while (any) {
+      any = false; const upd = [];
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        if (!left[idx(x, y)]) continue;
+        let s0 = 0, s1 = 0, s2 = 0, n = 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N || left[idx(xx, yy)]) continue; const j = idx(xx, yy) * 3; s0 += a[j]; s1 += a[j + 1]; s2 += a[j + 2]; n++; }
+        if (n) upd.push([idx(x, y), s0 / n, s1 / n, s2 / n]);
+      }
+      upd.forEach(([k, r, g, b]) => { a[k * 3] = r; a[k * 3 + 1] = g; a[k * 3 + 2] = b; left[k] = 0; any = true; });
+    }
+  }
+  // 3. the background: everything reached from the tile's edge without crossing an outline
+  // (the game draws items with dark outlines; the tile's colour, its frame and the space
+  // around it change slowly). Measured on a lightly blurred copy (JPEG noise).
+  const bl = new Float32Array(N * N * 3);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) for (let ch = 0; ch < 3; ch++) {
+    let s = 0, n = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue; s += a[idx(xx, yy) * 3 + ch]; n++; }
+    bl[idx(x, y) * 3 + ch] = s / n;
+  }
+  const step = (p, q) => { const i = p * 3, j = q * 3; return Math.hypot(bl[i] - bl[j], bl[i + 1] - bl[j + 1], bl[i + 2] - bl[j + 2]); };
+  const bgm = new Uint8Array(N * N), st0 = [];
+  for (let i = 0; i < N; i++) [idx(i, 0), idx(i, N - 1), idx(0, i), idx(N - 1, i)].forEach((k) => { if (!bgm[k]) { bgm[k] = 1; st0.push(k); } });
+  while (st0.length) {
+    const q = st0.pop(), x = q % N, y = (q - x) / N;
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N) return; const j = idx(xx, yy); if (!bgm[j] && step(q, j) < STEP) { bgm[j] = 1; st0.push(j); } });
+  }
+  let fg = bgm.map((v) => 1 - v);
+  fg = grow(shrink(fg, F), F); // open: thin threads of the outline left on the background
+  // pieces big enough (the chest, the S label's letters); holes filled
+  const lab = new Int32Array(N * N), sizes = [0], deep = [0];
+  for (let k = 0; k < N * N; k++) {
+    if (!fg[k] || lab[k]) continue;
+    const id = sizes.length, st = [k]; lab[k] = id; let n = 0;
+    let dp = 0;
+    while (st.length) { const q = st.pop(); n++; const x = q % N, y = (q - x) / N; dp = Math.max(dp, Math.min(x, y, N - 1 - x, N - 1 - y)); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N) return; const j = idx(xx, yy); if (fg[j] && !lab[j]) { lab[j] = id; st.push(j); } }); }
+    sizes.push(n); deep.push(dp);
+  }
+  const big = Math.max(1, ...sizes), minSz = Math.max(30 * F * F, big * 0.004);
+  let keep = new Uint8Array(N * N);
+  // (a small piece that stays near the edge is the frame's shadow at a corner)
+  const ok = sizes.map((n, i) => i > 0 && n >= minSz && !(n < big * 0.03 && deep[i] < N * 0.14));
+  for (let k = 0; k < N * N; k++) keep[k] = ok[lab[k]] ? 1 : 0;
+  { // fill holes: what the outside can't reach
+    const out = new Uint8Array(N * N), st = [];
+    for (let i = 0; i < N; i++) [idx(i, 0), idx(i, N - 1), idx(0, i), idx(N - 1, i)].forEach((k) => { if (!keep[k] && !out[k]) { out[k] = 1; st.push(k); } });
+    while (st.length) { const q = st.pop(), x = q % N, y = (q - x) / N; [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N) return; const j = idx(xx, yy); if (!keep[j] && !out[j]) { out[j] = 1; st.push(j); } }); }
+    for (let k = 0; k < N * N; k++) if (!out[k]) keep[k] = 1;
+  }
+  // 5. soft edges: a small blur of the mask; the edge pixels' colour unmixed from the
+  // background around them
+  const core = shrink(keep, 1);
+  let al = new Float32Array(N * N);
+  for (let k = 0; k < N * N; k++) al[k] = keep[k];
+  for (let pass = 0; pass < 2; pass++) {
+    const o = new Float32Array(N * N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let s = 0, n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue; s += al[idx(xx, yy)]; n++; } o[idx(x, y)] = s / n; }
+    al = o;
+  }
+  const bg = new Float32Array(N * N * 3);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const k = idx(x, y); if (core[k] || al[k] <= 0) continue;
+    let s0 = 0, s1 = 0, s2 = 0, n = 0;
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue; const j = idx(xx, yy); if (keep[j]) continue; s0 += a[j * 3]; s1 += a[j * 3 + 1]; s2 += a[j * 3 + 2]; n++; }
+    if (n) { bg[k * 3] = s0 / n; bg[k * 3 + 1] = s1 / n; bg[k * 3 + 2] = s2 / n; } else al[k] = keep[k];
+  }
+  for (let k = 0; k < N * N; k++) if (core[k]) al[k] = 1;
+  let x0 = N, y0 = N, x1 = -1, y1 = -1;
+  const c = scanCanvas(N, N);
+  const g = c.getContext("2d"), img = g.createImageData(N, N);
+  for (let k = 0; k < N * N; k++) {
+    const A = al[k], u = Math.max(0.05, A);
+    for (let ch = 0; ch < 3; ch++) { const v = a[k * 3 + ch]; img.data[k * 4 + ch] = A > 0.95 ? v : Math.max(0, Math.min(255, (v - (1 - u) * bg[k * 3 + ch]) / u)); }
+    img.data[k * 4 + 3] = Math.round(A * 255);
+    if (A > 0.1) { const x = k % N, y = (k - x) / N; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 < 0) return null;
+  g.putImageData(img, 0, 0);
+  // 6. square around what's left, 124 px in a 128 px picture
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, s = Math.max(w, h), o = scanCanvas(128, 128);
+  const og = o.getContext("2d"); og.imageSmoothingQuality = "high";
+  og.drawImage(c, x0, y0, w, h, 2 + (124 * (s - w)) / s / 2, 2 + (124 * (s - h)) / s / 2, (124 * w) / s, (124 * h) / s);
+  return o.toDataURL("image/png");
+}
 // The amount at a tile's bottom right, and whether it can be trusted.
 async function scanTileAmount(worker, td) {
   // From near the left edge: 7-digit amounts ("1,305,730") start at x ≈ 16.
@@ -615,6 +743,7 @@ async function scanItemTiles(worker, src, tiles, refs, marks) {
     tg.drawImage(src, box.x, box.y, box.w, box.h, 0, 0, 140, 140);
     const td = tg.getImageData(0, 0, 140, 140).data;
     const feat = scanTileFeature(td), m = scanMatchItem(feat, refs, true);
+    let genTd = null;
     // A tile the owner marked "Skip — never ask again".
     if (m.name === SCAN_SKIP && m.dist <= 20) { unknown++; continue; }
     // A speedup tile ("3 hr(s)" on top, type mark in the corner) is never an item
@@ -648,10 +777,9 @@ async function scanItemTiles(worker, src, tiles, refs, marks) {
     }
     // A Gen's widget box: the Gen number is on the box ("S14").
     if (m.name === "Gen Widgets") {
-      const label = scanGenLabel(td);
-      const g = label ? /\d+/.exec((await scanRead(worker, label, { tessedit_pageseg_mode: "7", tessedit_char_whitelist: "0123456789" })).text) : null;
-      if (!g || Number(g[0]) < 1 || Number(g[0]) > 40) { unknown++; continue; }
-      m.name = `Gen ${Number(g[0])} Widgets`;
+      const g = await scanGenNumber(worker, td);
+      if (!g) { unknown++; continue; }
+      m.name = `Gen ${g} Widgets`; genTd = new Uint8ClampedArray(td);
       sure = false; // one example learned so far: always ask to check
     }
     // Custom Resource Chest Lv.1 and Lv.2 share a picture: green tile = Lv.1, blue = Lv.2.
@@ -665,7 +793,7 @@ async function scanItemTiles(worker, src, tiles, refs, marks) {
     const amount = await scanTileAmount(worker, td);
     const value = amount.value;
     if (!amount.sure || pic) sure = false;
-    found.push({ name: m.name, value, sure, k: tileIdx, ...(pic ? { pic: true } : {}) });
+    found.push({ name: m.name, value, sure, k: tileIdx, ...(pic ? { pic: true } : {}), ...(genTd ? { td: genTd } : {}) });
     seq[tileIdx] = m.name;
   }
   return { found, unknown, unk, seq, speed };
@@ -1353,7 +1481,8 @@ function openBackpackScanMain(groups, bp, done, more) {
       m._scanEsc(e);
     });
   }
-  const results = new Map(); // name -> { value, sure }
+  const results = new Map(); // name -> { value, sure, td (a Gen box's tile) }
+  const genClean = new Map(); // Gen -> its box cleaned for the site (owner)
   const notes = new Set();
   const skipped = new Set();
   // Everything seen in the screenshots, and which kinds of tiles were read:
@@ -1535,7 +1664,7 @@ function openBackpackScanMain(groups, bp, done, more) {
         }
         const had = results.get(it.name);
         if (had && had.value !== it.value) it.sure = false;
-        if (!had || it.value !== null) results.set(it.name, { value: it.value, sure: it.sure });
+        if (!had || it.value !== null) results.set(it.name, { value: it.value, sure: it.sure, td: it.td || (had && had.td) || null });
       });
     }
     speedSumCheck();
@@ -1596,7 +1725,26 @@ function openBackpackScanMain(groups, bp, done, more) {
       </div>`;
     };
     const sphDone = new Set();
-    const rows = names.map((n) => {
+    // A Gen widget box not on the person's list (owner picked the mock-up, 7 Dec 2026): its own
+    // card under "New in your Backpack", with the tile as read; the owner can also give a Gen
+    // with no site picture the box cut out of the screenshot (cleaned here, ~0.1–0.2 s a box).
+    const newGen = (n) => /^Gen \d+ Widgets$/.test(n) && !known.has(n) && addable.has(n) && !addable.get(n).listed;
+    const newGenHtml = names.filter(newGen).map((n) => {
+      const r = results.get(n), g = Number(/\d+/.exec(n)[0]);
+      const tile = r.td ? scanTdUrl(r.td) : addable.get(n).icon;
+      const offer = IS_OWNER && r.td && !genWidgetIcon(g);
+      if (offer && !genClean.has(g)) genClean.set(g, scanCleanGenBox(r.td));
+      const clean = offer ? genClean.get(g) : null;
+      return `<div class="scan-nc">
+        <input type="checkbox" data-scantick="${esc(n)}" checked hidden />
+        <div class="scan-nc-r">${tile ? `<img class="scan-nc-tile" src="${esc(tile)}" alt="" />` : `<span class="scan-img"></span>`}
+          <span class="scan-name"><b>${esc(addable.get(n).label)}</b><span class="meta">${esc(t("scan_gen_read").replace("{n}", g))}</span>${r.sure ? "" : `<em class="scan-nc-chk">${esc(t("scan_please_check"))}</em>`}</span>
+          <input type="text" inputmode="numeric" data-scanval="${esc(n)}" value="${r.value === null ? "" : r.value.toLocaleString("en-US")}" aria-label="${esc(addable.get(n).label)}" /></div>
+        <div class="scan-nc-ok">&#10003; ${esc(t("scan_gen_will_add"))}</div>
+        ${clean ? `<label class="scan-nc-pic"><span class="scan-nc-chip"><img src="${esc(clean)}" alt="" /></span><span class="scan-nc-pt"><b><i>${esc(t("scan_owner_tag"))}</i> ${esc(t("scan_gen_use_pic").replace("{n}", g))}</b><small>${esc(t("scan_gen_use_pic_d"))}</small></span><input type="checkbox" class="pkv-sw" data-scangenpic="${g}" checked aria-label="${esc(t("scan_gen_use_pic").replace("{n}", g))}" /></label>` : ""}
+      </div>`;
+    }).join("");
+    const rows = names.filter((n) => !newGen(n)).map((n) => {
       const r = results.get(n), old = Number(bp[n]) || 0, ic = known.has(n) ? bpIcon(known.get(n)) : addable.get(n).icon;
       const k = spKind(n), head = k !== null && !sphDone.has(k) ? (sphDone.add(k), sphHtml(k)) : "";
       return `${head}<label class="scan-row${r.sure ? "" : " unsure"}">
@@ -1742,6 +1890,7 @@ function openBackpackScanMain(groups, bp, done, more) {
       ${labHtml}
       ${labHtml && rows ? `<div class="scan-lab-h">${esc(t("scan_lab_items"))}</div>` : ""}
       <div style="margin-top:6px;">${rows}</div>
+      ${newGenHtml ? `<div class="scan-new-h">${esc(t("scan_new_bp"))}</div>${newGenHtml}` : ""}
       ${islHtml}
       ${lightHtml}
       ${gearHtml}
@@ -1860,6 +2009,10 @@ function openBackpackScanMain(groups, bp, done, more) {
       });
       if (Object.keys(islSet).length || Object.keys(lightSet).length) scanIslStoreSave(islSet, lightSet);
       saveCalcState("backpack", bp);
+      // Gen box pictures the owner kept (cleaned above): for everyone, in site_config.
+      const pics = {};
+      modal.querySelectorAll("[data-scangenpic]").forEach((sw) => { const g = sw.dataset.scangenpic; if (sw.checked && genClean.get(Number(g))) pics[g] = genClean.get(Number(g)); });
+      if (IS_OWNER && Object.keys(pics).length) saveSiteConfig("gen_widget_pics", Object.assign({}, siteConfig("gen_widget_pics", null) || {}, pics)).catch((err) => toast(err.message || "Couldn't save", true));
       // Research Lab: only the game's weekly count, for this week (same key as the Lab page).
       const labTick = modal.querySelector("[data-scanlabtick]"), labV = labIn ? labIn.value.replace(/\D/g, "") : "";
       const labSave = !!(labTick && labTick.checked && labV !== "");
@@ -2309,6 +2462,17 @@ async function scanPackShot(worker, src, refs) {
       const td = tg.getImageData(0, 0, 140, 140).data;
       const feat = scanTileFeature(td);
       let m = scanPackMatchItem(feat, refs, !!t.part), pic = null;
+      // A Gen's widget box not learned (another Gen than S14): the cream "S15" in its corner
+      // says which Gen; it goes to the pack's Gen widget column (always "please check").
+      if (m.dist > 20 && !t.part) { const g = await scanGenNumber(worker, td); if (g) m = { name: `Gen ${g} Widgets`, dist: 20, next: Infinity }; }
+      // the owner: a Gen box whose Gen has no site picture keeps its tile (cleaned on the check
+      // screen, like Backpack Scan's "Use this picture for Gen N on the site")
+      let genPic = null;
+      if (IS_OWNER && !t.part && m.dist <= 20) {
+        const gm = /^Gen (\d+) Widgets$/.exec(m.name);
+        const g = gm ? Number(gm[1]) : m.name === "Gen Widgets" ? await scanGenNumber(worker, td) : null;
+        if (g && !genWidgetIcon(g)) genPic = { gen: g, gtd: new Uint8ClampedArray(td) };
+      }
       // not known by the whole tile: the item's own picture (always "please check");
       // an item no pack table has is left out without a word
       if (m.dist > 20) {
@@ -2346,7 +2510,7 @@ async function scanPackShot(worker, src, refs) {
       let count = null;
       if (unit && m.dist <= 20 && SCAN_PK_BUNDLES.has(m.name) && amt.value != null) { count = amt.value; amt.value = unit * count; }
       const sm = scanCanvas(72, 72); sm.getContext("2d").drawImage(tl, 0, 0, 72, 72);
-      read.push({ name: m.name, part: t.part || null, dist: m.dist, next: m.next, top, label: lab, count, value: amt.value, sure: amt.sure && !pic, ...(pic ? { pic: true } : {}), feat, pb: scanPicB64Of(td), img: sm.toDataURL("image/jpeg", 0.8), box: t });
+      read.push({ name: m.name, part: t.part || null, dist: m.dist, next: m.next, top, label: lab, count, value: amt.value, sure: amt.sure && !pic, ...(pic ? { pic: true } : {}), feat, pb: scanPicB64Of(td), img: sm.toDataURL("image/jpeg", 0.8), box: t, ...(genPic || {}) });
     }
     packs.push({ box: b, card, price: prices[0] || null, prices, title: titled.length ? titled[0].t : "", titleH: titled.length ? titled[0].y1 - titled[0].y0 : 0, bag: above.map((l) => l.t).join(" "), gems: gems && !card ? gems.n : null, tiles: read });
     prev = bot;
@@ -2499,6 +2663,9 @@ function openPackScanMain(opts) {
   let filt = "all", matchOpen = false;
   const setTab = new Map(); // a pack not on the site with options -> the option tab shown
   const shownStep = new Map(); // pack table -> index into items of the step shown
+  // Gen widget box pictures for the site (owner, like Backpack Scan): Gen -> cleaned picture,
+  // switch off, saved
+  const genClean = new Map(), genOff = new Set(), genSaved = new Set(), genBusy = new Set();
   const pic = (name) => pkIconHtml(name) || `<i class="pkd-cn">${esc(materialDisplayName(name) || name)}</i>`;
   const tbName = (tb) => packDisplayName(tb, purShortName ? purShortName(tb.title) : tb.title) || tb.title;
   // the amount now (with this person's own changes) and the site's own
@@ -2772,12 +2939,43 @@ function openPackScanMain(opts) {
     });
     return out;
   };
+  // Save the owner's Gen box pictures (site_config "gen_widget_pics", merged, the same save as
+  // Backpack Scan); gens = the ones to save, else every one shown, switched on and not saved yet.
+  const saveGenPics = (gens) => {
+    if (!IS_OWNER) return;
+    const list = (gens || [...genClean.keys()]).filter((g) => genClean.get(g) && !genOff.has(g) && !genSaved.has(g) && !genBusy.has(g));
+    if (!list.length) return;
+    const pics = {};
+    list.forEach((g) => { pics[String(g)] = genClean.get(g); genBusy.add(g); });
+    if (gens && live()) keepScroll(showCheck);
+    saveSiteConfig("gen_widget_pics", Object.assign({}, siteConfig("gen_widget_pics", null) || {}, pics))
+      .then(() => { list.forEach((g) => genSaved.add(g)); })
+      .catch((err) => toast(err.message || "Couldn't save", true))
+      .finally(() => { list.forEach((g) => genBusy.delete(g)); if (gens && live()) keepScroll(showCheck); });
+  };
   const showCheck = () => {
     if (!live()) return;
     // tiles with a size label on top ("10K", "100"): resource bundles, not asked about
     // ("10K" bundles are asked about: a picked Meat / Steel … counts size × count)
     items.forEach((it) => it.tiles.forEach((x) => { if (!scanPkKnown(x) && !x.pick) x.resource = !!x.top && !/^\d+(m|h)$/i.test(x.label || "") && !scanPkUnit(x.label); }));
     const unk = unknowns();
+    // a Gen box with no site picture (owner): one switch a Gen, on the card of the pack with its
+    // biggest tile (cleaned once, ~0.15 s)
+    const genHost = new Map(); // Gen -> { i, w }
+    items.forEach((it, i) => { if (it.skip) return; it.tiles.forEach((x) => { if (!x.gtd || x.skip || (!genSaved.has(x.gen) && genWidgetIcon(x.gen))) return; const w = x.box ? x.box.w : 0, h = genHost.get(x.gen); if (!h || w > h.w) genHost.set(x.gen, { i, w, x }); }); });
+    const genShown = new Set();
+    const genRowHtml = (g) => {
+      if (genSaved.has(g)) { genShown.add(g); return genSavedHtml(g); }
+      if (!genClean.has(g)) { try { genClean.set(g, scanCleanGenBox(genHost.get(g).x.gtd)); } catch (e) { genClean.set(g, null); } }
+      const clean = genClean.get(g);
+      if (!clean) return "";
+      genShown.add(g);
+      const on = !genOff.has(g), lab = t("scan_gen_use_pic").replace("{n}", g);
+      return `<div class="scan-nc-pic pks1-gp"><span class="scan-nc-chip"><img src="${esc(clean)}" alt="" /></span><span class="scan-nc-pt"><b><i>${esc(t("scan_owner_tag"))}</i> ${esc(lab)}</b><small>${esc(t("scan_gen_use_pic_d"))}</small></span><span class="pks1-gpc"><input type="checkbox" class="pkv-sw" data-pks1genpic="${g}" ${on ? "checked" : ""} aria-label="${esc(lab)}" /><button type="button" class="cg-bpbtn pks1-gps" data-pks1gensave="${g}" ${on && !genBusy.has(g) ? "" : "disabled"}>${esc(t(genBusy.has(g) ? "pks1_gen_saving" : "pks1_gen_save"))}</button></span></div>`;
+    };
+    const genSavedHtml = (g) => `<div class="pks1-gpok">&#10003; ${esc(t("pks1_gen_saved").replace("{n}", g))}</div>`;
+    // the rows for the packs with these items (indices)
+    const genFor = (idx) => { const set = new Set(idx); return [...genHost.entries()].filter(([, h]) => set.has(h.i)).map(([g]) => genRowHtml(g)).join(""); };
     const skipped = items.reduce((a, it) => a + it.tiles.filter((x) => x.resource).length, 0);
     const okItems = items.filter((it) => it.tb && !it.skip);
     const nf0 = items.map((it, i) => [it, i]).filter(([it]) => !it.tb && !it.skip);
@@ -2842,7 +3040,7 @@ function openPackScanMain(opts) {
       const ext = extrasOf(tb), extHtml = ext.length ? `<div class="pks1-adds"><div class="pks1-addh">${esc(t("pks1_add_h"))}</div>${ext.map((e) => { const steps = Object.keys(e.cells).map((r) => t("pkd_step").replace("{n}", Number(r) + 1)); return `<label class="pks1-addr"><input type="checkbox" data-pks1addc="${esc(String(tb.id))}|${esc(e.name)}" ${e.on ? "checked" : ""} /><span class="pks1-addp">${pic(e.name)}</span><span class="pks1-addt"><b>${esc(t("pks1_add_col").replace("{item}", materialDisplayName(e.name) || e.name))}</b><small>&times;${esc(Object.values(e.cells).map((v) => Number(v).toLocaleString()).join(" / ") || String(e.tiles[0].value))}${steps.length ? ` &middot; ${esc(steps.join(", "))}` : ""}</small></span></label>`; }).join("")}<div class="meta">${esc(t("pks1_add_hint"))}</div></div>` : "";
       // under the step row, across the whole card: the "Add <item>?" box, tags, Edit pack + ✓ edited (the ✕ / price column stays beside the step's items)
       const edRow = (IS_OWNER ? `<button type="button" class="pks1-ed" data-pksedit="${i0}">&#9998; ${esc(t("pks_edit"))} &#8250;</button>` : "") + (edited ? `<span class="pur-cmp pur-cmp-both">&#10003; ${esc(t(edited === "saved" ? "pks_saved_tag" : "pks_edited_tag"))}</span>` : "");
-      const ft = extHtml + (tags.length ? `<div class="meta pks1-tg">${tags.map(esc).join(" &middot; ")}</div>` : "") + (edRow ? `<div class="pks1-edr">${edRow}</div>` : "");
+      const ft = genFor(g.sibs.map(([, j]) => j)) + extHtml + (tags.length ? `<div class="meta pks1-tg">${tags.map(esc).join(" &middot; ")}</div>` : "") + (edRow ? `<div class="pks1-edr">${edRow}</div>` : "");
       return `<div class="pkl-card pks1-card${same || g.kind === "noread" ? " same" : ""}" data-pks1tb="${esc(String(tb.id))}">
         <div class="pkl-l"><div class="pkl-rt"><span class="pkl-pic">${lead ? pic(lead) : "&#127873;"}</span><div class="pkl-cm"><b>${esc(tbName(tb))}</b><small class="pks1-sub">${esc(sub)}${only ? "" : ` &middot; <button type="button" class="pks1-wr" data-pksfind="${i0}">${esc(t("pks_wrong"))} &#8250;</button>`}</small></div></div>
         ${chips}${cardHtml || (bx.length ? `<div class="pkl-bxs pks1-bxs">${bx.join("")}</div>` : "")}</div>
@@ -2872,7 +3070,7 @@ function openPackScanMain(opts) {
         <div class="pks1-setr">${read}</div>
         <button type="button" class="pks1-setgo" data-pks1setmake="${esc(g.key)}">+ ${esc(t("pks1_set_create").replace("{n}", n))}</button>
         <button type="button" class="pks1-setpk" data-pksfind="${i}">${esc(t("pks1_set_pick"))} &#8250;</button>
-        ${others.length ? `<div class="meta pks1-setn">${esc(t("pks1_set_note").replace("{list}", others.join(", ")))}</div>` : ""}</div>`;
+        ${others.length ? `<div class="meta pks1-setn">${esc(t("pks1_set_note").replace("{list}", others.join(", ")))}</div>` : ""}${genFor(g.list.map(([, j]) => j))}</div>`;
     };
     const setOf = (key) => nfSets.find((x) => x.key === key);
     showCheck._setOf = setOf;
@@ -2892,6 +3090,7 @@ function openPackScanMain(opts) {
     const sec = (cls, label, n, right) => `<div class="pks1-sh ${cls}"><span><i aria-hidden="true"></i>${esc(label)} &middot; ${n}</span>${right || ""}</div>`;
     let body = `<div class="pks1-sum"><div class="pks1-st"><div><b class="pks1-big">${esc(t(nPacks === 1 ? "pks1_1_pack" : "pks1_n_packs").replace("{n}", nPacks))}</b><small>${esc(t("pks1_read_from"))}</small></div><div class="pks1-pls">${pill("g", nDiff, "pks1_differ")}${pill("ok", nMatch, "pks1_match")}${pill("new", nNew, "pks1_new")}${pill("bad", unk.length, "pks1_unknown_n")}</div></div>
       <div class="pks1-fbs">${fb("all", t("pkl_all"), nPacks)}${fb("differ", t("pks1_f_differ"), nDiff)}${fb("match", t("pks1_f_match"), nMatch)}${fb("new", t("pks1_f_new"), nNew)}</div></div>`;
+    const sumLen = body.length;
     if (needRows.length) body += sec("need", t("pks1_needs_you"), needRows.length) + needRows.join("");
     if ((filt === "all" || filt === "differ") && diffs.length) body += sec("diff", t("pks1_differs"), diffs.length) + diffs.map((g) => packCard(g, false)).join("");
     if (filt === "all" && noreads.length) body += sec("no", t("pks1_noread"), noreads.length) + noreads.map((g) => packCard(g, false)).join("");
@@ -2904,6 +3103,10 @@ function openPackScanMain(opts) {
     if (filt === "all" && skipped) body += `<div class="meta pks-skp">${esc(t("pks_skipped").replace("{n}", skipped))}</div>`;
     if (filt === "all" && ladder) body += `<label class="pks-later"><span><b>${esc(t("pks_later"))}</b><small>${esc(t("pks_later_d"))}</small></span><input type="checkbox" class="pkv-sw" data-pkslater ${later ? "checked" : ""} /></label>${okItems.filter((it) => (groups.find((g) => g.tb === it.tb) || {}).ch).map(stepsTable).join("")}`;
     body += `<div class="meta pks1-foot">${esc(t("pks1_legend"))}</div>`;
+    // a Gen box whose pack card isn't shown (a new pack, a folded match, another filter): right
+    // under the summary
+    const genLeft = [...genHost.keys()].filter((g) => !genShown.has(g)).map((g) => `<div class="pks1-need pks1-gpw">${genRowHtml(g)}</div>`).join("");
+    if (genLeft) body = body.slice(0, sumLen) + genLeft + body.slice(sumLen);
     const nSave = nCh;
     modal.innerHTML = `<div class="modal-box pks-box pks-chk pks1">
       <div class="pks1-h"><div><b>&#128247; ${esc(t("pks_check"))}</b><small>${esc(t("pks1_head_sub").replace("{s}", shots.length))}</small></div>${closeXHtml("data-scanclose", "pks1-hx")}</div>
@@ -2913,6 +3116,7 @@ function openPackScanMain(opts) {
     modal.querySelectorAll("[data-scanclose]").forEach((b) => { b.onclick = close; });
     box.addEventListener("change", (e) => {
       if (e.target.matches("[data-pkslater]")) { later = e.target.checked; keepScroll(showCheck); }
+      if (e.target.matches("[data-pks1genpic]")) { const g = Number(e.target.dataset.pks1genpic); if (e.target.checked) genOff.delete(g); else genOff.add(g); const b = box.querySelector(`[data-pks1gensave="${g}"]`); if (b) b.disabled = !e.target.checked || genBusy.has(g); }
       if (e.target.matches("[data-pks1addc]")) {
         const v = e.target.dataset.pks1addc, cut = v.indexOf("|"), tid = v.slice(0, cut), nm = v.slice(cut + 1);
         const tb = (items.find((o) => o.tb && String(o.tb.id) === tid) || {}).tb;
@@ -2972,7 +3176,9 @@ function openPackScanMain(opts) {
       if (rma) { const tb0 = items[Number(rma.dataset.pksrmall)].tb; items.forEach((o) => { if (o.tb === tb0) o.skip = true; }); keepScroll(showCheck); return; }
       const rmt = e.target.closest("[data-pksrmt]");
       if (rmt) { const [i, k] = rmt.dataset.pksrmt.split("|").map(Number); items[i].tiles[k].skip = true; keepScroll(showCheck); return; }
-      if (e.target.closest("[data-pkssave]")) save();
+      const gs = e.target.closest("[data-pks1gensave]");
+      if (gs) { saveGenPics([Number(gs.dataset.pks1gensave)]); return; }
+      if (e.target.closest("[data-pkssave]")) { saveGenPics(); save(); }
     });
   };
   // A gold box tapped: its amount in a small sheet (number box, ↺ Use site N, Done).

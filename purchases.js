@@ -5,7 +5,7 @@
 // live here; anything another page (Budgets, the Menu, the Dashboard, admin.js /
 // scan.js / the planner worker) uses stays in app.js. The site loads the packed copy
 // purchases.min.js (tools/stamp.js).
-window.PURCHASES_BUILD = "46ea19c326";
+window.PURCHASES_BUILD = "91a9cff5cf";
 
 function packOpenSettingsOnPacks(id) {
   PACK_SETTINGS_FOCUS = String(id);
@@ -99,9 +99,8 @@ function purShortAmt(n) {
 // and time badge; a hero's shards / widgets with the face), full name in the title.
 function purColHeadHtml(name, label) {
   const tm = pkSpeedTime(name), icon = pkItemIcon(name);
-  const hm = /^(.+) (Shards|Widgets)$/.exec(String(name || "")), hImg = hm && !heroOwnShardIcon(name) && HERO_IMG_BY_NAME[hm[1]];
   const pic = icon ? `<img src="${esc(icon)}" alt="" loading="lazy" />${tm ? `<u class="pk-tm">${esc(tm)}</u>` : ""}` : `<b>${esc(String(label || name || "?").slice(0, 3))}</b>`;
-  return `<span class="pur-t-hi${tm ? " ring" : ""}"${tm ? ` style="--ring:${pkTimeRing(tm)}"` : ""} title="${esc(label || name)}" aria-label="${esc(label || name)}">${pic}${hImg ? `<img class="pk-hface" src="${esc(hImg)}" alt="" loading="lazy" />` : ""}</span>`;
+  return `<span class="pur-t-hi${tm ? " ring" : ""}"${tm ? ` style="--ring:${pkTimeRing(tm)}"` : ""} title="${esc(label || name)}" aria-label="${esc(label || name)}">${pic}${heroCornerHtml(name, "pk-hface")}</span>`;
 }
 function purTablePopup(tb, opts) {
   const link = packLinkFor(tb.id);

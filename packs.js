@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "2fd1ed1d22";
+window.PACKS_BUILD = "da39b4471a";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -2188,8 +2188,7 @@ async function renderPacksPageMain() {
     if (fixed) return `<div class="pk-hd">${packColumnControlHtml(tb, ci)}</div>`;
     const name = pkColItem(tb, ci), label = materialDisplayName(name) || name, tm = pkSpeedTime(name);
     // A hero's own shards / widgets: the hero's face in the corner (two heroes' shards look alike).
-    const hm = /^(.+) (Shards|Widgets)$/.exec(String(name)), hImg = hm && !heroOwnShardIcon(name) && HERO_IMG_BY_NAME[hm[1]];
-    const face = (pkIconHtml(name) || `<b>${esc(String(label || "?").slice(0, 3))}</b>`) + (hImg ? `<img class="pk-hface" src="${esc(hImg)}" alt="" loading="lazy" />` : "");
+    const face = (pkIconHtml(name) || `<b>${esc(String(label || "?").slice(0, 3))}</b>`) + heroCornerHtml(name, "pk-hface");
     if (cur.toLowerCase() === "gems") {
       return `<div class="pk-hd"><span class="pk-hdi" title="${esc(label)}">${face}${IS_OWNER ? `<button type="button" class="pk-hdx" data-pt-gemsdel data-col="${ci}" title="${esc(t("pack_remove_column"))}">&times;</button>` : ""}</span></div>`;
     }

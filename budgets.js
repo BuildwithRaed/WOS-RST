@@ -5,7 +5,7 @@
 // code and the Budgets state other pages read (My Purchases, the Menu, the Dashboard,
 // recordBudgetNeeds / budgetInvalidate, admin.js / scan.js / the planner worker) stay
 // in app.js. The site loads the packed copy budgets.min.js (tools/stamp.js).
-window.BUDGETS_BUILD = "72002de826";
+window.BUDGETS_BUILD = "ade9c9b1fd";
 
 // Order of the Budgets page tiles (owner picked A, 22 Nov 2026): per person in
 // calc_state budget_page_order = { order: [calcKeys] }; display only. Pages
@@ -2624,8 +2624,7 @@ async function renderBudgetsPageMain(opts = {}) {
 }
 // 🧩 / ⚙ next to a hero's picture, so shards and widgets of one hero differ.
 function heroItemMark(name) {
-  const hm = /^(.+) (Shards|Widgets)$/.exec(String(name));
-  return hm && HERO_IMG_BY_NAME[hm[1]] && !heroOwnShardIcon(name) ? `<img class="bud-face" src="${esc(HERO_IMG_BY_NAME[hm[1]])}" alt="" loading="lazy" />` : "";
+  return heroCornerHtml(name, "bud-face");
 }
 // "every month · 5 days · next Dec 12" (or "on now"), from the Shining City Pack's dates.
 function shiningWhenText() {

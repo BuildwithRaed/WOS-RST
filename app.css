@@ -7570,6 +7570,10 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 .pks1-card{ flex-wrap:wrap; }
 .pks1-card > .pkl-l{ flex:1 1 0; }
 .pks1-ft{ flex:1 0 100%; min-width:0; display:flex; flex-direction:column; gap:7px; }
+/* the Packs list card is a grid: the step chips and the footer take whole rows (they overlapped the Edit pack row) */
+.pkl-card.pks1-card > .pkl-l > .pks1-chs, .pkl-card.pks1-card > .pks1-ft{ grid-column:1 / -1; }
+.pkl-card.pks1-card > .pkl-l > .pks1-chs{ grid-row:2; }
+.pkl-card.pks1-card > .pkl-l > .pkl-bxs, .pkl-card.pks1-card > .pkl-r{ grid-row:3; }
 .pks1-ft > .pks1-adds{ margin-top:0; }
 .pks1-adds .meta{ font-size:12px; line-height:1.35; }
 .pks1-edr{ display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
@@ -7796,3 +7800,85 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 .fn-empty{ margin:12px 4px; font-size:13px; }
 .fn-shl{ display:flex; align-items:center; gap:8px; margin-top:10px; padding:8px 12px; border:1px solid var(--line); border-radius:12px; font-size:12px; color:var(--muted); }
 .fn-shl .cg-i{ flex:none; }
+/* Backpack hero shard group tiles (one per Gen, Epic, Rare) and their sheet. */
+.bp-tile.bp-sgrp .bp-sgpic{ position:relative; display:block; width:56px; height:42px; }
+.bp-grid .bp-tile.bp-sgrp .bp-sgpic img.bp-item{ position:absolute; top:0; inset-inline-start:4px; width:34px; height:34px; object-fit:contain; border:0; border-radius:0; }
+.bp-tile.bp-sgrp .bp-sgf{ position:absolute; inset-inline-end:-6px; bottom:0; display:flex; align-items:center; }
+.bp-grid .bp-tile.bp-sgrp .bp-sgf img{ width:19px; height:19px; border-radius:50%; object-fit:cover; border:1.5px solid #e8913a; background:var(--panel); margin-inline-start:-7px; }
+.bp-grid .bp-tile.bp-sgrp.bp-epic .bp-sgf img{ border-color:#a46ae0; }
+.bp-grid .bp-tile.bp-sgrp.bp-rare .bp-sgf img{ border-color:#4a9be8; }
+.bp-tile.bp-sgrp .bp-sgf em{ font-style:normal; font-size:9.5px; font-weight:700; color:var(--frost); margin-inline-start:2px; text-shadow:0 1px 2px #000; }
+.modal-box.xs.bpsg{ max-height:82vh; }
+.bpsg .xs-h{ margin-bottom:6px; }
+.bpsg .xs-h b{ display:flex; flex-direction:column; }
+.bpsg .xs-h b small{ font-size:12px; font-weight:500; color:var(--muted); }
+.bpsg-hi{ width:30px; height:30px; object-fit:contain; flex:none; }
+.bpsg-r{ display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid var(--line); }
+.bpsg-r .bp-heroic{ flex:none; width:36px; height:36px; }
+.bpsg-r .bp-heroic img.bp-item{ width:36px; height:36px; object-fit:contain; }
+.bpsg-r .bp-heroic img.bp-face{ position:absolute; inset-inline-end:-6px; bottom:-4px; width:20px; height:20px; border-radius:50%; object-fit:cover; border:1.5px solid var(--line); }
+.bpsg-n{ flex:1; min-width:0; font-size:14px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.bpsg-r .pur-step input{ width:58px; min-height:0; block-size:auto; margin:0; padding:0 4px; border:0; border-radius:0; background:rgba(0,0,0,.25); color:var(--frost); text-align:center; font:inherit; font-size:15px; font-weight:700; -moz-appearance:textfield; }
+.bpsg-r .pur-step input::-webkit-inner-spin-button, .bpsg-r .pur-step input::-webkit-outer-spin-button{ -webkit-appearance:none; margin:0; }
+.bpsg-x{ flex:none; width:28px; height:28px; border:0; background:none; color:var(--muted); font-size:18px; cursor:pointer; }
+.bpsg-add{ display:block; width:100%; margin-top:8px; padding:10px; border:1px dashed var(--ice-dim); border-radius:10px; background:none; color:var(--ice); font:inherit; font-weight:700; cursor:pointer; }
+.bpa-seg{ display:flex; gap:4px; padding:4px; margin:4px 0 10px; border:1px solid var(--line); border-radius:12px; background:rgba(0,0,0,.25); }
+.bpa-seg button{ flex:1; min-height:0; block-size:36px; margin:0; border:0; border-radius:9px; background:none; color:var(--muted); font:inherit; font-size:14px; font-weight:700; cursor:pointer; }
+.bpa-seg button.on{ background:#2b5a86; color:var(--frost); }
+.bpa-q{ width:100%; margin:0 0 4px; }
+.bpa-g{ padding:10px 0 12px; border-bottom:1px solid var(--line); }
+.bpa-g:last-child{ border-bottom:0; }
+.bpa-gh{ display:flex; align-items:baseline; justify-content:space-between; margin-bottom:8px; }
+.bpa-gh b{ color:var(--ice); font-size:14px; }
+.bpa-gh span{ color:var(--muted); font-size:12px; }
+.bpa-grid{ display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:8px; }
+.bpa-h{ display:flex; flex-direction:column; align-items:center; gap:2px; min-width:0; padding:8px 2px 7px; border:1px solid var(--line); border-radius:12px; background:linear-gradient(180deg, var(--panel-2), var(--panel)); color:var(--frost); font:inherit; cursor:pointer; }
+.bpa-f{ position:relative; width:44px; height:44px; margin-bottom:2px; }
+.bpa-f img, .bpa-f i{ display:flex; align-items:center; justify-content:center; width:44px; height:44px; border-radius:50%; object-fit:cover; border:2px solid #e8913a; font-style:normal; font-weight:700; color:var(--muted); background:var(--panel); box-sizing:border-box; }
+.bpa-epic .bpa-f img, .bpa-epic .bpa-f i{ border-color:#a46ae0; }
+.bpa-rare .bpa-f img, .bpa-rare .bpa-f i{ border-color:#4a9be8; }
+.bpa-f.own img{ border:0; border-radius:0; object-fit:contain; background:none; }
+.bpa-f em{ position:absolute; inset-inline-end:-3px; bottom:-2px; width:18px; height:18px; border-radius:50%; background:#2f8a5c; color:#fff; font-style:normal; font-size:11px; line-height:18px; text-align:center; }
+.bpa-h b{ max-width:100%; font-size:12.5px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.bpa-h small{ font-size:12px; font-weight:700; color:var(--ice); }
+.bpa-h.on{ cursor:default; border-color:transparent; background:rgba(255,255,255,.02); }
+.bpa-h.on .bpa-f img, .bpa-h.on .bpa-f i, .bpa-h.on b{ opacity:.45; }
+.bpa-h.on small{ color:var(--muted); font-weight:500; }
+.bpsg-foot{ position:sticky; bottom:-14px; display:flex; justify-content:flex-end; gap:8px; margin:10px -14px -14px; padding:10px 14px 14px; background:var(--panel); border-top:1px solid var(--line); }
+.bpa .bpsg-foot .bpa-done{ flex:1; font-weight:700; }
+/* Hero shards by Gen: the heroes' own shard pictures fanned out (tilted, soft shadow). */
+.bp-tile .bp-fan{ position:relative; display:block; width:76px; height:44px; max-width:100%; }
+.bp-grid .bp-tile .bp-fan img{ position:absolute; top:1px; left:calc(50% - 21px + var(--dx, 0px)); width:42px; height:42px; object-fit:contain; border:0; border-radius:0; transform:rotate(var(--rot, 0deg)); filter:drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
+.bp-fan em{ position:absolute; inset-inline-end:-6px; bottom:-2px; z-index:9; font-style:normal; font-size:10px; font-weight:700; color:var(--frost); background:var(--panel-2); border:1px solid var(--line); border-radius:8px; padding:0 4px; line-height:15px; }
+.bp-fan.hd{ position:relative; display:block; width:58px; height:38px; flex:none; }
+.bp-fan.hd img{ position:absolute; top:2px; left:calc(50% - 17px + var(--dx, 0px)); width:34px; height:34px; object-fit:contain; transform:rotate(var(--rot, 0deg)); filter:drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
+/* Widgets sheet: a Gen's box; a single hero's widgets = its Gen box with the hero's shard piece in the corner. */
+.bpw-pic{ position:relative; width:40px; height:40px; flex-shrink:0; }
+.bpw-pic img{ width:40px; height:40px; object-fit:contain; }
+.bpw-pic img.hc-own{ position:absolute; inset-inline-end:-7px; bottom:-6px; width:24px; height:24px; filter:drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
+/* A hero's own shard picture as the corner mark (a Gen widget box): no round face frame. */
+img.hc-own.pk-hface, img.hc-own.bud-face, img.hc-own.bp-face{ border-radius:0 !important; border:0 !important; background:none !important; object-fit:contain !important; filter:drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
+.pk-hdi img.hc-own.pk-hface{ inset-inline-start:auto; inset-inline-end:-6px; top:auto; bottom:-6px; width:18px; height:18px; }
+/* Scan: a Gen widget box not on the person's list ("New in your Backpack"). */
+.scan-new-h{ margin:14px 0 6px; font-size:12px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--good); }
+.scan-nc{ border:1px solid color-mix(in srgb, var(--good) 45%, var(--line)); border-radius:12px; padding:10px 12px; background:color-mix(in srgb, var(--good) 6%, var(--panel)); }
+.scan-nc-r{ display:flex; align-items:center; gap:10px; }
+.scan-nc-r img.scan-nc-tile{ width:44px; height:44px; object-fit:contain; border-radius:8px; flex:none; }
+.scan-nc .scan-name{ flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:2px; }
+.scan-nc .scan-name b{ font-size:14px; }
+.scan-nc-chk{ font-style:normal; font-size:11px; font-weight:700; color:var(--warn, #e8b04a); border:1px solid currentColor; border-radius:6px; padding:0 5px; }
+.scan-nc-r input[type=text]{ width:84px; flex:none; text-align:center; font-size:16px; font-weight:700; }
+.scan-nc-ok{ margin-top:8px; font-size:12.5px; color:var(--good); }
+.scan-nc-pic{ display:flex; align-items:center; gap:10px; margin-top:10px; padding-top:10px; border-top:1px dashed var(--line); cursor:pointer; }
+.scan-nc-chip{ flex:none; width:52px; height:52px; border-radius:10px; background:#0b111b; display:grid; place-items:center; }
+.scan-nc-chip img{ width:46px; height:46px; object-fit:contain; }
+.scan-nc-pt{ flex:1; min-width:0; display:flex; flex-direction:column; }
+.scan-nc-pt b{ font-size:13px; } .scan-nc-pt small{ font-size:11.5px; color:var(--muted); }
+.scan-nc-pt i{ font-style:normal; font-size:10px; font-weight:800; text-transform:uppercase; color:#1a1305; background:#e8b04a; border-radius:5px; padding:0 4px; margin-inline-end:3px; }
+.scan-nc .scan-name .meta{ font-size:12.5px; }
+.pks1-gp{ margin-top:8px; }
+.pks1-gpc{ flex:none; display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
+.pks1-gpc .pks1-gps{ min-height:30px; padding:0 10px; font-size:12px; white-space:nowrap; }
+.pks1-gpw{ display:block; }
+.pks1-gpw .scan-nc-pic{ margin-top:0; padding-top:0; border-top:0; }
+.pks1-gpok{ margin-top:8px; font-size:12.5px; font-weight:600; color:var(--good); }

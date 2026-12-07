@@ -1815,6 +1815,15 @@ const T = {
   scan_flagged: { en: "{n} number(s) may be wrong (marked)." },
   scan_skipped: { en: "Not on your list, skipped: {list}" },
   scan_will_add: { en: "will be added to your Backpack" },
+  scan_new_bp: { en: "New in your Backpack" },
+  scan_gen_read: { en: "read from the S{n} label" },
+  scan_gen_will_add: { en: "Will be added to your Widgets box" },
+  scan_owner_tag: { en: "Owner" },
+  scan_gen_use_pic: { en: "Use this picture for Gen {n} on the site" },
+  scan_gen_use_pic_d: { en: "only the owner; everyone sees it" },
+  pks1_gen_save: { en: "Save picture" },
+  pks1_gen_saving: { en: "Saving…" },
+  pks1_gen_saved: { en: "Picture saved for Gen {n} · everyone sees it now" },
   scan_zero_title: { en: "Not in your screenshots — set to 0?" },
   scan_zero_hint: { en: "You may have opened or used these. Untick any you still have." },
   scan_tabs_read: { en: "Tabs read: {list}" },
@@ -1903,6 +1912,23 @@ const T = {
   backpack_pick_hero: { en: "Pick heroes to track their shards" },
   backpack_remove_hero: { en: "Remove" },
   backpack_all_added: { en: "All heroes of this kind are added." },
+  bp_gen_n: { en: "Gen {n}" },
+  bp_nogen: { en: "No Gen" },
+  bp_epic: { en: "Epic" },
+  bp_rare: { en: "Rare" },
+  bp_mythic: { en: "Mythic" },
+  bp_gen_heroes: { en: "Gen {n} heroes" },
+  bp_nogen_heroes: { en: "Heroes with no Gen" },
+  bp_sg_sum: { en: "{n} heroes · {s} shards" },
+  bp_sg_sum1: { en: "1 hero · {s} shards" },
+  bp_add_shards: { en: "Add hero shards" },
+  bp_add_gen_hero: { en: "+ Add a Gen {n} hero" },
+  bp_add_more_hero: { en: "+ Add a hero" },
+  bp_add_tap: { en: "Tap a hero to add its tile" },
+  bp_search_hero: { en: "Search a hero" },
+  bp_n_to_add: { en: "{n} to add" },
+  bp_added: { en: "added" },
+  bp_add_one: { en: "+ Add" },
   backpack_no_match: { en: "No items match your search." },
   troops_stats_title: { en: "Troops Stats" },
   target_label: { en: "Target" },
@@ -5909,7 +5935,7 @@ async function render() {
   if (MB_OPEN) mBarClose();
   mBarDraw();
   // Page pop-ups: close them when the page changes.
-  ["refineAdvModal", "drilldownModal", "gearSheet", "xsSheet"].forEach((id) => { const m = document.getElementById(id); if (m) m.style.display = "none"; });
+  ["refineAdvModal", "drilldownModal", "gearSheet", "xsSheet", "bpSgSheet"].forEach((id) => { const m = document.getElementById(id); if (m) m.style.display = "none"; });
   // The same page drawn again after a tap: keep its height and scroll place.
   const same = LAST_RENDER_TAB === TAB && !!content.firstElementChild, y0 = window.scrollY;
   RENDER_Y0 = y0; // the place before "Loading…" (Admin keeps it while admin.js loads)
@@ -13222,12 +13248,13 @@ const BP_EXTRA_ICONS = { "Life Essence": "icons/life-essence.png", "Mythic Islan
 function bpIcon(item) {
   if (item && item.name === MOV_OLD) item = { ...item, name: "Marks of Valor" };
   if (heroOwnShardIcon(item.name)) return heroOwnShardIcon(item.name);
+  if (heroWidgetIcon(item.name)) return heroWidgetIcon(item.name);
   if (item.icon) return item.icon;
   const name = item.name;
   if (itemRegIcon(name)) return itemRegIcon(name);
   const hm = /^(.+) (Shards|Widgets)$/.exec(String(name));
+  if (genBoxIs(name)) return genBoxIcon(name);
   if (hm && HERO_IMG_BY_NAME[hm[1]]) return hm[2] === "Widgets" ? HERO_ITEM_ICON.widget : HERO_ITEM_ICON.shard(HERO_RARITY_BY_NAME[hm[1]]);
-  if (genBoxIs(name)) return HERO_ITEM_ICON.widget;
   if (EXPERT_INVENTORY_ICONS[name]) return EXPERT_INVENTORY_ICONS[name];
   if (BP_CHEST_ICONS[name]) return BP_CHEST_ICONS[name];
   if (BP_SHARD_ICONS[name]) return BP_SHARD_ICONS[name];
@@ -13258,6 +13285,7 @@ async function renderInventory() {
     RFC_LAB_STATE ? null : loadCalcState("rfc_lab").catch(() => null),
   ]);
   if (seq !== RENDER_SEQ) return;
+  noteHeroImages(heroes); // Gens for the hero widgets' boxes
   const bp = saved || {};
   // Heroes whose shards this person tracks (they add them one by one).
   const myHeroes = Array.isArray(savedHeroes) ? savedHeroes.slice() : [];
@@ -13332,20 +13360,55 @@ async function renderInventory() {
       ${it.name === "XP 10" && gearXpOf(bp).xp + gearOrangeOf(bp).xp > 0 ? `<span class="bp-gx">${esc(t("gx_tile").replace("{n}", fmtShort(gearXpOf(bp).xp + gearOrangeOf(bp).xp)))}</span>` : ""}
     </button>`;
   };
+  // Hero shards as group tiles (owner picked B, 7 Dec 2026): Mythic heroes one tile per
+  // Gen (newest first, "No Gen" last), Epic one tile, Rare one tile; a tap opens a sheet
+  // with each hero's "<hero> Shards" amount. One "+ Add hero shards" tile, then Widgets.
+  const heroByName = (n) => (heroes || []).find((h) => h.name === n) || {};
+  const heroGen = (n) => Number(heroByName(n).generation) || 0;
+  const heroGroupsShown = () => {
+    const mine = (r) => ((heroGroups.find((g) => g.rarity === r) || { items: [] }).items).filter((it) => it.heroKey);
+    const leg = mine("Legendary"), out = [];
+    [...new Set(leg.map((it) => heroGen(it.heroKey)))].sort((a, b) => (a === 0) - (b === 0) || b - a)
+      .forEach((g) => out.push({ key: `g:${g}`, rarity: "Legendary", gen: g, items: leg.filter((it) => heroGen(it.heroKey) === g) }));
+    ["Epic", "Rare"].forEach((r) => { const its = mine(r); if (its.length) out.push({ key: `r:${r}`, rarity: r, items: its }); });
+    return out;
+  };
+  const sgLabel = (sg) => (sg.rarity !== "Legendary" ? t(sg.rarity === "Epic" ? "bp_epic" : "bp_rare") : sg.gen ? t("bp_gen_n").replace("{n}", sg.gen) : t("bp_nogen"));
+  const sgTitle = (sg) => (sg.rarity !== "Legendary" ? t(sg.rarity === "Epic" ? "backpack_epic_heroes" : "backpack_rare_heroes") : sg.gen ? t("bp_gen_heroes").replace("{n}", sg.gen) : t("bp_nogen_heroes"));
+  const sgTotal = (items) => items.reduce((a, it) => a + (Number(bp[it.name]) || 0), 0);
+  // Up to 3 of the group's own shard pictures fanned out (tilted, soft shadow), "+N" for
+  // more; null when one of those heroes has no own picture (then the old look).
+  const sgFan = (sg, cls) => {
+    const pics = sg.items.slice(0, 3).map((it) => heroOwnShardIcon(it.name));
+    if (!pics.length || pics.some((x) => !x)) return null;
+    const pos = { 1: [[0, 0]], 2: [[-9, -6], [9, 6]], 3: [[-13, -10], [0, 0], [13, 10]] }[pics.length], more = sg.items.length - pics.length;
+    return `<span class="bp-fan${cls ? ` ${cls}` : ""}">${pics.map((u, i) => `<img src="${esc(u)}" alt="" loading="lazy" style="--dx:${pos[i][0]}px;--rot:${pos[i][1]}deg;z-index:${i + 1}" />`).join("")}${more > 0 && !cls && sg.rarity !== "Legendary" ? `<em>+${more}</em>` : ""}</span>`;
+  };
+  const sgTile = (sg) => {
+    const fan = sgFan(sg);
+    if (fan) { const v = sgTotal(sg.items); return `<button type="button" class="bp-tile bp-sgrp bp-${esc(sg.rarity.toLowerCase())}" data-bpsgrp="${esc(sg.key)}" title="${esc(sgTitle(sg))}">${fan}<span class="bp-qty${v ? "" : " zero"}">${fmtShort(v)}</span><span class="bp-name">${esc(sgLabel(sg))} · ${sg.items.length}</span></button>`; }
+    const v = sgTotal(sg.items), faces = sg.items.map((it) => heroByName(it.heroKey).image_url).filter(Boolean), more = sg.items.length - Math.min(3, faces.length);
+    return `<button type="button" class="bp-tile bp-sgrp bp-${esc(sg.rarity.toLowerCase())}" data-bpsgrp="${esc(sg.key)}" title="${esc(sgTitle(sg))}"><span class="bp-sgpic"><img class="bp-item" src="${esc(HERO_ITEM_ICON.shard(sg.rarity))}" alt="" loading="lazy" />${faces.length ? `<span class="bp-sgf">${faces.slice(0, 3).map((u) => `<img src="${esc(u)}" alt="" loading="lazy" />`).join("")}${more > 0 ? `<em>+${more}</em>` : ""}</span>` : ""}</span><span class="bp-qty${v ? "" : " zero"}">${fmtShort(v)}</span><span class="bp-name">${esc(sgLabel(sg))} · ${sg.items.length}</span></button>`;
+  };
+  const heroCells = (q) => {
+    const sgs = heroGroupsShown().filter((sg) => !q || (sgLabel(sg) + " " + sgTitle(sg) + " " + sg.items.map((it) => it.name + " " + it.hero).join(" ")).toLowerCase().includes(q));
+    const wid = heroGroups.flatMap((g) => g.items.filter((it) => it.widgetsAll).filter((it) => !q || (it.name + " " + g.title).toLowerCase().includes(q)));
+    const add = q || !heroGroups.length ? [] : [`<button type="button" class="bp-tile bp-add" data-bpaddshards><span class="bp-ph">+</span><span class="bp-name">${esc(t("bp_add_shards"))}</span></button>`];
+    const leg = sgs.filter((sg) => sg.rarity === "Legendary");
+    return leg.map(sgTile).concat(wid.map((it) => tile(it, false)), sgs.filter((sg) => sg.rarity !== "Legendary").map(sgTile), add);
+  };
   const drawGroups = () => {
     const shown = BP_TAB === tabs[0] ? groups : BP_TAB === speedupsTab ? groups.filter((g) => g.speedups) : BP_TAB === shardTab ? groups.filter((g) => g.heroShards) : groups.filter((g) => g.title === BP_TAB);
     const q = BP_SEARCH.trim().toLowerCase();
-    const addTileFor = (g) => `<button type="button" class="bp-tile bp-add" data-bpaddhero="${esc(g.rarity)}"><span class="bp-ph">+</span><span class="bp-name">${esc(BP_TAB === tabs[0] ? g.title : t("backpack_add_hero"))}</span></button>`;
     if (BP_TAB === tabs[0]) {
       // One grid in game order; speedup tiles say their kind, hero groups
       // keep their "+" tile right after their heroes.
       const rank = (n, list) => { const i = list.indexOf(n); return i === -1 ? list.length : i; };
       const flat = groups.filter((g) => !g.speedups && !g.rarity).flatMap((g) => g.items.map((it) => ({ it, g }))).sort((a, b) => rank(a.it.name, BP_GAME_ORDER) - rank(b.it.name, BP_GAME_ORDER));
       const speeds = groups.filter((g) => g.speedups).flatMap((g) => g.items.map((it) => ({ it, g }))).sort((a, b) => rank(a.it.name, BP_SPEEDUP_ORDER) - rank(b.it.name, BP_SPEEDUP_ORDER));
-      const heroPart = groups.filter((g) => g.rarity).map((g) => ({ g, items: g.items }));
       const match = (it, g) => !q || (it.name + " " + (it.hero || materialDisplayName(it.name)) + " " + g.title).toLowerCase().includes(q);
       const cells = flat.filter(({ it, g }) => match(it, g)).map(({ it, g }) => tile(it, false))
-        .concat(heroPart.flatMap(({ g, items }) => items.filter((it) => match(it, g)).map((it) => tile(it, false)).concat(q ? [] : [addTileFor(g)])));
+        .concat(heroCells(q));
       const speedCells = speeds.filter(({ it, g }) => match(it, g)).map(({ it, g }) => tile(it, true, g.title.replace(/ Speedups$/, "")));
       document.getElementById("bpGroups").innerHTML = cells.length || speedCells.length
         ? (cells.length ? `<div class="bp-grid" style="margin-top:12px;">${cells.join("")}</div>` : "")
@@ -13353,13 +13416,13 @@ async function renderInventory() {
         : `<div class="empty">${esc(t("backpack_no_match"))}</div>`;
       return;
     }
-    const html = shown.map((g) => {
+    const hc = shown.some((g) => g.rarity) ? heroCells(q) : [];
+    const html = shown.filter((g) => !g.rarity).map((g) => {
       const items = q ? g.items.filter((it) => (it.name + " " + (it.hero || materialDisplayName(it.name)) + " " + g.title).toLowerCase().includes(q)) : g.items;
-      const addTile = g.rarity && !q ? addTileFor(g) : "";
-      if (!items.length && !addTile) return "";
+      if (!items.length) return "";
       return `<div class="bp-head"><h3>${esc(g.title)}</h3><span class="meta">${g.speedups ? fmtMin(minutesOf(g)) : esc(t("backpack_items_count").replace("{n}", g.items.length))}</span></div>
-        <div class="bp-grid">${items.map((it) => tile(it, g.speedups)).join("")}${addTile}</div>`;
-    }).join("");
+        <div class="bp-grid">${items.map((it) => tile(it, g.speedups)).join("")}</div>`;
+    }).join("") + (hc.length ? `<div class="bp-grid" style="margin-top:12px;">${hc.join("")}</div>` : "");
     document.getElementById("bpGroups").innerHTML = html ? (BP_TAB === speedupsTab && !q ? `<div style="margin-top:12px;">${speedSummary()}</div>` : "") + html : `<div class="empty">${esc(t("backpack_no_match"))}</div>`;
   };
   // Top card: when the Backpack was last saved, how many
@@ -13436,9 +13499,9 @@ async function renderInventory() {
     heroes: heroes || [],
     canAdd: (name) => {
       const hw = mythics.find((h) => `${h.name} Widgets` === name);
-      if (hw) return { label: `${dataName(hw.name)} — ${t("scan_learn_widgets")}`, icon: HERO_ITEM_ICON.widget, listed: widgetHeroes().some((h) => h.name === hw.name) };
+      if (hw) return { label: `${dataName(hw.name)} — ${t("scan_learn_widgets")}`, icon: heroWidgetIcon(name) || HERO_ITEM_ICON.widget, listed: widgetHeroes().some((h) => h.name === hw.name) };
       const gm = /^Gen (\d+) Widgets$/.exec(name);
-      if (gm) return mythics.some((h) => Number(h.generation) === Number(gm[1])) ? { label: t("bpw_gen_row").replace("{g}", `${t("gen_prefix")} ${gm[1]}`), icon: HERO_ITEM_ICON.widget, listed: widgetGens().includes(Number(gm[1])) } : null;
+      if (gm) return mythics.some((h) => Number(h.generation) === Number(gm[1])) ? { label: t("bpw_gen_row").replace("{g}", `${t("gen_prefix")} ${gm[1]}`), icon: genWidgetIcon(gm[1]) || HERO_ITEM_ICON.widget, gen: Number(gm[1]), listed: widgetGens().includes(Number(gm[1])) } : null;
       const h = (heroes || []).find((x) => `${x.name} Shards` === name);
       return h ? { label: `${dataName(h.name)} — ${t("backpack_hero_shards")}`, icon: heroOwnShardIcon(`${h.name} Shards`) || HERO_ITEM_ICON.shard(h.rarity) } : null;
     },
@@ -13491,16 +13554,17 @@ async function renderInventory() {
     const rowHtml = (r) => {
       if (r.startsWith("g:")) {
         const g = Number(r.slice(2)), fs = genFaces(g), label = `${t("gen_prefix")} ${g}`;
+        const box = genWidgetIcon(g);
         return `<div class="bpw-row">
-          <span class="bpw-faces">${fs.map((h) => (h.image_url ? `<img src="${esc(h.image_url)}" alt="" loading="lazy" />` : "")).join("")}</span>
+          ${box ? `<span class="bpw-pic"><img src="${esc(box)}" alt="" loading="lazy" /></span>` : `<span class="bpw-faces">${fs.map((h) => (h.image_url ? `<img src="${esc(h.image_url)}" alt="" loading="lazy" />` : "")).join("")}</span>`}
           <span class="bpw-name"><b>${esc(t("bpw_gen_row").replace("{g}", label))}</b><span class="meta">${esc(t("bpw_any_hero"))}${rosterGens.includes(g) ? ` · ${esc(t("bpw_roster"))}` : ""}</span></span>
           <input type="number" min="0" inputmode="numeric" data-bpwqty="${esc(r)}" value="${draft[r] || ""}" placeholder="0" />
           <button type="button" class="bpw-x" data-bpwrm="${esc(r)}" aria-label="${esc(t("backpack_remove_hero"))}">&times;</button>
         </div>`;
       }
-      const h = byName(r);
+      const h = byName(r), hBox = HERO_SHARD_OWN_ICON[h.name] ? genWidgetIcon(h.generation) : "";
       return `<div class="bpw-row">
-          <span class="bpw-face">${h.image_url ? `<img src="${esc(h.image_url)}" alt="" loading="lazy" />` : ""}</span>
+          ${hBox ? `<span class="bpw-pic"><img src="${esc(hBox)}" alt="" loading="lazy" /><img class="hc-own" src="${esc(HERO_SHARD_OWN_ICON[h.name])}" alt="" loading="lazy" /></span>` : `<span class="bpw-face">${h.image_url ? `<img src="${esc(h.image_url)}" alt="" loading="lazy" />` : ""}</span>`}
           <span class="bpw-name"><b>${esc(dataName(r))}</b>${h.generation ? `<span class="meta">${esc(t("gen_prefix"))} ${h.generation} · ${esc(t("bpw_one_hero"))}</span>` : ""}</span>
           <input type="number" min="0" inputmode="numeric" data-bpwqty="${esc(r)}" value="${draft[r] || ""}" placeholder="0" />
           <button type="button" class="bpw-x" data-bpwrm="${esc(r)}" aria-label="${esc(t("backpack_remove_hero"))}">&times;</button>
@@ -13545,33 +13609,127 @@ async function renderInventory() {
       renderInventory();
     };
   };
+  // Bottom sheet (phones) / window (PC) for the hero shard groups and the add picker.
+  const sgSheet = () => {
+    const old = document.getElementById("bpSgSheet");
+    if (old) old.remove();
+    const ov = document.createElement("div"); ov.id = "bpSgSheet"; ov.className = "modal-overlay xs-ov"; document.body.appendChild(ov);
+    ov.style.display = "flex";
+    return ov;
+  };
+  const sgClose = () => { const ov = document.getElementById("bpSgSheet"); if (ov) ov.remove(); };
+  const sgWire = (ov, onClose) => {
+    const sw = wireSheetSwipe(ov, { box: ".bpsg", close: onClose });
+    ov.onclick = (ev) => { if (sw.dragged) return; if (ev.target === ov || ev.target.closest("[data-bpsgclose]")) onClose(); };
+  };
+  const openSgSheet = (key) => {
+    const sg = heroGroupsShown().find((x) => x.key === key);
+    if (!sg) return;
+    const rows = sg.items.slice();
+    let heroesChanged = false;
+    const ov = sgSheet();
+    const close = () => { sgClose(); if (heroesChanged) renderInventory(); };
+    const shardIc = HERO_ITEM_ICON.shard(sg.rarity);
+    const draw = () => {
+      const box0 = ov.querySelector(".bpsg"), top = box0 ? box0.scrollTop : 0;
+      const tot = sgTotal(rows);
+      const sum = rows.length === 1 ? t("bp_sg_sum1").replace("{s}", tot.toLocaleString()) : t("bp_sg_sum").replace("{n}", rows.length).replace("{s}", tot.toLocaleString());
+      ov.innerHTML = `<div class="modal-box xs bpsg" role="dialog" aria-labelledby="bpSgT"><div class="xs-grab" data-cgwgrab aria-hidden="true"></div>
+        <div class="xs-h">${sgFan({ ...sg, items: rows }, "hd") || `<img class="bpsg-hi" src="${esc(shardIc)}" alt="" />`}<b id="bpSgT">${esc(sgTitle(sg))}<small>${esc(sum)}</small></b>${closeXHtml("data-bpsgclose", "xs-x")}</div>
+        <div class="bpsg-rows">${rows.map((it) => {
+          const v = Number(bp[it.name]) || 0, h = heroByName(it.heroKey), own = heroOwnShardIcon(it.name);
+          return `<div class="bpsg-r"><span class="bp-heroic"><img class="bp-item" src="${esc(own || shardIc)}" alt="" loading="lazy" />${!own && h.image_url ? `<img class="bp-face" src="${esc(h.image_url)}" alt="" loading="lazy" />` : ""}</span>
+            <span class="bpsg-n">${esc(it.name)}</span>
+            <span class="pur-step"><button type="button" data-bpsgst="${esc(it.name)}|-1" aria-label="−"${v ? "" : " disabled"}>&minus;</button><input type="number" min="0" inputmode="numeric" data-bpsgq="${esc(it.name)}" value="${v}" aria-label="${esc(it.hero)}" /><button type="button" data-bpsgst="${esc(it.name)}|1" aria-label="+">+</button></span>
+            <button type="button" class="bpsg-x" data-bpsgrm="${esc(it.heroKey)}" aria-label="${esc(t("backpack_remove_hero"))}" title="${esc(t("backpack_remove_hero"))}">&times;</button></div>`;
+        }).join("")}</div>
+        <button type="button" class="bpsg-add" data-bpsgadd>${esc(sg.rarity === "Legendary" && sg.gen ? t("bp_add_gen_hero").replace("{n}", sg.gen) : t("bp_add_more_hero"))}</button></div>`;
+      const box = ov.querySelector(".bpsg");
+      if (box) box.scrollTop = top;
+    };
+    const setQ = (name, v) => {
+      v = Math.max(0, Math.round(Number(v) || 0));
+      if (v) bp[name] = v; else delete bp[name];
+      saveCalcState("backpack", bp);
+      budgetInvalidate(); // planner pages read these amounts
+      drawGroups(); drawTop();
+      draw();
+    };
+    draw();
+    sgWire(ov, close);
+    ov.addEventListener("click", (ev) => {
+      const st = ev.target.closest("[data-bpsgst]");
+      if (st) { const [n, d] = st.dataset.bpsgst.split("|"); setQ(n, (Number(bp[n]) || 0) + Number(d)); return; }
+      const rm = ev.target.closest("[data-bpsgrm]");
+      if (rm) {
+        const hero = rm.dataset.bpsgrm, i = myHeroes.indexOf(hero);
+        if (i !== -1) myHeroes.splice(i, 1);
+        const at = rows.findIndex((it) => it.heroKey === hero);
+        if (at !== -1) { delete bp[rows[at].name]; rows.splice(at, 1); }
+        saveCalcState("backpack", bp);
+        saveCalcState("backpack_heroes", myHeroes);
+        budgetInvalidate();
+        heroesChanged = true;
+        if (!rows.length) { close(); return; }
+        draw();
+        return;
+      }
+      if (ev.target.closest("[data-bpsgadd]")) { sgClose(); openAddPicker(sg.rarity, sg.rarity === "Legendary" && sg.gen ? sg.gen : null); }
+    });
+    ov.addEventListener("change", (ev) => { const i = ev.target.closest("[data-bpsgq]"); if (i) setQ(i.dataset.bpsgq, i.value); });
+    ov.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target.closest("[data-bpsgq]")) { ev.preventDefault(); ev.target.blur(); } });
+  };
+  // "+ Add hero shards" (owner approved the mock-up, 7 Dec 2026): Mythic | Epic | Rare
+  // switch, a search box, heroes by Gen (newest first); a tap adds that hero's tile at
+  // once, heroes already added are greyed with ✓. Done (✕, outside, Esc) redraws the page.
+  const openAddPicker = (rarity, gen) => {
+    let r = heroGroups.some((g) => g.rarity === rarity) ? rarity : (heroGroups[0] || {}).rarity, q = "", added = false;
+    const ov = sgSheet();
+    const segKey = { Legendary: "bp_mythic", Epic: "bp_epic", Rare: "bp_rare" };
+    const close = () => { sgClose(); if (added) renderInventory(); };
+    const listHtml = () => {
+      const grp = heroGroups.find((x) => x.rarity === r);
+      const all = (grp ? grp.all : []).filter((h) => !q || (h.name + " " + dataName(h.name)).toLowerCase().includes(q));
+      const gens = [...new Set(all.map((h) => Number(h.generation) || 0))].sort((a, b) => (a === 0) - (b === 0) || b - a);
+      if (!gens.length) return `<div class="meta" style="padding:10px 0;">${esc(t("backpack_no_match"))}</div>`;
+      return gens.map((g) => {
+        const hs = all.filter((h) => (Number(h.generation) || 0) === g), left = hs.filter((h) => !myHeroes.includes(h.name)).length;
+        return `<div class="bpa-g" data-bpagen="${g}"><div class="bpa-gh"><b>${esc(g ? t("bp_gen_n").replace("{n}", g) : t("bp_nogen"))}</b><span>${esc(t("bp_n_to_add").replace("{n}", left))}</span></div>
+          <div class="bpa-grid">${hs.map((h) => { const on = myHeroes.includes(h.name);
+            return `<button type="button" class="bpa-h bpa-${esc(h.rarity.toLowerCase())}${on ? " on" : ""}" data-bppick="${esc(h.name)}"${on ? ` disabled aria-disabled="true"` : ""}><span class="bpa-f${heroOwnShardIcon(h.name + " Shards") ? " own" : ""}">${heroOwnShardIcon(h.name + " Shards") ? `<img src="${esc(heroOwnShardIcon(h.name + " Shards"))}" alt="" loading="lazy" />` : h.image_url ? `<img src="${esc(h.image_url)}" alt="" loading="lazy" />` : `<i>${esc(h.name[0])}</i>`}${on ? `<em aria-hidden="true">&#10003;</em>` : ""}</span><b>${esc(dataName(h.name))}</b><small>${esc(on ? t("bp_added") : t("bp_add_one"))}</small></button>`; }).join("")}</div></div>`;
+      }).join("");
+    };
+    ov.innerHTML = `<div class="modal-box xs bpsg bpa" role="dialog" aria-labelledby="bpSgT"><div class="xs-grab" data-cgwgrab aria-hidden="true"></div>
+      <div class="xs-h"><img class="bpsg-hi" src="${esc(HERO_ITEM_ICON.shard("Legendary"))}" alt="" /><b id="bpSgT">${esc(t("bp_add_shards"))}<small>${esc(t("bp_add_tap"))}</small></b>${closeXHtml("data-bpsgclose", "xs-x")}</div>
+      <div class="bpa-seg" role="tablist" data-bpaseg></div>
+      <input type="search" class="bpa-q" data-bpaq placeholder="${esc(t("bp_search_hero"))}" aria-label="${esc(t("bp_search_hero"))}" />
+      <div class="bpa-list" data-bpalist></div>
+      <div class="bpsg-foot"><button class="btn bpa-done" type="button" data-bpsgclose>${esc(t("pkv_done"))}</button></div></div>`;
+    const draw = () => {
+      ov.querySelector("[data-bpaseg]").innerHTML = heroGroups.map((x) => `<button type="button" role="tab" aria-selected="${x.rarity === r}"${x.rarity === r ? ` class="on"` : ""} data-bpaddseg="${esc(x.rarity)}">${esc(t(segKey[x.rarity]))}</button>`).join("");
+      const ic = ov.querySelector(".bpsg-hi"); if (ic) ic.src = HERO_ITEM_ICON.shard(r);
+      ov.querySelector("[data-bpalist]").innerHTML = listHtml();
+    };
+    draw();
+    sgWire(ov, close);
+    if (gen) { const el = ov.querySelector(`[data-bpagen="${gen}"]`); if (el) el.scrollIntoView({ block: "start" }); }
+    ov.querySelector("[data-bpaq]").addEventListener("input", (ev) => { q = ev.target.value.trim().toLowerCase(); ev.target.defaultValue = ev.target.value; ov.querySelector("[data-bpalist]").innerHTML = listHtml(); });
+    ov.addEventListener("click", (ev) => {
+      const sb0 = ev.target.closest("[data-bpaddseg]");
+      if (sb0) { r = sb0.dataset.bpaddseg; draw(); const box = ov.querySelector(".bpsg"); if (box) box.scrollTop = 0; return; }
+      const pk = ev.target.closest("[data-bppick]");
+      if (pk && !pk.disabled) {
+        const n = pk.dataset.bppick;
+        if (!myHeroes.includes(n)) { myHeroes.push(n); saveCalcState("backpack_heroes", myHeroes); added = true; }
+        ov.querySelector("[data-bpalist]").innerHTML = listHtml();
+      }
+    });
+  };
   document.getElementById("bpGroups").addEventListener("click", (e) => {
     if (e.target.closest("[data-bpwidgets]")) { openWidgetsBox(); return; }
-    const addEl = e.target.closest("[data-bpaddhero]");
-    if (addEl) {
-      const g = heroGroups.find((x) => x.rarity === addEl.dataset.bpaddhero);
-      const left = g.all.filter((h) => !myHeroes.includes(h.name));
-      const modal = openModal(`<div class="modal-box" style="max-width:520px; max-height:80vh; overflow-y:auto;">
-          <h2 style="margin:0 0 4px; font-size:16px;">${esc(g.title)}</h2>
-          <p class="desc" style="margin:0 0 10px;">${esc(t("backpack_pick_hero"))}</p>
-          ${left.length ? `<div class="bp-grid">${left.map((h) => `<button type="button" class="bp-tile bp-hero bp-${esc(h.rarity.toLowerCase())}" data-bppick="${esc(h.name)}">${h.image_url ? `<img src="${esc(h.image_url)}" alt="" loading="lazy" />` : `<span class="bp-ph">${esc(h.name[0])}</span>`}<span class="bp-name">${esc(dataName(h.name))}</span></button>`).join("")}</div>` : `<div class="meta">${esc(t("backpack_all_added"))}</div>`}
-          <div style="text-align:end; margin-top:12px;"><button class="btn" type="button" data-bpdone>${esc(t("save"))}</button></div>
-        </div>`);
-      // Tap to tick heroes, then Save adds them all.
-      const picked = new Set();
-      modal.querySelectorAll("[data-bppick]").forEach((b) => b.addEventListener("click", () => {
-        const n = b.dataset.bppick;
-        if (picked.has(n)) { picked.delete(n); b.style.borderColor = ""; b.style.boxShadow = ""; }
-        else { picked.add(n); b.style.borderColor = "var(--ice)"; b.style.boxShadow = "0 0 0 2px var(--ice) inset"; }
-      }));
-      modal.querySelector("[data-bpdone]").onclick = () => {
-        modal.style.display = "none";
-        if (!picked.size) return;
-        heroes.forEach((h) => { if (picked.has(h.name) && !myHeroes.includes(h.name)) myHeroes.push(h.name); });
-        saveHeroes();
-      };
-      return;
-    }
+    const sgEl = e.target.closest("[data-bpsgrp]");
+    if (sgEl) { openSgSheet(sgEl.dataset.bpsgrp); return; }
+    if (e.target.closest("[data-bpaddshards]")) { openAddPicker("Legendary", null); return; }
     const tileEl = e.target.closest("[data-bpitem]");
     if (!tileEl) return;
     const name = tileEl.dataset.bpitem;
@@ -13831,11 +13989,11 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 // err.stale and the caller says so.
 const CODE_FILES = {
   admin: "admin.min.js?v=4f23b6a471",
-  scan: "scan.min.js?v=3d8fe4b982",
-  packs: "packs.min.js?v=2fd1ed1d22",
+  scan: "scan.min.js?v=0f31a34755",
+  packs: "packs.min.js?v=da39b4471a",
   gallery: "gallery.min.js?v=28a7717641",
-  purchases: "purchases.min.js?v=46ea19c326",
-  budgets: "budgets.min.js?v=72002de826",
+  purchases: "purchases.min.js?v=91a9cff5cf",
+  budgets: "budgets.min.js?v=ade9c9b1fd",
 };
 const CODE_P = {}, CODE_OK = {};
 function loadCode(name) {
@@ -24288,16 +24446,53 @@ const BAR_SUMMARY_HOST = { t12_research: "t12Need", t11_helios: "t11Need", resea
 const BAR_AFTER_CHANGE = {}; // { calcKey: fn } called after an owned amount changes
 // Picture for an item name (chests, custom pack items, materials).
 // Hero pictures by name, for "<hero> Shards" / "<hero> Widgets" items (filled when the hero list loads).
-const HERO_IMG_BY_NAME = {}, HERO_RARITY_BY_NAME = {};
-function noteHeroImages(heroes) { (heroes || []).forEach((h) => { if (h && h.name && h.image_url) { HERO_IMG_BY_NAME[h.name] = h.image_url; HERO_RARITY_BY_NAME[h.name] = h.rarity; } }); return heroes; }
+const HERO_IMG_BY_NAME = {}, HERO_RARITY_BY_NAME = {}, HERO_GEN_BY_NAME = {};
+function noteHeroImages(heroes) { (heroes || []).forEach((h) => { if (h && h.name && h.image_url) { HERO_IMG_BY_NAME[h.name] = h.image_url; HERO_RARITY_BY_NAME[h.name] = h.rarity; } if (h && h.name && Number(h.generation) > 0) HERO_GEN_BY_NAME[h.name] = Number(h.generation); }); return heroes; }
 // A hero's own shards / widgets show the item (the rarity's shard, the widget
 // box), with the hero's face in the corner.
 // Heroes whose own shards have their own picture (the face is in it, so no
 // face badge in the corner).
-const HERO_SHARD_OWN_ICON = { Natalia: "icons/heroes/natalia-shards.png", Jeronimo: "icons/heroes/jeronimo-shards.png" };
+// The owner's game pictures (icons/heroes/<name, lower case, spaces as "-">-shards.png).
+const HERO_SHARD_OWN_NAMES = ["Natalia", "Jeronimo", "Jasser", "Bahiti", "Seo-yoon", "Patrick", "Charlie", "Eugene", "Smith", "Lumak Bokan", "Jessie", "Gina", "Sergey", "Ling Xue", "Cloris", "Zinman", "Molly", "Flint", "Alonso", "Philly", "Greg", "Mia", "Logan", "Lynn", "Reina", "Ahmose", "Gwen", "Hector", "Norah", "Renee", "Wu Ming", "Wayne", "Bradley", "Edith", "Gordon", "Hendrik", "Sonya", "Gatot", "Xura", "Fred", "Magnus", "Blanchette", "Freya", "Gregory", "Lloyd", "Eleonora", "Rufus", "Hervor", "Ligeia", "Karol", "Vulcanus", "Flora", "Gisela", "Cara", "Elif", "Dominic"];
+const HERO_SHARD_OWN_ICON = Object.fromEntries(HERO_SHARD_OWN_NAMES.map((n) => [n, `icons/heroes/${n.toLowerCase().replace(/\s+/g, "-")}-shards.png`]));
 function heroOwnShardIcon(name) {
   const hm = /^(.+) Shards$/.exec(String(name || ""));
   return (hm && HERO_SHARD_OWN_ICON[hm[1]]) || "";
+}
+// A Gen's widget box (the game's S2 … S14 boxes; Gen 1 = the plain widget box);
+// "" for a Gen with no picture yet.
+// After the files: a picture the owner saved from Scan (site_config "gen_widget_pics" =
+// { "<Gen>": "data:image/png;base64,…" }, cleaned on the phone, owner only; in the bulk
+// settings read: one small picture a new Gen).
+function genWidgetFileIcon(g) { g = Number(g) || 0; return g === 1 ? "icons/hero-widgets.png" : g >= 2 && g <= 14 ? `icons/widgets/gen${g}.png` : ""; }
+function genWidgetIcon(g) {
+  const f = genWidgetFileIcon(g);
+  if (f) return f;
+  const u = (siteConfig("gen_widget_pics", null) || {})[String(Number(g) || 0)];
+  return typeof u === "string" && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(u) ? u : "";
+}
+// "Gen 14 Widgets" → its box; the generic "Gen Widgets" pack item → the current Gen's box.
+function genBoxIcon(name) {
+  const m = /^Gen (\d+) Widgets$/i.exec(String(name || "").trim()) || /^Gen (\d+) Widgets$/i.exec(genBoxIs(name) ? String(genBoxNow()) : "");
+  return (m && genWidgetIcon(m[1])) || HERO_ITEM_ICON.widget;
+}
+// "<hero> Widgets": the hero's Gen box (the hero's own shard picture goes in its corner,
+// heroCornerPic); "" when the hero has no shard picture or no Gen box (old look).
+function heroWidgetIcon(name) {
+  const hm = /^(.+) Widgets$/.exec(String(name || ""));
+  return hm && HERO_SHARD_OWN_ICON[hm[1]] ? genWidgetIcon(HERO_GEN_BY_NAME[hm[1]]) : "";
+}
+// The small picture in the corner of a hero's shards / widgets item: none for shards with
+// their own picture, the hero's shard picture on a Gen widget box, else the round face.
+function heroCornerHtml(name, cls) {
+  const c = heroCornerPic(name);
+  return c ? `<img class="${cls}${c.own ? " hc-own" : ""}" src="${esc(c.src)}" alt="" loading="lazy" />` : "";
+}
+function heroCornerPic(name) {
+  const hm = /^(.+) (Shards|Widgets)$/.exec(String(name || ""));
+  if (!hm || heroOwnShardIcon(name)) return null;
+  if (hm[2] === "Widgets" && heroWidgetIcon(name)) return { src: HERO_SHARD_OWN_ICON[hm[1]], own: true };
+  return HERO_IMG_BY_NAME[hm[1]] ? { src: HERO_IMG_BY_NAME[hm[1]], own: false } : null;
 }
 const HERO_ITEM_ICON = {
   widget: "icons/hero-widgets.png",
@@ -24307,9 +24502,10 @@ function materialIconSrc(name) {
   if (name === MOV_OLD) name = "Marks of Valor";
   if (itemRegIcon(name)) return itemRegIcon(name);
   if (heroOwnShardIcon(name)) return heroOwnShardIcon(name);
+  if (heroWidgetIcon(name)) return heroWidgetIcon(name);
   const hm = /^(.+) (Shards|Widgets)$/.exec(String(name));
+  if (genBoxIs(name)) return genBoxIcon(name);
   if (hm && HERO_IMG_BY_NAME[hm[1]]) return hm[2] === "Widgets" ? HERO_ITEM_ICON.widget : HERO_ITEM_ICON.shard(HERO_RARITY_BY_NAME[hm[1]]);
-  if (genBoxIs(name)) return HERO_ITEM_ICON.widget;
   if (/^Research Speedups/.test(name)) return "icons/speedup-research.png";
   if (BP_EXTRA_ICONS[name] || BP_SHARD_ICONS[name]) return BP_EXTRA_ICONS[name] || BP_SHARD_ICONS[name];
   const custom = packCustomResource(name), lower = String(name).toLowerCase();
