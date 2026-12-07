@@ -5,7 +5,7 @@
 // openBackpackScanMain()). Keep it that way: anything another page uses belongs in
 // app.js (SCAN_SIZE_COLORS, bpItemTab, SCAN_LEARNED, scanLearnedLoad …).
 // Build id: checked by loadScanCode() (written by tools/stamp.js, don't edit).
-window.SCAN_BUILD = "47c184ab59";
+window.SCAN_BUILD = "2d3706ed24";
 
 
 // ---- Backpack: read game screenshots ----
@@ -2225,6 +2225,21 @@ async function scanPackShot(worker, src, refs) {
 
 // ---- Packs: which site pack a read pack is ----
 const SCAN_PK_STOP = new Set(["pack", "packs", "the", "and", "for", "with", "your", "from", "this", "that", "per", "one"]);
+// The option name of a pack read from its grade line ("Common Treasure: Might" → "Might"): the
+// last "Words: Word" line above the tiles, not the title itself. "" when there is none.
+// Resource bundles a new pack from Scan leaves out (owner, 3 Dec 2026: never pack items).
+const SCAN_PK_SET_OUT = /^(Meat|Wood|Coal|Iron)$/i;
+function scanPkOptionOf(bag, title) {
+  const ms = [...String(bag || "").matchAll(/([A-Z][A-Za-z'’]+(?: [A-Z][A-Za-z'’]+){0,3})\s*:\s*([A-Z][A-Za-z'’]+(?: [A-Z][A-Za-z'’]+){0,2})/g)];
+  const tl = ` ${String(title || "").toLowerCase().replace(/[^a-z0-9']+/g, " ")} `;
+  for (let k = ms.length - 1; k >= 0; k--) { const o = ms[k][2].trim(); if (o.length >= 2 && !tl.includes(` ${o.toLowerCase()} `)) return o; }
+  return "";
+}
+// Packs not on the site that are one pack with options: same title, same price.
+function scanPkSetKey(it) {
+  const p = it.price && it.price.n > 0 ? (Math.round(it.price.n * 100) / 100).toFixed(2) : "";
+  return `${String(it.title || "").toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, " ").trim()}|${p}`;
+}
 function scanPkTokens(s) {
   return String(s || "").toLowerCase().replace(/['’`]/g, "").split(/[^a-z]+/).filter((w) => w.length >= 3 && !SCAN_PK_STOP.has(w)).map((w) => (w.length > 4 && w.endsWith("s") ? w.slice(0, -1) : w));
 }
@@ -2338,6 +2353,7 @@ function openPackScanMain(opts) {
   let later = true; // "Work out the other steps from this one"
   // the results window = design S1 (owner, 3 Dec 2026): filter, Match fold, shown step per pack
   let filt = "all", matchOpen = false;
+  const setTab = new Map(); // a pack not on the site with options -> the option tab shown
   const shownStep = new Map(); // pack table -> index into items of the step shown
   const pic = (name) => pkIconHtml(name) || `<i class="pkd-cn">${esc(materialDisplayName(name) || name)}</i>`;
   const tbName = (tb) => packDisplayName(tb, purShortName ? purShortName(tb.title) : tb.title) || tb.title;
@@ -2501,7 +2517,13 @@ function openPackScanMain(opts) {
         if (!found && !(p.title && looksPack(p.title) && p.tiles.length)) return; // not a pack (tabs, a card cut off)
         const clean = (p.title || "").replace(/[^A-Za-z0-9'’ :&-]+/g, " ").replace(/\s+/g, " ").replace(/^[^A-Za-z]+/, "").trim(), cut = /^(.*?\b(?:pack|card|set|chest|trove|treasure|special|forging|blessing|bundle|deals?))\b/i.exec(clean);
         const it = { shots: [shot], card: p.card || null, title: cut ? cut[1] : clean, prices: p.prices || [], price: p.price, gems: p.gems, tiles: p.tiles.map((x) => ({ ...x })) };
+        // a pack not on the site with a grade line "Common Treasure: Might": "Might" is its option
+        // (several screenshots of one title + price = one pack with options, owner 7 Dec 2026)
+        if (!found) { const g = scanPkOptionOf(p.bag, it.title); if (g) it.opt = g; }
         setPack(it, found ? found.tb : null);
+        // the same option of a pack not on the site read twice: joined
+        const twin = !found && it.opt && items.find((o) => !o.tb && o.opt === it.opt && scanPkSetKey(o) === scanPkSetKey(it));
+        if (twin) { it.tiles.forEach((x) => { if (!twin.tiles.some((y) => (y.pick || y.name) === (x.pick || x.name))) twin.tiles.push(x); }); if (!twin.shots.includes(shot)) twin.shots.push(shot); if (twin.gems == null) twin.gems = it.gems; return; }
         if (found && found.ri != null && found.tb === it.tb) { it.ri = found.ri; remap(it); }
         if (found) prevTb = found.tb;
         // the same pack and step in another screenshot (item row scrolled): joined
@@ -2614,7 +2636,13 @@ function openPackScanMain(opts) {
     const unk = unknowns();
     const skipped = items.reduce((a, it) => a + it.tiles.filter((x) => x.resource).length, 0);
     const okItems = items.filter((it) => it.tb && !it.skip);
-    const nf = items.map((it, i) => [it, i]).filter(([it]) => !it.tb && !it.skip);
+    const nf0 = items.map((it, i) => [it, i]).filter(([it]) => !it.tb && !it.skip);
+    // packs not on the site with one title + price and their own option names: ONE pack with options
+    const nfSets = [];
+    nf0.forEach(([it, i]) => { if (!it.opt) return; const key = scanPkSetKey(it); let g = nfSets.find((x) => x.key === key); if (!g) { g = { key, list: [] }; nfSets.push(g); } g.list.push([it, i]); });
+    for (let k = nfSets.length - 1; k >= 0; k--) if (nfSets[k].list.length < 2) nfSets.splice(k, 1);
+    const inSet = new Set(nfSets.flatMap((g) => g.list.map(([, i]) => i)));
+    const nf = nf0.filter(([, i]) => !inSet.has(i));
     // one group per pack: its read steps; differ / match / nothing read
     const groups = [];
     okItems.forEach((it) => { let g = groups.find((x) => x.tb === it.tb); if (!g) { g = { tb: it.tb, sibs: [] }; groups.push(g); } g.sibs.push([it, items.indexOf(it)]); });
@@ -2628,7 +2656,7 @@ function openPackScanMain(opts) {
     const nCh = okItems.filter((it) => Object.keys(changesOf(it)).length).length;
     const offerN = okItems.filter((it) => it.priceOk && packIsOneOffer(it.tb.id)).length;
     const cnt = (k) => groups.filter((g) => g.kind === k).length;
-    const nDiff = cnt("differ"), nMatch = cnt("match"), nNo = cnt("noread"), nNew = nf.length;
+    const nDiff = cnt("differ"), nMatch = cnt("match"), nNo = cnt("noread"), nNew = nf.length + nfSets.length;
     const nPacks = groups.length + nNew;
     const ladder = okItems.some((it) => (it.tb.rows || []).length > 1);
     const lk0 = (tb) => packLinkFor(tb.id);
@@ -2676,7 +2704,36 @@ function openPackScanMain(opts) {
         ${chips}${cardHtml || (bx.length ? `<div class="pkl-bxs pks1-bxs">${bx.join("")}</div>` : "")}</div>
         <div class="pkl-r">${same ? `<span class="pks1-same">&#10003; ${esc(t("pks1_same"))}</span>` : `<button type="button" class="pks-rm pks1-x" data-pksrmall="${i0}" aria-label="${esc(t("pks_remove"))}" title="${esc(t("pks_remove"))}">&#10005;</button>`}<span class="pkl-pb pks1-pb"><b>${esc(stepPrice(it))}</b></span></div>${ft ? `<div class="pks1-ft">${ft}</div>` : ""}</div>`;
     };
+    // A pack not on the site read as several options (mock-up 7 Dec 2026): tabs per option (✓ read),
+    // the picked option's boxes, "+ Create as one pack (N options)", "Pick an existing pack ›", ✕.
+    const setCard = (g) => {
+      const n = g.list.length, oi = Math.min(setTab.get(g.key) || 0, n - 1), [it, i] = g.list[oi], p0 = g.list[0][0];
+      const keep = (x) => !x.skip && (x.pick || scanPkKnown(x)) && x.value > 0;
+      const outOf = (x) => SCAN_PK_SET_OUT.test(x.pick || x.name);
+      const leadOf = (o) => (o.tiles.find((x) => keep(x) && !outOf(x)) || {}).name;
+      const pics = `<span class="pkl-stk">${g.list.slice(0, 3).map(([o]) => `<span>${leadOf(o) ? pic(leadOf(o)) : "&#127873;"}</span>`).join("")}</span>`;
+      const price = p0.price && p0.price.n > 0 ? `${p0.price.code ? p0.price.code + " " : ""}${Number(p0.price.n).toFixed(2)}` : "";
+      const sub = [t("pks1_not_site"), t("pks1_set_n_opts").replace("{n}", n), price ? t("pks1_set_each").replace("{p}", price) : t("pks_price_unread")].join(" · ");
+      const tabs = `<div class="pks1-sett" role="group">${g.list.map(([o], k) => `<button type="button" class="pks1-stb${k === oi ? " on" : ""}" data-pks1setopt="${esc(g.key)}|${k}" aria-pressed="${k === oi}">${esc(o.opt)}${o.tiles.some(keep) ? ' <i class="pks1-setok" aria-hidden="true">&#10003;</i>' : ""}</button>`).join("")}</div>`;
+      const bx = [];
+      if (it.gems > 0) bx.push(box38("Gems", it.gems, " gm", `data-pks1box="${i}|g"`, null));
+      it.tiles.forEach((x, k) => { if (keep(x) && !outOf(x)) bx.push(box38(x.pick || packResourceByName(x.name) || x.name, x.value, x.sure === false ? " chk" : "", `data-pks1box="${i}|${k}"`, null)); });
+      const out = [...new Set(it.tiles.filter((x) => keep(x) && outOf(x)).map((x) => materialDisplayName(x.pick || x.name) || x.name))];
+      const read = `&#10003; ${esc(t("pks1_set_read").replace("{n}", it.shots.map((x) => x + 1).join(", ")))}${out.length ? ` &middot; ${esc(t("pks1_set_out").replace("{list}", out.join(" / ")))}` : ""}`;
+      const others = g.list.filter((_, k) => k !== oi).map(([o]) => t("pks1_set_from").replace("{o}", o.opt).replace("{n}", o.shots.map((x) => x + 1).join(", ")));
+      return `<div class="pks1-need pks1-set" data-pks1set="${esc(g.key)}">
+        <div class="pks1-seth">${pics}<span class="pks1-nt"><b>${esc(it.title || "?")}</b><small>${esc(sub)}</small></span><button type="button" class="pks-rm pks1-nx" data-pks1setrm="${esc(g.key)}" aria-label="${esc(t("pks_remove"))}" title="${esc(t("pks_remove"))}">&#10005;</button></div>
+        ${tabs}<div class="pks1-setl"><span>${esc(t("pks1_set_one_each"))}</span>${price ? `<b>${esc(price)}</b>` : ""}</div>
+        ${bx.length ? `<div class="pkl-bxs pks1-bxs">${bx.join("")}</div>` : `<div class="meta">${esc(t("pks_found_no_items"))}</div>`}
+        <div class="pks1-setr">${read}</div>
+        <button type="button" class="pks1-setgo" data-pks1setmake="${esc(g.key)}">+ ${esc(t("pks1_set_create").replace("{n}", n))}</button>
+        <button type="button" class="pks1-setpk" data-pksfind="${i}">${esc(t("pks1_set_pick"))} &#8250;</button>
+        ${others.length ? `<div class="meta pks1-setn">${esc(t("pks1_set_note").replace("{list}", others.join(", ")))}</div>` : ""}</div>`;
+    };
+    const setOf = (key) => nfSets.find((x) => x.key === key);
+    showCheck._setOf = setOf;
     const needRows = [];
+    if (filt === "all" || filt === "new") nfSets.forEach((g) => needRows.push(setCard(g)));
     if (filt === "all" || filt === "new") nf.forEach(([it, i]) => {
       const lead = (it.tiles.find((x) => scanPkKnown(x)) || {}).name;
       needRows.push(`<div class="pks1-need">${rmBtn(i).replace('class="pks-rm"', 'class="pks-rm pks1-nx"')}<span class="pkl-pic">${lead ? pic(lead) : "&#127873;"}</span><span class="pks1-nt"><b>${esc(it.title || "?")}</b><small>${esc(t("pks1_not_site"))} &middot; ${esc(t("pks_shot_n").replace("{n}", it.shots.map((x) => x + 1).join(", ")))}</small></span><span class="pks1-nb"><button type="button" class="cg-bpbtn pks1-pick" data-pksfind="${i}">${esc(t("pks1_pick"))} &#8250;</button><button type="button" class="cg-bpbtn pks-green" data-pksmake="${i}">+ ${esc(t("pks1_create"))}</button></span></div>`);
@@ -2719,6 +2776,12 @@ function openPackScanMain(opts) {
       }
     });
     box.addEventListener("click", (e) => {
+      const sto = e.target.closest("[data-pks1setopt]");
+      if (sto) { const v = sto.dataset.pks1setopt, c = v.lastIndexOf("|"); setTab.set(v.slice(0, c), Number(v.slice(c + 1))); keepScroll(showCheck); return; }
+      const strm = e.target.closest("[data-pks1setrm]");
+      if (strm) { const g = (showCheck._setOf || (() => null))(strm.dataset.pks1setrm); if (g) g.list.forEach(([o]) => { o.skip = true; }); keepScroll(showCheck); return; }
+      const stmk = e.target.closest("[data-pks1setmake]");
+      if (stmk) { const g = (showCheck._setOf || (() => null))(stmk.dataset.pks1setmake); if (g) makeSet(g); return; }
       const fl = e.target.closest("[data-pks1f]");
       if (fl) { filt = fl.dataset.pks1f; keepScroll(showCheck); return; }
       if (e.target.closest("[data-pks1mf]")) { matchOpen = !matchOpen; keepScroll(showCheck); return; }
@@ -2798,8 +2861,8 @@ function openPackScanMain(opts) {
   const amountSheet = (j, k) => {
     const it = items[j]; if (!it) return;
     const gem = k === "g", x = gem ? null : it.tiles[Number(k)];
-    const nm = gem ? "Gems" : x.nm, val = gem ? it.gems : x.value, site = gem ? it.gemSite : x.orig;
-    const s = sheet(`<div class="pks-sh-h pks1-ash"><span class="pkl-pic">${pic(nm)}</span><span class="pks1-nt"><b>${esc(materialDisplayName(nm) || nm)}</b><small>${esc(tbName(it.tb))}${it.ri != null ? " · " + esc(t("pkd_step").replace("{n}", it.ri + 1)) : ""}</small></span>${closeXHtml("data-pksx", "pks-x")}</div>
+    const nm = gem ? "Gems" : x.nm || x.pick || packResourceByName(x.name) || x.name, val = gem ? it.gems : x.value, site = gem ? it.gemSite : x.orig;
+    const s = sheet(`<div class="pks-sh-h pks1-ash"><span class="pkl-pic">${pic(nm)}</span><span class="pks1-nt"><b>${esc(materialDisplayName(nm) || nm)}</b><small>${esc(it.tb ? tbName(it.tb) : [it.title, it.opt].filter(Boolean).join(" · "))}${it.tb && it.ri != null ? " · " + esc(t("pkd_step").replace("{n}", it.ri + 1)) : ""}</small></span>${closeXHtml("data-pksx", "pks-x")}</div>
       <label class="pks1-ain"><input inputmode="numeric" class="keep-w" data-pks1amt value="${val == null ? "" : esc(String(val))}" aria-label="${esc(materialDisplayName(nm) || nm)}" /><small>${esc(t("pks1_your_game"))}</small></label>
       <div class="pks1-arow"><span>${site != null ? esc(t("pks1_site_has").replace("{n}", site.toLocaleString())) : ""}</span>${site != null ? `<button type="button" class="cg-bpbtn" data-pks1use>&#8634; ${esc(t("pks1_use_site").replace("{n}", site.toLocaleString()))}</button>` : ""}<button type="button" class="cg-bpbtn pks-green" data-pks1done>${esc(t("mpn_done"))}</button></div>`);
     const inp = s.querySelector("[data-pks1amt]");
@@ -2906,6 +2969,28 @@ function openPackScanMain(opts) {
       if (b2) b2.scrollTop = y;
     };
     opts.create({ back, sure: !!(it.price && it.price.sure !== false), title: it.title, price: it.price ? it.price.n : null, code: it.price ? it.price.code : "", items: list, gems: it.gems || 0, unknown: it.tiles.filter((x) => !scanPkKnown(x) && !x.pick && !x.resource && !x.skip).length });
+  };
+  // "+ Create as one pack (N options)": one table per option, linked as one pack with options.
+  const makeSet = (g) => {
+    const n = g.list.length;
+    if (!IS_OWNER && typeof packMyPacksLimit === "function" && Array.isArray(MY_PACKS) && MY_PACKS.length + n > packMyPacksLimit()) { toast(t("mpk_limit_full")); return; }
+    const p0 = g.list[0][0];
+    const set = g.list.map(([it]) => {
+      const list = [];
+      it.tiles.forEach((x) => { const nm = x.pick || (scanPkKnown(x) ? packResourceByName(x.name) || x.name : null); if (nm && !x.skip && x.value > 0 && !SCAN_PK_SET_OUT.test(nm) && !list.some((y) => y.name === nm)) list.push({ name: nm, n: x.value }); });
+      return { opt: it.opt, items: list, gems: it.gems || 0 };
+    });
+    const y = (modal.querySelector(".pks1-b") || {}).scrollTop || 0;
+    modal.style.display = "none";
+    const back = () => {
+      if (modal._scanRun !== run) return;
+      modal.style.display = "flex";
+      showCheck();
+      const b2 = modal.querySelector(".pks1-b");
+      if (b2) b2.scrollTop = y;
+    };
+    const unknown = g.list.reduce((a, [it]) => a + it.tiles.filter((x) => !scanPkKnown(x) && !x.pick && !x.resource && !x.skip).length, 0);
+    opts.create({ back, sure: !!(p0.price && p0.price.sure !== false), title: p0.title, price: p0.price ? p0.price.n : null, code: p0.price ? p0.price.code : "", items: set[0].items, gems: set[0].gems, set, unknown });
   };
   const save = () => {
     offerPicks();
