@@ -7445,6 +7445,9 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
   .pkl-when{ font-size:12px; white-space:nowrap; }
   .pkl-when.on{ color:var(--good); }
   .pkl-when.mu{ color:var(--muted); }
+  .pkl-card:not(.mpk-card) > .pkl-l, .pkl-card:not(.mpk-card) > .pkl-r{ align-self:stretch; }
+  .pkl-card:not(.mpk-card) > .pkl-l > .pkl-bxs{ margin-block-start:auto; }
+  .pkl-r > .pkl-dt{ margin-block-start:auto; line-height:1.2; }
   .pkl-pop{ position:absolute; z-index:80; min-inline-size:170px; padding:6px; border:1px solid var(--line); border-radius:12px; background:var(--panel); box-shadow:0 12px 30px rgba(0,0,0,.55); }
   .pkl-poph{ padding:4px 8px 6px; font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); }
   .pkl-pop button{ display:flex; align-items:center; gap:10px; inline-size:100%; margin:0; padding:9px 10px; min-height:0; border:0; border-radius:8px; background:transparent; color:var(--frost); font:inherit; font-size:14px; cursor:pointer; }
