@@ -13636,7 +13636,7 @@ async function renderInventory() {
         <div class="bpsg-rows">${rows.map((it) => {
           const v = Number(bp[it.name]) || 0, h = heroByName(it.heroKey), own = heroOwnShardIcon(it.name);
           return `<div class="bpsg-r"><span class="bp-heroic"><img class="bp-item" src="${esc(own || shardIc)}" alt="" loading="lazy" />${!own && h.image_url ? `<img class="bp-face" src="${esc(h.image_url)}" alt="" loading="lazy" />` : ""}</span>
-            <span class="bpsg-n">${esc(it.hero)}</span>
+            <span class="bpsg-n">${esc(it.name)}</span>
             <span class="pur-step"><button type="button" data-bpsgst="${esc(it.name)}|-1" aria-label="−"${v ? "" : " disabled"}>&minus;</button><input type="number" min="0" inputmode="numeric" data-bpsgq="${esc(it.name)}" value="${v}" aria-label="${esc(it.hero)}" /><button type="button" data-bpsgst="${esc(it.name)}|1" aria-label="+">+</button></span>
             <button type="button" class="bpsg-x" data-bpsgrm="${esc(it.heroKey)}" aria-label="${esc(t("backpack_remove_hero"))}" title="${esc(t("backpack_remove_hero"))}">&times;</button></div>`;
         }).join("")}</div>
@@ -13693,7 +13693,7 @@ async function renderInventory() {
         const hs = all.filter((h) => (Number(h.generation) || 0) === g), left = hs.filter((h) => !myHeroes.includes(h.name)).length;
         return `<div class="bpa-g" data-bpagen="${g}"><div class="bpa-gh"><b>${esc(g ? t("bp_gen_n").replace("{n}", g) : t("bp_nogen"))}</b><span>${esc(t("bp_n_to_add").replace("{n}", left))}</span></div>
           <div class="bpa-grid">${hs.map((h) => { const on = myHeroes.includes(h.name);
-            return `<button type="button" class="bpa-h bpa-${esc(h.rarity.toLowerCase())}${on ? " on" : ""}" data-bppick="${esc(h.name)}"${on ? ` disabled aria-disabled="true"` : ""}><span class="bpa-f">${h.image_url ? `<img src="${esc(h.image_url)}" alt="" loading="lazy" />` : `<i>${esc(h.name[0])}</i>`}${on ? `<em aria-hidden="true">&#10003;</em>` : ""}</span><b>${esc(dataName(h.name))}</b><small>${esc(on ? t("bp_added") : t("bp_add_one"))}</small></button>`; }).join("")}</div></div>`;
+            return `<button type="button" class="bpa-h bpa-${esc(h.rarity.toLowerCase())}${on ? " on" : ""}" data-bppick="${esc(h.name)}"${on ? ` disabled aria-disabled="true"` : ""}><span class="bpa-f${heroOwnShardIcon(h.name + " Shards") ? " own" : ""}">${heroOwnShardIcon(h.name + " Shards") ? `<img src="${esc(heroOwnShardIcon(h.name + " Shards"))}" alt="" loading="lazy" />` : h.image_url ? `<img src="${esc(h.image_url)}" alt="" loading="lazy" />` : `<i>${esc(h.name[0])}</i>`}${on ? `<em aria-hidden="true">&#10003;</em>` : ""}</span><b>${esc(dataName(h.name))}</b><small>${esc(on ? t("bp_added") : t("bp_add_one"))}</small></button>`; }).join("")}</div></div>`;
       }).join("");
     };
     ov.innerHTML = `<div class="modal-box xs bpsg bpa" role="dialog" aria-labelledby="bpSgT"><div class="xs-grab" data-cgwgrab aria-hidden="true"></div>

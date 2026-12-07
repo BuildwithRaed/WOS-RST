@@ -7833,6 +7833,7 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 .bpa-f img, .bpa-f i{ display:flex; align-items:center; justify-content:center; width:44px; height:44px; border-radius:50%; object-fit:cover; border:2px solid #e8913a; font-style:normal; font-weight:700; color:var(--muted); background:var(--panel); box-sizing:border-box; }
 .bpa-epic .bpa-f img, .bpa-epic .bpa-f i{ border-color:#a46ae0; }
 .bpa-rare .bpa-f img, .bpa-rare .bpa-f i{ border-color:#4a9be8; }
+.bpa-f.own img{ border:0; border-radius:0; object-fit:contain; background:none; }
 .bpa-f em{ position:absolute; inset-inline-end:-3px; bottom:-2px; width:18px; height:18px; border-radius:50%; background:#2f8a5c; color:#fff; font-style:normal; font-size:11px; line-height:18px; text-align:center; }
 .bpa-h b{ max-width:100%; font-size:12.5px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .bpa-h small{ font-size:12px; font-weight:700; color:var(--ice); }
