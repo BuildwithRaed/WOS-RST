@@ -1871,6 +1871,10 @@ const T = {
   scan_lab_unread: { en: "Research Lab screen: couldn't read Weekly Super Refinements. Try a sharper screenshot." },
   scan_rounded: { en: "Summary numbers are rounded by the game." },
   scan_speed_summary: { en: "Speedup totals from the Summary aren't used. Add the Backpack Speedup tab instead." },
+  scan_sum_fixed: { en: "{tile}: read as {a}, set to {b} so the tiles match the Summary total ({sum}). Please check." },
+  scan_sph_general: { en: "General" },
+  scan_sph_check: { en: "check" },
+  scan_sum_off: { en: "{type} speedups: the Summary says {sum}, the tiles add up to {tiles}. Please check them." },
   scan_other_items: { en: "A Backpack screenshot had no items the page knows yet." },
   scan_unknown_tiles: { en: "{n} tiles skipped (not on your list, or not learned yet)." },
   scan_items: { en: "Backpack → Resources, Gear and Other tabs" },
@@ -2748,6 +2752,15 @@ const T = {
   bw_src_trade_sub: { en: "{n} {from} traded" },
   bw_src_other: { en: "Other counted" },
   bw_src_other_sub: { en: "counted by the plan" },
+  bw_src_trade_from: { en: "from {s}" },
+  bw_src_trade_of: { en: "{n} of your {p} {from} traded here" },
+  bw_src_none: { en: "Backpack 0 · Will buy 0" },
+  bw_src_typed_s: { en: "Typed" },
+  bw_src_vip_s: { en: "VIP daily" },
+  bw_src_wheel_s: { en: "Wheel chips" },
+  bw_src_other_s: { en: "Other" },
+  bw_src_pre: { en: "Your {n} {item} in the Backpack are already taken off the need" },
+  bw_src_pre_rs: { en: "Your {n} {item} in the Backpack go to Experts Level first; what's left is already taken off this need" },
   bw_charm_n: { en: "{p} charm {n}" },
   bw_gen_n: { en: "Gen {g}" },
   bw_up_n: { en: "{n} upgrades" },
@@ -2865,6 +2878,20 @@ const T = {
   budgets_view_cheapest: { en: "Cheapest" },
   budgets_view_budget: { en: "My budget" },
   b3_follow: { en: "My Purchases follows this plan" },
+  pkw_pop_picked: { en: "Picked {n} times:" },
+  bpk_line: { en: "{n} of {m} packs counted" },
+  bpk_line_sub: { en: "Fewer packs = faster, more personal plan" },
+  bpk_choose: { en: "Choose" },
+  bpk_title: { en: "Packs counted in Budgets" },
+  bpk_tip: { en: "Untick packs you'd never buy. The plan is worked out {fast} and only suggests packs you really buy." },
+  bpk_fast: { en: "faster" },
+  bpk_warn: { en: "If you untick a pack the plan uses because it is the cheapest, the plan can cost a bit more or take longer." },
+  bpk_count: { en: "{n} of {m} counted" },
+  bpk_tick_all: { en: "Tick all" },
+  bpk_grp_n: { en: "{n} of {m}" },
+  bpk_in_plan: { en: "in your plan" },
+  bpk_part: { en: "{n} of {m} on" },
+  bpk_save: { en: "Save · plan again" },
   b3_follow_pick: { en: "pick it here" },
   b3_follow_both: { en: "Pick the plan both pages follow" },
   b3_week_todo: { en: "This week · still to buy {v}" },
@@ -3468,6 +3495,27 @@ const T = {
   pkb_dates_n: { en: "{n} packs" },
   pkb_dates_none: { en: "None yet" },
   pkb_dates_empty: { en: "No pack here has its own date to set." },
+  pkl_all: { en: "All" },
+  pkl_mine: { en: "Mine" },
+  pkl_more: { en: "More" },
+  pkl_cal: { en: "Pack calendar" },
+  pkl_dates_sub: { en: "the day each pack comes to your state" },
+  pkl_next_gen: { en: "next Gen {date}" },
+  pkl_not_checked: { en: "{n} not checked" },
+  pkl_yours: { en: "{n} yours" },
+  pkl_on_now: { en: "On now" },
+  pkl_later: { en: "Later" },
+  pkl_scanned: { en: "scanned {date}" },
+  pkl_scanned0: { en: "scanned" },
+  pkl_edited: { en: "edited {date}" },
+  pkl_edited0: { en: "edited" },
+  pkl_scanned_tip: { en: "Your own amounts, read by Scan" },
+  pkl_edited_tip: { en: "Your own amounts" },
+  pkl_not_tip: { en: "Not checked against your game yet" },
+  pkl_n_cards: { en: "{n} cards" },
+  pkl_step_of: { en: "Step {n} of {m}" },
+  pkl_price_step: { en: "Price step" },
+  pkl_step_n: { en: "Step {n}" },
   pkb_ng_sub: { en: "Gen {gen} · {date}" },
   pkb_ng_sub_set: { en: "Set the date" },
   pkb_on_now: { en: "on now" },
@@ -3613,8 +3661,25 @@ const T = {
   mpn_pvnote_mix: { en: "You pick the items; buy any price, in any order." },
   mpn_pvnote_card: { en: "One price you can buy any time." },
   mpn_add_step: { en: "Add a step" },
-  mpn_add_step_note: { en: "Pick any game price not used yet. Steps stay in price order, lowest first." },
+  mpn_add_step_note: { en: "Tick one or more game prices not used yet. Steps stay in price order, lowest first." },
+  mpk_limit_full: { en: "Limit reached · remove one to add another" },
+  mpk_search: { en: "Search your packs or items" },
+  pks1_add_h: { en: "Read, but not in this pack yet" },
+  pks1_add_col: { en: "Add {item} to this pack?" },
+  pks1_add_hint: { en: "Ticked items become new columns with the read amounts when you open ✎ Edit pack and Save." },
+  mpn_add_fill_note: { en: "Ladder prices ($4.99 … $99.99) get their items worked out from your nearest ladder step; other prices copy the step below. Check them with the game." },
+  mpn_worked_out: { en: "worked out" },
   mpn_add_step_ok: { en: "Add step" },
+  mpn_add_n_steps: { en: "Add {n} steps" },
+  ng_c_src_own: { en: "From your date ({date})" },
+  ng_c_src_state: { en: "From your state age" },
+  ng_c_src_site: { en: "From the site's dates" },
+  ng_c_hall: { en: "Hall of Heroes: {name}" },
+  ng_c_day: { en: "day" },
+  ng_c_days: { en: "days" },
+  ng_c_set: { en: "Set date" },
+  mpn_check_price: { en: "check price" },
+  mpn_check_price_l: { en: "Scan wasn't sure of this price. Pick the price your game shows." },
   mpn_step_l: { en: "step" },
   mpn_step_price: { en: "Step {n} price" },
   mpn_gems_step: { en: "Gems in this step" },
@@ -3688,11 +3753,181 @@ const T = {
   pcf_your_amounts: { en: "Your amounts" },
   pcf_changed: { en: "{n} changed" },
   pcf_reset: { en: "Reset to site amounts" },
+  pks_btn: { en: "Scan packs from screenshots" },
+  pks_btn_line: { en: "Fix many packs at once — amounts read on your phone" },
+  pks_new: { en: "NEW" },
+  pks_title: { en: "Scan packs" },
+  pks_title_one: { en: "Scan this pack" },
+  pks_intro: { en: "Reads each pack's amounts from your game screenshots. Read on this phone, never uploaded." },
+  pks_s1: { en: "Open each pack in the game" },
+  pks_s1_hint: { en: "Any packs you want to fix" },
+  pks_s1_one: { en: "Open this pack in the game" },
+  pks_s1_one_hint: { en: "The step you want to fix" },
+  pks_s2: { en: "Screenshot it" },
+  pks_s2_hint: { en: "Tiles cut off? Scroll the item row and take a 2nd screenshot" },
+  pks_s3: { en: "Pick them all here" },
+  pks_s3_hint: { en: "The site finds which pack each one is" },
+  pks_pick: { en: "Pick screenshots" },
+  pks_ex_close: { en: "The whole pack with its item row · tap to close" },
+  pks_reading: { en: "Reading… {a} of {b}" },
+  pks_check: { en: "Please check" },
+  pks_check_sub: { en: "{n} packs found in {s} screenshots. Gold boxes = your game differs from the site." },
+  pks_none: { en: "No packs were found in these screenshots." },
+  pks_matched: { en: "matched" },
+  pks_remove: { en: "Remove" },
+  pks_edited_tag: { en: "edited" },
+  pks_saved_tag: { en: "saved" },
+  pks_wrong: { en: "Wrong pack?" },
+  pks_site: { en: "site {n}" },
+  pks_joined: { en: "{n} screenshots joined (row scrolled)" },
+  pks_price_unread: { en: "price not read" },
+  pks_price_check: { en: "price not matched · please check the step" },
+  pks_n_change: { en: "{n} to change" },
+  pks_all_match: { en: "already matches" },
+  pks_no_items: { en: "No items of this pack were read." },
+  scan_check_short: { en: "check" },
+  pks1_head_sub: { en: "{s} screenshots read · nothing saved yet" },
+  pks1_n_packs: { en: "{n} packs" },
+  pks1_1_pack: { en: "1 pack" },
+  pks1_read_from: { en: "read from your screenshots" },
+  pks1_differ: { en: "{n} differ" },
+  pks1_match: { en: "{n} match" },
+  pks1_new: { en: "{n} new" },
+  pks1_unknown_n: { en: "{n} unknown" },
+  pks1_f_differ: { en: "Differ" },
+  pks1_f_match: { en: "Match" },
+  pks1_f_new: { en: "New" },
+  pks1_needs_you: { en: "Needs you" },
+  pks1_differs: { en: "Differs from the site" },
+  pks1_noread: { en: "Pack found · items not read" },
+  pks1_same_site: { en: "Same as the site" },
+  pks1_n_match: { en: "{n} packs match the site" },
+  pks1_1_match: { en: "1 pack matches the site" },
+  pks1_show: { en: "Show" },
+  pks1_same: { en: "Same" },
+  pks1_site: { en: "site {n}" },
+  pks1_n_prices: { en: "{n} prices read" },
+  pks1_n_differ: { en: "{n} differ" },
+  pks1_not_site: { en: "Not on the site" },
+  pks1_pick: { en: "Pick" },
+  pks1_create: { en: "Create" },
+  pks1_set_n_opts: { en: "{n} options" },
+  pks1_set_each: { en: "{p} each" },
+  pks1_set_one_each: { en: "One option per step" },
+  pks1_set_read: { en: "Read from screenshot {n}" },
+  pks1_set_out: { en: "{list} left out" },
+  pks1_set_from: { en: "{o} from screenshot {n}" },
+  pks1_set_note: { en: "Each tab is one option: {list}. Tap a tab to check its items." },
+  pks1_set_create: { en: "Create as one pack ({n} options)" },
+  pks1_set_pick: { en: "Pick an existing pack" },
+  mpn_set_opts: { en: "One pack with {n} options · each option is its own table" },
+  mpn_set_all: { en: "These settings are for all {n} options" },
+  mpn_set_made: { en: "Pack made with {n} options" },
+  pkw_other_opts: { en: "Other options (tap a tab)" },
+  pkl_n_opts: { en: "{n} options" },
+  pkl_one_price: { en: "one price" },
+  pks1_unknown: { en: "Unknown item" },
+  pks1_in: { en: "In {name}" },
+  pks1_legend: { en: "Gold box = your game differs · \"site 100\" = the site's amount now." },
+  pks1_save_n: { en: "Save {n} changes" },
+  pks1_save1: { en: "Save 1 change" },
+  pks1_your_game: { en: "your game" },
+  pks1_site_has: { en: "The site has {n}" },
+  pks1_use_site: { en: "Use site {n}" },
+  pkoe_as_t: { en: "Add steps" },
+  pkoe_as_sub: { en: "Prices from the game ladder" },
+  pkoe_as_already: { en: "already a step" },
+  pkoe_as_fill: { en: "Fill items from the game ladder" },
+  pkoe_as_from: { en: "worked out from Step {p}" },
+  pkoe_as_add: { en: "Add {n} steps" },
+  pkoe_as_add1: { en: "Add 1 step" },
+  pkoe_wk_n: { en: "{n} steps worked out from {p} · check them with the game, then Save" },
+  pkoe_wk_1: { en: "1 step worked out from {p} · check it with the game, then Save" },
+  pkoe_new_n: { en: "{n} new steps not saved" },
+  pkoe_new_1: { en: "1 new step not saved" },
+  pks1_buy_get: { en: "Buy to get" },
+  pks1_once: { en: "once" },
+  pks1_every_day: { en: "Every day" },
+  pks1_x_days: { en: "×{n} days" },
+  pks1_days_eq: { en: "{n} days =" },
+  pks1_pick_step: { en: "price not read · pick" },
+  pks1_step: { en: "step" },
+  pks1_step_used: { en: "already read" },
+  pks1_add_step: { en: "Add a step of this pack" },
+  pks1_add_step_d: { en: "Its items start from the site's amounts for that step; tap a box to change one." },
+  pks1_which_step: { en: "Which step is this?" },
+  pks1_read_as: { en: "Price read: {p}" },
+  pks1_not_read: { en: "Not read (not saved)" },
+  pks_found_no_items: { en: "Pack found · items not read" },
+  pks_n_steps_read: { en: "{n} steps read" },
+  pks_nf: { en: "Pack not found" },
+  pks_nf_hint: { en: "Not on the site? Create it as your own pack, or skip it." },
+  pks_shot_n: { en: "screenshot {n}" },
+  pks_pick_pack: { en: "Pick the pack" },
+  pks_create: { en: "Create it" },
+  pks_skip: { en: "Skip" },
+  pks_unknown: { en: "Unknown item ({n})" },
+  pks_unknown_hint: { en: "Not saved until you pick what it is" },
+  pks_what: { en: "What is this?" },
+  pks_skipped: { en: "Skipped tiles: {n} resource bundles (Meat, Wood, Coal, Iron …)" },
+  pks_later: { en: "Work out the other steps from this one" },
+  pks_later_d: { en: "Uses the site's own ratio between steps" },
+  pkoff_sw: { en: "Each player gets one price" },
+  pkoff_sw_d: { en: "Players pick the price their game offers; plans use only that one" },
+  pkoff_title: { en: "Pick your offer" },
+  pkoff_sub: { en: "Your game offers one price of this pack. Pick yours to plan it." },
+  pkoff_pick: { en: "Pick your offer" },
+  pkoff_your: { en: "your offer" },
+  pkoff_1_of: { en: "1 of {n} prices" },
+  pkoff_n_prices: { en: "{n} prices" },
+  pkoff_pop_t: { en: "Your game offers" },
+  pkoff_pop_s: { en: "Pick the price your game shows" },
+  pkoff_default: { en: "default: highest" },
+  pkoff_game_offers: { en: "Your game offers:" },
+  pkoff_each: { en: "Each player gets one price of this pack. Plans use only yours." },
+  pks_st_step: { en: "Step" },
+  pks_st_scanned: { en: "scanned" },
+  pks_st_worked: { en: "worked out" },
+  pks_st_note: { en: "Grey = the site's amount now · gems kept as the site's" },
+  pks_sum_change: { en: "{n} packs change" },
+  pks_sum_match: { en: "{n} already match" },
+  pks_save: { en: "Save my amounts" },
+  pks_edit: { en: "Edit pack" },
+  pks_best: { en: "Best match" },
+  pks_all: { en: "All packs" },
+  pks_pick_one: { en: "Pick" },
+  pks_not_listed: { en: "Not listed? Create a new pack" },
+  pks_not_listed_d: { en: "From this screenshot · lands in My packs" },
+  pks_what_t: { en: "What is this?" },
+  pks_what_from: { en: "Tile from the {p} screenshot" },
+  pks_amount_read: { en: "Amount read: {n}" },
+  pks_search_items: { en: "Search items" },
+  pks_kind_first: { en: "Items of this pack's kind first" },
+  pks_all_items: { en: "All items" },
+  pks_skip_tile: { en: "Skip this tile" },
+  pks_saved: { en: "Saved · {n} packs use your own amounts" },
+  pks_saved1: { en: "Saved · 1 pack uses your own amounts" },
+  pks_scan: { en: "Scan" },
+  pks_reset: { en: "Reset" },
+  pks_edit_hint: { en: "Change the amounts to match your game · saved on this phone" },
+  pks_from_shot: { en: "from your screenshot" },
+  pks_made_note: { en: "Made from your screenshot · lands in My packs" },
+  pks_unknown_out: { en: "{n} tiles Scan didn't know were left out · add them with +" },
   pkw_edit_hint: { en: "Tap a number to change it · saved on this phone" },
   pkw_max_buy: { en: "Max buys of this step" },
   pkw_edit_pack: { en: "Edit the pack" },
   pkw_oe_hint: { en: "Editing for everyone · tap a picture to change the item" },
   pkw_oe_unsaved: { en: "Changes not saved" },
+  pkw_oeg_lead: { en: "Editing for everyone" },
+  pkw_oeg_hint: { en: "type in any cell · tap a picture to change the item" },
+  pkw_oeg_tip: { en: "Tap ⋯ on a row for price, buys, delete" },
+  pkw_oeg_step: { en: "Step" },
+  pkw_oeg_pb: { en: "price · buys" },
+  pkw_oeg_more: { en: "More for step {n}" },
+  pkw_oeg_chg: { en: "Change item" },
+  pkw_oeg_rm: { en: "Remove item" },
+  pkw_oeg_1: { en: "1 change" },
+  pkw_oeg_n: { en: "{n} changes" },
   pkw_oe_saved: { en: "No changes" },
   pkw_oe_rm: { en: "Remove {item} from the pack" },
   pkw_oe_rm_q: { en: "Remove {item} from every step of this pack?" },
@@ -11983,7 +12218,7 @@ let PACK_SETTINGS_FOCUS = null;
 // A purchase of a pack where you choose what you get (Benefit Card, Mix &
 // Match, Myriad Bazaar...) remembers that choice: its label, price and items
 // are saved on the purchase line (choice: { label, price, gives }).
-function purchaseGives(p, tb) { return p.choice && p.choice.gives ? p.choice.gives : packPurchaseGives(tb, p.row, p.from, p.extra); }
+function purchaseGives(p, tb) { return genBoxRename(p.choice && p.choice.gives ? p.choice.gives : packPurchaseGives(tb, p.row, p.from, p.extra), p.date); }
 function purchasePrice(p, tb) { return p.choice && Number.isFinite(Number(p.choice.price)) ? Number(p.choice.price) : packPurchasePrice(tb, p.row, p.from, p.extra); }
 // `from`: a buy-in-order pack bought from that step on (the rest of a ladder
 // already partly bought); missing = from the first step.
@@ -12096,6 +12331,8 @@ function packPurchaseUse(groups) {
     const rows = new Set(g.offers.map((o) => o.row));
     list.forEach((p) => {
       if (!(g.tables || []).includes(String(p.table))) return;
+      // A pack split at a new Gen's day (Gen widget box): each part counts only its own days' buys.
+      if ((g.dayFrom && String(p.date || "") < g.dayFrom) || (g.dayTo && String(p.date || "") >= g.dayTo)) return;
       const n = Math.max(1, Math.floor(Number(p.count) || 1));
       if (!(g.ladder || rows.has(undefined) || rows.has(p.row) || coversRow(p, g))) return;
       // Bought in an earlier copy of a repeating pack (a weekly pack bought on
@@ -12362,6 +12599,19 @@ function pkIconHtml(name) {
   const tm = pkSpeedTime(name);
   return tm ? `<span class="pk-tmw" style="--ring:${pkTimeRing(tm)}"><img src="${esc(icon)}" alt="" loading="lazy" /><u class="pk-tm">${esc(tm)}</u></span>` : `<img src="${esc(icon)}" alt="" loading="lazy" />`;
 }
+// An item tile's picture for pickers and small boxes (step 162): speedups get the
+// size ring and the time badge inside the box (the Packs list cards' look).
+function pkTileIcHtml(name) {
+  const icon = pkItemIcon(name), tm = pkSpeedTime(name);
+  if (!icon) return "";
+  return tm ? `<span class="pk-ti spd" style="--ring:${pkTimeRing(tm)}"><img src="${esc(icon)}" alt="" loading="lazy" /><i class="pkl-tm">${esc(tm)}</i></span>` : `<span class="pk-ti"><img src="${esc(icon)}" alt="" loading="lazy" /></span>`;
+}
+// A short name for a picker tile: "Research Speedup 1h" -> "Research 1h".
+function pkTileName(name) {
+  const n = String(name || ""), m = /^(.*?)\s*speedup\s*(\d+\s*[mh])$/i.exec(n);
+  if (m) return ((m[1] || "").trim() || (materialDisplayName("Speedup") || "Speedup")) + " " + m[2].replace(/\s+/g, "");
+  return materialDisplayName(itemShortName(n)) || itemShortName(n) || n;
+}
 // Picking packs the plan suggested (same pack, step and dates) leaves the rest of
 // the plan as it was: the list is drawn at once from the
 // same plan without what was picked, while the new plan is worked out quietly.
@@ -12395,8 +12645,9 @@ function purNewGenTables(tables) { return (tables || []).filter((tb) => packIsNe
 // of one event (Same dates as) are one chip.
 let NG_SET_OPEN = false; // ✎ Set date panel open (for the visit)
 let NG_FACES_ASKED = false; // the heroes table was asked for the Hall faces once
-function renderPurNewGen(el, tables, onChange) {
+function renderPurNewGen(el, tables, onChange, opts) {
   if (!el) return;
+  const compact = !!(opts && opts.compact);
   const ngTables = purNewGenTables(tables);
   if (!ngTables.length) { el.innerHTML = ""; return; }
   const loc = LANG === "en" ? undefined : LANG;
@@ -12472,15 +12723,20 @@ function renderPurNewGen(el, tables, onChange) {
     const cls = i <= ci ? " done" : i === nextI ? " next" : "";
     return `<div class="ng-st${cls}"><span class="ng-dot" aria-hidden="true"></span><div class="ng-sh">${faceHtml(gen, "ng-sf")}<b>${gen ? esc(t("pur_gen").replace("{n}", gen)) : esc(fmtShort(starts[i]))}</b>${pill}</div>${rows}</div>`;
   }).join("");
-  el.innerHTML = `<div class="ng-n1">
+  // compact (the Packs page's Pack dates window, step 162): one gold-edged part, no "Packs by Gen"
+  const cSrc = own ? t("ng_c_src_own").replace("{date}", fmtShort(packParseDay(ng.last) || new Date())) : sg ? t("ng_c_src_state") : t(base ? "ng_c_src_site" : "ng_src_none");
+  if (compact) el.innerHTML = `<div class="ng-c"><div class="ng-ch">&#11088; ${esc(t("pkb_new_heroes"))}</div>
+    ${nx ? `<div class="ng-cr">${faceHtml(nx.gen, "ng-cf")}<div class="ng-ct2"><small>${esc(t("ng_next_lbl"))}</small><b>${nx.gen ? `${esc(t("pur_gen").replace("{n}", nx.gen))} · ` : ""}${esc(nxDay)}</b><span>${esc(t("pkb_ng_in").replace("{n}", nx.days))}${nx.hall ? ` · ${esc(t("ng_c_hall").replace("{name}", nx.hall))}` : ""}</span></div><span class="ng-cd"><b>${nx.days}</b><small>${esc(t(nx.days === 1 ? "ng_c_day" : "ng_c_days"))}</small></span></div>` : `<div class="ng-sub">${esc(t("pkb_ng_sub_set"))}</div>`}
+    <div class="ng-cs"><span>${esc(cSrc)}</span><button type="button" class="linklike ng-csb" data-ngset aria-expanded="${setOpen}">${esc(t("ng_c_set"))} &#8250;</button></div>${setHtml}</div>`;
+  else el.innerHTML = `<div class="ng-n1">
     <div class="panel ng-card">${ansTop}<div class="ng-src"><span>${srcTxt}</span><button type="button" class="btn small ghost ng-setbtn${setOpen ? " on" : ""}" data-ngset aria-expanded="${setOpen}">&#9998; ${esc(t("ng_set_date"))}</button></div>${setHtml}</div>
     ${tlHtml ? `<div class="panel ng-card"><div class="ng-ct">${esc(t("ng_by_gen"))}</div><div class="ng-tl">${tlHtml}</div></div>` : ""}
   </div>`;
-  const again = () => { renderPurNewGen(el, tables, onChange); if (onChange) onChange(); };
+  const again = () => { renderPurNewGen(el, tables, onChange, opts); if (onChange) onChange(); };
   // Hall faces: the heroes table (the Dashboard's same read) when not loaded yet.
-  if (!NG_FACES_ASKED && [nx && nx.gen, ...gens.map((i) => (cur ? cur + i : null))].some((g) => g && HALL_OF_HEROES_HERO[g] && !HERO_IMG_BY_NAME[HALL_OF_HEROES_HERO[g]])) {
+  if (!NG_FACES_ASKED && [nx && nx.gen, ...(compact ? [] : gens).map((i) => (cur ? cur + i : null))].some((g) => g && HALL_OF_HEROES_HERO[g] && !HERO_IMG_BY_NAME[HALL_OF_HEROES_HERO[g]])) {
     NG_FACES_ASKED = true;
-    ngHeroRows().then((rows) => { noteHeroImages(rows); if (el.isConnected) renderPurNewGen(el, tables, onChange); }).catch(() => {});
+    ngHeroRows().then((rows) => { noteHeroImages(rows); if (el.isConnected) renderPurNewGen(el, tables, onChange, opts); }).catch(() => {});
   }
   el.querySelectorAll("[data-ngset]").forEach((b) => b.addEventListener("click", () => {
     const box = el.querySelector(".ng-set");
@@ -12981,6 +13237,7 @@ function bpIcon(item) {
   if (itemRegIcon(name)) return itemRegIcon(name);
   const hm = /^(.+) (Shards|Widgets)$/.exec(String(name));
   if (hm && HERO_IMG_BY_NAME[hm[1]]) return hm[2] === "Widgets" ? HERO_ITEM_ICON.widget : HERO_ITEM_ICON.shard(HERO_RARITY_BY_NAME[hm[1]]);
+  if (genBoxIs(name)) return HERO_ITEM_ICON.widget;
   if (EXPERT_INVENTORY_ICONS[name]) return EXPERT_INVENTORY_ICONS[name];
   if (BP_CHEST_ICONS[name]) return BP_CHEST_ICONS[name];
   if (BP_SHARD_ICONS[name]) return BP_SHARD_ICONS[name];
@@ -13583,12 +13840,12 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 // running mismatched code; if it still doesn't match, the promise fails with
 // err.stale and the caller says so.
 const CODE_FILES = {
-  admin: "admin.min.js?v=f4cfe6f27d",
-  scan: "scan.min.js?v=d962a43eba",
-  packs: "packs.min.js?v=62b7baccb3",
+  admin: "admin.min.js?v=4f23b6a471",
+  scan: "scan.min.js?v=3d8fe4b982",
+  packs: "packs.min.js?v=5f4c65adb8",
   gallery: "gallery.min.js?v=28a7717641",
-  purchases: "purchases.min.js?v=0849c1c5d5",
-  budgets: "budgets.min.js?v=6d13d80f0d",
+  purchases: "purchases.min.js?v=46ea19c326",
+  budgets: "budgets.min.js?v=974a82beef",
 };
 const CODE_P = {}, CODE_OK = {};
 function loadCode(name) {
@@ -13635,6 +13892,15 @@ async function pageCodeReady(name) {
 }
 let SCAN_CODE_OK = false;
 function loadScanCode() { return loadCode("scan").then(() => { SCAN_CODE_OK = true; }); }
+// The Packs page's "Scan packs" (step 159): loads scan.js (once), then opens it
+// (openPackScanMain in scan.js).
+async function openPackScan(opts) {
+  if (!visitorCan("packscan")) return;
+  if (!SCAN_CODE_OK) {
+    try { await loadScanCode(); } catch (e) { toast(t(e && e.stale ? "scan_update_reload" : "no_connection_retry"), true); return; }
+  }
+  return openPackScanMain(opts);
+}
 // The Backpack's Scan button: loads scan.js (once), then opens Scan
 // (openBackpackScanMain in scan.js).
 async function openBackpackScan(groups, bp, done, more) {
@@ -14460,6 +14726,56 @@ function packPageLabel(key) {
   const entry = NAV_PAGE_LABELS[{ chief_gear: "chiefgear", charm: "charmscalc", hero_gear: "herogearcalc", research_center: "researchcenter", t11_helios: "t11helios", t12_research: "t12research", pets: "petsdata", pets_refine: "refinepage", experts: "expertspage", experts_research: "expertsresearchpage" }[key]];
   return entry ? (entry[LANG] || entry.en) : key;
 }
+// ---- Gen widget box (owner, 5 Dec 2026) ----
+// A pack column "Gen Widgets" (Exclusive Gear Enhancement Special: the "S14" box) gives
+// the widgets of the Gen out in the person's state: "Gen 14 Widgets" now (any hero of
+// that Gen), the next Gen's from the day it comes out (newGenStarts). packEffectiveCols
+// shows it as the current Gen's; packTableGroups splits the pack's runs at the next
+// Gens' start days, so buys from then on give that Gen's widgets.
+const GEN_WIDGET_BOX = "Gen Widgets";
+const genBoxIs = (n) => /^Gen( \d+)? Widgets$/i.test(String(n || "").trim());
+const genBoxName = (g) => `Gen ${g} Widgets`;
+let GEN_BOX_MEMO = null;
+function genBoxGens() {
+  const cur = newGenGen(), base = newGenBaseDay(), today = packDayKey(packStartOfToday());
+  const key = `${cur}|${base}|${today}`;
+  if (GEN_BOX_MEMO && GEN_BOX_MEMO.key === key) return GEN_BOX_MEMO.v;
+  let v = null;
+  if (cur) {
+    const t0 = packStartOfToday(), st = base ? newGenStarts(base, 3) : [];
+    const at = (i) => (st[i] ? { gen: cur + i, key: packDayKey(st[i]), off: Math.round((st[i] - t0) / 86400000) } : null);
+    const next = at(1);
+    v = { cur, next: next && next.off > 0 ? next : null, after: next && next.off > 0 ? at(2) : null };
+  }
+  GEN_BOX_MEMO = { key, v };
+  return v;
+}
+function genBoxNow() { const g = genBoxGens(); return g ? genBoxName(g.cur) : GEN_WIDGET_BOX; }
+// The Gen box's item on a day (yyyy-mm-dd; missing = today).
+function genBoxOn(dateKey) {
+  const g = genBoxGens();
+  if (!g) return GEN_WIDGET_BOX;
+  if (g.after && dateKey && dateKey >= g.after.key) return genBoxName(g.after.gen);
+  if (g.next && dateKey && dateKey >= g.next.key) return genBoxName(g.next.gen);
+  return genBoxName(g.cur);
+}
+// Gives worked out for today, moved to the Gen box of that day (a "will buy" after Dec 21).
+function genBoxRename(gives, dateKey) {
+  const now = genBoxNow();
+  if (!gives || !(now in gives)) return gives;
+  const to = genBoxOn(dateKey);
+  if (to === now) return gives;
+  const out = { ...gives };
+  out[to] = (out[to] || 0) + out[now];
+  delete out[now];
+  return out;
+}
+// The items a pack column can give (its contents; the Gen box also the next Gens').
+function packColSupplies(r) {
+  const out = Object.keys(packBundleContents(r));
+  if (r === genBoxNow()) { const g = genBoxGens(); if (g) [g.next, g.after].forEach((x) => { if (x) out.push(genBoxName(x.gen)); }); }
+  return out;
+}
 // Every resource a pack column can be mapped to, grouped by the page that
 // uses it, so the dropdown reads in a sensible order.
 const PACK_RESOURCE_NAMES = [
@@ -14474,7 +14790,7 @@ const PACK_RESOURCE_NAMES = [
   "Lucky Gear Chest", "Random Chief Gear Chest", "Random Charm Chest",
   "Fire Crystal", "FC Chest", "FC Crate", "Pet Chest", "Common Marks", "Advanced Marks", "Gems",
   "Mythic General Hero Shard", "Epic General Hero Shard", "Rare General Hero Shard", "Mythic General Hero Lucky Box",
-  "Marks of Valor", "Widget Chest", "Mystery Points", "Lucky Chip", "Mark of Revival", "Glorious Tome", "Lucky Glorious Tome Chest", "General Accessory Construction Contract", "Mythic Island Shards",
+  "Marks of Valor", "Widget Chest", GEN_WIDGET_BOX, "Mystery Points", "Lucky Chip", "Mark of Revival", "Glorious Tome", "Lucky Glorious Tome Chest", "General Accessory Construction Contract", "Mythic Island Shards",
   "Research Speedups (minutes)", "Troop Speedups (minutes)", "Construction Speedups (minutes)", "Expert Speedups (minutes)",
   "Expert Speedup 1m", "Expert Speedup 5m", "Expert Speedup 1h", "Expert Speedup 3h", "Expert Speedup 8h",
   "Research Speedup 1m", "Research Speedup 5m", "Research Speedup 1h", "Research Speedup 3h", "Research Speedup 8h",
@@ -14539,6 +14855,7 @@ function chestOddsOf(name) { const r = itemReg(name); return (r && r.odds && Arr
 const chestOddsAvg = (rows) => rows.reduce((a, [n, p]) => a + (Number(n) || 0) * (Number(p) || 0) / 100, 0);
 // The plain materials a resource name ends up giving (itself, or its contents).
 function packBundleContents(name) {
+  if (name === GEN_WIDGET_BOX) return { [genBoxNow()]: 1 };
   // Admin -> Pack Resources can override what a built-in item gives.
   const ov = packResourceConfig().gives[name];
   if (ov && typeof ov === "object") return Object.keys(ov).length ? ov : { [name]: 1 };
@@ -14618,6 +14935,7 @@ const PACK_RESOURCE_ALIASES = {
 function packResourceByName(name) {
   const raw = String(name || "").trim();
   if (!raw || packIsNonResourceColumn(raw)) return "";
+  if (genBoxIs(raw)) return GEN_WIDGET_BOX;
   const lower = raw.toLowerCase();
   if (PACK_RESOURCE_ALIASES[lower]) return PACK_RESOURCE_ALIASES[lower];
   return packAllResourceNames().find((r) => r.toLowerCase() === lower || materialDisplayName(r).toLowerCase() === lower)
@@ -14640,6 +14958,8 @@ function packEffectiveCols(table) {
     if (Number(ci) === link.priceCol) return;
     if (v) out[ci] = v; else delete out[ci];
   });
+  // The Gen widget box reads as the current Gen's widgets ("Gen 14 Widgets").
+  Object.keys(out).forEach((ci) => { if (genBoxIs(out[ci])) out[ci] = genBoxNow(); });
   return out;
 }
 let PACK_LINKS = null;          // { [tableId]: { pages:[], priceCol:0, cols:{ idx:name } } }
@@ -15749,6 +16069,38 @@ function vipRowLevel(tableId, ri) {
   const v = packLinkRaw(tableId).l.vipRows;
   return Array.isArray(v) ? Number(v[ri]) || 0 : 0;
 }
+// "Your offer" packs (owner, 3 Dec 2026; step 162): the game shows each player
+// only ONE price of the pack (link `oneOffer: true`). Each person's pick is kept
+// on the phone in localStorage "pack_my_offer" = { tableId: rowIndex }; no pick
+// = the highest price row. Plans use only that row.
+function packIsOneOffer(tableId) { return packLinkRaw(tableId).l.oneOffer === true; }
+function packMyOffers() {
+  try { const v = JSON.parse(localStorage.getItem("pack_my_offer") || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch (e) { return {}; }
+}
+function packOfferPicked(tableId) {
+  if (!packIsOneOffer(tableId)) return null;
+  const v = packMyOffers()[String(tableId)];
+  return Number.isInteger(v) && v >= 0 ? v : null;
+}
+function packOfferSig() { try { return localStorage.getItem("pack_my_offer") || ""; } catch (e) { return ""; } }
+// The row index plans use: the pick when it is a row with a price, else the highest price.
+function packOfferRow(table) {
+  if (!table) return -1;
+  const pc = packLinkFor(table.id).priceCol || 0, rows = table.rows || [];
+  const priceOf = (ri) => packParseNum(((rows[ri] || {}).cells || [])[pc]);
+  const p = packOfferPicked(table.id);
+  if (p != null && priceOf(p) > 0) return p;
+  let best = -1;
+  rows.forEach((r, ri) => { if (priceOf(ri) > 0 && (best < 0 || priceOf(ri) > priceOf(best))) best = ri; });
+  return best;
+}
+function packOfferSet(tableId, ri) {
+  const all = packMyOffers();
+  if (ri == null) delete all[String(tableId)]; else all[String(tableId)] = Number(ri);
+  try { localStorage.setItem("pack_my_offer", JSON.stringify(all)); } catch (e) { /* private window */ }
+  PACK_PLAN_CACHE.clear();
+  if (typeof budgetInvalidate === "function") budgetInvalidate();
+}
 function packIsFirstBuy(tableId) { return packLinkRaw(tableId).l.firstBuy === true; }
 // The first purchase reward is planned only while its hero still needs unlocking
 // (the last hero shard plan has her with unlock shards): anyone who has her
@@ -15859,7 +16211,7 @@ function ngFirstApplyDated(res) {
 }
 // What the built pack list depends on besides the tables (new heroes' copies,
 // the VIP tier for the VIP rows).
-function packBuiltSig() { return `${ngHeroSig()}|vip${vipTierNow()}`; }
+function packBuiltSig() { return `${ngHeroSig()}|vip${vipTierNow()}|off${packOfferSig()}`; }
 function packMineFind(id) { return MY_PACKS.find((x) => x.id === String(id)) || null; }
 // Weekly cards a visitor already bought whose rewards are still coming ({ tableId: { d, on } }).
 let MY_CARDS_ACTIVE = {};
@@ -16204,6 +16556,24 @@ function packOwnIds() {
   [packMyEdits(), packMyGifts(), packMyRowMax()].forEach((all) => Object.keys(all || {}).forEach((id) => { const v = all[id]; if (v && typeof v === "object" && Object.keys(v).length) out.add(String(id)); }));
   return out;
 }
+// Where a visitor's own amounts came from (step 161): localStorage pack_my_src =
+// { tableId: { k: "scan" | "edit", on: "yyyy-mm-dd" } }, latest wins, cleared on Reset.
+// Own amounts without an entry count as edited (no date).
+function packMySrc() {
+  try { const v = JSON.parse(localStorage.getItem("pack_my_src") || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch (e) { return {}; }
+}
+function packSrcSet(ids, k) {
+  if (IS_OWNER) return;
+  const all = packMySrc(), on = packDayKey(packStartOfToday());
+  (ids || []).forEach((id) => { all[String(id)] = { k, on }; });
+  try { localStorage.setItem("pack_my_src", JSON.stringify(all)); } catch (e) { /* blocked */ }
+}
+function packSrcClear(id) {
+  const all = packMySrc();
+  if (!(String(id) in all)) return;
+  delete all[String(id)];
+  try { localStorage.setItem("pack_my_src", JSON.stringify(all)); } catch (e) { /* blocked */ }
+}
 // How many things a visitor changed in one table (cells + free items + Max).
 function packOwnCount(id) {
   if (IS_OWNER) return 0;
@@ -16329,6 +16699,7 @@ function packColMultiplier(link, ci) {
 }
 function packOffersFor(table, keepEmpty) {
   const link = packLinkFor(table.id);
+  const oneOff = packIsOneOffer(table.id) ? packOfferRow(table) : -1;
   const cols = packEffectiveCols(table);
   const mapped = Object.keys(cols).filter((i) => cols[i]);
   if (!mapped.length) return [];
@@ -16352,6 +16723,8 @@ function packOffersFor(table, keepEmpty) {
       // VIP packs: only the levels the person's VIP tier has reached.
       const vipLv = vipRowLevel(table.id, ri);
       if (vipLv && vipLv > vipTierNow()) return null;
+      // "Your offer" packs: only the price this person's game offers.
+      if (oneOff >= 0 && ri !== oneOff) return null;
       return { price, gives, label, row: ri };
     })
     .filter((o) => o && o.price > 0 && (keepEmpty || Object.keys(o.gives).length));
@@ -16379,6 +16752,14 @@ function packStackText(reset) {
   return st ? t("pack_stack_text").replace("{d}", st.days).replace("{cap}", st.cap).replace("{n}", st.atOnce) : "";
 }
 function packResetOffsets(reset, day, horizon, win) {
+  // "anchor~from~until": only the runs from `from` up to (not on) `until` (the Gen widget
+  // box's runs split at a new Gen's day). Either may be empty.
+  if (typeof day === "string" && day.includes("~")) {
+    const [a, f, u] = day.split("~"), t0 = packStartOfToday();
+    const offOf = (k) => { const d = packParseDay(k || ""); return d ? Math.round((d - t0) / 86400000) : null; };
+    const lo = offOf(f), hi = offOf(u);
+    return packResetOffsets(reset, a || null, horizon, win).filter((o) => (lo == null || o >= lo) && (hi == null || o < hi));
+  }
   const out = [];
   // Stacked cards: purchase k's rewards have all arrived on day k*days-1.
   const st = packStackInfo(reset);
@@ -16515,6 +16896,9 @@ function packStartOfToday() {
 }
 function packParseDay(day) {
   if (typeof day !== "string" || !day) return null;
+  // "anchor~from~until" (a pack's runs cut at given days, packTableGroups): the anchor.
+  if (day.includes("~")) day = day.split("~")[0];
+  if (!day) return null;
   const d = new Date(day + "T00:00:00Z");
   return Number.isNaN(d.getTime()) ? null : d;
 }
@@ -16987,14 +17371,15 @@ function packShiningBonusOf(tb, link) {
 // most tables, so each table is built once and reused (kept with the other
 // built groups in PACK_GROUPS_CACHE; the key covers labels, currency and day).
 function packTableGroups(tb) {
-  const cacheKey = [tb.id, LANG, DISPLAY_CURRENCY, new Date().toDateString(), vipTierNow(), petMarksBuyAs()].join("|");
+  const gb = genBoxGens();
+  const cacheKey = [tb.id, LANG, DISPLAY_CURRENCY, new Date().toDateString(), vipTierNow(), petMarksBuyAs(), packOfferPicked(tb.id), gb ? `${gb.cur}:${gb.next ? gb.next.key : ""}:${gb.after ? gb.after.key : ""}` : ""].join("|");
   const per = PACK_GROUPS_CACHE.perTable;
   if (per && per.has(cacheKey)) return per.get(cacheKey);
   const groups = [];
   const link = packLinkFor(tb.id);
   // Shining City Pack: the first buy of each event day also gives free Glorious Tomes.
   const bonus = packShiningBonusOf(tb, link);
-  const done = () => { if (bonus) groups.forEach((g) => { g.dayBonus = bonus; }); if (per) per.set(cacheKey, groups); return groups; };
+  const done = () => { if (bonus) groups.forEach((g) => { g.dayBonus = bonus; }); packGenBoxSplit(tb, link, groups); if (per) per.set(cacheKey, groups); return groups; };
   if (link.pickCols > 0) { packPickGroups(tb, link).forEach((g) => groups.push(g)); return done(); }
   if (link.colOptions) { const g = packColumnOptionGroup(tb); if (g) { g.tables = [String(tb.id)]; groups.push(g); } return done(); }
   const offers = packOffersFor(tb, link.sequential).map((o) => ({ ...o, tableTitle: link.group && link.group !== (tb.title || "") ? link.group + " · " + (tb.title || t("packs_title")) : (tb.title || t("packs_title")), currency: link.currency }));
@@ -17029,6 +17414,27 @@ function packTableGroups(tb) {
     });
   }
   return done();
+}
+// The Gen widget box (Exclusive Gear Enhancement Special): the pack's runs before the next
+// Gen's day give this Gen's widgets, the runs from then on (up to the Gen after it) that
+// Gen's. Each group becomes one part per Gen, its runs cut with "anchor~from~until"
+// (packResetOffsets) and its buys counted per part (dayFrom / dayTo, packPurchaseUse).
+function packGenBoxSplit(tb, link, groups) {
+  const gb = genBoxGens(), now = genBoxNow();
+  if (!gb || !gb.next || gb.next.off > PACK_HORIZON_DAYS) return;
+  if (!(typeof link.reset === "number" && link.reset > 0 && link.reset < PACK_ONE_TIME_DAYS)) return;
+  if (!groups.some((g) => g.offers.some((o) => now in (o.gives || {})))) return;
+  const parts = [{ to: gb.next.key }, { gen: gb.next.gen, from: gb.next.key, to: gb.after ? gb.after.key : "" }];
+  const out = [];
+  groups.forEach((g) => {
+    if (!g.offers.some((o) => now in (o.gives || {}))) { out.push(g); return; }
+    const a = g.resetDay || "";
+    parts.forEach((pt) => {
+      const offers = pt.gen ? g.offers.map((o) => (now in (o.gives || {}) ? { ...o, gives: genBoxRename(o.gives, pt.from) } : o)) : g.offers;
+      out.push({ ...g, resetDay: `${a}~${pt.from || ""}~${pt.to || ""}`, offers, ...(pt.from ? { dayFrom: pt.from } : {}), ...(pt.to ? { dayTo: pt.to } : {}) });
+    });
+  });
+  groups.splice(0, groups.length, ...out);
 }
 function packGroupsForRaw(tables) {
   const groups = [];
@@ -17913,7 +18319,9 @@ function placePop(pop, anchor, opts) {
   const shown = maxH == null ? h : Math.min(h, maxH);
   const aw = area.right - area.left;
   if (w > aw) w = aw;
-  let left = opts.align === "center" ? a.left + a.width / 2 - w / 2 : r0.left;
+  // align "end": the pop's end edge on the button's end edge (right, or left in Arabic)
+  const rtl = document.documentElement.dir === "rtl";
+  let left = opts.align === "center" ? a.left + a.width / 2 - w / 2 : opts.align === "end" ? (rtl ? a.left : a.right - w) : r0.left;
   left = Math.max(area.left, Math.min(area.right - w, left));
   const top = up ? a.top - gap - shown : a.bottom + gap;
   const st = pop.style;
@@ -18182,6 +18590,8 @@ function pgSwMineCount() {
 function pgSwSync(c) {
   const key = PG_SW_PAIRS[TAB];
   const old = c.querySelector(":scope > [data-pgsw]");
+  // the Packs page (step 161) and My packs (step 164) have their own small "All | Mine N" switch in the title row
+  if (TAB === "packs" || TAB === "mypacks") { if (old) old.remove(); return; }
   if (!key || !pgSwShown("packs") || !pgSwShown("mypacks")) { if (old) old.remove(); return; }
   const head = c.querySelector(":scope > .page-head, :scope > .plx-head");
   if (!head) return;
@@ -18432,7 +18842,7 @@ async function renderPackCostBlock(containerEl, calcKey, groups, owned) {
   const base = PACK_COST_MODE === "full" ? needFull : (traded ? traded.still : needStill);
   const packGroups = packGroupsFor(tables, calcKey);
   const supplied = new Set();
-  tables.forEach((tb) => Object.values(packEffectiveCols(tb)).forEach((r) => { if (r === "Gems" && !packGemsCountFor(calcKey)) return; Object.keys(packBundleContents(r)).forEach((n) => supplied.add(n)); }));
+  tables.forEach((tb) => Object.values(packEffectiveCols(tb)).forEach((r) => { if (r === "Gems" && !packGemsCountFor(calcKey)) return; packColSupplies(r).forEach((n) => supplied.add(n)); }));
   const viaTrades = packNeedViaTrades(calcKey, base, supplied, targetDays);
   packSplitUncoverable(packGroups, viaTrades, calcKey);
   const need = viaTrades.need;
@@ -20440,6 +20850,8 @@ async function heroShardBudget() {
     if (r.notOut && r.notOut.date) {
       const rel = Math.max(0, Math.round((r.notOut.date - packStartOfToday()) / 86400000));
       rule("Mystery Points", wd, HERO_RULES.mysteryGive, HERO_RULES.mysteryGet, 1e6, { wk0: Math.max(1, Math.ceil(rel / 7)) });
+      // Its Gen's widgets only come from the Gen widget box bought on / after its release day.
+      rule(r.gKey, wd, 1, 1, 0);
       return;
     }
     rule(r.gKey, wd, 1, 1, 0);
@@ -20514,6 +20926,12 @@ async function budgetOwnedParts(calcKey, ownedNow, income) {
     Object.entries(AFFINITY_ITEM_VALUE).forEach(([k, v]) => add("Affinity", "item", (Number(inv[k]) || 0) * v, k));
     add("Speedups (minutes)", "bp", inv["Speedups (minutes)"], "General Speedups");
     add("Speedups (minutes)", "bp", inv["Expert Speedups (minutes)"], "Expert Speedups");
+    // Each expert's own sigils are taken off the need before it is saved ("pre": shown in the
+    // You have window, not added again). Experts Research gets what Experts Level leaves.
+    Object.keys(inv).filter((n) => / Sigils$/.test(n) && n !== "General Sigils").forEach((n) => {
+      const v = Number(inv[n]) || 0;
+      if (v > 0) (out[n] = out[n] || []).push({ k: "pre", n: v, name: n, sub: calcKey === "experts" ? "bw_src_pre" : "bw_src_pre_rs" });
+    });
     return out;
   }
   if (calcKey === "islands" || calcKey === "shining_skins") {
@@ -20955,7 +21373,7 @@ async function budgetForPage(calcKey, targetDays, opts = {}) {
   await ensurePetMarksState();
   const packGroups = packGroupsFor(tables, calcKey);
   const supplied = new Set();
-  tables.forEach((tb) => Object.values(packEffectiveCols(tb)).forEach((r) => { if (r === "Gems" && !packGemsCountFor(calcKey)) return; Object.keys(packBundleContents(r)).forEach((n) => supplied.add(n)); }));
+  tables.forEach((tb) => Object.values(packEffectiveCols(tb)).forEach((r) => { if (r === "Gems" && !packGemsCountFor(calcKey)) return; packColSupplies(r).forEach((n) => supplied.add(n)); }));
   const viaTrades = packNeedViaTrades(calcKey, needStill, supplied, targetDays);
   packSplitUncoverable(packGroups, viaTrades, calcKey);
   const need = viaTrades.need;
@@ -23901,6 +24319,7 @@ function materialIconSrc(name) {
   if (heroOwnShardIcon(name)) return heroOwnShardIcon(name);
   const hm = /^(.+) (Shards|Widgets)$/.exec(String(name));
   if (hm && HERO_IMG_BY_NAME[hm[1]]) return hm[2] === "Widgets" ? HERO_ITEM_ICON.widget : HERO_ITEM_ICON.shard(HERO_RARITY_BY_NAME[hm[1]]);
+  if (genBoxIs(name)) return HERO_ITEM_ICON.widget;
   if (/^Research Speedups/.test(name)) return "icons/speedup-research.png";
   if (BP_EXTRA_ICONS[name] || BP_SHARD_ICONS[name]) return BP_EXTRA_ICONS[name] || BP_SHARD_ICONS[name];
   const custom = packCustomResource(name), lower = String(name).toLowerCase();

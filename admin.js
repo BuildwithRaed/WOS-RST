@@ -4,7 +4,7 @@
 // renderAdminPage() (the stub there calls renderAdminPageMain()).
 // Keep it that way: a function other pages call belongs in app.js.
 // Build id: checked by loadAdminCode() (written by tools/stamp.js, don't edit).
-window.ADMIN_BUILD = "f4cfe6f27d";
+window.ADMIN_BUILD = "4f23b6a471";
 
 // ============================================================
 // ADMIN PAGE
@@ -2227,6 +2227,7 @@ async function renderAdminVisibility(body) {
       accessRow("cando", "Free now", "the Free now tile on Budgets and the small marks on the planner pages of what their own Backpack can upgrade now"),
       accessRow("bestupgrades", "Best upgrades", "the Best upgrades page (Planning), its \"Best next here\" cards on the planner pages and the unlock / march rows in its upgrade order; priced from your packs"),
       accessRow("islandscan", "Scan Storehouse (Islands)", "the 📷 Scan Storehouse button on the Islands page (My Island, Storehouse tabs, lighthouse levels); you teach the buildings first"),
+      accessRow("packscan", "📷 Scan packs", "Off: only you see the Scan buttons (Packs page and pack windows). On: everyone."),
       accessRow("goals", "Order of goals", "Order of goals with its By dates, the goal flags, the \"By your dates\" plan and hero targets on Budgets, and the goal tags on My Purchases; saved per visitor"),
     ].join(""))}
     ${parts.map((pt) => vupFoldHtml(pt, row)).join("")}

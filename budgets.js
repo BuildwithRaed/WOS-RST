@@ -5,7 +5,7 @@
 // code and the Budgets state other pages read (My Purchases, the Menu, the Dashboard,
 // recordBudgetNeeds / budgetInvalidate, admin.js / scan.js / the planner worker) stay
 // in app.js. The site loads the packed copy budgets.min.js (tools/stamp.js).
-window.BUDGETS_BUILD = "6d13d80f0d";
+window.BUDGETS_BUILD = "974a82beef";
 
 // Order of the Budgets page tiles (owner picked A, 22 Nov 2026): per person in
 // calc_state budget_page_order = { order: [calcKeys] }; display only. Pages
@@ -56,6 +56,86 @@ function cdaBudgetsAfterDraw() {
 }
 function cdaTileHtml() {
   return visitorCan("cando") ? `<button type="button" class="b3-tile b3-free" data-cdatile data-b3sheet="cando">${cdaTileInner()}</button>` : "";
+}
+// Packs counted in Budgets (step 165): a slim line under the total tile and a
+// window with a Count in Budgets switch per pack (the Packs page's tick, calc_state
+// "pack_budget_off"). One row per pack the person can see (templates, hidden-from-
+// visitor packs and the per-hero New Gen copies left out, like the Packs page);
+// an option set (one linkSet of option tables in one category) is one row whose
+// switch sets all its tables. Changes wait in BUDGET_PK_DRAFT (off ids) until Save.
+let BUDGET_PK_DRAFT = null;
+function budPackUnits() {
+  const tbs = (PACK_TABLES_CACHE || []).filter((tb) => !String(tb.id).startsWith("ng-") && !packLinkFor(tb.id).template);
+  const mine = new Set((MY_PACKS || []).map((x) => String(x.id)));
+  const units = [], bySet = new Map(), seen = [];
+  tbs.forEach((tb) => {
+    const l = packLinkFor(tb.id), g = mine.has(String(tb.id)) ? PACK_MINE_GROUP : String(l.group || "");
+    if (g && !seen.includes(g)) seen.push(g);
+    if (l.option && l.linkSet) {
+      const k = g + "|" + l.linkSet;
+      if (bySet.has(k)) { bySet.get(k).tbs.push(tb); return; }
+      const u = { g, tbs: [tb] }; bySet.set(k, u); units.push(u); return;
+    }
+    units.push({ g, tbs: [tb] });
+  });
+  const name = (u) => {
+    const ts = u.tbs.map((x) => String(x.title || "").trim());
+    if (ts.length === 1) return ts[0];
+    const heads = ts.map((x) => (x.includes(":") ? x.slice(0, x.indexOf(":")).trim() : ""));
+    const sg = (h) => h.toLowerCase().replace(/s\b/g, ""); // "Chief Gear" = "Chief Gears"
+    if (heads[0] && heads.every((h) => sg(h) === sg(heads[0]))) return heads.reduce((a, h) => (h.length < a.length ? h : a));
+    const ws = ts.map((x) => x.split(/\s+/)), out = [];
+    for (let k = 1; ; k++) { const w = ws[0][ws[0].length - k]; if (!w || ws.some((a) => a.length <= k || a[a.length - k].toLowerCase() !== w.toLowerCase())) break; out.unshift(w); }
+    return out.join(" ") || ts[0];
+  };
+  units.forEach((u) => { u.ids = u.tbs.map((x) => String(x.id)); u.name = name(u); });
+  const saved = (PACK_LINKS && PACK_LINKS.__order && Array.isArray(PACK_LINKS.__order.categories)) ? PACK_LINKS.__order.categories : [];
+  const order = [...saved.filter((g) => seen.includes(g)), ...seen.filter((g) => !saved.includes(g))];
+  const groups = [...order, ""].map((g) => ({ g, units: units.filter((u) => u.g === g).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })) })).filter((x) => x.units.length);
+  return { units, groups };
+}
+// The pack's picture: its first item (not the price or Gems).
+function budPackPic(tb) {
+  const l = packLinkFor(tb.id), pc = l.priceCol || 0, cols = packEffectiveCols(tb);
+  for (let ci = 0; ci < (tb.columns || []).length; ci++) {
+    if (ci === pc) continue;
+    const n = cols[ci] || String(tb.columns[ci] || "").trim();
+    if (!n || /gem/i.test(n)) continue;
+    const ic = pkIconHtml(n);
+    if (ic) return ic;
+  }
+  return "";
+}
+function budPackLineHtml(pu) {
+  if (!pu.units.length) return "";
+  const on = pu.units.filter((u) => u.ids.some((id) => packInBudgets(id))).length;
+  return `<button type="button" class="b3-tile b3-pkl" data-b3pkopen><span class="b3-pkl-ic" aria-hidden="true">&#128230;</span><span class="b3-pkl-t"><b>${esc(t("bpk_line").replace("{n}", on).replace("{m}", pu.units.length))}</b><small>${esc(t("bpk_line_sub"))}</small></span><span class="b3-pkl-go">${esc(t("bpk_choose"))} &#8250;</span></button>`;
+}
+function budPackSheetBody(pu, planIds) {
+  const off = BUDGET_PK_DRAFT || new Set();
+  const isOn = (u) => u.ids.some((id) => !off.has(id));
+  const onN = pu.units.filter(isOn).length;
+  const row = (u) => {
+    const tb = u.tbs[0], nOn = u.ids.filter((id) => !off.has(id)).length;
+    let often = "";
+    try { often = packSaleInfo(tb.id).often || ""; } catch (e) { often = ""; }
+    const sub = [often, u.ids.length > 1 ? (u.ids.length === 2 ? t("pkd_sides") : t("pkd_options").replace("{n}", u.ids.length)) : ""].filter(Boolean).join(" · ");
+    const inPlan = u.ids.some((id) => planIds.has(id));
+    const part = nOn > 0 && nOn < u.ids.length ? ` · ${t("bpk_part").replace("{n}", nOn).replace("{m}", u.ids.length)}` : "";
+    return `<label class="bpk-row"><span class="bpk-pic">${budPackPic(tb)}</span><span class="bpk-t"><b title="${esc(u.name)}">${esc(u.name)}</b><small>${esc(sub + part)}${inPlan ? ` <em class="bpk-in">${esc(t("bpk_in_plan"))}</em>` : ""}</small></span><input type="checkbox" class="pkv-sw" data-bpksw="${esc(u.ids.join(","))}" ${isOn(u) ? "checked" : ""} aria-label="${esc(t("pk_in_budgets"))}: ${esc(u.name)}" /></label>`;
+  };
+  return `<p class="bpk-tip">${esc(t("bpk_tip")).replace("{fast}", `<em>${esc(t("bpk_fast"))}</em>`)}</p>
+    <div class="bpk-warn">&#9888;&#65039; ${esc(t("bpk_warn"))}</div>
+    <div class="bpk-cnt"><b>${esc(t("bpk_count").replace("{n}", onN).replace("{m}", pu.units.length))}</b><button type="button" class="b3-a" data-bpkall ${onN === pu.units.length ? "disabled" : ""}>${esc(t("bpk_tick_all"))}</button></div>
+    ${pu.groups.map((g) => `<div class="bpk-gh"><span>${esc(g.g || t("packs_filter_none"))}</span><span>${esc(t("bpk_grp_n").replace("{n}", g.units.filter(isOn).length).replace("{m}", g.units.length))}</span></div>${g.units.map(row).join("")}`).join("")}`;
+}
+function budPackSheetHtml(pu, planIds) {
+  const title = t("bpk_title");
+  return `<div class="modal-overlay adm-sheet-wrap b3-sheet-wrap" data-b3bg><div class="modal-box adm-sheet b3-sheet bpk" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+    <div class="gs-head"><b style="flex:1; font-size:16px;">&#128230; ${esc(title)}</b>${closeXHtml("data-b3close")}</div>
+    <div class="bpk-body">${budPackSheetBody(pu, planIds)}</div>
+    <div class="bpk-foot"><button type="button" class="btn ghost" data-b3close>${esc(t("cancel"))}</button><button type="button" class="btn" data-bpksave disabled>${esc(t("bpk_save"))}</button></div>
+  </div></div>`;
 }
 // Budgets plan lines: the pack's own name only (no category, no option list); full title in the tooltip.
 function budPackNameHtml(title) {
@@ -2142,11 +2222,34 @@ async function renderBudgetsPageMain(opts = {}) {
       });
       const tin = {};
       [...(pg.trades || []), ...(pg.hiddenTrades || [])].filter((x) => x.to === m.n && x.getQty > 0).forEach((x) => { const e = tin[x.from] = tin[x.from] || { give: 0, get: 0 }; e.give += x.giveQty; e.get += x.getQty; });
-      Object.entries(tin).forEach(([from, e]) => { html += row(icn(from), t("bw_src_trade").replace("{from}", bwMatName(from)), t("bw_src_trade_sub").replace("{n}", bwMatFmt(from, e.give)).replace("{from}", bwMatName(from)), e.get, true); });
+      // Where the traded item came from (owner, 3 Dec 2026): its own sources (Backpack, typed,
+      // chests, items counted as it, VIP / daily / wheel / free gifts / Will buy) and, when this
+      // trade used only part of that pool, how much of it went here.
+      const allTr = [...(pg.trades || []), ...(pg.hiddenTrades || [])];
+      const srcTxt = (from) => {
+        const parts = [], lbl = { bp: t("bs_hv_backpack"), typed: t("bw_src_typed_s"), chest: t("bs_hv_chest"), vip: t("bw_src_vip_s"), daily: t("bw_src_daily"), wheel: t("bw_src_wheel_s"), gift: t("bw_src_gift"), coming: t("bw_src_coming") };
+        const addP = (l, v) => { v = Number(v) || 0; if (v <= 0) return; const e = parts.find((q) => q.l === l); if (e) e.v += v; else parts.push({ l, v }); };
+        ((pg.ownedParts || {})[from] || []).forEach((x) => { if (x.k !== "pre") addP(x.k === "item" ? dataName(x.name) : lbl[x.k] || x.k, x.n); });
+        ((pg.income || {})[from] || []).forEach((x) => addP(lbl[x.k] || lbl.coming, x.n));
+        const pool = Number(owned[from]) || 0, psum = parts.reduce((a, q) => a + q.v, 0);
+        if (pool - psum > Math.max(1, pool * 0.005)) addP(t("bw_src_other_s"), pool - psum);
+        const txt = parts.length ? parts.map((q) => `${q.l} ${bwMatFmt(from, q.v)}`).join(" + ") : t("bw_src_none");
+        return { txt, pool: Math.max(pool, psum) };
+      };
+      Object.entries(tin).forEach(([from, e]) => {
+        const s0 = srcTxt(from), giveAll = allTr.filter((x) => x.from === from && x.giveQty > 0).reduce((a, x) => a + x.giveQty, 0);
+        const part = s0.pool > 0 && Math.max(e.give, giveAll) < s0.pool * 0.995;
+        const sub = (part ? t("bw_src_trade_of").replace("{p}", bwMatFmt(from, s0.pool)) : t("bw_src_trade_sub")).replace("{n}", bwMatFmt(from, e.give)).replace("{from}", bwMatName(from)) + " · " + (part ? `(${s0.txt})` : t("bw_src_trade_from").replace("{s}", s0.txt));
+        html += row(icn(from), t("bw_src_trade").replace("{from}", bwMatName(from)), sub, e.get, true);
+      });
+      // Own amounts already taken off this need (e.g. Gareth's own sigils): shown, not counted again.
+      const pre = ((pg.ownedParts || {})[m.n] || []).filter((x) => x.k === "pre");
       const sum = rows.reduce((a, v) => a + (Number(v) || 0), 0), counted = Math.max(0, m.full - m.still);
       if (counted - sum > Math.max(1, m.full * 0.005)) html += row(glyph("&#8226;"), t("bw_src_other"), t("bw_src_other_sub"), counted - sum, true);
       const have = Math.max(sum, counted);
-      return `${bsNeedBoxesHtml({ need: m.full, have, short: m.still, fmt })}${html ? `<div class="bw-yh">${esc(t("bw_you_have"))}</div><div class="bs-hv">${html}</div>` : ""}`;
+      const preHtml = pre.map((x) => `<div class="meta bw-yh-n">&#127890; ${esc(t(x.sub || "bw_src_pre").replace("{n}", fmt(x.n)).replace("{item}", bwMatName(x.name)))}</div>`).join("");
+      const none = !html && m.full > 0 ? `<div class="meta bw-yh-n">${esc(t("bw_src_none"))}</div>` : "";
+      return `${bsNeedBoxesHtml({ need: m.full, have, short: m.still, fmt })}${html ? `<div class="bw-yh">${esc(t("bw_you_have"))}</div><div class="bs-hv">${html}</div>` : ""}${none}${preHtml}`;
     };
     const mchip = (m, i) => { BW_SUB["m" + i] = { title: bwMatName(m.n), pic: bwMatPic(m.n), html: matPop(m) }; return `<button type="button" class="bw-mx${m.still > 0 ? "" : " ok"}" data-bwsub="m${i}" title="${esc(`${bwMatName(m.n)}: ${t("bw_have_need").replace("{h}", bwMatFmt(m.n, m.have)).replace("{n}", bwMatFmt(m.n, m.full))}`)}">${bwMatPic(m.n)}<span class="bw-mxt"><span class="bw-mxn">${esc(bwMatName(m.n))}</span><span class="bw-mxv">${m.still > 0 ? `<b class="bad">${esc(bwMatFmt(m.n, m.still))}</b>` : `<b class="good">&#10003;</b>`} <span class="meta">/ ${esc(bwMatFmt(m.n, m.full))}</span></span></span></button>`; };
     const mOrd = short.slice().sort((a, b) => a.p - b.p).concat(mats.filter((m) => !(m.still > 0)));
@@ -2222,6 +2325,11 @@ async function renderBudgetsPageMain(opts = {}) {
       <div class="bw-foot"><button type="button" class="btn bw-open" data-gototab="${esc(tab0)}">${esc(t("bw_open").replace("{p}", title))}</button></div>
     </div></div>`;
   };
+  // Packs counted in Budgets (step 165): the line under the total, the window's rows.
+  const pkUnits = budPackUnits();
+  const pkPlanIds = new Set();
+  [combined.chosen].concat(pages_.filter((pg) => combined.dropped.includes(pg.calcKey)).map((pg) => pg.chosen)).forEach((pl) => { ((pl && pl.rows) || []).forEach((r) => (r.tables || []).forEach((id) => pkPlanIds.add(String(id)))); });
+  if (BUDGET_SHEET === "packs" && !BUDGET_PK_DRAFT) BUDGET_PK_DRAFT = new Set(pkUnits.units.flatMap((u) => u.ids).filter((id) => !packInBudgets(id)));
   const sheet = (() => {
     const sh = BUDGET_SHEET;
     if (!sh) return null;
@@ -2230,11 +2338,13 @@ async function renderBudgetsPageMain(opts = {}) {
     if (sh === "goals" && visitorCan("goals") && goalsCardHtml) return { title: t("goals_title"), info: goalsInfoHtml, html: goalsCardHtml };
     if (sh === "settings") return { title: t("t12x_settings"), html: settingsHtml };
     if (sh === "cando" && visitorCan("cando")) return { title: t("cdb_sheet_title"), html: `<div data-cdasheet>${cdaSheetInner()}</div>` };
+    if (sh === "packs" && pkUnits.units.length) return { title: t("bpk_title"), full: budPackSheetHtml(pkUnits, pkPlanIds) };
     if (sh === "missing" && missing.length && !startMode) return { title: missLabel, html: missing.map(missRow).join("") };
     if (sh.startsWith("page:")) { const x = B3_PAGES.find((y) => "page:" + y.pg.calcKey === sh); if (x) return x.bw || x.pg.missing || isNothing(x) ? { title: x.label, full: bwPageSheet(x) } : { title: x.pg.calcKey === "shining_skins" ? t("cs_page") : (x.glabel ? `${x.glabel} · ` : "") + x.label, html: pageSheet(x) }; }
     return null;
   })();
   if (BUDGET_SHEET && !sheet) BUDGET_SHEET = null;
+  if (BUDGET_SHEET !== "packs") BUDGET_PK_DRAFT = null;
   const sheetHtml = sheet && sheet.full ? sheet.full : sheet ? `<div class="modal-overlay adm-sheet-wrap b3-sheet-wrap" data-b3bg><div class="modal-box adm-sheet b3-sheet" role="dialog" aria-modal="true" aria-label="${esc(sheet.title)}"><div class="gs-head"><b style="flex:1; font-size:16px;">${sheet.info ? `<span class="has-info">${esc(sheet.title)}<button type="button" class="cg-i" data-info aria-expanded="false" aria-label="${esc(t("info_more"))}">${INFO_SVG}</button><span class="cg-tip" role="tooltip" data-infotip hidden>${sheet.info}</span></span>` : esc(sheet.title)}</b>${closeXHtml("data-b3close")}</div>${sheet.html}</div></div>` : "";
   if (planPending) holdPageHeight(true);
   keepFolds(content, () => { content.innerHTML = `
@@ -2242,7 +2352,7 @@ async function renderBudgetsPageMain(opts = {}) {
       <div class="plx-head b3-head"><h2>${esc(t("budgets_title"))}</h2>${setBtnHtml}<button type="button" class="b3-sq hd-btn" data-budgetrecalc title="${esc(t("budgets_recalc_hint"))}" aria-label="${esc(t("budgets_recalc"))}">&#8635;</button></div>
       <p class="desc">${esc(t("budgets_desc"))}</p>
       <div class="b3-cols">
-        ${startMode ? startHtml : `<div class="b3-left">${totalHtml}${cdaTileHtml()}${goalFlagsHtml}${lrHtml}</div>
+        ${startMode ? startHtml : `<div class="b3-left">${totalHtml}${budPackLineHtml(pkUnits)}${cdaTileHtml()}${goalFlagsHtml}${lrHtml}</div>
         <div class="b3-right">${tilesHtml}${missHtml}</div>`}
       </div>
       ${sheetHtml}
@@ -2401,7 +2511,33 @@ async function renderBudgetsPageMain(opts = {}) {
   content.querySelectorAll("[data-b3startmore]").forEach((b) => b.addEventListener("click", () => { B3_START_MORE = true; b3Redraw(); }));
   content.querySelectorAll("[data-b3startgoal]").forEach((b) => b.addEventListener("click", () => { BUDGET_SHEET = "goals"; BUDGET_GOAL_ADD = {}; b3Redraw(); }));
   const b3bg = content.querySelector("[data-b3bg]");
-  if (b3bg) b3bg.addEventListener("click", (e) => { if (e.target === b3bg || e.target.closest("[data-b3close]")) { BUDGET_SHEET = null; b3bg.remove(); } });
+  if (b3bg) b3bg.addEventListener("click", (e) => { if (e.target === b3bg || e.target.closest("[data-b3close]")) { BUDGET_SHEET = null; BUDGET_PK_DRAFT = null; b3bg.remove(); } });
+  content.querySelectorAll("[data-b3pkopen]").forEach((b) => b.addEventListener("click", () => { BUDGET_PK_DRAFT = null; BUDGET_SHEET = "packs"; b3Redraw(); }));
+  const bpk = content.querySelector(".bpk");
+  if (bpk) {
+    const body = bpk.querySelector(".bpk-body"), saveB = bpk.querySelector("[data-bpksave]");
+    const allIds = pkUnits.units.flatMap((u) => u.ids);
+    const start = new Set(allIds.filter((id) => !packInBudgets(id)));
+    const changed = () => allIds.some((id) => start.has(id) !== BUDGET_PK_DRAFT.has(id));
+    const redraw = () => { const y = body.scrollTop; body.innerHTML = budPackSheetBody(pkUnits, pkPlanIds); body.scrollTop = y; saveB.disabled = !changed(); };
+    saveB.disabled = !changed();
+    body.addEventListener("change", (e) => {
+      const sw = e.target.closest("[data-bpksw]");
+      if (!sw) return;
+      sw.dataset.bpksw.split(",").forEach((id) => { if (sw.checked) BUDGET_PK_DRAFT.delete(id); else BUDGET_PK_DRAFT.add(id); });
+      redraw();
+    });
+    body.addEventListener("click", (e) => { if (e.target.closest("[data-bpkall]")) { allIds.forEach((id) => BUDGET_PK_DRAFT.delete(id)); redraw(); } });
+    saveB.addEventListener("click", () => {
+      if (!changed()) return;
+      allIds.forEach((id) => { if (BUDGET_PK_DRAFT.has(id)) PACK_BUDGET_OFF[id] = true; else delete PACK_BUDGET_OFF[id]; });
+      saveCalcState("pack_budget_off", PACK_BUDGET_OFF);
+      PACK_PLAN_CACHE.clear();
+      budgetInvalidate();
+      BUDGET_SHEET = null; BUDGET_PK_DRAFT = null;
+      b3Redraw();
+    });
+  }
   content.querySelectorAll("[data-b3page]").forEach((el) => {
     const open = (e) => { if (arrangeOn(B3_ARR_KEY) || e.target.closest("input, label, button, a, .ds-h")) return; BUDGET_SHEET = "page:" + el.dataset.b3page; b3Redraw(); };
     el.addEventListener("click", open);
