@@ -1903,6 +1903,23 @@ const T = {
   backpack_pick_hero: { en: "Pick heroes to track their shards" },
   backpack_remove_hero: { en: "Remove" },
   backpack_all_added: { en: "All heroes of this kind are added." },
+  bp_gen_n: { en: "Gen {n}" },
+  bp_nogen: { en: "No Gen" },
+  bp_epic: { en: "Epic" },
+  bp_rare: { en: "Rare" },
+  bp_mythic: { en: "Mythic" },
+  bp_gen_heroes: { en: "Gen {n} heroes" },
+  bp_nogen_heroes: { en: "Heroes with no Gen" },
+  bp_sg_sum: { en: "{n} heroes · {s} shards" },
+  bp_sg_sum1: { en: "1 hero · {s} shards" },
+  bp_add_shards: { en: "Add hero shards" },
+  bp_add_gen_hero: { en: "+ Add a Gen {n} hero" },
+  bp_add_more_hero: { en: "+ Add a hero" },
+  bp_add_tap: { en: "Tap a hero to add its tile" },
+  bp_search_hero: { en: "Search a hero" },
+  bp_n_to_add: { en: "{n} to add" },
+  bp_added: { en: "added" },
+  bp_add_one: { en: "+ Add" },
   backpack_no_match: { en: "No items match your search." },
   troops_stats_title: { en: "Troops Stats" },
   target_label: { en: "Target" },
@@ -5909,7 +5926,7 @@ async function render() {
   if (MB_OPEN) mBarClose();
   mBarDraw();
   // Page pop-ups: close them when the page changes.
-  ["refineAdvModal", "drilldownModal", "gearSheet", "xsSheet"].forEach((id) => { const m = document.getElementById(id); if (m) m.style.display = "none"; });
+  ["refineAdvModal", "drilldownModal", "gearSheet", "xsSheet", "bpSgSheet"].forEach((id) => { const m = document.getElementById(id); if (m) m.style.display = "none"; });
   // The same page drawn again after a tap: keep its height and scroll place.
   const same = LAST_RENDER_TAB === TAB && !!content.firstElementChild, y0 = window.scrollY;
   RENDER_Y0 = y0; // the place before "Loading…" (Admin keeps it while admin.js loads)
@@ -13332,20 +13349,45 @@ async function renderInventory() {
       ${it.name === "XP 10" && gearXpOf(bp).xp + gearOrangeOf(bp).xp > 0 ? `<span class="bp-gx">${esc(t("gx_tile").replace("{n}", fmtShort(gearXpOf(bp).xp + gearOrangeOf(bp).xp)))}</span>` : ""}
     </button>`;
   };
+  // Hero shards as group tiles (owner picked B, 7 Dec 2026): Mythic heroes one tile per
+  // Gen (newest first, "No Gen" last), Epic one tile, Rare one tile; a tap opens a sheet
+  // with each hero's "<hero> Shards" amount. One "+ Add hero shards" tile, then Widgets.
+  const heroByName = (n) => (heroes || []).find((h) => h.name === n) || {};
+  const heroGen = (n) => Number(heroByName(n).generation) || 0;
+  const heroGroupsShown = () => {
+    const mine = (r) => ((heroGroups.find((g) => g.rarity === r) || { items: [] }).items).filter((it) => it.heroKey);
+    const leg = mine("Legendary"), out = [];
+    [...new Set(leg.map((it) => heroGen(it.heroKey)))].sort((a, b) => (a === 0) - (b === 0) || b - a)
+      .forEach((g) => out.push({ key: `g:${g}`, rarity: "Legendary", gen: g, items: leg.filter((it) => heroGen(it.heroKey) === g) }));
+    ["Epic", "Rare"].forEach((r) => { const its = mine(r); if (its.length) out.push({ key: `r:${r}`, rarity: r, items: its }); });
+    return out;
+  };
+  const sgLabel = (sg) => (sg.rarity !== "Legendary" ? t(sg.rarity === "Epic" ? "bp_epic" : "bp_rare") : sg.gen ? t("bp_gen_n").replace("{n}", sg.gen) : t("bp_nogen"));
+  const sgTitle = (sg) => (sg.rarity !== "Legendary" ? t(sg.rarity === "Epic" ? "backpack_epic_heroes" : "backpack_rare_heroes") : sg.gen ? t("bp_gen_heroes").replace("{n}", sg.gen) : t("bp_nogen_heroes"));
+  const sgTotal = (items) => items.reduce((a, it) => a + (Number(bp[it.name]) || 0), 0);
+  const sgTile = (sg) => {
+    const v = sgTotal(sg.items), faces = sg.items.map((it) => heroByName(it.heroKey).image_url).filter(Boolean), more = sg.items.length - Math.min(3, faces.length);
+    return `<button type="button" class="bp-tile bp-sgrp bp-${esc(sg.rarity.toLowerCase())}" data-bpsgrp="${esc(sg.key)}" title="${esc(sgTitle(sg))}"><span class="bp-sgpic"><img class="bp-item" src="${esc(HERO_ITEM_ICON.shard(sg.rarity))}" alt="" loading="lazy" />${faces.length ? `<span class="bp-sgf">${faces.slice(0, 3).map((u) => `<img src="${esc(u)}" alt="" loading="lazy" />`).join("")}${more > 0 ? `<em>+${more}</em>` : ""}</span>` : ""}</span><span class="bp-qty${v ? "" : " zero"}">${fmtShort(v)}</span><span class="bp-name">${esc(sgLabel(sg))} · ${sg.items.length}</span></button>`;
+  };
+  const heroCells = (q) => {
+    const sgs = heroGroupsShown().filter((sg) => !q || (sgLabel(sg) + " " + sgTitle(sg) + " " + sg.items.map((it) => it.name + " " + it.hero).join(" ")).toLowerCase().includes(q));
+    const wid = heroGroups.flatMap((g) => g.items.filter((it) => it.widgetsAll).filter((it) => !q || (it.name + " " + g.title).toLowerCase().includes(q)));
+    const add = q || !heroGroups.length ? [] : [`<button type="button" class="bp-tile bp-add" data-bpaddshards><span class="bp-ph">+</span><span class="bp-name">${esc(t("bp_add_shards"))}</span></button>`];
+    const leg = sgs.filter((sg) => sg.rarity === "Legendary");
+    return leg.map(sgTile).concat(wid.map((it) => tile(it, false)), sgs.filter((sg) => sg.rarity !== "Legendary").map(sgTile), add);
+  };
   const drawGroups = () => {
     const shown = BP_TAB === tabs[0] ? groups : BP_TAB === speedupsTab ? groups.filter((g) => g.speedups) : BP_TAB === shardTab ? groups.filter((g) => g.heroShards) : groups.filter((g) => g.title === BP_TAB);
     const q = BP_SEARCH.trim().toLowerCase();
-    const addTileFor = (g) => `<button type="button" class="bp-tile bp-add" data-bpaddhero="${esc(g.rarity)}"><span class="bp-ph">+</span><span class="bp-name">${esc(BP_TAB === tabs[0] ? g.title : t("backpack_add_hero"))}</span></button>`;
     if (BP_TAB === tabs[0]) {
       // One grid in game order; speedup tiles say their kind, hero groups
       // keep their "+" tile right after their heroes.
       const rank = (n, list) => { const i = list.indexOf(n); return i === -1 ? list.length : i; };
       const flat = groups.filter((g) => !g.speedups && !g.rarity).flatMap((g) => g.items.map((it) => ({ it, g }))).sort((a, b) => rank(a.it.name, BP_GAME_ORDER) - rank(b.it.name, BP_GAME_ORDER));
       const speeds = groups.filter((g) => g.speedups).flatMap((g) => g.items.map((it) => ({ it, g }))).sort((a, b) => rank(a.it.name, BP_SPEEDUP_ORDER) - rank(b.it.name, BP_SPEEDUP_ORDER));
-      const heroPart = groups.filter((g) => g.rarity).map((g) => ({ g, items: g.items }));
       const match = (it, g) => !q || (it.name + " " + (it.hero || materialDisplayName(it.name)) + " " + g.title).toLowerCase().includes(q);
       const cells = flat.filter(({ it, g }) => match(it, g)).map(({ it, g }) => tile(it, false))
-        .concat(heroPart.flatMap(({ g, items }) => items.filter((it) => match(it, g)).map((it) => tile(it, false)).concat(q ? [] : [addTileFor(g)])));
+        .concat(heroCells(q));
       const speedCells = speeds.filter(({ it, g }) => match(it, g)).map(({ it, g }) => tile(it, true, g.title.replace(/ Speedups$/, "")));
       document.getElementById("bpGroups").innerHTML = cells.length || speedCells.length
         ? (cells.length ? `<div class="bp-grid" style="margin-top:12px;">${cells.join("")}</div>` : "")
@@ -13353,13 +13395,13 @@ async function renderInventory() {
         : `<div class="empty">${esc(t("backpack_no_match"))}</div>`;
       return;
     }
-    const html = shown.map((g) => {
+    const hc = shown.some((g) => g.rarity) ? heroCells(q) : [];
+    const html = shown.filter((g) => !g.rarity).map((g) => {
       const items = q ? g.items.filter((it) => (it.name + " " + (it.hero || materialDisplayName(it.name)) + " " + g.title).toLowerCase().includes(q)) : g.items;
-      const addTile = g.rarity && !q ? addTileFor(g) : "";
-      if (!items.length && !addTile) return "";
+      if (!items.length) return "";
       return `<div class="bp-head"><h3>${esc(g.title)}</h3><span class="meta">${g.speedups ? fmtMin(minutesOf(g)) : esc(t("backpack_items_count").replace("{n}", g.items.length))}</span></div>
-        <div class="bp-grid">${items.map((it) => tile(it, g.speedups)).join("")}${addTile}</div>`;
-    }).join("");
+        <div class="bp-grid">${items.map((it) => tile(it, g.speedups)).join("")}</div>`;
+    }).join("") + (hc.length ? `<div class="bp-grid" style="margin-top:12px;">${hc.join("")}</div>` : "");
     document.getElementById("bpGroups").innerHTML = html ? (BP_TAB === speedupsTab && !q ? `<div style="margin-top:12px;">${speedSummary()}</div>` : "") + html : `<div class="empty">${esc(t("backpack_no_match"))}</div>`;
   };
   // Top card: when the Backpack was last saved, how many
@@ -13545,33 +13587,127 @@ async function renderInventory() {
       renderInventory();
     };
   };
+  // Bottom sheet (phones) / window (PC) for the hero shard groups and the add picker.
+  const sgSheet = () => {
+    const old = document.getElementById("bpSgSheet");
+    if (old) old.remove();
+    const ov = document.createElement("div"); ov.id = "bpSgSheet"; ov.className = "modal-overlay xs-ov"; document.body.appendChild(ov);
+    ov.style.display = "flex";
+    return ov;
+  };
+  const sgClose = () => { const ov = document.getElementById("bpSgSheet"); if (ov) ov.remove(); };
+  const sgWire = (ov, onClose) => {
+    const sw = wireSheetSwipe(ov, { box: ".bpsg", close: onClose });
+    ov.onclick = (ev) => { if (sw.dragged) return; if (ev.target === ov || ev.target.closest("[data-bpsgclose]")) onClose(); };
+  };
+  const openSgSheet = (key) => {
+    const sg = heroGroupsShown().find((x) => x.key === key);
+    if (!sg) return;
+    const rows = sg.items.slice();
+    let heroesChanged = false;
+    const ov = sgSheet();
+    const close = () => { sgClose(); if (heroesChanged) renderInventory(); };
+    const shardIc = HERO_ITEM_ICON.shard(sg.rarity);
+    const draw = () => {
+      const box0 = ov.querySelector(".bpsg"), top = box0 ? box0.scrollTop : 0;
+      const tot = sgTotal(rows);
+      const sum = rows.length === 1 ? t("bp_sg_sum1").replace("{s}", tot.toLocaleString()) : t("bp_sg_sum").replace("{n}", rows.length).replace("{s}", tot.toLocaleString());
+      ov.innerHTML = `<div class="modal-box xs bpsg" role="dialog" aria-labelledby="bpSgT"><div class="xs-grab" data-cgwgrab aria-hidden="true"></div>
+        <div class="xs-h"><img class="bpsg-hi" src="${esc(shardIc)}" alt="" /><b id="bpSgT">${esc(sgTitle(sg))}<small>${esc(sum)}</small></b>${closeXHtml("data-bpsgclose", "xs-x")}</div>
+        <div class="bpsg-rows">${rows.map((it) => {
+          const v = Number(bp[it.name]) || 0, h = heroByName(it.heroKey), own = heroOwnShardIcon(it.name);
+          return `<div class="bpsg-r"><span class="bp-heroic"><img class="bp-item" src="${esc(own || shardIc)}" alt="" loading="lazy" />${!own && h.image_url ? `<img class="bp-face" src="${esc(h.image_url)}" alt="" loading="lazy" />` : ""}</span>
+            <span class="bpsg-n">${esc(it.hero)}</span>
+            <span class="pur-step"><button type="button" data-bpsgst="${esc(it.name)}|-1" aria-label="−"${v ? "" : " disabled"}>&minus;</button><input type="number" min="0" inputmode="numeric" data-bpsgq="${esc(it.name)}" value="${v}" aria-label="${esc(it.hero)}" /><button type="button" data-bpsgst="${esc(it.name)}|1" aria-label="+">+</button></span>
+            <button type="button" class="bpsg-x" data-bpsgrm="${esc(it.heroKey)}" aria-label="${esc(t("backpack_remove_hero"))}" title="${esc(t("backpack_remove_hero"))}">&times;</button></div>`;
+        }).join("")}</div>
+        <button type="button" class="bpsg-add" data-bpsgadd>${esc(sg.rarity === "Legendary" && sg.gen ? t("bp_add_gen_hero").replace("{n}", sg.gen) : t("bp_add_more_hero"))}</button></div>`;
+      const box = ov.querySelector(".bpsg");
+      if (box) box.scrollTop = top;
+    };
+    const setQ = (name, v) => {
+      v = Math.max(0, Math.round(Number(v) || 0));
+      if (v) bp[name] = v; else delete bp[name];
+      saveCalcState("backpack", bp);
+      budgetInvalidate(); // planner pages read these amounts
+      drawGroups(); drawTop();
+      draw();
+    };
+    draw();
+    sgWire(ov, close);
+    ov.addEventListener("click", (ev) => {
+      const st = ev.target.closest("[data-bpsgst]");
+      if (st) { const [n, d] = st.dataset.bpsgst.split("|"); setQ(n, (Number(bp[n]) || 0) + Number(d)); return; }
+      const rm = ev.target.closest("[data-bpsgrm]");
+      if (rm) {
+        const hero = rm.dataset.bpsgrm, i = myHeroes.indexOf(hero);
+        if (i !== -1) myHeroes.splice(i, 1);
+        const at = rows.findIndex((it) => it.heroKey === hero);
+        if (at !== -1) { delete bp[rows[at].name]; rows.splice(at, 1); }
+        saveCalcState("backpack", bp);
+        saveCalcState("backpack_heroes", myHeroes);
+        budgetInvalidate();
+        heroesChanged = true;
+        if (!rows.length) { close(); return; }
+        draw();
+        return;
+      }
+      if (ev.target.closest("[data-bpsgadd]")) { sgClose(); openAddPicker(sg.rarity, sg.rarity === "Legendary" && sg.gen ? sg.gen : null); }
+    });
+    ov.addEventListener("change", (ev) => { const i = ev.target.closest("[data-bpsgq]"); if (i) setQ(i.dataset.bpsgq, i.value); });
+    ov.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target.closest("[data-bpsgq]")) { ev.preventDefault(); ev.target.blur(); } });
+  };
+  // "+ Add hero shards" (owner approved the mock-up, 7 Dec 2026): Mythic | Epic | Rare
+  // switch, a search box, heroes by Gen (newest first); a tap adds that hero's tile at
+  // once, heroes already added are greyed with ✓. Done (✕, outside, Esc) redraws the page.
+  const openAddPicker = (rarity, gen) => {
+    let r = heroGroups.some((g) => g.rarity === rarity) ? rarity : (heroGroups[0] || {}).rarity, q = "", added = false;
+    const ov = sgSheet();
+    const segKey = { Legendary: "bp_mythic", Epic: "bp_epic", Rare: "bp_rare" };
+    const close = () => { sgClose(); if (added) renderInventory(); };
+    const listHtml = () => {
+      const grp = heroGroups.find((x) => x.rarity === r);
+      const all = (grp ? grp.all : []).filter((h) => !q || (h.name + " " + dataName(h.name)).toLowerCase().includes(q));
+      const gens = [...new Set(all.map((h) => Number(h.generation) || 0))].sort((a, b) => (a === 0) - (b === 0) || b - a);
+      if (!gens.length) return `<div class="meta" style="padding:10px 0;">${esc(t("backpack_no_match"))}</div>`;
+      return gens.map((g) => {
+        const hs = all.filter((h) => (Number(h.generation) || 0) === g), left = hs.filter((h) => !myHeroes.includes(h.name)).length;
+        return `<div class="bpa-g" data-bpagen="${g}"><div class="bpa-gh"><b>${esc(g ? t("bp_gen_n").replace("{n}", g) : t("bp_nogen"))}</b><span>${esc(t("bp_n_to_add").replace("{n}", left))}</span></div>
+          <div class="bpa-grid">${hs.map((h) => { const on = myHeroes.includes(h.name);
+            return `<button type="button" class="bpa-h bpa-${esc(h.rarity.toLowerCase())}${on ? " on" : ""}" data-bppick="${esc(h.name)}"${on ? ` disabled aria-disabled="true"` : ""}><span class="bpa-f">${h.image_url ? `<img src="${esc(h.image_url)}" alt="" loading="lazy" />` : `<i>${esc(h.name[0])}</i>`}${on ? `<em aria-hidden="true">&#10003;</em>` : ""}</span><b>${esc(dataName(h.name))}</b><small>${esc(on ? t("bp_added") : t("bp_add_one"))}</small></button>`; }).join("")}</div></div>`;
+      }).join("");
+    };
+    ov.innerHTML = `<div class="modal-box xs bpsg bpa" role="dialog" aria-labelledby="bpSgT"><div class="xs-grab" data-cgwgrab aria-hidden="true"></div>
+      <div class="xs-h"><img class="bpsg-hi" src="${esc(HERO_ITEM_ICON.shard("Legendary"))}" alt="" /><b id="bpSgT">${esc(t("bp_add_shards"))}<small>${esc(t("bp_add_tap"))}</small></b>${closeXHtml("data-bpsgclose", "xs-x")}</div>
+      <div class="bpa-seg" role="tablist" data-bpaseg></div>
+      <input type="search" class="bpa-q" data-bpaq placeholder="${esc(t("bp_search_hero"))}" aria-label="${esc(t("bp_search_hero"))}" />
+      <div class="bpa-list" data-bpalist></div>
+      <div class="bpsg-foot"><button class="btn bpa-done" type="button" data-bpsgclose>${esc(t("pkv_done"))}</button></div></div>`;
+    const draw = () => {
+      ov.querySelector("[data-bpaseg]").innerHTML = heroGroups.map((x) => `<button type="button" role="tab" aria-selected="${x.rarity === r}"${x.rarity === r ? ` class="on"` : ""} data-bpaddseg="${esc(x.rarity)}">${esc(t(segKey[x.rarity]))}</button>`).join("");
+      const ic = ov.querySelector(".bpsg-hi"); if (ic) ic.src = HERO_ITEM_ICON.shard(r);
+      ov.querySelector("[data-bpalist]").innerHTML = listHtml();
+    };
+    draw();
+    sgWire(ov, close);
+    if (gen) { const el = ov.querySelector(`[data-bpagen="${gen}"]`); if (el) el.scrollIntoView({ block: "start" }); }
+    ov.querySelector("[data-bpaq]").addEventListener("input", (ev) => { q = ev.target.value.trim().toLowerCase(); ev.target.defaultValue = ev.target.value; ov.querySelector("[data-bpalist]").innerHTML = listHtml(); });
+    ov.addEventListener("click", (ev) => {
+      const sb0 = ev.target.closest("[data-bpaddseg]");
+      if (sb0) { r = sb0.dataset.bpaddseg; draw(); const box = ov.querySelector(".bpsg"); if (box) box.scrollTop = 0; return; }
+      const pk = ev.target.closest("[data-bppick]");
+      if (pk && !pk.disabled) {
+        const n = pk.dataset.bppick;
+        if (!myHeroes.includes(n)) { myHeroes.push(n); saveCalcState("backpack_heroes", myHeroes); added = true; }
+        ov.querySelector("[data-bpalist]").innerHTML = listHtml();
+      }
+    });
+  };
   document.getElementById("bpGroups").addEventListener("click", (e) => {
     if (e.target.closest("[data-bpwidgets]")) { openWidgetsBox(); return; }
-    const addEl = e.target.closest("[data-bpaddhero]");
-    if (addEl) {
-      const g = heroGroups.find((x) => x.rarity === addEl.dataset.bpaddhero);
-      const left = g.all.filter((h) => !myHeroes.includes(h.name));
-      const modal = openModal(`<div class="modal-box" style="max-width:520px; max-height:80vh; overflow-y:auto;">
-          <h2 style="margin:0 0 4px; font-size:16px;">${esc(g.title)}</h2>
-          <p class="desc" style="margin:0 0 10px;">${esc(t("backpack_pick_hero"))}</p>
-          ${left.length ? `<div class="bp-grid">${left.map((h) => `<button type="button" class="bp-tile bp-hero bp-${esc(h.rarity.toLowerCase())}" data-bppick="${esc(h.name)}">${h.image_url ? `<img src="${esc(h.image_url)}" alt="" loading="lazy" />` : `<span class="bp-ph">${esc(h.name[0])}</span>`}<span class="bp-name">${esc(dataName(h.name))}</span></button>`).join("")}</div>` : `<div class="meta">${esc(t("backpack_all_added"))}</div>`}
-          <div style="text-align:end; margin-top:12px;"><button class="btn" type="button" data-bpdone>${esc(t("save"))}</button></div>
-        </div>`);
-      // Tap to tick heroes, then Save adds them all.
-      const picked = new Set();
-      modal.querySelectorAll("[data-bppick]").forEach((b) => b.addEventListener("click", () => {
-        const n = b.dataset.bppick;
-        if (picked.has(n)) { picked.delete(n); b.style.borderColor = ""; b.style.boxShadow = ""; }
-        else { picked.add(n); b.style.borderColor = "var(--ice)"; b.style.boxShadow = "0 0 0 2px var(--ice) inset"; }
-      }));
-      modal.querySelector("[data-bpdone]").onclick = () => {
-        modal.style.display = "none";
-        if (!picked.size) return;
-        heroes.forEach((h) => { if (picked.has(h.name) && !myHeroes.includes(h.name)) myHeroes.push(h.name); });
-        saveHeroes();
-      };
-      return;
-    }
+    const sgEl = e.target.closest("[data-bpsgrp]");
+    if (sgEl) { openSgSheet(sgEl.dataset.bpsgrp); return; }
+    if (e.target.closest("[data-bpaddshards]")) { openAddPicker("Legendary", null); return; }
     const tileEl = e.target.closest("[data-bpitem]");
     if (!tileEl) return;
     const name = tileEl.dataset.bpitem;
