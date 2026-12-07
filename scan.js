@@ -5,7 +5,7 @@
 // openBackpackScanMain()). Keep it that way: anything another page uses belongs in
 // app.js (SCAN_SIZE_COLORS, bpItemTab, SCAN_LEARNED, scanLearnedLoad …).
 // Build id: checked by loadScanCode() (written by tools/stamp.js, don't edit).
-window.SCAN_BUILD = "3d8fe4b982";
+window.SCAN_BUILD = "7b4ceb4ff1";
 
 
 // ---- Backpack: read game screenshots ----
@@ -521,6 +521,134 @@ function scanGenLabel(td) {
   blobs.forEach((b) => b.px.forEach((p) => { const x = p % w; g.fillRect(pad + x * k, pad + ((p - x) / w) * k, k, k); }));
   return c;
 }
+// The Gen number of a widget box from its "S15" label (null when none or not read).
+async function scanGenNumber(worker, td) {
+  const label = scanGenLabel(td);
+  if (!label) return null;
+  const g = /\d+/.exec((await scanRead(worker, label, { tessedit_pageseg_mode: "7", tessedit_char_whitelist: "0123456789" })).text);
+  return g && Number(g[0]) >= 1 && Number(g[0]) <= 40 ? Number(g[0]) : null;
+}
+// A tile (140 × 140 RGBA) as a picture to show.
+function scanTdUrl(td) {
+  const c = scanCanvas(140, 140);
+  c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(td), 140, 140), 0, 0);
+  return c.toDataURL("image/jpeg", 0.85);
+}
+// A Gen widget box cut out of its tile (owner, 7 Dec 2026, the method of the owner's cut-outs):
+// the tile's square background and frame taken away (a smooth colour fit of the tile's edge),
+// the count at the bottom right painted out from its neighbours, the "S15" label kept, soft
+// edges; 128 px PNG with transparency (data URL). td = the tile at 140 × 140 (RGBA).
+function scanCleanGenBox(td) {
+  const F = 2, S0 = 140, B = 2, N = (S0 - 2 * B) * F, STEP = 7;
+  // 1. inside the frame, at 2× (bilinear)
+  const a = new Float32Array(N * N * 3);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const sx = B + (x + 0.5) / F - 0.5, sy = B + (y + 0.5) / F - 0.5, x0 = Math.floor(sx), y0 = Math.floor(sy), fx = sx - x0, fy = sy - y0;
+    for (let c = 0; c < 3; c++) {
+      const p = (xx, yy) => td[(Math.min(S0 - 1, yy) * S0 + Math.min(S0 - 1, xx)) * 4 + c];
+      a[(y * N + x) * 3 + c] = p(x0, y0) * (1 - fx) * (1 - fy) + p(x0 + 1, y0) * fx * (1 - fy) + p(x0, y0 + 1) * (1 - fx) * fy + p(x0 + 1, y0 + 1) * fx * fy;
+    }
+  }
+  const idx = (x, y) => y * N + x;
+  // 2. the count (white digits) at the bottom right, painted out from the pixels around it
+  let dig = new Uint8Array(N * N);
+  for (let y = Math.floor(N * 0.7); y < N; y++) for (let x = Math.floor(N * 0.76); x < N; x++) {
+    const i = idx(x, y) * 3, mn = Math.min(a[i], a[i + 1], a[i + 2]), mx = Math.max(a[i], a[i + 1], a[i + 2]);
+    if (mn > 185 && mx - mn < 60) dig[idx(x, y)] = 1;
+  }
+  const grow = (m, r) => { // square dilation
+    const o = new Uint8Array(N * N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (m[idx(x, y)]) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < N && yy < N) o[idx(xx, yy)] = 1; }
+    return o;
+  };
+  const shrink = (m, r) => { const inv = m.map((v) => 1 - v); return grow(inv, r).map((v) => 1 - v); };
+  dig = grow(dig, 4 * F); // its dark outline too
+  { // fill from the edge of the hole inwards (onion peel)
+    let left = dig.slice(), any = true;
+    while (any) {
+      any = false; const upd = [];
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        if (!left[idx(x, y)]) continue;
+        let s0 = 0, s1 = 0, s2 = 0, n = 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N || left[idx(xx, yy)]) continue; const j = idx(xx, yy) * 3; s0 += a[j]; s1 += a[j + 1]; s2 += a[j + 2]; n++; }
+        if (n) upd.push([idx(x, y), s0 / n, s1 / n, s2 / n]);
+      }
+      upd.forEach(([k, r, g, b]) => { a[k * 3] = r; a[k * 3 + 1] = g; a[k * 3 + 2] = b; left[k] = 0; any = true; });
+    }
+  }
+  // 3. the background: everything reached from the tile's edge without crossing an outline
+  // (the game draws items with dark outlines; the tile's colour, its frame and the space
+  // around it change slowly). Measured on a lightly blurred copy (JPEG noise).
+  const bl = new Float32Array(N * N * 3);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) for (let ch = 0; ch < 3; ch++) {
+    let s = 0, n = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue; s += a[idx(xx, yy) * 3 + ch]; n++; }
+    bl[idx(x, y) * 3 + ch] = s / n;
+  }
+  const step = (p, q) => { const i = p * 3, j = q * 3; return Math.hypot(bl[i] - bl[j], bl[i + 1] - bl[j + 1], bl[i + 2] - bl[j + 2]); };
+  const bgm = new Uint8Array(N * N), st0 = [];
+  for (let i = 0; i < N; i++) [idx(i, 0), idx(i, N - 1), idx(0, i), idx(N - 1, i)].forEach((k) => { if (!bgm[k]) { bgm[k] = 1; st0.push(k); } });
+  while (st0.length) {
+    const q = st0.pop(), x = q % N, y = (q - x) / N;
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N) return; const j = idx(xx, yy); if (!bgm[j] && step(q, j) < STEP) { bgm[j] = 1; st0.push(j); } });
+  }
+  let fg = bgm.map((v) => 1 - v);
+  fg = grow(shrink(fg, F), F); // open: thin threads of the outline left on the background
+  // pieces big enough (the chest, the S label's letters); holes filled
+  const lab = new Int32Array(N * N), sizes = [0], deep = [0];
+  for (let k = 0; k < N * N; k++) {
+    if (!fg[k] || lab[k]) continue;
+    const id = sizes.length, st = [k]; lab[k] = id; let n = 0;
+    let dp = 0;
+    while (st.length) { const q = st.pop(); n++; const x = q % N, y = (q - x) / N; dp = Math.max(dp, Math.min(x, y, N - 1 - x, N - 1 - y)); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N) return; const j = idx(xx, yy); if (fg[j] && !lab[j]) { lab[j] = id; st.push(j); } }); }
+    sizes.push(n); deep.push(dp);
+  }
+  const big = Math.max(1, ...sizes), minSz = Math.max(30 * F * F, big * 0.004);
+  let keep = new Uint8Array(N * N);
+  // (a small piece that stays near the edge is the frame's shadow at a corner)
+  const ok = sizes.map((n, i) => i > 0 && n >= minSz && !(n < big * 0.03 && deep[i] < N * 0.14));
+  for (let k = 0; k < N * N; k++) keep[k] = ok[lab[k]] ? 1 : 0;
+  { // fill holes: what the outside can't reach
+    const out = new Uint8Array(N * N), st = [];
+    for (let i = 0; i < N; i++) [idx(i, 0), idx(i, N - 1), idx(0, i), idx(N - 1, i)].forEach((k) => { if (!keep[k] && !out[k]) { out[k] = 1; st.push(k); } });
+    while (st.length) { const q = st.pop(), x = q % N, y = (q - x) / N; [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N) return; const j = idx(xx, yy); if (!keep[j] && !out[j]) { out[j] = 1; st.push(j); } }); }
+    for (let k = 0; k < N * N; k++) if (!out[k]) keep[k] = 1;
+  }
+  // 5. soft edges: a small blur of the mask; the edge pixels' colour unmixed from the
+  // background around them
+  const core = shrink(keep, 1);
+  let al = new Float32Array(N * N);
+  for (let k = 0; k < N * N; k++) al[k] = keep[k];
+  for (let pass = 0; pass < 2; pass++) {
+    const o = new Float32Array(N * N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let s = 0, n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue; s += al[idx(xx, yy)]; n++; } o[idx(x, y)] = s / n; }
+    al = o;
+  }
+  const bg = new Float32Array(N * N * 3);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const k = idx(x, y); if (core[k] || al[k] <= 0) continue;
+    let s0 = 0, s1 = 0, s2 = 0, n = 0;
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue; const j = idx(xx, yy); if (keep[j]) continue; s0 += a[j * 3]; s1 += a[j * 3 + 1]; s2 += a[j * 3 + 2]; n++; }
+    if (n) { bg[k * 3] = s0 / n; bg[k * 3 + 1] = s1 / n; bg[k * 3 + 2] = s2 / n; } else al[k] = keep[k];
+  }
+  for (let k = 0; k < N * N; k++) if (core[k]) al[k] = 1;
+  let x0 = N, y0 = N, x1 = -1, y1 = -1;
+  const c = scanCanvas(N, N);
+  const g = c.getContext("2d"), img = g.createImageData(N, N);
+  for (let k = 0; k < N * N; k++) {
+    const A = al[k], u = Math.max(0.05, A);
+    for (let ch = 0; ch < 3; ch++) { const v = a[k * 3 + ch]; img.data[k * 4 + ch] = A > 0.95 ? v : Math.max(0, Math.min(255, (v - (1 - u) * bg[k * 3 + ch]) / u)); }
+    img.data[k * 4 + 3] = Math.round(A * 255);
+    if (A > 0.1) { const x = k % N, y = (k - x) / N; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 < 0) return null;
+  g.putImageData(img, 0, 0);
+  // 6. square around what's left, 124 px in a 128 px picture
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, s = Math.max(w, h), o = scanCanvas(128, 128);
+  const og = o.getContext("2d"); og.imageSmoothingQuality = "high";
+  og.drawImage(c, x0, y0, w, h, 2 + (124 * (s - w)) / s / 2, 2 + (124 * (s - h)) / s / 2, (124 * w) / s, (124 * h) / s);
+  return o.toDataURL("image/png");
+}
 // The amount at a tile's bottom right, and whether it can be trusted.
 async function scanTileAmount(worker, td) {
   // From near the left edge: 7-digit amounts ("1,305,730") start at x ≈ 16.
@@ -615,6 +743,7 @@ async function scanItemTiles(worker, src, tiles, refs, marks) {
     tg.drawImage(src, box.x, box.y, box.w, box.h, 0, 0, 140, 140);
     const td = tg.getImageData(0, 0, 140, 140).data;
     const feat = scanTileFeature(td), m = scanMatchItem(feat, refs, true);
+    let genTd = null;
     // A tile the owner marked "Skip — never ask again".
     if (m.name === SCAN_SKIP && m.dist <= 20) { unknown++; continue; }
     // A speedup tile ("3 hr(s)" on top, type mark in the corner) is never an item
@@ -648,10 +777,9 @@ async function scanItemTiles(worker, src, tiles, refs, marks) {
     }
     // A Gen's widget box: the Gen number is on the box ("S14").
     if (m.name === "Gen Widgets") {
-      const label = scanGenLabel(td);
-      const g = label ? /\d+/.exec((await scanRead(worker, label, { tessedit_pageseg_mode: "7", tessedit_char_whitelist: "0123456789" })).text) : null;
-      if (!g || Number(g[0]) < 1 || Number(g[0]) > 40) { unknown++; continue; }
-      m.name = `Gen ${Number(g[0])} Widgets`;
+      const g = await scanGenNumber(worker, td);
+      if (!g) { unknown++; continue; }
+      m.name = `Gen ${g} Widgets`; genTd = new Uint8ClampedArray(td);
       sure = false; // one example learned so far: always ask to check
     }
     // Custom Resource Chest Lv.1 and Lv.2 share a picture: green tile = Lv.1, blue = Lv.2.
@@ -665,7 +793,7 @@ async function scanItemTiles(worker, src, tiles, refs, marks) {
     const amount = await scanTileAmount(worker, td);
     const value = amount.value;
     if (!amount.sure || pic) sure = false;
-    found.push({ name: m.name, value, sure, k: tileIdx, ...(pic ? { pic: true } : {}) });
+    found.push({ name: m.name, value, sure, k: tileIdx, ...(pic ? { pic: true } : {}), ...(genTd ? { td: genTd } : {}) });
     seq[tileIdx] = m.name;
   }
   return { found, unknown, unk, seq, speed };
@@ -1353,7 +1481,8 @@ function openBackpackScanMain(groups, bp, done, more) {
       m._scanEsc(e);
     });
   }
-  const results = new Map(); // name -> { value, sure }
+  const results = new Map(); // name -> { value, sure, td (a Gen box's tile) }
+  const genClean = new Map(); // Gen -> its box cleaned for the site (owner)
   const notes = new Set();
   const skipped = new Set();
   // Everything seen in the screenshots, and which kinds of tiles were read:
@@ -1535,7 +1664,7 @@ function openBackpackScanMain(groups, bp, done, more) {
         }
         const had = results.get(it.name);
         if (had && had.value !== it.value) it.sure = false;
-        if (!had || it.value !== null) results.set(it.name, { value: it.value, sure: it.sure });
+        if (!had || it.value !== null) results.set(it.name, { value: it.value, sure: it.sure, td: it.td || (had && had.td) || null });
       });
     }
     speedSumCheck();
@@ -1596,7 +1725,26 @@ function openBackpackScanMain(groups, bp, done, more) {
       </div>`;
     };
     const sphDone = new Set();
-    const rows = names.map((n) => {
+    // A Gen widget box not on the person's list (owner picked the mock-up, 7 Dec 2026): its own
+    // card under "New in your Backpack", with the tile as read; the owner can also give a Gen
+    // with no site picture the box cut out of the screenshot (cleaned here, ~0.1–0.2 s a box).
+    const newGen = (n) => /^Gen \d+ Widgets$/.test(n) && !known.has(n) && addable.has(n) && !addable.get(n).listed;
+    const newGenHtml = names.filter(newGen).map((n) => {
+      const r = results.get(n), g = Number(/\d+/.exec(n)[0]);
+      const tile = r.td ? scanTdUrl(r.td) : addable.get(n).icon;
+      const offer = IS_OWNER && r.td && !genWidgetIcon(g);
+      if (offer && !genClean.has(g)) genClean.set(g, scanCleanGenBox(r.td));
+      const clean = offer ? genClean.get(g) : null;
+      return `<div class="scan-nc">
+        <input type="checkbox" data-scantick="${esc(n)}" checked hidden />
+        <div class="scan-nc-r">${tile ? `<img class="scan-nc-tile" src="${esc(tile)}" alt="" />` : `<span class="scan-img"></span>`}
+          <span class="scan-name"><b>${esc(addable.get(n).label)}</b><span class="meta">${esc(t("scan_gen_read").replace("{n}", g))}</span>${r.sure ? "" : `<em class="scan-nc-chk">${esc(t("scan_please_check"))}</em>`}</span>
+          <input type="text" inputmode="numeric" data-scanval="${esc(n)}" value="${r.value === null ? "" : r.value.toLocaleString("en-US")}" aria-label="${esc(addable.get(n).label)}" /></div>
+        <div class="scan-nc-ok">&#10003; ${esc(t("scan_gen_will_add"))}</div>
+        ${clean ? `<label class="scan-nc-pic"><span class="scan-nc-chip"><img src="${esc(clean)}" alt="" /></span><span class="scan-nc-pt"><b><i>${esc(t("scan_owner_tag"))}</i> ${esc(t("scan_gen_use_pic").replace("{n}", g))}</b><small>${esc(t("scan_gen_use_pic_d"))}</small></span><input type="checkbox" class="pkv-sw" data-scangenpic="${g}" checked aria-label="${esc(t("scan_gen_use_pic").replace("{n}", g))}" /></label>` : ""}
+      </div>`;
+    }).join("");
+    const rows = names.filter((n) => !newGen(n)).map((n) => {
       const r = results.get(n), old = Number(bp[n]) || 0, ic = known.has(n) ? bpIcon(known.get(n)) : addable.get(n).icon;
       const k = spKind(n), head = k !== null && !sphDone.has(k) ? (sphDone.add(k), sphHtml(k)) : "";
       return `${head}<label class="scan-row${r.sure ? "" : " unsure"}">
@@ -1742,6 +1890,7 @@ function openBackpackScanMain(groups, bp, done, more) {
       ${labHtml}
       ${labHtml && rows ? `<div class="scan-lab-h">${esc(t("scan_lab_items"))}</div>` : ""}
       <div style="margin-top:6px;">${rows}</div>
+      ${newGenHtml ? `<div class="scan-new-h">${esc(t("scan_new_bp"))}</div>${newGenHtml}` : ""}
       ${islHtml}
       ${lightHtml}
       ${gearHtml}
@@ -1860,6 +2009,10 @@ function openBackpackScanMain(groups, bp, done, more) {
       });
       if (Object.keys(islSet).length || Object.keys(lightSet).length) scanIslStoreSave(islSet, lightSet);
       saveCalcState("backpack", bp);
+      // Gen box pictures the owner kept (cleaned above): for everyone, in site_config.
+      const pics = {};
+      modal.querySelectorAll("[data-scangenpic]").forEach((sw) => { const g = sw.dataset.scangenpic; if (sw.checked && genClean.get(Number(g))) pics[g] = genClean.get(Number(g)); });
+      if (IS_OWNER && Object.keys(pics).length) saveSiteConfig("gen_widget_pics", Object.assign({}, siteConfig("gen_widget_pics", null) || {}, pics)).catch((err) => toast(err.message || "Couldn't save", true));
       // Research Lab: only the game's weekly count, for this week (same key as the Lab page).
       const labTick = modal.querySelector("[data-scanlabtick]"), labV = labIn ? labIn.value.replace(/\D/g, "") : "";
       const labSave = !!(labTick && labTick.checked && labV !== "");
@@ -2309,6 +2462,9 @@ async function scanPackShot(worker, src, refs) {
       const td = tg.getImageData(0, 0, 140, 140).data;
       const feat = scanTileFeature(td);
       let m = scanPackMatchItem(feat, refs, !!t.part), pic = null;
+      // A Gen's widget box not learned (another Gen than S14): the cream "S15" in its corner
+      // says which Gen; it goes to the pack's Gen widget column (always "please check").
+      if (m.dist > 20 && !t.part) { const g = await scanGenNumber(worker, td); if (g) m = { name: `Gen ${g} Widgets`, dist: 20, next: Infinity }; }
       // not known by the whole tile: the item's own picture (always "please check");
       // an item no pack table has is left out without a word
       if (m.dist > 20) {

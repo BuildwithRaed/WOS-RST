@@ -7854,3 +7854,20 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 /* A hero's own shard picture as the corner mark (a Gen widget box): no round face frame. */
 img.hc-own.pk-hface, img.hc-own.bud-face, img.hc-own.bp-face{ border-radius:0 !important; border:0 !important; background:none !important; object-fit:contain !important; filter:drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
 .pk-hdi img.hc-own.pk-hface{ inset-inline-start:auto; inset-inline-end:-6px; top:auto; bottom:-6px; width:18px; height:18px; }
+/* Scan: a Gen widget box not on the person's list ("New in your Backpack"). */
+.scan-new-h{ margin:14px 0 6px; font-size:12px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--good); }
+.scan-nc{ border:1px solid color-mix(in srgb, var(--good) 45%, var(--line)); border-radius:12px; padding:10px 12px; background:color-mix(in srgb, var(--good) 6%, var(--panel)); }
+.scan-nc-r{ display:flex; align-items:center; gap:10px; }
+.scan-nc-r img.scan-nc-tile{ width:44px; height:44px; object-fit:contain; border-radius:8px; flex:none; }
+.scan-nc .scan-name{ flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:2px; }
+.scan-nc .scan-name b{ font-size:14px; }
+.scan-nc-chk{ font-style:normal; font-size:11px; font-weight:700; color:var(--warn, #e8b04a); border:1px solid currentColor; border-radius:6px; padding:0 5px; }
+.scan-nc-r input[type=text]{ width:84px; flex:none; text-align:center; font-size:16px; font-weight:700; }
+.scan-nc-ok{ margin-top:8px; font-size:12.5px; color:var(--good); }
+.scan-nc-pic{ display:flex; align-items:center; gap:10px; margin-top:10px; padding-top:10px; border-top:1px dashed var(--line); cursor:pointer; }
+.scan-nc-chip{ flex:none; width:52px; height:52px; border-radius:10px; background:#0b111b; display:grid; place-items:center; }
+.scan-nc-chip img{ width:46px; height:46px; object-fit:contain; }
+.scan-nc-pt{ flex:1; min-width:0; display:flex; flex-direction:column; }
+.scan-nc-pt b{ font-size:13px; } .scan-nc-pt small{ font-size:11.5px; color:var(--muted); }
+.scan-nc-pt i{ font-style:normal; font-size:10px; font-weight:800; text-transform:uppercase; color:#1a1305; background:#e8b04a; border-radius:5px; padding:0 4px; margin-inline-end:3px; }
+.scan-nc .scan-name .meta{ font-size:12.5px; }

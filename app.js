@@ -1815,6 +1815,12 @@ const T = {
   scan_flagged: { en: "{n} number(s) may be wrong (marked)." },
   scan_skipped: { en: "Not on your list, skipped: {list}" },
   scan_will_add: { en: "will be added to your Backpack" },
+  scan_new_bp: { en: "New in your Backpack" },
+  scan_gen_read: { en: "read from the S{n} label" },
+  scan_gen_will_add: { en: "Will be added to your Widgets box" },
+  scan_owner_tag: { en: "Owner" },
+  scan_gen_use_pic: { en: "Use this picture for Gen {n} on the site" },
+  scan_gen_use_pic_d: { en: "only the owner; everyone sees it" },
   scan_zero_title: { en: "Not in your screenshots — set to 0?" },
   scan_zero_hint: { en: "You may have opened or used these. Untick any you still have." },
   scan_tabs_read: { en: "Tabs read: {list}" },
@@ -13490,9 +13496,9 @@ async function renderInventory() {
     heroes: heroes || [],
     canAdd: (name) => {
       const hw = mythics.find((h) => `${h.name} Widgets` === name);
-      if (hw) return { label: `${dataName(hw.name)} — ${t("scan_learn_widgets")}`, icon: HERO_ITEM_ICON.widget, listed: widgetHeroes().some((h) => h.name === hw.name) };
+      if (hw) return { label: `${dataName(hw.name)} — ${t("scan_learn_widgets")}`, icon: heroWidgetIcon(name) || HERO_ITEM_ICON.widget, listed: widgetHeroes().some((h) => h.name === hw.name) };
       const gm = /^Gen (\d+) Widgets$/.exec(name);
-      if (gm) return mythics.some((h) => Number(h.generation) === Number(gm[1])) ? { label: t("bpw_gen_row").replace("{g}", `${t("gen_prefix")} ${gm[1]}`), icon: HERO_ITEM_ICON.widget, listed: widgetGens().includes(Number(gm[1])) } : null;
+      if (gm) return mythics.some((h) => Number(h.generation) === Number(gm[1])) ? { label: t("bpw_gen_row").replace("{g}", `${t("gen_prefix")} ${gm[1]}`), icon: genWidgetIcon(gm[1]) || HERO_ITEM_ICON.widget, gen: Number(gm[1]), listed: widgetGens().includes(Number(gm[1])) } : null;
       const h = (heroes || []).find((x) => `${x.name} Shards` === name);
       return h ? { label: `${dataName(h.name)} — ${t("backpack_hero_shards")}`, icon: heroOwnShardIcon(`${h.name} Shards`) || HERO_ITEM_ICON.shard(h.rarity) } : null;
     },
@@ -13980,7 +13986,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 // err.stale and the caller says so.
 const CODE_FILES = {
   admin: "admin.min.js?v=4f23b6a471",
-  scan: "scan.min.js?v=3d8fe4b982",
+  scan: "scan.min.js?v=7b4ceb4ff1",
   packs: "packs.min.js?v=da39b4471a",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=91a9cff5cf",
@@ -24452,7 +24458,16 @@ function heroOwnShardIcon(name) {
 }
 // A Gen's widget box (the game's S2 … S14 boxes; Gen 1 = the plain widget box);
 // "" for a Gen with no picture yet.
-function genWidgetIcon(g) { g = Number(g) || 0; return g === 1 ? "icons/hero-widgets.png" : g >= 2 && g <= 14 ? `icons/widgets/gen${g}.png` : ""; }
+// After the files: a picture the owner saved from Scan (site_config "gen_widget_pics" =
+// { "<Gen>": "data:image/png;base64,…" }, cleaned on the phone, owner only; in the bulk
+// settings read: one small picture a new Gen).
+function genWidgetFileIcon(g) { g = Number(g) || 0; return g === 1 ? "icons/hero-widgets.png" : g >= 2 && g <= 14 ? `icons/widgets/gen${g}.png` : ""; }
+function genWidgetIcon(g) {
+  const f = genWidgetFileIcon(g);
+  if (f) return f;
+  const u = (siteConfig("gen_widget_pics", null) || {})[String(Number(g) || 0)];
+  return typeof u === "string" && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(u) ? u : "";
+}
 // "Gen 14 Widgets" → its box; the generic "Gen Widgets" pack item → the current Gen's box.
 function genBoxIcon(name) {
   const m = /^Gen (\d+) Widgets$/i.exec(String(name || "").trim()) || /^Gen (\d+) Widgets$/i.exec(genBoxIs(name) ? String(genBoxNow()) : "");
