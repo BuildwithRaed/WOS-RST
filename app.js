@@ -13837,7 +13837,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 // err.stale and the caller says so.
 const CODE_FILES = {
   admin: "admin.min.js?v=4f23b6a471",
-  scan: "scan.min.js?v=2d3706ed24",
+  scan: "scan.min.js?v=596639b403",
   packs: "packs.min.js?v=5f4c65adb8",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=46ea19c326",

@@ -5,7 +5,7 @@
 // openBackpackScanMain()). Keep it that way: anything another page uses belongs in
 // app.js (SCAN_SIZE_COLORS, bpItemTab, SCAN_LEARNED, scanLearnedLoad …).
 // Build id: checked by loadScanCode() (written by tools/stamp.js, don't edit).
-window.SCAN_BUILD = "2d3706ed24";
+window.SCAN_BUILD = "596639b403";
 
 
 // ---- Backpack: read game screenshots ----
@@ -562,8 +562,8 @@ async function scanTileAmount(worker, td) {
   return { value: Number(digits), sure: !rebuilt && !commaFix && !num.edge && /^\d{1,3}(,\d{3})*$/.test(raw) && res.conf >= 70 && (num.ones || digits.length >= num.count) };
 }
 // Other Backpack tabs: tiles that match a learned item, with their amounts.
-async function scanItemTiles(worker, src, tiles, refs) {
-  const found = [], unk = [];
+async function scanItemTiles(worker, src, tiles, refs, marks) {
+  const found = [], unk = [], speed = [];
   let unknown = 0;
   // A tile Scan doesn't know: kept (picture, colour, the item before it) so it
   // can be taught on the check screen.
@@ -589,6 +589,12 @@ async function scanItemTiles(worker, src, tiles, refs) {
     const feat = scanTileFeature(td), m = scanMatchItem(feat, refs, true);
     // A tile the owner marked "Skip — never ask again".
     if (m.name === SCAN_SKIP && m.dist <= 20) { unknown++; continue; }
+    // A speedup tile ("3 hr(s)" on top, type mark in the corner) is never an item
+    // to teach: read by the speedup reader.
+    if (m.dist > 20 && marks) {
+      const sp = await scanSpeedTile(worker, t, td, marks, true);
+      if (sp) { speed.push({ ...sp, k: tileIdx }); seq[tileIdx] = sp.name; continue; }
+    }
     // A Gen's widget box with other things pictured inside (another Gen than the
     // learned S14 box): the cream "S15" in the corner still says what it is.
     if (m.dist > 20 && scanGenLabel(td)) { m.name = "Gen Widgets"; m.dist = 20; }
@@ -634,54 +640,62 @@ async function scanItemTiles(worker, src, tiles, refs) {
     found.push({ name: m.name, value, sure, k: tileIdx, ...(pic ? { pic: true } : {}) });
     seq[tileIdx] = m.name;
   }
-  return { found, unknown, unk, seq };
+  return { found, unknown, unk, seq, speed };
+}
+
+// One speedup tile (td = the tile drawn at 140 px on canvas t), or null when the
+// label on top isn't a speedup's ("1 min", "3 hr(s)" …).
+async function scanSpeedTile(worker, t, td, marks, strict) {
+  // Size: the label on top, with the tile colour as a check.
+  const label = scanTextMask(td, 14, 0, 126, 36, false);
+  if (!label) return null;
+  const lt = (await scanRead(worker, label, { tessedit_pageseg_mode: "7", tessedit_char_whitelist: "0123456789minhrs()" })).text.replace(/\s/g, "");
+  // The game's "1" and "5" often read as nothing, so the size comes from
+  // the tile colour; the label must say "min" or "hr" and agree with it.
+  const unit = /hr|h\(|hrs/.test(lt) ? "h" : /min|mi|in/.test(lt) ? "m" : null;
+  if (!unit) return null; // not a speedup
+  // Among item tiles: only a label that clearly says "min" / "hr".
+  if (strict && !/\d*(min|hr)/.test(lt)) return null;
+  let r = 0, g = 0, b = 0;
+  for (let y = 60; y < 80; y++) for (let x = 3; x < 9; x++) { const i = (y * 140 + x) * 4; r += td[i]; g += td[i + 1]; b += td[i + 2]; }
+  r /= 120; g /= 120; b /= 120;
+  const [size, off] = SCAN_SIZE_COLORS.map(([z, c]) => [z, Math.abs(c[0] - r) + Math.abs(c[1] - g) + Math.abs(c[2] - b)]).sort((a, z) => a[1] - z[1])[0];
+  const lm = /(\d+)(min|hr)/.exec(lt), said = lm && SCAN_SIZES[Number(lm[1]) * (lm[2] === "hr" ? 60 : 1)];
+  let sure = off < 90 && size.endsWith(unit) && (!said || said === size || said === "3m");
+  // Kind: compare the bottom-left corner with each type mark.
+  const m = scanCanvas(32, 32), mg = m.getContext("2d", { willReadFrequently: true });
+  mg.drawImage(t, 0, 70, 70, 70, 0, 0, 32, 32);
+  const md = mg.getImageData(0, 0, 32, 32).data;
+  let kind = "", best = Infinity;
+  SCAN_MARKS.forEach((name, k) => {
+    let sum = 0, n = 0;
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+      const j = (y * marks.width + k * 32 + x) * 4;
+      if (marks.data[j + 3] < 128) continue;
+      const i = (y * 32 + x) * 4;
+      sum += Math.abs(md[i] - marks.data[j]) + Math.abs(md[i + 1] - marks.data[j + 1]) + Math.abs(md[i + 2] - marks.data[j + 2]);
+      n++;
+    }
+    const score = n ? sum / n : Infinity;
+    if (score < best) { best = score; kind = name; }
+  });
+  if (best > 150) kind = "";
+  // Amount: the number at the bottom right.
+  const amount = await scanTileAmount(worker, td);
+  const value = amount.value;
+  if (!amount.sure) sure = false;
+  return { name: `${kind ? kind + " " : ""}Speedup ${size}`, kind, value, sure, score: Math.round(best) };
 }
 
 async function scanSpeedTiles(worker, src, tiles, marks) {
   const found = [];
   const t = scanCanvas(140, 140), tg = t.getContext("2d", { willReadFrequently: true });
-  const m = scanCanvas(32, 32), mg = m.getContext("2d", { willReadFrequently: true });
   for (const box of tiles) {
     tg.clearRect(0, 0, 140, 140);
     tg.drawImage(src, box.x, box.y, box.w, box.h, 0, 0, 140, 140);
     const td = tg.getImageData(0, 0, 140, 140).data;
-    // Size: the label on top, with the tile colour as a check.
-    const label = scanTextMask(td, 14, 0, 126, 36, false);
-    if (!label) continue;
-    const lt = (await scanRead(worker, label, { tessedit_pageseg_mode: "7", tessedit_char_whitelist: "0123456789minhrs()" })).text.replace(/\s/g, "");
-    // The game's "1" and "5" often read as nothing, so the size comes from
-    // the tile colour; the label must say "min" or "hr" and agree with it.
-    const unit = /hr|h\(|hrs/.test(lt) ? "h" : /min|mi|in/.test(lt) ? "m" : null;
-    if (!unit) continue; // not a speedup
-    let r = 0, g = 0, b = 0;
-    for (let y = 60; y < 80; y++) for (let x = 3; x < 9; x++) { const i = (y * 140 + x) * 4; r += td[i]; g += td[i + 1]; b += td[i + 2]; }
-    r /= 120; g /= 120; b /= 120;
-    const [size, off] = SCAN_SIZE_COLORS.map(([z, c]) => [z, Math.abs(c[0] - r) + Math.abs(c[1] - g) + Math.abs(c[2] - b)]).sort((a, z) => a[1] - z[1])[0];
-    const lm = /(\d+)(min|hr)/.exec(lt), said = lm && SCAN_SIZES[Number(lm[1]) * (lm[2] === "hr" ? 60 : 1)];
-    let sure = off < 90 && size.endsWith(unit) && (!said || said === size || said === "3m");
-    // Kind: compare the bottom-left corner with each type mark.
-    mg.clearRect(0, 0, 32, 32);
-    mg.drawImage(t, 0, 70, 70, 70, 0, 0, 32, 32);
-    const md = mg.getImageData(0, 0, 32, 32).data;
-    let kind = "", best = Infinity;
-    SCAN_MARKS.forEach((name, k) => {
-      let sum = 0, n = 0;
-      for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
-        const j = (y * marks.width + k * 32 + x) * 4;
-        if (marks.data[j + 3] < 128) continue;
-        const i = (y * 32 + x) * 4;
-        sum += Math.abs(md[i] - marks.data[j]) + Math.abs(md[i + 1] - marks.data[j + 1]) + Math.abs(md[i + 2] - marks.data[j + 2]);
-        n++;
-      }
-      const score = n ? sum / n : Infinity;
-      if (score < best) { best = score; kind = name; }
-    });
-    if (best > 150) kind = "";
-    // Amount: the number at the bottom right.
-    const amount = await scanTileAmount(worker, td);
-    const value = amount.value;
-    if (!amount.sure) sure = false;
-    found.push({ name: `${kind ? kind + " " : ""}Speedup ${size}`, kind, value, sure, score: Math.round(best) });
+    const it = await scanSpeedTile(worker, t, td, marks);
+    if (it) found.push(it);
   }
   return found;
 }
@@ -1231,7 +1245,11 @@ async function scanShot(worker, file, marks, refs, mode) {
     const gear = await scanGearTiles(src, tiles, worker);
     if (gear !== null) return { kind: "gear", items: [{ name: "Mythic Gear", part: "gear", value: gear.orange, seq: gear.seq, low: gear.low, og: gear.og, sure: false }] };
     // Learned item pictures first (quick); speedup tiles match none of them.
-    const known = await scanItemTiles(worker, src, tiles, refs);
+    const known = await scanItemTiles(worker, src, tiles, refs, marks);
+    // Nearly all speedups: the Speedup tab (a stray item match among them is dropped).
+    // Otherwise the few speedup tiles are saved with the items, never taught.
+    if (known.speed.length >= tiles.length * 0.6) known.found = [];
+    else if (known.found.length) known.found = known.found.concat(known.speed).sort((a, b) => a.k - b.k);
     if (known.found.length) return { kind: "items", items: known.found, unknown: known.unknown, unk: known.unk, seq: known.seq };
     const items = await scanSpeedTiles(worker, src, tiles, marks);
     if (items.length) return { kind: "speedup", items };
