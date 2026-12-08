@@ -15463,7 +15463,7 @@ async function ensurePackLinksNow() {
 // that date). Hero generations by state age are from the community Server
 // Timeline; unlocks from
 // the same timeline and whiteoutsurvival.wiki. States differ by about ±7-21 days.
-const STATE_GEN_DAYS = [0, 40, 120, 195, 270, 360, 440, 520, 600, 700, 800, 870, 950, 1030, 1120, 1200, 1290, 1380]; // Gen 1..18
+const STATE_GEN_DAYS = [0, 40, 120, 195, 270, 360, 440, 520, 600, 700, 800, 870, 950, 1030, 1120, 1200, 1290, 1380, 1470]; // Gen 1..19 (Gen 19 day is a guess, owner 8 Dec 2026)
 let STATE_AGE = null;
 let STATE_AGE_LOADING = null;
 async function ensureStateAge() {
