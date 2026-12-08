@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "d272227fcf";
+window.PACKS_BUILD = "86a3783ed7";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -6316,8 +6316,8 @@ function pkswPickOpen(id, done, cur0) {
   const stops = packStartChoices(), cur = cur0 !== undefined ? cur0 : ((PACK_LINKS || {})[String(id)] || {}).startWith;
   const ov = document.createElement("div");
   ov.className = "pkb-ov pkb-dpov"; ov.id = "pkswSheet";
-  const grpT = { next: "pksw_g_next", unl: "pksw_g_unl", experts: "pksw_g_experts" };
-  const list = (q) => ["next", "unl", "experts"].map((g) => {
+  const grpT = { next: "pksw_g_next", unl: "pksw_g_unl" };
+  const list = (q) => ["next", "unl"].map((g) => {
     const xs = stops.filter((x) => x.grp === g && (!q || x.label.toLowerCase().includes(q)));
     return xs.length ? `<div class="pksw-gh">${esc(t(grpT[g]))}</div>${xs.map((x) => `<button type="button" class="pksw-it${x.id === cur ? " on" : ""}" data-pkswit="${esc(x.id)}">${x.img ? `<img src="${esc(x.img)}" alt="" />` : `<span class="pksw-ic">${x.id === "n:gen" ? "&#11088;" : x.id === "n:pet" ? "&#128062;" : "&#128275;"}</span>`}<span class="pksw-t"><b>${esc(x.label)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span><span class="pksw-d">${esc(x.every ? "" : x.day == null ? t("pksw_later") : t("tl_day").replace("{d}", x.day.toLocaleString()))}${x.id === cur ? " ✓" : ""}</span></button>`).join("")}` : "";
   }).join("");
