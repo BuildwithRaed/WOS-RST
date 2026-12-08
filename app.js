@@ -15668,7 +15668,7 @@ const STATE_UNLOCKS = [
   { kind: "furnace", key: "fc 6 8", name: "fc 6 8", tabs: [], day: 315, label: "FC 6 – 8" },
   { kind: "furnace", key: "fc 9 10", name: "fc 9 10", tabs: [], day: 500, label: "FC 9 – 10" },
   { kind: "gear", key: "legendary chief gear", name: "legendary chief gear", tabs: ["chiefgear"], day: 180, label: "Legendary Chief Gear T1 – T3" },
-  { kind: "gear", key: "chief gear t5 t6", name: "chief gear t5 t6", tabs: ["chiefgear"], day: 195, label: "Chief Gear Legendary T5 – T6" }, // with Gen 4 heroes (owner, Aug 17 update)
+  { kind: "gear", key: "chief gear t5 t6", name: "chief gear t5 t6", tabs: ["chiefgear"], day: 360, label: "Chief Gear Legendary T5 – T6" }, // with Gen 6 heroes (owner, 8 Dec 2026)
   { kind: "gear", key: "charm 11.1 16", name: "charm 11.1 16", tabs: ["charmscalc"], day: 440, label: "Chief Charm Lv 12 – 16" }, // with Gen 7 heroes
   { kind: "gear", key: "charm 16.1 18", name: "charm 16.1 18", tabs: ["charmscalc"], day: 520, label: "Chief Charm Lv 17 – 18" }, // with Gen 8 heroes
   ...[["Cave Hyena", 25], ["Arctic Wolf", 25], ["Musk Ox", 25], ["Titan Roc", 50], ["Giant Tapir", 50], ["Giant Elk", 71], ["Snow Leopard", 71], ["Snow Ape", 113], ["Cave Lion", 113],
