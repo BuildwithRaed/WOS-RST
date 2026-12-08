@@ -3937,6 +3937,7 @@ const T = {
   pks1_site: { en: "site {n}" },
   pks1_n_prices: { en: "{n} prices read" },
   pks1_n_differ: { en: "{n} differ" },
+  pks1_n_steps: { en: "{n} steps" },
   pks1_not_site: { en: "Not on the site" },
   pks1_pick: { en: "Pick" },
   pks1_create: { en: "Create" },
@@ -14335,8 +14336,8 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 // err.stale and the caller says so.
 const CODE_FILES = {
   admin: "admin.min.js?v=898bdaa845",
-  scan: "scan.min.js?v=2c2e8167f1",
-  packs: "packs.min.js?v=bbbc3f8cc3",
+  scan: "scan.min.js?v=2bc1111cc2",
+  packs: "packs.min.js?v=2e226c80f6",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=820ca7c03a",
   budgets: "budgets.min.js?v=71cc768224",

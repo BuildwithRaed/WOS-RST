@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "bbbc3f8cc3";
+window.PACKS_BUILD = "2e226c80f6";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -664,10 +664,17 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
       // one pack with options (Scan, 7 Dec 2026): one draft per option, one Settings page for all
       const set = dr.set.map((o) => ({ opt: o.opt, d: { items: o.items.map((x) => x.name), rows: [{ p: sp.p, chk: !sp.sure, g: o.gems || 0, a: o.items.map((x) => x.n) }], gems: true, picks: 3, reset: 7, buys: [], bud: true, start: "", win: "", fromScan: true, unknown: dr.unknown || 0 } }));
       MP_NEW = { page: 1, kind: kd.k, tpl: String(tb.id), title: dr.title || "", named: !!dr.title, groups: [], sel: 0, it: null, set, setI: 0, d: set[0].d };
+    } else if (tb && Array.isArray(dr.steps) && dr.steps.length > 1) {
+      // one pack read as several steps (Scan, 8 Dec 2026): one row per step, in price order
+      const items = [];
+      dr.steps.forEach((st) => st.items.forEach((x) => { if (!items.includes(x.name)) items.push(x.name); }));
+      const rows = dr.steps.map((st) => { const q = mpnScanPrice(st); return { p: q.p, chk: !q.sure, g: st.gems || 0, a: items.map((n) => { const f = st.items.find((x) => x.name === n); return f ? f.n : 0; }) }; });
+      MP_NEW = { page: 1, kind: kd.k, tpl: String(tb.id), title: dr.title || "", named: !!dr.title, groups: [], sel: 0, it: null,
+        d: { items, rows, gems: true, picks: 3, reset: dr.once ? "once" : 7, buys: [], bud: true, start: "", win: "", fromScan: true, unknown: dr.unknown || 0 } };
     } else if (tb) {
       const items = dr.items.map((x) => x.name);
       MP_NEW = { page: 1, kind: kd.k, tpl: String(tb.id), title: dr.title || "", named: !!dr.title, groups: [], sel: 0, it: null,
-        d: { items, rows: [{ p: sp.p, chk: !sp.sure, g: dr.gems || 0, a: dr.items.map((x) => x.n) }], gems: true, picks: 3, reset: 7, buys: [], bud: true, start: "", win: "", fromScan: true, unknown: dr.unknown || 0 } };
+        d: { items, rows: [{ p: sp.p, chk: !sp.sure, g: dr.gems || 0, a: dr.items.map((x) => x.n) }], gems: true, picks: 3, reset: dr.once ? "once" : 7, buys: [], bud: true, start: "", win: "", fromScan: true, unknown: dr.unknown || 0 } };
     }
   }
   drawNew();
@@ -979,7 +986,7 @@ function mpnPreviewHtml(kind, d, tplTitle) {
   if (!d || !d.rows.length) return "";
   const r = d.rows[0], cur = mpnCur();
   const chips = d.rows.slice(0, 5).map((x, i) => `<span class="pwn-ch${i === 0 ? " on" : ""}"><b>${kind.seq || kind.pick ? i + 1 : esc(x.p.toFixed(2))}</b><small>${kind.seq || kind.pick ? esc(x.p.toFixed(2)) : `&times;${(d.buys || [])[i] || 1}`}</small></span>`).join("");
-  const boxes = d.items.map((n, i) => (r.a[i] > 0 ? `<span class="pwn-bx"><span class="pwn-ic">${mpIconHtml(n)}</span><b>${esc(shortAmount(r.a[i]))}</b></span>` : "")).join("");
+  const boxes = d.items.map((n, i) => (r.a[i] > 0 ? `<span class="pwn-bx"><span class="pwn-ic">${pkIconHtml(n) || mpIconHtml(n)}</span><b>${esc(shortAmount(r.a[i]))}</b></span>` : "")).join("");
   const note = kind.pick ? `<div class="pwn-lab b"><b>${esc(t("pkw_pick_of").replace("{n}", d.picks).replace("{m}", d.items.length))}</b> <small>${esc(t("pkw_step_amounts").replace("{n}", 1))}</small></div>` : "";
   return `<div class="mpn-pv"><div class="mpn-pvh"><small>${esc(t("mpn_k_" + kind.k))} &middot; ${esc(t("mpn_pv_" + kind.k))}</small><b>${esc(tplTitle || "")}</b></div>
     <div class="mpn-pvb">${kind.card ? `<span class="pwn-ch full on"><b>${esc(t("pkw_one_price"))} &middot; ${esc(packFmtMoney(r.p, cur))}</b></span>` : `<div class="pwn-chs">${chips}</div>`}${d.gems && r.g > 0 ? pkbGemStripS(r.g) : ""}${note}<div class="pwn-bxs">${boxes}</div><div class="pwn-note">${esc(t("mpn_pvnote_" + kind.k))}</div></div></div>`;
@@ -995,7 +1002,7 @@ function mpnHtml(previewOf) {
   } else if (s.page === 1) {
     const d = s.d, kind = kinds.find((x) => x.k === s.kind) || kinds[0], sel = Math.min(s.sel || 0, d.rows.length - 1), r = d.rows[sel];
     const chips = d.rows.map((x, i) => `<span class="mpn-stw"><button type="button" class="pwn-ch${i === sel ? " on" : ""}${x.chk ? " chk" : ""}${x.wk ? " wk" : ""}" data-mpnstep="${i}"${x.wk ? ` title="${esc(t("mpn_worked_out"))}"` : ""}><b>${esc(kind.seq || kind.pick ? t("pkd_step").replace("{n}", i + 1) : t("pkd_price_n").replace("{n}", i + 1))}</b><small>${esc(x.p.toFixed(2))}</small>${x.chk ? `<em class="mpn-chk">${esc(t("mpn_check_price"))}</em>` : ""}</button>${d.rows.length > 1 && !kind.card ? `<button type="button" class="mpn-stx" data-mpnrmstep="${i}" aria-label="${esc(t("mpn_rm_step"))}">&times;</button>` : ""}</span>`).join("") + (kind.card || !mpnFreePP(d, -1).length ? "" : `<button type="button" class="pwn-ch mpn-addst" data-mpnaddstep><b>+ ${esc(t("mpn_step_l"))}</b></button>`);
-    const boxes = d.items.map((n, i) => `<button type="button" class="pwn-bx mpn-dsh${s.it === i ? " on" : ""}" data-mpnitem="${i}" title="${esc(materialDisplayName(n) || n)}"><span class="pwn-ic">${mpIconHtml(n)}</span><b>${esc(shortAmount(r.a[i] || 0))}</b></button>`).join("") + `<button type="button" class="pwn-bx mpn-dsh mpn-plus" data-mpnadditem aria-label="${esc(t("pkc_item"))}"><b>+</b></button>`;
+    const boxes = d.items.map((n, i) => `<button type="button" class="pwn-bx mpn-dsh${s.it === i ? " on" : ""}" data-mpnitem="${i}" title="${esc(materialDisplayName(n) || n)}"><span class="pwn-ic">${pkIconHtml(n) || mpIconHtml(n)}</span><b>${esc(shortAmount(r.a[i] || 0))}</b></button>`).join("") + `<button type="button" class="pwn-bx mpn-dsh mpn-plus" data-mpnadditem aria-label="${esc(t("pkc_item"))}"><b>+</b></button>`;
     body = `<div class="mpn-win"><div class="mpn-wh"><small>${esc(t("mpn_k_" + kind.k))} &middot; ${esc(t("mpn_yours"))}</small><label class="mpn-nmw"><input class="mpn-nm" data-mpnname maxlength="60" value="${esc(s.title)}" placeholder="${esc(t("mpn_name_ph"))}" autocomplete="off" /><span aria-hidden="true">&#9998;</span></label></div>
       <div class="mpn-wb">${d.fromScan ? `<div class="pks-made">&#128247; ${esc(t("pks_made_note"))}${d.unknown ? `<small>${esc(t("pks_unknown_out").replace("{n}", d.unknown))}</small>` : ""}</div>` : ""}<div class="mpn-tip">&#9998; ${esc(t("mpn_tap_tip"))}</div>
       ${s.set ? `<div class="mpn-optl">${esc(t("mpn_set_opts").replace("{n}", s.set.length))}</div><div class="pwn-seg mpn-opts" role="group">${s.set.map((o, i) => `<button type="button" class="pwn-tab${i === s.setI ? " on" : ""}" data-mpnopt="${i}" aria-pressed="${i === s.setI}">${esc(o.opt)}</button>`).join("")}</div>` : ""}
