@@ -15738,7 +15738,7 @@ function stateAgeCardHtml() {
 // the admin can change: Rules & Timeline (Unlocks, Gen start days, Hall of
 // Heroes hero) and Admin → Heroes (each hero's Gen). Things already open in
 // the person's state fold into one green row; the next day glows.
-const TL_ICONS = { t11: "icons/item_icon_100081.png", t12: "icons/item_icon_100082.png", "crystal lab": "icons/item_icon_100083.png",
+const TL_ICONS = { t11: "icons/item_icon_100081.png", t12: "icons/item_icon_100082.png", "crystal lab": "icons/item_icon_100082.png",
   "legendary chief gear": "icons/chief-gear/helmet-legendary.webp", "chief gear t5 t6": "icons/chief-gear/jacket-t5.webp",
   "charm 11.1 16": "icons/charms/charm-infantry-12.webp", "charm 16.1 18": "icons/charms/charm-infantry-17.webp" };
 // Where a hero comes from: Admin → Heroes "How to get" (site_config
