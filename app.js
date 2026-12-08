@@ -2414,6 +2414,22 @@ const T = {
   tl_open_n: { en: "{n} things already open" },
   tl_open_sub: { en: "Day 0 – {d} · tap to see them" },
   pur_a2_timeline: { en: "State Timeline" },
+  pksw_starts: { en: "Starts" },
+  pksw_starts_sub: { en: "How the first day is set" },
+  pksw_date: { en: "A date" },
+  pksw_tl: { en: "State Timeline" },
+  pksw_day: { en: "state day {d} · each state's own date" },
+  pksw_change: { en: "Change" },
+  pksw_lasts: { en: "Lasts" },
+  pksw_until: { en: "Until bought" },
+  pksw_days: { en: "Days" },
+  pksw_pick: { en: "Starts with…" },
+  pksw_search: { en: "Search the timeline" },
+  pksw_g_unl: { en: "Unlocks" },
+  pksw_g_gen: { en: "New heroes" },
+  pksw_g_pets: { en: "Pets" },
+  pksw_g_experts: { en: "Experts" },
+  pksw_with: { en: "With {s}" },
   tl_src_own: { en: "From your new heroes date ({date} · Gen {g})" },
   tl_src_change: { en: "Change" },
   tl_src_state: { en: "From your state timeline" },
@@ -14311,7 +14327,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=898bdaa845",
   scan: "scan.min.js?v=2c2e8167f1",
-  packs: "packs.min.js?v=403bf8fbcb",
+  packs: "packs.min.js?v=d56ff05f12",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=820ca7c03a",
   budgets: "budgets.min.js?v=71cc768224",
@@ -17583,6 +17599,28 @@ function packDisplayTitle(fullTitle, name) {
   const tb = tables.find((x) => { const g = String(packLinkFor(x.id).group || ""), tt = String(x.title || ""); return (g && g !== tt ? g + " · " + tt : tt) === full; });
   return tb ? packDisplayName(tb, name) : String(name || "");
 }
+// Packs that start with a State Timeline stop (owner, 8 Dec 2026; e.g. the Refined FC
+// Leap Value Pack comes with T12): link.startWith = "u:<unlock key or name>" | "g:<Gen>",
+// link.untilBought (default true) = on sale from that day until bought; else `window` days.
+// Each state gets the pack on its own day (its state age); no state age = today.
+function packStartStops() {
+  const now = stateAgeDay(), out = [];
+  (STATE_UNLOCKS || []).forEach((u) => {
+    if (!(u.day >= 0) || u.auto) return;
+    const k = u.kind === "pets" ? "pets" : u.kind === "experts" ? "experts" : "unl";
+    const img = u.kind === "pets" ? (petImage(u.name) || "") : (typeof TL_ICONS !== "undefined" && TL_ICONS[String(u.key || u.name).toLowerCase()]) || "";
+    out.push({ id: "u:" + (u.key || u.name), label: u.kind === "pets" || u.kind === "experts" ? dataName(u.name) : (u.label || u.name), day: Number(u.day), grp: k, img });
+  });
+  const gds = stateGenDaysFor(now);
+  for (let g = NEW_GEN_RULE_FROM; g <= gds.length; g++) out.push({ id: "g:" + g, label: t("tl_gen_heroes").replace("{g}", g), day: gds[g - 1], grp: "gen", img: "" });
+  return out.sort((a, b) => a.day - b.day);
+}
+function packStartStop(id) { return packStartStops().find((x) => x.id === id) || null; }
+function packStartDate(id) {
+  const st = packStartStop(id);
+  if (!st || stateAgeDay() == null) return null;
+  return stateDateOfDay(st.day);
+}
 function packLinkForBase(tableId, own) {
   const { mine, l } = packLinkRaw(tableId);
   // Templates are only there to be copied: never used by Budgets or Pack cost.
@@ -17670,6 +17708,15 @@ function packLinkForBase(tableId, own) {
     // Admin: table not shown to (or planned for) visitors.
     hideVisitors: l.hideVisitors === true,
   };
+  // Starts with a State Timeline stop: one run from that day (this state's own day).
+  if (!trig && !template && !out.wheel && !out.newGen && typeof l.startWith === "string" && l.startWith) {
+    const sd = packStartDate(l.startWith);
+    out.startWith = l.startWith;
+    out.untilBought = l.untilBought !== false;
+    out.reset = 3000;
+    out.resetDay = packDayKey(sd || packStartOfToday());
+    out.window = out.untilBought ? 2000 : Math.max(1, out.window || 14);
+  }
   // Lucky Wheel packs: every wheel (days 2–4 of each SvS / KOI), from the running or next one.
   if (out.wheel && !template) {
     out.reset = lwGapDays();

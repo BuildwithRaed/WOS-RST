@@ -8202,3 +8202,19 @@ img.hpo{ border-radius:0 !important; object-fit:contain !important; background:n
    square filled vs ~93% for the others; Islands = the Mythic Island Shards, ~85%). */
 .ic img[src$="item_icon_500220.png"], .qk-chip img[src$="item_icon_500220.png"]{ transform:scale(1.45); }
 .ic img[src$="island-shard.png"], .qk-chip img[src$="island-shard.png"]{ transform:scale(1.1); }
+/* Pack starts with a State Timeline stop (owner, 8 Dec 2026) */
+.pksw-on [data-pkresetrow], .pksw-on [data-pkanchorrow], .pksw-on [data-pkwindowrow]{ display:none !important; }
+.pksw-seg{ display:inline-flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; }
+.pksw-seg button{ min-height:0; block-size:32px; margin:0; padding:0 10px; border:0; border-radius:0; background:transparent; color:var(--muted); font:inherit; font-size:12.5px; cursor:pointer; }
+.pksw-seg button.on{ background:rgba(110,190,255,.2); color:var(--frost); font-weight:700; }
+.pksw-stop{ display:flex; align-items:center; gap:10px; inline-size:100%; margin:4px 0 8px; padding:8px 10px; min-height:0; border:1px solid rgba(110,170,230,.55); border-radius:11px; background:rgba(110,170,230,.08); color:var(--frost); font:inherit; text-align:start; cursor:pointer; }
+.pksw-stop img, .pksw-it img{ inline-size:34px; block-size:34px; border-radius:8px; object-fit:contain; background:var(--panel-2); }
+.pksw-ic{ inline-size:34px; block-size:34px; border-radius:8px; display:grid; place-items:center; background:var(--panel-2); font-size:17px; flex:0 0 auto; }
+.pksw-t{ display:flex; flex-direction:column; min-inline-size:0; flex:1 1 auto; }
+.pksw-t small{ color:var(--muted); font-size:12px; }
+.pksw-ch{ color:var(--ice); font-weight:700; white-space:nowrap; font-size:13px; }
+.pksw-q{ inline-size:100%; box-sizing:border-box; margin:4px 0 6px; }
+.pksw-gh{ font-size:11.5px; font-weight:800; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); margin:10px 0 6px; }
+.pksw-it{ display:flex; align-items:center; gap:10px; inline-size:100%; min-height:0; margin:0 0 6px; padding:6px 8px; border:1px solid var(--line); border-radius:10px; background:transparent; color:var(--frost); font:inherit; text-align:start; cursor:pointer; }
+.pksw-it.on{ border-color:var(--ice); background:rgba(110,190,255,.1); }
+.pksw-d{ margin-inline-start:auto; color:var(--muted); font-size:12.5px; white-space:nowrap; }
