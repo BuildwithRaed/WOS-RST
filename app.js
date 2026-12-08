@@ -1321,7 +1321,7 @@ let LANG = localStorage.getItem("lang") || "en";
 // "ui:<text>", "w:<word>", "p:<pattern>") plus the admin's changes in
 // site_config "lang_<code>" (Admin → Languages & Texts). Missing texts show
 // in English.
-const LANG_FILES_VERSION = 152; // bump when a lang/*.json file changes (the offline cache keeps old links)
+const LANG_FILES_VERSION = 153; // bump when a lang/*.json file changes (the offline cache keeps old links)
 // The game's other languages start hidden;
 // the admin shows each one in Admin → Languages & Texts once checked.
 const LANG_BUILTIN = [
@@ -3556,22 +3556,7 @@ const T = {
   gu_lock: { en: "Needs {x} first: that research is counted with the rest of the plan, not this goal." },
   gu_stars: { en: "Stars" },
   gu_level: { en: "Level" },
-  ht_title: { en: "Hero targets" },
-  ht_later: { en: "Later" },
   ht_widgets: { en: "widgets" },
-  ht_added: { en: "added" },
-  ht_not_out: { en: "not out yet" },
-  ht_add_next: { en: "Gen {g} \u00b7 not out yet \u00b7 {date}" },
-  ht_add_out: { en: "Heroes out now" },
-  ht_add: { en: "+ Add a hero" },
-  ht_stars_t: { en: "Stars target" },
-  ht_widgets_t: { en: "Widgets target" },
-  ht_unlock: { en: "needs {n} shards to unlock" },
-  ht_done_1: { en: "1 hero at target" },
-  ht_done_n: { en: "{n} heroes at target" },
-  ht_to_go: { en: "Still to go" },
-  ht_add_goals: { en: "+ Add as goals" },
-  ht_add_goals_n: { en: "Adds {n} goals for these heroes together (all their stars, all their widgets). To rush one hero, add that hero from \u201c+ Add goal\u201d." },
   gu_gen_all: { en: "All Gen {g} heroes" },
   gu_stars_l: { en: "stars" },
   gu_locked: { en: "Not unlocked" },
@@ -11520,7 +11505,7 @@ const CDA_PAGES = [
     return { tracks, have: { "Glorious Tome": shiningTomesIn(bp || {}) }, conv: [], pic: (tr) => tr.img, step: () => t("cda_buy_skin") };
   } },
   { key: "hero_shards", tab: "budgets", go: "budgets:hero_shards", label: () => t("b3_tile_hero_shards"), icon: () => budgetPagePic("hero_shards"), unit: "cda_u_heroes", async build() {
-    // The heroes Budgets plans (roster + Hero targets / added heroes, not Later): stars in
+    // The heroes Budgets plans (every hero with a target set on the Heroes page): stars in
     // 1/6 steps paid with the hero's own shards, then the rarity's General shard 1:1 (not
     // Natalia / Jeronimo); widget levels from its own widgets, its Gen's widgets, Widget
     // Chests and Mystery Points (800 → 2). A hero not out yet gets no widget levels
@@ -13436,7 +13421,7 @@ function heroShardPlan({ heroes, roster, playerHeroes, starRows, bp, targets, ex
     // "Plan before release" off: a hero not out yet keeps its saved target but isn't planned.
     const T = heroTargetPausedGen(hero.generation) ? {} : tg[hero.id] || {};
     // Not out yet in the person's state: no shards to plan for, except a hero of the
-    // NEXT Gen added by hand in Budgets' Hero targets (planned ahead, from 0 stars).
+    // NEXT Gen with a target set on the Heroes page (planned ahead, from 0 stars; not while "Plan next Gen" is off).
     const notOutInfo = heroGenNotOut(hero.generation);
     if (notOutInfo && (inRoster || !heroGenNextPlannable(hero.generation))) { notOut.push({ troop, hero }); return null; }
     const sp = special && vipPackHero(hero.name) ? Math.max(0, Math.min(5, Math.floor(Number(special[hero.name]) || 0))) : 0;
@@ -14324,7 +14309,7 @@ const CODE_FILES = {
   scan: "scan.min.js?v=2c2e8167f1",
   packs: "packs.min.js?v=da39b4471a",
   gallery: "gallery.min.js?v=28a7717641",
-  purchases: "purchases.min.js?v=91a9cff5cf",
+  purchases: "purchases.min.js?v=6f37d750e2",
   budgets: "budgets.min.js?v=e6b57d3e4a",
 };
 const CODE_P = {}, CODE_OK = {};
@@ -16016,7 +16001,7 @@ function heroGenNotOut(gen) {
   return { day: day != null ? day : stateAgeDay() != null ? STATE_GEN_DAYS[g - 1] || null : null, date };
 }
 // The Gen right after the person's newest one (Gen 15 while in Gen 14): its heroes
-// can be added in Budgets' Hero targets before they're out, to plan ahead.
+// can get a target on the Heroes page before they're out, to plan ahead ("Plan next Gen").
 function heroGenNextPlannable(gen) {
   const cur = newGenGen();
   return !!cur && Math.floor(Number(gen) || 0) === cur + 1;
@@ -16782,14 +16767,14 @@ async function renderHeroesPage() {
     max: () => {
       const heroes = { ...((HERO_TARGETS && HERO_TARGETS.heroes) || {}) };
       released.forEach((h) => { heroes[h.id] = { ...(heroes[h.id] || {}), stars: 5, ...(heroHasWidgets(h) ? { widget: widgetMaxLevel() } : {}) }; });
-      HERO_TARGETS = { ...(HERO_TARGETS || { extra: [], pushGen: false }), heroes };
-      saveCalcState("hero_targets", HERO_TARGETS); if (typeof budgetInvalidate === "function") budgetInvalidate();
+      HERO_TARGETS = { ...(HERO_TARGETS || {}), heroes };
+      heroTargetsSave(); if (typeof budgetInvalidate === "function") budgetInvalidate();
     },
     reset: (b) => {
       const heroes = { ...((HERO_TARGETS && HERO_TARGETS.heroes) || {}) };
       Object.entries((b && b.tgt) || {}).forEach(([id, v]) => { if (v) heroes[id] = v; else delete heroes[id]; });
-      HERO_TARGETS = { ...(HERO_TARGETS || { extra: [], pushGen: false }), heroes };
-      saveCalcState("hero_targets", HERO_TARGETS); if (typeof budgetInvalidate === "function") budgetInvalidate();
+      HERO_TARGETS = { ...(HERO_TARGETS || {}), heroes };
+      heroTargetsSave(); if (typeof budgetInvalidate === "function") budgetInvalidate();
     },
     done: () => { syncMax(); advInvalidate(); redraw(); },
   });
@@ -17254,7 +17239,17 @@ function ngFirstVirtual(force) {
       if (!tb || real.has(id) || !packInBudgets(id)) return;
       const lk = packLinkFor(id), offers = packOffersFor(tb, true);
       if (!offers.length) return;
-      const row = lk.sequential ? Math.max(...offers.map((o) => Number(o.row) || 0)) : Number(offers[0].row) || 0;
+      // Only what the target needs (audit, 8 Dec 2026): a ladder (Exclusive Gear Forge) up to the
+      // step that reaches the need, a single pack (Value Hero Pack) only when it fits under it.
+      const item = `${r.hero.name} ${k === "s" ? "Shards" : "Widgets"}`, need = k === "s" ? r.need : r.wNeed;
+      let row;
+      if (lk.sequential) {
+        let cum = 0;
+        for (const o of offers.slice().sort((a, b) => (Number(a.row) || 0) - (Number(b.row) || 0))) { cum += Number((o.gives || {})[item]) || 0; row = Number(o.row) || 0; if (cum >= need - 1e-9) break; }
+      } else {
+        if ((Number((offers[0].gives || {})[item]) || 0) > need + 1e-9) return;
+        row = Number(offers[0].row) || 0;
+      }
       const st = packParseDay(lk.resetDay), sk = st ? packDayKey(st) : today;
       out.push({ id: "ngv-" + id, table: id, row, from: 0, count: 1, date: sk > today ? sk : today, status: "planned", virtual: true, hero: r.hero.name, kind: k });
     });
@@ -17275,7 +17270,7 @@ function ngFirstRows() {
     const gs = tb ? packGroupsForBuild([tb], strip) : [];
     const g = gs[0];
     if (!g) return null;
-    const o = g.ladder ? g.offers.filter((x) => !x.extra).pop() : g.offers.find((x) => x.row === p.row) || g.offers[0];
+    const o = g.ladder ? g.offers.filter((x) => !x.extra).find((x) => x.row === p.row) || g.offers.filter((x) => !x.extra).pop() : g.offers.find((x) => x.row === p.row) || g.offers[0];
     if (!o) return null;
     return { grp: "ngf:" + p.table, title: o.tableTitle, label: o.label, price: o.price, currency: o.currency, count: 1, subtotal: o.price, reset: g.reset, resetDay: g.resetDay, cycles: 1, perCycle: g.perCycle, gives: o.gives, steps: o.steps, row: o.row, from: g.ladder ? 0 : o.from, window: g.window, tables: g.tables, usedNow: 0, usedAt: null, ngFirst: true, hero: p.hero, kind: p.kind };
   }).filter(Boolean);
@@ -21859,14 +21854,24 @@ function budgetPageSetUp(calcKey) {
 }
 // Hero targets (step 175): set on the Heroes page, one per person, calc_state "hero_targets" =
 // { heroes: { heroId: { stars: 0-5 (whole stars), widget: 0-10 } } }. No entry = the hero's
-// current level (nothing planned). Old Budgets editor fields (push, later, wNow, extra,
-// pushGen) are kept in the saved row but no longer read.
+// current level (nothing planned). Saved as { heroes: { id: { stars?, widget? } }, nextGenOff? } only
+// (the old Budgets editor's push / later / wNow / extra / pushGen are dropped on the next save).
 let HERO_TARGETS = null;
 // A hero's target star step (0-30) / widget level from its saved target, never below now.
 function heroTargetStep(T, step) { return T && T.stars != null ? Math.max(step, Math.min(30, Math.round(Number(T.stars) || 0) * 6)) : step; }
 function heroTargetWidget(T, w) { return T && T.widget != null ? Math.max(w, Math.min(widgetMaxLevel(), Math.round(Number(T.widget) || 0))) : w; }
 // "Plan before release" (owner picked placement b, 8 Dec 2026): calc_state hero_targets.nextGenOff
 // (missing = on). Off = targets of heroes not out yet are kept but ignored everywhere (raw = the saved one).
+function heroTargetsClean(h) {
+  const out = {};
+  Object.entries(h && typeof h === "object" ? h : {}).forEach(([id, T]) => { if (!T || typeof T !== "object") return; const o = {}; if (T.stars != null) o.stars = T.stars; if (T.widget != null) o.widget = T.widget; if (Object.keys(o).length) out[id] = o; });
+  return out;
+}
+function heroTargetsSave() {
+  const H = HERO_TARGETS || {};
+  HERO_TARGETS = { heroes: heroTargetsClean(H.heroes), ...(H.nextGenOff ? { nextGenOff: true } : {}) };
+  saveCalcState("hero_targets", HERO_TARGETS);
+}
 function heroPrepOn() { return !(HERO_TARGETS && HERO_TARGETS.nextGenOff); }
 function heroTargetPausedGen(gen) { return !heroPrepOn() && !!heroGenNotOut(gen); }
 function heroTargetOf(id, raw) {
@@ -21875,27 +21880,27 @@ function heroTargetOf(id, raw) {
   return id in HERO_GEN_BY_ID && heroTargetPausedGen(HERO_GEN_BY_ID[id]) ? null : T;
 }
 function heroPrepSet(on) {
-  HERO_TARGETS = { ...(HERO_TARGETS || { heroes: {}, extra: [], pushGen: false }) };
+  HERO_TARGETS = { ...(HERO_TARGETS || { heroes: {} }) };
   if (on) delete HERO_TARGETS.nextGenOff; else HERO_TARGETS.nextGenOff = true;
-  saveCalcState("hero_targets", HERO_TARGETS);
+  heroTargetsSave();
   if (typeof budgetInvalidate === "function") budgetInvalidate();
   if (typeof advInvalidate === "function") advInvalidate();
 }
 // Saves one hero's target (patch = { stars } / { widget }; null removes the entry).
 function heroTargetSet(id, patch) {
-  if (!HERO_TARGETS) HERO_TARGETS = { heroes: {}, extra: [], pushGen: false };
+  if (!HERO_TARGETS) HERO_TARGETS = { heroes: {} };
   const heroes = { ...HERO_TARGETS.heroes };
   if (patch === null) delete heroes[id];
   else heroes[id] = { ...(heroes[id] || {}), ...patch };
   HERO_TARGETS = { ...HERO_TARGETS, heroes };
-  saveCalcState("hero_targets", HERO_TARGETS);
+  heroTargetsSave();
   if (typeof budgetInvalidate === "function") budgetInvalidate();
 }
 let HERO_PLAN_LAST = null; // the last hero shard plan (rows, heroes, roster) for Order of goals
 async function ensureHeroTargets() {
   if (!HERO_TARGETS) {
     const s = (await loadCalcState("hero_targets")) || {};
-    HERO_TARGETS = { heroes: s.heroes && typeof s.heroes === "object" ? s.heroes : {}, extra: Array.isArray(s.extra) ? s.extra : [], pushGen: !!s.pushGen, ...(s.nextGenOff ? { nextGenOff: true } : {}) };
+    HERO_TARGETS = { heroes: heroTargetsClean(s.heroes), ...(s.nextGenOff ? { nextGenOff: true } : {}) };
   }
   return HERO_TARGETS;
 }
@@ -21934,14 +21939,22 @@ async function heroShardBudget() {
   if (visitorCan("goals")) {
     await ensureBudgetGoals();
     HERO_GOAL_ORDER_SIG = heroGoalOrderSig();
+    // A "gen<N>" goal = the heroes of that Gen with a target that isn't paused ("Plan next Gen" off).
+    const hasT = (h) => { const T = heroTargetOf(h.id); return !!T && (T.stars != null || T.widget != null); };
     heroGoalOrderKeys().forEach((k) => {
       const gm = /^gen(\d+)$/.exec(k);
-      if (gm) (heroes || []).filter((h) => Number(h.generation) === Number(gm[1])).forEach((h) => order.push(h.id));
+      if (gm) (heroes || []).filter((h) => Number(h.generation) === Number(gm[1]) && hasT(h)).forEach((h) => order.push(h.id));
       else order.push(k);
     });
   }
   // Every hero with a target set on the Heroes page is planned (roster or not, step 175).
   const extra = Object.keys(ht.heroes || {}).filter((id) => { const T = ht.heroes[id]; return T && (T.stars != null || T.widget != null); });
+  // Only goal ids whose hero has something to plan keep a place in the order (audit, 8 Dec 2026).
+  if (order.length) {
+    const p0 = heroShardPlan({ heroes, roster, playerHeroes, starRows, bp: bp || {}, targets: ht.heroes, extra, special });
+    const live = new Set(p0.rows.filter((r) => r.need > 0 || r.wNeed > 0).map((r) => r.hero.id));
+    for (let i = order.length - 1; i >= 0; i--) if (!live.has(order[i])) order.splice(i, 1);
+  }
   const plan = heroShardPlan({ heroes, roster, playerHeroes, starRows, bp: bp || {}, targets: ht.heroes, extra, special, order });
   HERO_PLAN_LAST = { rows: plan.rows, heroes, roster };
   const totals = {}, owned = {}, rules = [];
@@ -24015,7 +24028,7 @@ function goalUpgrades(page) {
     // A hero of a Gen not out yet: its goals carry the release (days from today) and the Forge pack's day.
     const outOf = (r) => { const o = goalNotOutInfo(r.hero.generation); return o ? { notOut: o } : {}; };
     // "All Gen 15 heroes · widgets": one goal for every not-out hero of that Gen
-    // (added in Hero targets), each up to the level (never past its own target).
+    // (a target set on the Heroes page), each up to the level (never past its own target).
     const grp = new Map(), grpS = new Map();
     // (A hero to unlock - the Gen's Hall of Heroes hero, Natalia / Jeronimo - starts at "0★" = Unlocked.)
     const needsUnlock = (r) => r.unlock > 0 && r.step === 0;
