@@ -5563,7 +5563,7 @@ function mmLiveLine(tab) {
     if (tab === "statetimeline") {
       const d = mmStateDay();
       if (d == null) return null;
-      let gi = 0; STATE_GEN_DAYS.forEach((gd, i) => { if (gd <= d) gi = i; });
+      let gi = 0; stateGenDaysFor(d).forEach((gd, i) => { if (gd <= d) gi = i; });
       return { text: t("mm_day_gen").replace("{d}", d.toLocaleString("en-US")).replace("{g}", gi + 1), cls: "c" };
     }
     if (tab === "budgets") { const x = mmBudgetText(); return x ? { text: x, cls: "c" } : null; }
@@ -15463,7 +15463,7 @@ async function ensurePackLinksNow() {
 // that date). Hero generations by state age are from the community Server
 // Timeline; unlocks from
 // the same timeline and whiteoutsurvival.wiki. States differ by about ±7-21 days.
-const STATE_GEN_DAYS = [0, 40, 120, 195, 270, 360, 440, 520, 600, 700, 800, 870, 950, 1030, 1120, 1200, 1290, 1380, 1470]; // Gen 1..19 (Gen 19 day is a guess, owner 8 Dec 2026)
+const STATE_GEN_DAYS = [0, 40, 120, 195, 270, 360, 440, 520, 600, 700, 800, 870, 950, 1030, 1111, 1195, 1279, 1363, 1447]; // Gen 1..19; Gen 15+ every 84 days (new-heroes rule, owner 8 Dec 2026)
 let STATE_AGE = null;
 let STATE_AGE_LOADING = null;
 async function ensureStateAge() {
@@ -15494,14 +15494,36 @@ function stateDateOfDay(day) {
   const d0 = stateAgeDay();
   return d0 == null ? null : new Date(packStartOfToday().getTime() + (day - d0) * 86400000);
 }
+// Gen start days for a state that is on day `d` today. Gen 1–14 are the saved days;
+// from Gen 15 on every Gen follows the new-heroes rule (at least 80 days, 5 Lucky
+// Wheels and 3 SvS, then the first Monday) on this state's own calendar, starting
+// from the Monday of Gen 14's saved day (owner, 8 Dec 2026). No day = the saved list.
+const NEW_GEN_RULE_FROM = 15;
+let STATE_GEN_DAYS_MEMO = null;
+function stateGenDaysFor(d) {
+  if (d == null || !(d >= 0)) return STATE_GEN_DAYS.slice();
+  const day0 = packStartOfToday().getTime() - Math.floor(d) * 86400000;
+  const ai = NEW_GEN_RULE_FROM - 2, len = STATE_GEN_DAYS.length;
+  if (ai < 0 || ai >= len - 1) return STATE_GEN_DAYS.slice();
+  const key = [day0, STATE_GEN_DAYS.join(","), NEW_GEN_MIN_DAYS, NEW_GEN_WHEELS, NEW_GEN_SVS, ...GAME_EVENTS.map(gameEventAnchor)].join("|");
+  if (STATE_GEN_DAYS_MEMO && STATE_GEN_DAYS_MEMO.key === key) return STATE_GEN_DAYS_MEMO.v.slice();
+  const st = new Date(day0 + STATE_GEN_DAYS[ai] * 86400000);
+  const mon = new Date(st.getTime() - ((st.getUTCDay() + 6) % 7) * 86400000);
+  const dates = newGenStarts(packDayKey(mon), len - ai);
+  const v = STATE_GEN_DAYS.slice();
+  for (let i = ai + 1; i < len; i++) { const dt = dates[i - ai]; if (dt) v[i] = Math.round((dt.getTime() - day0) / 86400000); }
+  STATE_GEN_DAYS_MEMO = { key, v };
+  return v.slice();
+}
 // Current generation from the state age: { gen, start: "yyyy-mm-dd" } or null.
 function stateGenInfo() {
   const d = stateAgeDay();
   if (d == null) return null;
   let gi = 0;
-  STATE_GEN_DAYS.forEach((gd, i) => { if (gd <= d) gi = i; });
+  const gds = stateGenDaysFor(d);
+  gds.forEach((gd, i) => { if (gd <= d) gi = i; });
   // New heroes come on a Monday: the Monday of that timeline day's week.
-  const st = stateDateOfDay(STATE_GEN_DAYS[gi]);
+  const st = stateDateOfDay(gds[gi]);
   return { gen: gi + 1, start: packDayKey(new Date(st.getTime() - ((st.getUTCDay() + 6) % 7) * 86400000)) };
 }
 // Both numbers are saved with today's date and count up by one each day.
@@ -15556,7 +15578,7 @@ function openStateAgeModal(onSaved) {
     const preview = () => {
       const d = dayFrom(), el = modal.querySelector("[data-sapreview]");
       if (d == null) { el.textContent = ""; return; }
-      let gi = 0; STATE_GEN_DAYS.forEach((gd, i) => { if (gd <= d) gi = i; });
+      let gi = 0; stateGenDaysFor(d).forEach((gd, i) => { if (gd <= d) gi = i; });
       const opened = new Date(t0.getTime() - d * 86400000);
       const fmt = (x) => { try { return x.toLocaleDateString(LANG === "en" ? undefined : LANG, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); } catch (e) { return packDayKey(x); } };
       el.textContent = t("sa_preview").replace("{date}", fmt(opened)).replace("{day}", d.toLocaleString()).replace("{gen}", gi + 1);
@@ -15782,7 +15804,8 @@ async function renderStateTimelinePage() {
   if (seq !== RENDER_SEQ) return;
   // New heroes: the same day as the Dashboard / My Purchases (the owner's
   // new-heroes rule from the last new heroes), else the timeline's Gen day.
-  const genDay = (g) => { const nx = now != null ? heroGenNotOut(g) : null; return nx && nx.day != null ? nx.day : STATE_GEN_DAYS[g - 1]; };
+  const GDS = stateGenDaysFor(now);
+  const genDay = (g) => { const nx = now != null ? heroGenNotOut(g) : null; return nx && nx.day != null ? nx.day : GDS[g - 1]; };
   const genAt = new Map();
   STATE_GEN_DAYS.forEach((gd0, i) => {
     const g = i + 1, hall = HALL_OF_HEROES_HERO[g], gd = genDay(g);
@@ -15796,7 +15819,7 @@ async function renderStateTimelinePage() {
   // Heroes of a day always Infantry, Lancer, Marksman (owner, 17 Nov 2026)
   const troopRank = (x) => { const k = String(x.troop || "").toLowerCase(); return /^inf/.test(k) ? 0 : /^lan/.test(k) ? 1 : /^mark/.test(k) ? 2 : 3; };
   items.sort((a, b) => a.day - b.day || (order[a.kind] ?? 9) - (order[b.kind] ?? 9) || (a.kind === "hero" ? troopRank(a) - troopRank(b) : 0));
-  const genOf = (day) => { let g = 1; STATE_GEN_DAYS.forEach((gd, i) => { if (gd <= day) g = i + 1; }); return g; };
+  const genOf = (day) => { let g = 1; GDS.forEach((gd, i) => { if (gd <= day) g = i + 1; }); return g; };
   const fmt = (dt) => { let s0; try { s0 = dt.toLocaleDateString(LANG === "en" ? undefined : LANG, { day: "numeric", month: "short", timeZone: "UTC" }); } catch (e) { s0 = packDayKey(dt); }
     return dt.getUTCFullYear() !== packStartOfToday().getUTCFullYear() ? `${s0} ’${String(dt.getUTCFullYear()).slice(2)}` : s0; };
   const inTxt = (day) => {
@@ -15997,7 +16020,7 @@ function heroGenNotOut(gen) {
   if (!g || !cur || !base || g <= cur) return null;
   const date = newGenStarts(base, g - cur + 1)[g - cur] || null;
   const day = date ? stateDayOn(date) : null;
-  return { day: day != null ? day : stateAgeDay() != null ? STATE_GEN_DAYS[g - 1] || null : null, date };
+  return { day: day != null ? day : stateAgeDay() != null ? stateGenDaysFor(stateAgeDay())[g - 1] || null : null, date };
 }
 // The Gen right after the person's newest one (Gen 15 while in Gen 14): its heroes
 // can get a target on the Heroes page before they're out, to plan ahead ("Plan next Gen").
