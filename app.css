@@ -8052,16 +8052,15 @@ img.hpo{ border-radius:0 !important; object-fit:contain !important; background:n
   .hpp-h b.g{ color:var(--good); }
 .pca-pic.pca-hc{ position:relative; }
 .pca-pic.pca-hc img.hc-own{ position:absolute; inset-inline-end:2px; bottom:2px; width:15px; height:15px; object-fit:contain; filter:drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
-/* Dashboard Stats | Battle (step 174; A2 layout step 176) */
-.dbt-swrow{ display:flex; align-items:center; gap:8px; min-height:46px; }
-.dbt-swrow .plx-tsw.dbt-sw{ flex:1 1 auto; min-width:0; margin:0; }
-.plx-tsw.dbt-sw{ position:static; margin:0; padding:4px; box-shadow:none; }
-.plx-tsw.dbt-sw .plx-tsw-seg button{ min-height:36px; font-size:14px; }
-.rc-gear.dbt-gear{ flex:none; width:44px; height:44px; font-size:17px; }
-#dashViewRow:empty{ min-height:46px; }
-#dashViewRow + #dashboardRoster .rc-wrap{ margin-bottom:10px !important; }
-.dbt{ display:flex; flex-direction:column; gap:8px; }
-.dbt-card{ padding:9px 12px; border:1px solid var(--line); border-radius:14px; background:var(--panel-2); }
+/* Dashboard roster ⚙: small, top right above the roster cards (step 178) */
+.dash-rcg{ display:flex; justify-content:flex-end; }
+.dash-fit .dash-rcg.dash-sec{ margin-top:6px; margin-bottom:4px; }
+.dash-rcg:empty{ min-height:34px; }
+.rc-gear.dash-rcg-b{ width:34px; height:34px; font-size:16px; border-radius:9px; }
+.rc-gear.dash-rcg-b.off::after{ top:4px; inset-inline-end:4px; width:7px; height:7px; }
+#dashRcGear + #dashboardRoster{ margin-top:0; }
+#dashRcGear + #dashboardRoster .rc-wrap{ margin-bottom:10px !important; }
+/* Army power parts (Best upgrades' Army power card; the Dashboard Battle side was removed in step 178) */
 .dbt-ch{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; }
 .dbt-ch > b{ font-size:14.5px; color:var(--frost); }
 .dbt-fchip{ display:inline-flex; flex-direction:column; align-items:stretch; gap:3px; padding:4px 9px 5px; min-height:34px; border:1px solid rgba(124,196,255,.45); border-radius:10px; background:none; color:var(--ice); font:inherit; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap; }
@@ -8080,7 +8079,6 @@ img.hpo{ border-radius:0 !important; object-fit:contain !important; background:n
 .dbt-enf .enemy-chip{ font-size:14px; }
 .dbt-enf .enemy-chip small{ font-size:13px; }
 .dbt-enn{ font-size:13px; color:var(--muted); }
-.dbt-tcard{ padding:8px 10px; }
 .dbt-tbl{ display:grid; grid-template-columns:minmax(64px, .9fr) repeat(3, minmax(0, 1fr)); column-gap:8px; }
 .dbt-th{ padding:0 0 4px; font-size:13.5px; font-weight:800; text-align:center; border-bottom:1px solid var(--line); }
 .dbt-tl{ display:flex; flex-direction:column; justify-content:center; min-width:0; padding:6px 0; border-bottom:1px solid var(--line); }
@@ -8092,14 +8090,7 @@ img.hpo{ border-radius:0 !important; object-fit:contain !important; background:n
 .dbt-td .dbt-tb{ align-self:stretch; }
 .dbt-st{ font-size:13px; color:var(--amber); }
 .dbt-th .dbt-st{ color:inherit; }
-.dbt-bl{ border-bottom:0; }
-.dbt-bl b{ white-space:nowrap; }
-.dbt-bc{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; min-width:0; min-height:44px; padding:4px 0; border:0; background:none; color:var(--frost); font:inherit; text-align:center; }
-button.dbt-bc{ cursor:pointer; }
-.dbt-bc small{ max-width:100%; font-size:13px; line-height:15px; color:var(--frost); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.dbt-bc b{ font-size:14.5px; font-weight:800; color:var(--ice); white-space:nowrap; }
 .dbt-note{ margin-top:6px; font-size:13px; line-height:1.4; color:var(--muted); }
-.dbt-lk{ display:inline; min-height:0; padding:0; border:0; background:none; color:var(--ice); font:inherit; font-weight:700; cursor:pointer; white-space:nowrap; }
 .dbt-fps{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px; margin-bottom:6px; }
 .dbt-fp{ display:flex; flex-direction:column; gap:5px; align-items:stretch; padding:7px 8px; min-height:44px; border:1px solid var(--line); border-radius:11px; background:var(--panel-2); color:var(--frost); font:inherit; cursor:pointer; }
 .dbt-fp b{ font-size:13.5px; text-align:center; }
