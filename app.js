@@ -24423,7 +24423,7 @@ function noteHeroImages(heroes) { (heroes || []).forEach((h) => { if (h && h.nam
 // Heroes whose own shards have their own picture (the face is in it, so no
 // face badge in the corner).
 // The owner's game pictures (icons/heroes/<name, lower case, spaces as "-">-shards.png).
-const HERO_SHARD_OWN_NAMES = ["Natalia", "Jeronimo", "Jasser", "Bahiti", "Seo-yoon", "Patrick", "Charlie", "Eugene", "Smith", "Lumak Bokan", "Jessie", "Gina", "Sergey", "Ling Xue", "Cloris", "Zinman", "Molly", "Flint", "Alonso", "Philly", "Greg", "Mia", "Logan", "Lynn", "Reina", "Ahmose", "Gwen", "Hector", "Norah", "Renee", "Wu Ming", "Wayne", "Bradley", "Edith", "Gordon", "Hendrik", "Sonya", "Gatot", "Xura", "Fred", "Magnus", "Blanchette", "Freya", "Gregory", "Lloyd", "Eleonora", "Rufus", "Hervor", "Ligeia", "Karol", "Vulcanus", "Flora", "Gisela", "Cara", "Elif", "Dominic", "Balor", "Luca", "Aurora"];
+const HERO_SHARD_OWN_NAMES = ["Natalia", "Jeronimo", "Jasser", "Bahiti", "Seo-yoon", "Patrick", "Charlie", "Eugene", "Smith", "Lumak Bokan", "Jessie", "Gina", "Sergey", "Ling Xue", "Cloris", "Zinman", "Molly", "Flint", "Alonso", "Philly", "Greg", "Mia", "Logan", "Lynn", "Reina", "Ahmose", "Gwen", "Hector", "Norah", "Renee", "Wu Ming", "Wayne", "Bradley", "Edith", "Gordon", "Hendrik", "Sonya", "Gatot", "Xura", "Fred", "Magnus", "Blanchette", "Freya", "Gregory", "Lloyd", "Eleonora", "Rufus", "Hervor", "Ligeia", "Karol", "Vulcanus", "Flora", "Gisela", "Cara", "Elif", "Dominic", "Hank", "Estrella", "Viveca", "Seigel", "Ursar", "Aisling", "Aiden", "Bertha", "Eleanor", "Jordan", "Nikola", "Aisha", "Balor", "Luca", "Aurora"];
 const HERO_SHARD_OWN_ICON = Object.fromEntries(HERO_SHARD_OWN_NAMES.map((n) => [n, `icons/heroes/${n.toLowerCase().replace(/\s+/g, "-")}-shards.png`]));
 function heroOwnShardIcon(name) {
   const hm = /^(.+) Shards$/.exec(String(name || ""));
@@ -24434,7 +24434,7 @@ function heroOwnShardIcon(name) {
 // After the files: a picture the owner saved from Scan (site_config "gen_widget_pics" =
 // { "<Gen>": "data:image/png;base64,…" }, cleaned on the phone, owner only; in the bulk
 // settings read: one small picture a new Gen).
-function genWidgetFileIcon(g) { g = Number(g) || 0; return g === 1 ? "icons/hero-widgets.png" : g >= 2 && g <= 14 ? `icons/widgets/gen${g}.png` : ""; }
+function genWidgetFileIcon(g) { g = Number(g) || 0; return g === 1 ? "icons/hero-widgets.png" : g >= 2 && g <= 19 ? `icons/widgets/gen${g}.png` : ""; }
 function genWidgetIcon(g) {
   const f = genWidgetFileIcon(g);
   if (f) return f;
