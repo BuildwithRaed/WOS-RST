@@ -2414,8 +2414,12 @@ const T = {
   tl_open_n: { en: "{n} things already open" },
   tl_open_sub: { en: "Day 0 – {d} · tap to see them" },
   pur_a2_timeline: { en: "State Timeline" },
-  pksw_starts: { en: "Starts" },
-  pksw_starts_sub: { en: "How the first day is set" },
+  pksw_starts: { en: "Opens with" },
+  pksw_starts_sub: { en: "Not on sale before this (each state's own day)" },
+  pksw_none: { en: "Nothing · always on sale" },
+  pksw_none_sub: { en: "Pick a State Timeline stop" },
+  pksw_pick_b: { en: "Pick" },
+  pksw_clear: { en: "Remove" },
   pksw_date: { en: "A date" },
   pksw_tl: { en: "State Timeline" },
   pksw_day: { en: "state day {d} · each state's own date" },
@@ -2423,12 +2427,17 @@ const T = {
   pksw_lasts: { en: "Lasts" },
   pksw_until: { en: "Until bought" },
   pksw_days: { en: "Days" },
-  pksw_pick: { en: "Starts with…" },
+  pksw_pick: { en: "Opens with…" },
   pksw_search: { en: "Search the timeline" },
   pksw_g_unl: { en: "Unlocks" },
   pksw_g_gen: { en: "New heroes" },
   pksw_g_pets: { en: "Pets" },
   pksw_g_experts: { en: "Experts" },
+  pksw_later: { en: "coming later" },
+  pksw_new_heroes: { en: "Every new heroes unlock" },
+  pksw_new_pets: { en: "Every new pet unlock" },
+  pksw_next_is: { en: "next: {x}" },
+  pksw_g_next: { en: "Every unlock" },
   pksw_with: { en: "With {s}" },
   tl_src_own: { en: "From your new heroes date ({date} · Gen {g})" },
   tl_src_change: { en: "Change" },
@@ -14327,7 +14336,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=898bdaa845",
   scan: "scan.min.js?v=2c2e8167f1",
-  packs: "packs.min.js?v=d56ff05f12",
+  packs: "packs.min.js?v=bbbc3f8cc3",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=820ca7c03a",
   budgets: "budgets.min.js?v=71cc768224",
@@ -15733,7 +15742,7 @@ function stateAgeCardHtml() {
 // the admin can change: Rules & Timeline (Unlocks, Gen start days, Hall of
 // Heroes hero) and Admin → Heroes (each hero's Gen). Things already open in
 // the person's state fold into one green row; the next day glows.
-const TL_ICONS = { t11: "icons/item_icon_100081.png", t12: "icons/item_icon_100082.png", "crystal lab": "icons/item_icon_100083.png",
+const TL_ICONS = { t11: "icons/item_icon_100081.png", t12: "icons/item_icon_100082.png", "crystal lab": "icons/item_icon_100082.png",
   "legendary chief gear": "icons/chief-gear/helmet-legendary.webp", "chief gear t5 t6": "icons/chief-gear/jacket-t5.webp",
   "charm 11.1 16": "icons/charms/charm-infantry-12.webp", "charm 16.1 18": "icons/charms/charm-infantry-17.webp" };
 // Where a hero comes from: Admin → Heroes "How to get" (site_config
@@ -17599,27 +17608,76 @@ function packDisplayTitle(fullTitle, name) {
   const tb = tables.find((x) => { const g = String(packLinkFor(x.id).group || ""), tt = String(x.title || ""); return (g && g !== tt ? g + " · " + tt : tt) === full; });
   return tb ? packDisplayName(tb, name) : String(name || "");
 }
-// Packs that start with a State Timeline stop (owner, 8 Dec 2026; e.g. the Refined FC
-// Leap Value Pack comes with T12): link.startWith = "u:<unlock key or name>" | "g:<Gen>",
-// link.untilBought (default true) = on sale from that day until bought; else `window` days.
-// Each state gets the pack on its own day (its state age); no state age = today.
+// "Opens with" a State Timeline stop (owner, 8 Dec 2026; e.g. the FC Shard Weekly Card
+// opens with T11, the Refined FC Leap Value Pack with T12): link.startWith =
+// "u:<unlock key or name>" = not on sale before that day in this state, own schedule after;
+// "n:gen" / "n:pet" = a run at every new heroes / pet unlock (`untilBought` or `window` days).
 function packStartStops() {
-  const now = stateAgeDay(), out = [];
+  const now = stateAgeDay(), out = [], seen = new Set();
+  const expImg = {}; (EXPERTS_LIST || []).forEach((e) => { expImg[e.key] = e.img; });
+  const imgOf = (kind, name, key) => kind === "pets" ? (petImage(name) || petImage(String(name).replace(/-/g, "")) || "") : kind === "experts" ? (expImg[name] || "") : (typeof TL_ICONS !== "undefined" && TL_ICONS[String(key || name).toLowerCase()]) || "";
+  const upOf = (kind, name) => kind === "pets" ? petIsUpcoming(name) : kind === "experts" ? !!EXPERT_UPCOMING_GLOBAL[name] : false;
   (STATE_UNLOCKS || []).forEach((u) => {
-    if (!(u.day >= 0) || u.auto) return;
     const k = u.kind === "pets" ? "pets" : u.kind === "experts" ? "experts" : "unl";
-    const img = u.kind === "pets" ? (petImage(u.name) || "") : (typeof TL_ICONS !== "undefined" && TL_ICONS[String(u.key || u.name).toLowerCase()]) || "";
-    out.push({ id: "u:" + (u.key || u.name), label: u.kind === "pets" || u.kind === "experts" ? dataName(u.name) : (u.label || u.name), day: Number(u.day), grp: k, img });
+    const up = upOf(u.kind, u.name), hasDay = u.day != null && u.day !== "" && Number(u.day) >= 0;
+    if (!hasDay && !up) return;
+    if (u.auto && !up) return;
+    // Pets and experts: only new ones (not open yet in this state, or upcoming) (owner, 8 Dec 2026).
+    if (k !== "unl" && !(up || now == null || (hasDay && Number(u.day) > now))) return;
+    const id = "u:" + (u.key || u.name);
+    if (seen.has(id)) return; seen.add(id);
+    out.push({ id, label: k !== "unl" ? dataName(u.name) : (u.label || u.name), day: hasDay ? Number(u.day) : null, grp: k, img: imgOf(u.kind, u.name, u.key) });
   });
+  // Upcoming pets / experts with no row in the timeline yet
+  (siteConfig("upcoming_pets", []) || []).forEach((n) => { const id = "u:" + n; if (!seen.has(id)) { seen.add(id); out.push({ id, label: dataName(n), day: null, grp: "pets", img: imgOf("pets", n) }); } });
+  Object.keys(EXPERT_UPCOMING_GLOBAL || {}).forEach((n) => { if (!EXPERT_UPCOMING_GLOBAL[n]) return; const id = "u:" + n; if (!seen.has(id)) { seen.add(id); out.push({ id, label: dataName(n), day: null, grp: "experts", img: imgOf("experts", n) }); } });
   // New heroes: only the next new Gen (owner, 8 Dec 2026).
   const gds = stateGenDaysFor(now), sg = stateGenInfo(), ng = sg ? sg.gen + 1 : null;
   if (ng && gds[ng - 1] != null) out.push({ id: "g:" + ng, label: t("tl_gen_heroes").replace("{g}", ng), day: gds[ng - 1], grp: "gen", img: "" });
-  return out.sort((a, b) => a.day - b.day);
+  out.sort((a, b) => (a.day == null ? 1e9 : a.day) - (b.day == null ? 1e9 : b.day));
+  return out;
 }
-function packStartStop(id) { return packStartStops().find((x) => x.id === id) || null; }
+// What the picker offers (owner, 8 Dec 2026): the unlocks, then "New heroes unlock"
+// and "New pets unlock". The last two follow whatever comes next (ids "n:gen" /
+// "n:pet"), so a pack on them moves on to the next Gen / pet by itself.
+function packStartChoices() {
+  const all = packStartStops(), g = all.find((x) => x.grp === "gen"), pt = all.find((x) => x.grp === "pets");
+  // No experts here: expert packs use the expert-level trigger (owner, 8 Dec 2026).
+  const out = all.filter((x) => x.grp === "unl");
+  out.push({ id: "n:gen", label: t("pksw_new_heroes"), sub: "", day: null, grp: "next", img: "", every: true });
+  out.push({ id: "n:pet", label: t("pksw_new_pets"), sub: "", day: null, grp: "next", img: "", every: true });
+  void g; void pt;
+  return out;
+}
+// "New heroes unlock" / "New pets unlock" mean EVERY unlock (owner, 8 Dec 2026): the pack
+// comes each time new heroes / a new pet open in this state. Returns { day, reset }: the
+// running run (the last unlock, or the next one when none has happened) and the days to
+// the following unlock (84 a Gen; for pets the gap to the next pet, else one time).
+function packStartRepeat(id) {
+  if (id !== "n:gen" && id !== "n:pet") return null;
+  const now = stateAgeDay();
+  if (now == null) return null;
+  let days;
+  if (id === "n:gen") days = stateGenDaysFor(now);
+  else days = [...new Set((STATE_UNLOCKS || []).filter((u) => u.kind === "pets" && u.day != null && u.day !== "" && Number(u.day) >= 0).map((u) => Number(u.day)))];
+  days = days.filter((d) => d >= 0).sort((a, b) => a - b);
+  if (!days.length) return null;
+  let i = -1; days.forEach((d, k) => { if (d <= now) i = k; });
+  if (i < 0) i = 0;
+  const cur = days[i], nx = days[i + 1];
+  if (id === "n:gen") {
+    // New heroes come on a Monday, every 84 days (the new-heroes rule).
+    const st = stateDateOfDay(cur), mon = new Date(st.getTime() - ((st.getUTCDay() + 6) % 7) * 86400000);
+    return { day: packDayKey(mon), reset: 84 };
+  }
+  return { day: packDayKey(stateDateOfDay(cur)), reset: Math.max(1, nx != null ? nx - cur : 3000) };
+}
+function packStartStop(id) { return packStartChoices().find((x) => x.id === id) || packStartStops().find((x) => x.id === id) || null; }
 function packStartDate(id) {
   const st = packStartStop(id);
   if (!st || stateAgeDay() == null) return null;
+  // No day yet (upcoming, "coming later"): not on sale until a day is set.
+  if (st.day == null) return new Date(packStartOfToday().getTime() + 2500 * 86400000);
   return stateDateOfDay(st.day);
 }
 function packLinkForBase(tableId, own) {
@@ -17711,12 +17769,26 @@ function packLinkForBase(tableId, own) {
   };
   // Starts with a State Timeline stop: one run from that day (this state's own day).
   if (!trig && !template && !out.wheel && !out.newGen && typeof l.startWith === "string" && l.startWith) {
-    const sd = packStartDate(l.startWith);
     out.startWith = l.startWith;
-    out.untilBought = l.untilBought !== false;
-    out.reset = 3000;
-    out.resetDay = packDayKey(sd || packStartOfToday());
-    out.window = out.untilBought ? 2000 : Math.max(1, out.window || 14);
+    out.untilBought = l.untilBought === true;
+    const rep = packStartRepeat(l.startWith);
+    if (rep) {
+      // Every new heroes / every new pet: a run each time one unlocks; "until bought" = until the next one.
+      out.reset = rep.reset;
+      out.resetDay = rep.day;
+      out.window = out.untilBought ? 0 : Math.max(1, out.window || 3);
+    } else {
+      // "Opens with" (owner, 8 Dec 2026): only the first day it can be on sale in this
+      // state; the pack keeps its own schedule (card, weekly, once …) from then on.
+      const sd = packStartDate(l.startWith), t0 = packStartOfToday();
+      if (sd && sd > t0) {
+        const ok = packDayKey(sd);
+        out.opensDay = ok;
+        if (packStackInfo(out.reset)) out.resetDay = ok;
+        else if (typeof out.reset === "number" && out.reset > 0) out.resetDay = `${out.resetDay || ""}~${ok}~`;
+        else if (out.reset === "once") { out.reset = 3000; out.resetDay = ok; out.window = out.window || 2000; }
+      } else if (out.reset === "once" && sd) out.opensDay = packDayKey(sd);
+    }
   }
   // Lucky Wheel packs: every wheel (days 2–4 of each SvS / KOI), from the running or next one.
   if (out.wheel && !template) {
