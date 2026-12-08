@@ -2467,7 +2467,6 @@ const T = {
   hp_shards_word: { en: "Shards" },
   hp_n_hero1: { en: "1 hero" },
   hp_n_heroes_s: { en: "{n} heroes" },
-  hp_gm_tip: { en: "covered by General Hero Shards" },
   hp_cov_by: { en: "covered by {g} · {n} General left" },
   hp_unlock: { en: "unlock" },
   hp_epic: { en: "Epic" },
@@ -16318,7 +16317,7 @@ async function heroesBpFill(seq) {
   const rar = new Set(SH.list.map((x) => x.r.rarity));
   const row2 = [genBox("Mythic General Hero Shard"), ...["Epic", "Rare"].filter((r) => rar.has(r)).map((r) => genBox(HERO_GENERAL_SHARD[r]))];
   SH.list.forEach((x) => {
-    const st = `<span class="bs-need">${esc(t("bs_need").replace("{n}", shortAmount(x.need)))}</span>${x.short > 0 ? `<span class="hp-s1 bad">${esc(t("hp_n_short").replace("{n}", shortAmount(x.short)))}</span>` : `<span class="hp-s1"><i class="good">&#10003;</i>${x.gen > 0 ? `<img class="hp-gm" src="${esc(bpIcon({ name: HERO_GENERAL_SHARD[x.r.rarity] || "Mythic General Hero Shard" }))}" alt="" title="${esc(t("hp_gm_tip"))}" />` : ""}</span>`}`;
+    const st = `<span class="bs-need">${esc(t("bs_need").replace("{n}", shortAmount(x.need)))}</span>${x.short > 0 ? `<span class="hp-s1 bad">${esc(t("hp_n_short").replace("{n}", shortAmount(x.short)))}</span>` : `<span class="hp-s1"><i class="good">&#10003;</i></span>`}`;
     row2.push(box(`s:${x.r.hero.id}`, heroShardPicHtml(x.r.hero, "hp-hsp"), x.have, st, `${dataName(x.r.hero.name)} ${t("hv_n_shards").replace("{n}", "")}`.trim(), "hp-hs"));
   });
   // Epic / Rare General shards no hero uses now: one grey line.

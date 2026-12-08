@@ -7011,7 +7011,6 @@ span.mk.mk svg{flex:none}
   .hp-s1.bad{ color:var(--danger); } .hp-s1.good, .hp-s1 i.good{ color:var(--good); font-style:normal; }
   .hp-s1.off{ color:var(--muted); }
   .hp-bpc .hp-bx .bs-need{ white-space:nowrap; font-size:11px; }
-  .hp-gm{ width:12px; height:12px; object-fit:contain; }
   .hp-shl{ display:flex; align-items:center; gap:6px; margin:12px 0 6px; font-size:12px; color:var(--muted); }
   .hp-shl img{ width:16px; height:16px; object-fit:contain; }
   .hp-shl b{ font-size:11px; font-weight:800; letter-spacing:.07em; text-transform:uppercase; }
