@@ -5,7 +5,7 @@
 // live here; anything another page (Budgets, the Menu, the Dashboard, admin.js /
 // scan.js / the planner worker) uses stays in app.js. The site loads the packed copy
 // purchases.min.js (tools/stamp.js).
-window.PURCHASES_BUILD = "6f37d750e2";
+window.PURCHASES_BUILD = "f58534b703";
 
 function packOpenSettingsOnPacks(id) {
   PACK_SETTINGS_FOCUS = String(id);
@@ -757,7 +757,7 @@ async function renderPurchasesPageMain() {
     const nx = purNextNewGen();
     const face = nx && nx.hall ? HERO_IMG_BY_NAME[nx.hall] : "";
     const txt = !nx ? t("pur_a2_gen_set") : (nx.gen ? t("pur_a2_gen").replace("{gen}", nx.gen) : t("pur_a2_gen_nogen")).replace("{date}", shortDay(packDayKey(nx.date)));
-    return `<button type="button" class="pur-a2-ng" data-purngopen><span class="pur-a2-ngpic">${face ? `<img src="${esc(face)}" alt="" loading="lazy" />` : "&#11088;"}</span><span class="pur-a2-ngt"><b>${esc(txt)}</b>${nx ? ` <span class="meta">· ${esc(t("pur_a2_gen_moves"))}</span>` : ""}</span><span class="pur-a2-lk">${esc(t("pur_a2_change"))} &#8250;</span></button>`;
+    return `<button type="button" class="pur-a2-ng" data-purngopen><span class="pur-a2-ngpic">${face ? `<img src="${esc(face)}" alt="" loading="lazy" />` : "&#11088;"}</span><span class="pur-a2-ngt"><b>${esc(txt)}</b>${nx ? ` <span class="meta">· ${esc(t("pur_a2_gen_moves"))}</span>` : ""}</span><span class="pur-a2-lk">${esc(t("pur_a2_timeline"))} &#8250;</span></button>`;
   })();
 
   // O1: one switch under the checklist, the chosen list on the
@@ -2668,7 +2668,7 @@ async function renderPurchasesPageMain() {
     b.setAttribute("aria-expanded", String(!f));
   }));
   // "Gen 15 heroes Dec 21 · change ›": the New heroes window over this page (Packs page's same content).
-  content.querySelectorAll("[data-purngopen]").forEach((b) => b.addEventListener("click", () => openNewHeroesWindow((changed) => { if (changed) redraw(); })));
+  content.querySelectorAll("[data-purngopen]").forEach((b) => b.addEventListener("click", () => goToTab("statetimeline")));
 }
 // − n + stepper. `attr` names the buttons' data attribute.
 function purStepHtml(attr, n, max, min = 1) {

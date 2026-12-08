@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "da39b4471a";
+window.PACKS_BUILD = "403bf8fbcb";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -1666,7 +1666,7 @@ async function renderPacksPageMain() {
       <div class="pkb-sheet pkb-dps" role="dialog" aria-label="${esc(t("pkb_dates_prices"))}">
         <div class="pkb-dpgr" aria-hidden="true"></div>
         <div class="pkb-sh-h"><b id="pkbDpTitle">${esc(t("pkb_dates_prices"))}</b>${closeXHtml("data-pkbdpclose", "pkb-dpx")}</div>
-        <div class="pkb-sh-b"><div class="pkl-ngw" data-pkbpart="ng"><div id="packsNewHeroes"></div></div><div class="pkl-pdh" data-pkbpart="dates">&#128197; <b>${esc(t("pkb_dates_t"))}</b><button type="button" class="pkl-pdi" data-pkldi aria-expanded="false" aria-label="${esc(t("info_more"))}">i</button></div><div class="meta pkl-pdd" data-pkbpart="dates" hidden>${esc(t("pkl_dates_sub"))} &middot; ${esc(t(IS_OWNER ? "pk_dates_owner_desc" : "pk_dates_desc"))}</div><div id="packsMyDates" data-pkbpart="dates"></div><div id="packsPriceStrip" data-pkbpart="prices"></div></div>
+        <div class="pkb-sh-b"><div class="pkl-pdh" data-pkbpart="dates">&#128197; <b>${esc(t("pkb_dates_t"))}</b><button type="button" class="pkl-pdi" data-pkldi aria-expanded="false" aria-label="${esc(t("info_more"))}">i</button></div><div class="meta pkl-pdd" data-pkbpart="dates" hidden>${esc(t("pkl_dates_sub"))} &middot; ${esc(t(IS_OWNER ? "pk_dates_owner_desc" : "pk_dates_desc"))}</div><div id="packsMyDates" data-pkbpart="dates"></div><div id="packsPriceStrip" data-pkbpart="prices"></div></div>
       </div>
     </div>
     <div class="pkl-barw"><div class="pkl-bar" id="pklBar"></div></div>
@@ -1715,13 +1715,8 @@ async function renderPacksPageMain() {
     const sub = (k, txt) => { const el = content.querySelector(`[data-pkbdpsub="${k}"]`); if (el) el.textContent = txt; };
     const n = pkbDp.querySelectorAll("#packsMyDates .pkd-row").length;
     sub("prices", DISPLAY_CURRENCY || "USD");
-    const nx = purNextNewGen();
-    let day = "";
-    if (nx) { try { day = nx.date.toLocaleDateString(LANG === "en" ? undefined : LANG, { day: "numeric", month: "short", timeZone: "UTC" }); } catch (e) { day = packDayKey(nx.date); } }
-    // Narrow phones: break only between "Gen 15 ·" and the date, never inside the date.
-    day = day.replace(/ /g, " ");
     const dTxt = n ? t("pkb_dates_n").replace("{n}", n) : t("pkb_dates_none");
-    sub("dates", nx ? `${dTxt} · ${t("pkl_next_gen").replace("{date}", day)}` : dTxt);
+    sub("dates", dTxt);
   };
   // ⋯ menu (owner: + Add table); 📅 Pack calendar is its own button beside it (step 162)
   const pklMenuBtn = content.querySelector("[data-pklmenu]"), pklMenu = pklMenuBtn && pklMenuBtn.parentElement.querySelector(".pkl-menu");
@@ -6177,17 +6172,10 @@ async function renderPacksPageMain() {
   renderPriceStrip();
   // Every dated pack's own date sits here (above Pack prices) for everyone.
   renderMyPackDates(document.getElementById("packsMyDates"), tables, true);
-  // New heroes: its dates move the hero packs.
-  // (Same tables My Purchases used: the hero packs may be hidden from visitors on this page.)
+  // The new heroes date is set on the State Timeline only (owner, 8 Dec 2026).
   const ngFocus = PKB_DP_FOCUS;
   PKB_DP_FOCUS = null;
   if (ngFocus) pkbDpShow(true, "ng");
-  ensurePackTables().then((all) => {
-    const ngEl = document.getElementById("packsNewHeroes");
-    if (seq !== RENDER_SEQ || !ngEl) return;
-    renderPurNewGen(ngEl, all, () => { if (seq !== RENDER_SEQ) return; pkbDpSub(); if (pkbReady) renderAll(); }, { compact: true });
-    pkbDpSub();
-  }).catch(() => {});
   pkbDpSub();
   renderAll();
   pkbReady = true;

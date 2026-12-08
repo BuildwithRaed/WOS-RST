@@ -2413,6 +2413,7 @@ const T = {
   tl_today: { en: "today" },
   tl_open_n: { en: "{n} things already open" },
   tl_open_sub: { en: "Day 0 – {d} · tap to see them" },
+  pur_a2_timeline: { en: "State Timeline" },
   tl_src_own: { en: "From your new heroes date ({date} · Gen {g})" },
   tl_src_change: { en: "Change" },
   tl_src_state: { en: "From your state timeline" },
@@ -14310,9 +14311,9 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=898bdaa845",
   scan: "scan.min.js?v=2c2e8167f1",
-  packs: "packs.min.js?v=da39b4471a",
+  packs: "packs.min.js?v=403bf8fbcb",
   gallery: "gallery.min.js?v=28a7717641",
-  purchases: "purchases.min.js?v=6f37d750e2",
+  purchases: "purchases.min.js?v=f58534b703",
   budgets: "budgets.min.js?v=71cc768224",
 };
 const CODE_P = {}, CODE_OK = {};
