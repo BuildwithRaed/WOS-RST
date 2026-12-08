@@ -15683,8 +15683,8 @@ const TL_ICONS = { t11: "icons/item_icon_100081.png", t12: "icons/item_icon_1000
 const HERO_SOURCE_DEFAULT = (() => {
   const out = {};
   const put = (src, names) => names.split(",").forEach((n) => { out[n.trim()] = src; });
-  put("wheel", "Zinman, Flint, Mia, Lynn, Hector, Renee, Bradley, Gatot, Fred, Blanchette, Eleonora, Karol, Vulcanus, Elif, Estrella, Aisling, Aiden, Nikola");
-  put("event", "Philly, Greg, Ahmose, Norah, Wayne, Edith, Sonya, Xura, Gregory, Lloyd, Ligeia, Gisela, Dominic, Viveca, Seigel, Bertha, Gina, Aisha");
+  put("wheel", "Zinman, Flint, Mia, Lynn, Hector, Renee, Bradley, Gatot, Fred, Blanchette, Eleonora, Karol, Vulcanus, Elif, Estrella, Aisling, Aiden, Nikola, Aurora");
+  put("event", "Philly, Greg, Ahmose, Norah, Wayne, Edith, Sonya, Xura, Gregory, Lloyd, Ligeia, Gisela, Dominic, Viveca, Seigel, Bertha, Gina, Aisha, Balor");
   put("packs", "Jeronimo, Natalia");
   put("signin", "Molly");
   put("recruit", "Smith, Eugene, Charlie, Cloris, Sergey, Jessie, Patrick, Bahiti, Jasser, Lumak Bokan, Seo-yoon, Ling Xue");
@@ -21332,7 +21332,7 @@ function budgetFreeDays() {
 }
 const HERO_RULES = { marksPerGeneral: 12, marksGeneralWeekly: 100, hallMarksPerShard: 10, hallWeekly: 370, widgetChestGives: 1, mysteryGive: 800, mysteryGet: 2, mysteryDaily: 200 };
 // The one hero of each Gen sold in Hall of Heroes; the Gen's other two heroes aren't.
-const HALL_OF_HEROES_HERO = { 2: "Alonso", 3: "Logan", 4: "Reina", 5: "Gwen", 6: "Wu Ming", 7: "Gordon", 8: "Hendrik", 9: "Magnus", 10: "Freya", 11: "Rufus", 12: "Hervor", 13: "Flora", 14: "Cara", 15: "Hank", 16: "Ursar", 17: "Eleanor", 18: "Jordan" };
+const HALL_OF_HEROES_HERO = { 2: "Alonso", 3: "Logan", 4: "Reina", 5: "Gwen", 6: "Wu Ming", 7: "Gordon", 8: "Hendrik", 9: "Magnus", 10: "Freya", 11: "Rufus", 12: "Hervor", 13: "Flora", 14: "Cara", 15: "Hank", 16: "Ursar", 17: "Eleanor", 18: "Jordan", 19: "Luca" };
 // Islands: packs that give Mythic Island Shards (Myriad Bazaar steps) can pay
 // for building copies the Mark of Revival / Shining City shops would sell:
 // shards per copy -> one copy's Marks / Tomes (hidden, no weekly limit). Only
@@ -25462,7 +25462,7 @@ function noteHeroImages(heroes) { (heroes || []).forEach((h) => { if (h && h.nam
 // Heroes whose own shards have their own picture (the face is in it, so no
 // face badge in the corner).
 // The owner's game pictures (icons/heroes/<name, lower case, spaces as "-">-shards.png).
-const HERO_SHARD_OWN_NAMES = ["Natalia", "Jeronimo", "Jasser", "Bahiti", "Seo-yoon", "Patrick", "Charlie", "Eugene", "Smith", "Lumak Bokan", "Jessie", "Gina", "Sergey", "Ling Xue", "Cloris", "Zinman", "Molly", "Flint", "Alonso", "Philly", "Greg", "Mia", "Logan", "Lynn", "Reina", "Ahmose", "Gwen", "Hector", "Norah", "Renee", "Wu Ming", "Wayne", "Bradley", "Edith", "Gordon", "Hendrik", "Sonya", "Gatot", "Xura", "Fred", "Magnus", "Blanchette", "Freya", "Gregory", "Lloyd", "Eleonora", "Rufus", "Hervor", "Ligeia", "Karol", "Vulcanus", "Flora", "Gisela", "Cara", "Elif", "Dominic"];
+const HERO_SHARD_OWN_NAMES = ["Natalia", "Jeronimo", "Jasser", "Bahiti", "Seo-yoon", "Patrick", "Charlie", "Eugene", "Smith", "Lumak Bokan", "Jessie", "Gina", "Sergey", "Ling Xue", "Cloris", "Zinman", "Molly", "Flint", "Alonso", "Philly", "Greg", "Mia", "Logan", "Lynn", "Reina", "Ahmose", "Gwen", "Hector", "Norah", "Renee", "Wu Ming", "Wayne", "Bradley", "Edith", "Gordon", "Hendrik", "Sonya", "Gatot", "Xura", "Fred", "Magnus", "Blanchette", "Freya", "Gregory", "Lloyd", "Eleonora", "Rufus", "Hervor", "Ligeia", "Karol", "Vulcanus", "Flora", "Gisela", "Cara", "Elif", "Dominic", "Hank", "Estrella", "Viveca", "Seigel", "Ursar", "Aisling", "Aiden", "Bertha", "Eleanor", "Jordan", "Nikola", "Aisha", "Balor", "Luca", "Aurora"];
 const HERO_SHARD_OWN_ICON = Object.fromEntries(HERO_SHARD_OWN_NAMES.map((n) => [n, `icons/heroes/${n.toLowerCase().replace(/\s+/g, "-")}-shards.png`]));
 // A hero's own shard picture (owner, 8 Dec 2026): the one uploaded in Admin → Heroes / Pictures
 // (site_config "hero_shard_pics" = { hero name: url }), then the built-in file, else "" (callers
@@ -25478,7 +25478,7 @@ function heroOwnShardIcon(name) {
 // After the files: a picture the owner saved from Scan (site_config "gen_widget_pics" =
 // { "<Gen>": "data:image/png;base64,…" }, cleaned on the phone, owner only; in the bulk
 // settings read: one small picture a new Gen).
-function genWidgetFileIcon(g) { g = Number(g) || 0; return g === 1 ? "icons/hero-widgets.png" : g >= 2 && g <= 14 ? `icons/widgets/gen${g}.png` : ""; }
+function genWidgetFileIcon(g) { g = Number(g) || 0; return g === 1 ? "icons/hero-widgets.png" : g >= 2 && g <= 19 ? `icons/widgets/gen${g}.png` : ""; }
 // The saved picture comes first (uploaded in Admin → Heroes / Pictures: a Storage link, or a
 // Scan picture as a data URL), then the built-in file.
 function genWidgetPicSaved(g) {
