@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "7799047194";
+window.PACKS_BUILD = "d272227fcf";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -506,7 +506,7 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
       const d = s.d;
       if (swb.dataset.mpnsw === "a") { delete d.sw; drawNew(); return; }
       if (swb.dataset.mpnswub) { d.ub = swb.dataset.mpnswub === "a"; drawNew(); return; }
-      pkswPickOpen(null, (sid) => { d.sw = sid; if (d.ub == null) d.ub = true; drawNew(); }, d.sw || null);
+      pkswPickOpen(null, (sid) => { d.sw = sid; if (d.ub == null) { d.ub = false; if (!d.win) d.win = 3; } drawNew(); }, d.sw || null);
       return;
     }
     const pgb = e.target.closest("[data-mpnpg]");
@@ -557,7 +557,7 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
     delete link.daily; delete link.template; delete link.trigger;
     if (d.start) link.resetDay = d.start; else delete link.resetDay;
     if (d.win) link.window = d.win; else delete link.window;
-    if (d.sw) { link.startWith = d.sw; link.untilBought = d.ub !== false; link.reset = "once"; if (d.ub !== false) delete link.window; } else { delete link.startWith; delete link.untilBought; }
+    if (d.sw) { link.startWith = d.sw; link.untilBought = d.ub === true; link.reset = "once"; if (d.ub === true) delete link.window; else link.window = d.win || 3; } else { delete link.startWith; delete link.untilBought; }
     const pages = [];
     PACK_PAGE_GROUPS.filter((g) => s.groups.includes(g.key)).forEach((g) => g.pages.forEach((k) => { if (!pages.includes(k)) pages.push(k); }));
     const title = (String(s.title || "").trim() || defName(kd)).slice(0, 60);
@@ -1037,7 +1037,7 @@ function mpnHtml(previewOf) {
           let h = `<div class="bset-row"><span class="bset-l">${esc(t("pksw_starts"))}<small>${esc(t("pksw_starts_sub"))}</small></span><span class="bset-c">${seg(esc(t("pksw_date")), esc(t("pksw_tl")), d.sw ? "b" : "a", "data-mpnsw")}</span></div>`;
           if (d.sw) {
             h += `<button type="button" class="pksw-stop" data-mpnswpick>${st && st.img ? `<img src="${esc(st.img)}" alt="" />` : `<span class="pksw-ic">&#128275;</span>`}<span class="pksw-t"><b>${esc(st ? st.label : d.sw)}</b><small>${esc(st ? (st.day == null ? t("pksw_later") : t("pksw_day").replace("{d}", st.day.toLocaleString())) : "")}</small></span><span class="pksw-ch">${esc(t("pksw_change"))} &rsaquo;</span></button>`;
-            h += `<div class="bset-row"><span class="bset-l">${esc(t("pksw_lasts"))}</span><span class="bset-c">${seg(esc(t("pksw_until")), esc(t("pksw_days")), d.ub === false ? "b" : "a", "data-mpnswub")}${d.ub === false ? `<input type="number" min="1" class="keep-w mpn-num" data-mpnwin value="${esc(String(d.win || 14))}" style="margin-inline-start:6px;" />` : ""}</span></div>`;
+            h += `<div class="bset-row"><span class="bset-l">${esc(t("pksw_lasts"))}</span><span class="bset-c">${seg(esc(t("pksw_until")), esc(t("pksw_days")), d.ub === true ? "a" : "b", "data-mpnswub")}${d.ub !== true ? `<input type="number" min="1" class="keep-w mpn-num" data-mpnwin value="${esc(String(d.win || 3))}" style="margin-inline-start:6px;" />` : ""}</span></div>`;
           }
           return h;
         })()}${d.sw ? "" : `<label class="bset-row"><span class="bset-l">${esc(t("pkd_back"))}<small>${esc(t("mpn_back_sub"))}</small></span><span class="bset-c"><select class="keep-w" data-mpnreset>${resets.map(([v, l]) => `<option value="${v}" ${String(d.reset) === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></span></label>
@@ -5449,7 +5449,7 @@ async function renderPacksPageMain() {
         swWrap.addEventListener("click", (e) => {
           const b = e.target.closest("[data-pksw]"), p = e.target.closest("[data-pkswpick]"), u = e.target.closest("[data-pkswub]");
           if (b && b.dataset.pksw === "a") { const l = current(); delete l.startWith; delete l.untilBought; swSave(); }
-          else if ((b && b.dataset.pksw === "b" && !current().startWith) || p) pkswPickOpen(id, (sid) => { const l = current(); l.startWith = sid; if (l.untilBought == null) l.untilBought = true; swSave(); });
+          else if ((b && b.dataset.pksw === "b" && !current().startWith) || p) pkswPickOpen(id, (sid) => { const l = current(); l.startWith = sid; if (l.untilBought == null) { l.untilBought = false; if (!(Number(l.window) > 0)) l.window = 3; } swSave(); });
           else if (u) { current().untilBought = u.dataset.pkswub === "a"; swSave(); }
         });
         swWrap.addEventListener("change", (e) => {
@@ -6302,12 +6302,12 @@ function packResourceChoices(current) {
 // State Timeline stop (e.g. T12 opens) instead of a date; see packLinkForBase.
 function pkswHtml(id) {
   const l = (PACK_LINKS || {})[String(id)] || {}, sw = typeof l.startWith === "string" && l.startWith ? l.startWith : "";
-  const st = sw ? packStartStop(sw) : null, ub = l.untilBought !== false;
+  const st = sw ? packStartStop(sw) : null, ub = l.untilBought === true;
   const seg = (a, b, on, attr) => `<span class="pksw-seg"><button type="button" ${attr}="a" class="${on === "a" ? "on" : ""}">${a}</button><button type="button" ${attr}="b" class="${on === "b" ? "on" : ""}">${b}</button></span>`;
   let h = `<div class="bset-row"><span class="bset-l">${esc(t("pksw_starts"))}<small>${esc(t("pksw_starts_sub"))}</small></span><span class="bset-c">${seg(esc(t("pksw_date")), esc(t("pksw_tl")), sw ? "b" : "a", "data-pksw")}</span></div>`;
   if (sw) {
     h += `<button type="button" class="pksw-stop" data-pkswpick>${st && st.img ? `<img src="${esc(st.img)}" alt="" />` : `<span class="pksw-ic">&#128275;</span>`}<span class="pksw-t"><b>${esc(st ? st.label : sw)}</b><small>${esc(st ? (st.every ? "" : st.day == null ? t("pksw_later") : t("pksw_day").replace("{d}", st.day.toLocaleString())) : "")}</small></span><span class="pksw-ch">${esc(t("pksw_change"))} &rsaquo;</span></button>`;
-    h += `<div class="bset-row"><span class="bset-l">${esc(t("pksw_lasts"))}</span><span class="bset-c">${seg(esc(t("pksw_until")), esc(t("pksw_days")), ub ? "a" : "b", "data-pkswub")}${ub ? "" : `<input type="number" min="1" step="1" class="keep-w" data-pkswdays value="${esc(String(Math.max(1, Math.round(Number(l.window) || 14))))}" style="width:60px;margin-inline-start:6px;" />`}</span></div>`;
+    h += `<div class="bset-row"><span class="bset-l">${esc(t("pksw_lasts"))}</span><span class="bset-c">${seg(esc(t("pksw_until")), esc(t("pksw_days")), ub ? "a" : "b", "data-pkswub")}${ub ? "" : `<input type="number" min="1" step="1" class="keep-w" data-pkswdays value="${esc(String(Math.max(1, Math.round(Number(l.window) || 3))))}" style="width:60px;margin-inline-start:6px;" />`}</span></div>`;
   }
   return h;
 }

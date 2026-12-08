@@ -14332,7 +14332,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=898bdaa845",
   scan: "scan.min.js?v=2c2e8167f1",
-  packs: "packs.min.js?v=7799047194",
+  packs: "packs.min.js?v=d272227fcf",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=820ca7c03a",
   budgets: "budgets.min.js?v=71cc768224",
@@ -17772,18 +17772,18 @@ function packLinkForBase(tableId, own) {
   // Starts with a State Timeline stop: one run from that day (this state's own day).
   if (!trig && !template && !out.wheel && !out.newGen && typeof l.startWith === "string" && l.startWith) {
     out.startWith = l.startWith;
-    out.untilBought = l.untilBought !== false;
+    out.untilBought = l.untilBought === true;
     const rep = packStartRepeat(l.startWith);
     if (rep) {
       // Every new heroes / every new pet: a run each time one unlocks; "until bought" = until the next one.
       out.reset = rep.reset;
       out.resetDay = rep.day;
-      out.window = out.untilBought ? 0 : Math.max(1, out.window || 14);
+      out.window = out.untilBought ? 0 : Math.max(1, out.window || 3);
     } else {
       const sd = packStartDate(l.startWith);
       out.reset = 3000;
       out.resetDay = packDayKey(sd || packStartOfToday());
-      out.window = out.untilBought ? 2000 : Math.max(1, out.window || 14);
+      out.window = out.untilBought ? 2000 : Math.max(1, out.window || 3);
     }
   }
   // Lucky Wheel packs: every wheel (days 2–4 of each SvS / KOI), from the running or next one.
