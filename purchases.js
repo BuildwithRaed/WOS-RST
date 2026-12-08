@@ -5,7 +5,7 @@
 // live here; anything another page (Budgets, the Menu, the Dashboard, admin.js /
 // scan.js / the planner worker) uses stays in app.js. The site loads the packed copy
 // purchases.min.js (tools/stamp.js).
-window.PURCHASES_BUILD = "91a9cff5cf";
+window.PURCHASES_BUILD = "6f37d750e2";
 
 function packOpenSettingsOnPacks(id) {
   PACK_SETTINGS_FOCUS = String(id);
@@ -308,6 +308,7 @@ function openNewHeroesWindow(onClose) {
 }
 async function renderPurchasesPageMain() {
   const seq = RENDER_SEQ;
+  ensureHeroTargets().catch(() => null);
   // Redrawn after a tap: the suggestions box keeps its height while it's
   // worked out again, and its rows / list keep their scroll.
   // (Redrawn again before the box was filled: what the last filled one had.)
@@ -2058,7 +2059,8 @@ async function renderPurchasesPageMain() {
     const sel = content.querySelector('[data-purf="table"]');
     // Per-hero copies of New Gen packs only up to the next Gen (heroes already out + the next ones).
     const curGen = newGenGen();
-    const keepNg = (tb) => { const m = /^ng-[sw]-(\d+)-/.exec(String(tb.id)); return !m || !curGen || Number(m[1]) <= curGen + 1; };
+    // ("Plan next Gen" off on the Heroes page: no copies of a Gen not out yet.)
+    const keepNg = (tb) => { const m = /^ng-[sw]-(\d+)-/.exec(String(tb.id)); return !m || !curGen || (Number(m[1]) <= curGen + 1 && !heroTargetPausedGen(Number(m[1]))); };
     const infos = buyable.filter(keepNg).map(purPackInfo), plans = purPlanTables(), ngHidden = buyable.length - infos.length;
     infos.forEach((i) => { i.plan = plans.has(i.id); });
     infos.sort((a, b) => (b.plan ? 1 : 0) - (a.plan ? 1 : 0) || a.name.localeCompare(b.name, pkLoc));
