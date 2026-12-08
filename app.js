@@ -14327,7 +14327,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=898bdaa845",
   scan: "scan.min.js?v=2c2e8167f1",
-  packs: "packs.min.js?v=d56ff05f12",
+  packs: "packs.min.js?v=04b3f3c5a2",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=820ca7c03a",
   budgets: "budgets.min.js?v=71cc768224",
@@ -17608,6 +17608,8 @@ function packStartStops() {
   (STATE_UNLOCKS || []).forEach((u) => {
     if (!(u.day >= 0) || u.auto) return;
     const k = u.kind === "pets" ? "pets" : u.kind === "experts" ? "experts" : "unl";
+    // Pets: only new pets (not open yet in this state, or upcoming) (owner, 8 Dec 2026).
+    if (k === "pets" && !(petIsUpcoming(u.name) || now == null || Number(u.day) > now)) return;
     const img = u.kind === "pets" ? (petImage(u.name) || "") : (typeof TL_ICONS !== "undefined" && TL_ICONS[String(u.key || u.name).toLowerCase()]) || "";
     out.push({ id: "u:" + (u.key || u.name), label: u.kind === "pets" || u.kind === "experts" ? dataName(u.name) : (u.label || u.name), day: Number(u.day), grp: k, img });
   });
