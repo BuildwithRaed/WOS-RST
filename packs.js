@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "8753d8eee1";
+window.PACKS_BUILD = "bbbc3f8cc3";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -2503,13 +2503,16 @@ async function renderPacksPageMain() {
       if (a && win > 0 && win < 7 && r % 7 === 0) { out.days = win === 1 ? pkbWd(a) : `${pkbWd(a)}–${pkbWd(new Date(a.getTime() + (win - 1) * 86400000))}`; parts.push(out.days); }
     }
     // Starts with a State Timeline stop: "With T12 · on now" / "next <date>".
-    if (lk.startWith) {
+    // "Opens with" a stop still ahead in this state: not on now, next = that day (the
+    // pack's own schedule is kept). "Every new heroes / pet unlock" use their own runs.
+    if (lk.startWith && lk.opensDay) {
+      const st = packStartStop(lk.startWith), d = packParseDay(lk.opensDay);
+      parts.push(t("pksw_with").replace("{s}", st ? st.label : lk.startWith));
+      out.on = false;
+      if (d) out.next = pkbFmtD(Math.round((d - pkbToday) / 86400000));
+    } else if (lk.startWith && /^n:/.test(lk.startWith)) {
       const st = packStartStop(lk.startWith);
-      parts[0] = t("pksw_with").replace("{s}", st ? st.label : lk.startWith);
-      const offs = packResetOffsets(3000, lk.resetDay, 2000, lk.window);
-      out.on = offs[0] === 0;
-      const nx = offs.find((o) => o > 0);
-      out.next = !out.on && nx != null ? pkbFmtD(nx) : "";
+      parts[0] = st ? st.label : lk.startWith;
       if (lk.untilBought) parts.push(t("pksw_until").toLowerCase());
     }
     // The first purchase reward is on sale from day 1 (no trigger, no date).
