@@ -7943,3 +7943,34 @@ button.dbt-bc{ cursor:pointer; }
   .dbt-ab b{ font-size:24px; line-height:28px; }
   .dbt-td b{ font-size:20px; line-height:24px; }
 }
+/* Best upgrades: Army power card + order sheet Total (step 177) */
+.adv-army{ padding:10px 12px 12px; }
+.adv-rkrow{ display:flex; align-items:center; gap:8px; padding-bottom:9px; margin-bottom:8px; border-bottom:1px solid var(--line); }
+.adv-rkl{ flex:1 1 auto; min-width:0; font-size:12.5px; line-height:1.2; font-weight:700; color:var(--frost); }
+.plx-tsw.adv-rksw{ position:static; flex:none; margin:0; padding:3px; box-shadow:none; }
+.plx-tsw.adv-rksw .plx-tsw-seg{ gap:2px; }
+.plx-tsw.adv-rksw .plx-tsw-seg button{ flex:none; min-height:30px; padding:0 7px; font-size:11.5px; white-space:nowrap; }
+.adv-ordb{ flex:none; width:34px; height:34px; border:1px solid var(--line); border-radius:10px; background:var(--panel-2); color:var(--ice); font:inherit; font-size:16px; cursor:pointer; }
+.adv-armh{ margin-bottom:6px; }
+.adv-armh > b{ flex:1 1 auto; min-width:0; white-space:nowrap; }
+.adv-armh .g1-fold{ flex:none; margin:0; }
+.adv-army-b{ margin-top:2px; }
+.adv-army .dbt-tl span{ font-size:12px; white-space:nowrap; }
+.adv-army .dbt-enn{ font-size:12px; }
+.adv-army-b .dbt-tbl{ margin-top:8px; padding-top:2px; border-top:1px solid var(--line); }
+.adv-army.g1-folded .adv-army-b{ display:none; }
+.adv-army .dbt-tl:nth-last-child(4), .adv-army .dbt-tl:nth-last-child(4) ~ .dbt-td{ border-bottom:0; }
+#content .hd-btn.adv-ty-hd{ gap:5px; }
+.cando-tot-l{ margin:2px 0 8px; font-size:12px; font-weight:600; color:var(--amber); }
+.cando-prio .rch-ord-row{ cursor:pointer; }
+.cando-prio .rch-ord-row b{ color:var(--muted); }
+.cando-prio .cando-psw{ flex:none; display:flex; flex-direction:column; align-items:flex-end; gap:3px; }
+.cando-prio .cando-psw small{ font-size:11px; color:var(--muted); white-space:nowrap; }
+.cando-prio .cando-psw small.on{ color:var(--good); }
+.cando-tot .rch-ord-row small.tt{ width:52px; text-align:end; font-weight:800; color:var(--amber); }
+.cando-tot .rch-ord-row > small.meta{ width:44px; text-align:end; }
+.cando-tot .cando-th{ min-height:28px !important; font-size:11px; letter-spacing:.05em; text-transform:uppercase; }
+.cando-tot .cando-th small{ width:44px; text-align:end; color:var(--muted); font-weight:700; }
+.cando-tot .cando-th small.tt{ width:52px; color:var(--amber); }
+.cando-tot .cando-th .ds-ph{ display:none; }
+.cando-tot[data-arron] .cando-th .ds-ph{ display:block; width:40px; flex:none; }
