@@ -17611,8 +17611,9 @@ function packStartStops() {
     const img = u.kind === "pets" ? (petImage(u.name) || "") : (typeof TL_ICONS !== "undefined" && TL_ICONS[String(u.key || u.name).toLowerCase()]) || "";
     out.push({ id: "u:" + (u.key || u.name), label: u.kind === "pets" || u.kind === "experts" ? dataName(u.name) : (u.label || u.name), day: Number(u.day), grp: k, img });
   });
-  const gds = stateGenDaysFor(now);
-  for (let g = NEW_GEN_RULE_FROM; g <= gds.length; g++) out.push({ id: "g:" + g, label: t("tl_gen_heroes").replace("{g}", g), day: gds[g - 1], grp: "gen", img: "" });
+  // New heroes: only the next new Gen (owner, 8 Dec 2026).
+  const gds = stateGenDaysFor(now), sg = stateGenInfo(), ng = sg ? sg.gen + 1 : null;
+  if (ng && gds[ng - 1] != null) out.push({ id: "g:" + ng, label: t("tl_gen_heroes").replace("{g}", ng), day: gds[ng - 1], grp: "gen", img: "" });
   return out.sort((a, b) => a.day - b.day);
 }
 function packStartStop(id) { return packStartStops().find((x) => x.id === id) || null; }
