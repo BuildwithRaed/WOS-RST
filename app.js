@@ -2473,6 +2473,14 @@ const T = {
   hp_sh_title1: { en: "Hero shards · 1 hero" },
   hp_you_have: { en: "You have" },
   hp_prep: { en: "Plan next Gen (Gen {g} · out {d})" },
+  hp_ng_from: { en: "from {d}" },
+  hp_ng_sneed: { en: "Shards needed" },
+  hp_ng_wneed: { en: "Widgets needed" },
+  hp_ng_unl: { en: "{a} unlock + {b} to {s}" },
+  hp_ng_price: { en: "Price" },
+  hp_ng_avail: { en: "Available" },
+  hp_ng_in: { en: "in {n} days" },
+  hp_ng_note: { en: "Gen {g} isn't out yet: save the shards now, use them from {d}." },
   hp_prep_on: { en: "on · planned now, saving up for release" },
   hp_prep_off: { en: "off · targets kept, not planned" },
   hp_paused: { en: "paused" },
@@ -4475,7 +4483,7 @@ const T = {
   adv_types_sub2: { en: "$ per 1% \u00b7 cheapest first" },
   adv_tt_per1: { en: "per 1%" },
   adv_t_isl: { en: "Island building" },
-  adv_t_hero_s: { en: "Hero stars" },
+  adv_t_hero_s: { en: "Hero shards" },
   adv_t_refine: { en: "Pet Refine" },
   adv_t_prestige: { en: "Prestige Appearance" },
   adv_t_hero_w: { en: "Hero widgets" },
@@ -10343,7 +10351,7 @@ function advRefTypes() {
       const steps = heroValueSteps(h, 0, 0, D);
       const gOf = (gain) => Object.entries(gain || {}).reduce((a, [k, v]) => a + v * advWMaxAvg(k.split("|")[1]), 0);
       const list = (part) => steps.filter((x) => x.part === part).map((x) => ({ usd: cost(x.items), g: gOf(x.gain), wf: 1 }));
-      add("hero_s", "heroespage", t("adv_t_hero_s"), t("adv_r_hero_s").replace("{g}", gMax), list("s"), { img: heroOwnShardIcon(`${h.name} Shards`) || h.image_url || "" });
+      add("hero_s", "heroespage", t("adv_t_hero_s"), t("adv_r_hero_s").replace("{g}", gMax), list("s"), { img: bpIcon({ name: "Mythic General Hero Shard" }) || heroOwnShardIcon(`${h.name} Shards`) || "" });
       add("hero_w", "heroespage", t("adv_t_hero_w"), t("adv_r_hero_w").replace("{g}", gMax), list("w"), { img: genWidgetIcon(gMax) || HERO_ITEM_ICON.widget });
     });
     // Pet Refine: every pet's six stats from 0 to the released top, marks per stage at the page's
@@ -10393,15 +10401,32 @@ async function advOpenTypesSheet() {
   advWireSheet(m);
   const box = m.querySelector(".adv-tts");
   let pop = null, at = null;
-  const close = () => { if (pop) { popForget(pop); pop.parentNode && pop.parentNode.removeChild(pop); } pop = null; if (at) at.classList.remove("on"); at = null; };
+  const grid = box.querySelector(".adv-ttg");
+  const close = () => { if (pop && pop.parentNode) pop.parentNode.removeChild(pop); pop = null; if (at) at.classList.remove("on"); at = null; };
+  // The bubble sits in the tapped tile's column (owner, 8 Dec 2026): its edge on the tile's edge
+  // (start edge for the left column, end edge for the right one), just below the tile (above it
+  // when there is no room below), the arrow at the tile's centre; it never covers the tile.
   const open = (btn, html) => {
     if (at === btn) return;
     close();
     pop = document.createElement("div"); pop.className = "cg-tip adv-ttp"; pop.innerHTML = html;
-    box.appendChild(pop); at = btn; btn.classList.add("on");
-    placePop(pop, btn, { away: close });
-    const a = btn.getBoundingClientRect(), r = pop.getBoundingClientRect();
-    pop.style.setProperty("--cg-tip-x", `${Math.max(10, Math.min(r.width - 20, a.left + a.width / 2 - r.left - 5))}px`);
+    const host = btn.closest(".adv-ttg") || btn.parentNode;
+    host.appendChild(pop); at = btn; btn.classList.add("on");
+    const gw = host.clientWidth, w = Math.min(240, gw), rtl = getComputedStyle(host).direction === "rtl";
+    pop.style.width = `${w}px`; pop.style.maxWidth = `${w}px`;
+    const L = btn.offsetLeft, R = L + btn.offsetWidth, mid = (L + R) / 2;
+    const startCol = rtl ? R > gw / 2 + 1 : L < gw / 2 - 1;
+    let left = (startCol !== rtl) ? L : R - w;
+    left = Math.max(0, Math.min(gw - w, left));
+    pop.style.left = `${left}px`; pop.style.right = "auto"; pop.style.insetInlineStart = "auto";
+    pop.style.setProperty("left", `${left}px`, "important");
+    const ph = pop.offsetHeight, below = btn.offsetTop + btn.offsetHeight + 8;
+    const sb = box.scrollHeight, hostTop = host.offsetTop;
+    const up = hostTop + below + ph > sb - 4 && btn.offsetTop - ph - 8 >= 0;
+    pop.style.top = `${up ? btn.offsetTop - ph - 8 : below}px`;
+    pop.classList.toggle("pp-up", up);
+    const ax = rtl ? left + w - mid - 5 : mid - left - 5;
+    pop.style.setProperty("--cg-tip-x", `${Math.max(10, Math.min(w - 20, ax))}px`);
   };
   const tipOf = (x) => `<b>${esc(x.name)}</b><div><b class="v">${esc(`$${x.mid.toFixed(2)}`)}</b> ${esc(t("adv_tt_per1"))}</div><small>${esc(x.way ? `${x.way} · ${x.note}` : x.note)}</small>`;
   const prev = m.onclick;
@@ -10416,7 +10441,6 @@ async function advOpenTypesSheet() {
   if (window.matchMedia && window.matchMedia("(hover:hover) and (pointer:fine)").matches) {
     box.querySelectorAll("[data-advtt]").forEach((b) => { b.onpointerenter = () => { const x = list[Number(b.dataset.advtt)]; if (x && x.mid != null) open(b, tipOf(x)); }; b.onpointerleave = () => { if (at === b) close(); }; });
   }
-  box.addEventListener("scroll", close, { passive: true });
 }
 // ---- "Best next here" card on the planner pages (owner only) ----
 // Under the best next step, "Your path": every step to the page's targets in best order
@@ -16774,6 +16798,7 @@ async function renderHeroesPage() {
     if (f) { const k = f.dataset.hpfold; HEROES_FOLD[k] = !isOpen(k, k.startsWith("g") && k !== "g0"); heroesFoldSave(); redraw(); return; }
     const a = e.target.closest("[data-hpall]");
     if (a) { const on = a.dataset.hpall === "show"; keys.forEach((k) => { HEROES_FOLD[k] = on; }); heroesFoldSave(); redraw(); return; }
+    if (e.target.closest("[data-hpbestng]")) { heroesNextGenSheet(); return; }
     if (e.target.closest("[data-hpbest]")) { const r = advFind(e.target.closest("[data-hpbest]").dataset.hpbest); if (r) advOpenSheet(r); return; }
     const c = e.target.closest("[data-hpc]");
     if (c && !c.disabled) { const h = all.find((x) => x.id === c.dataset.hpc); if (h) heroPopOpen(h); }
@@ -16792,10 +16817,82 @@ async function heroesBestFill(seq) {
   const top = ADV_LAST.R.buy.find((r) => r.page === "heroes");
   const el = document.getElementById("hpBest");
   if (!el) return;
-  el.innerHTML = top ? `<button type="button" class="adv-bnl" data-hpbest="${esc(top.id)}"><span class="adv-bnl-ic" aria-hidden="true">${QUICK_EMOJI.bestupgrades}</span><span class="adv-bnl-t">${esc(t("adv_bn_lead"))}: <b>${esc(top.name)}</b> · <b class="adv-bnl-p">${esc(advMoney(top.usd))}</b></span><span class="adv-bnl-go" aria-hidden="true">&#8250;</span></button>`
+  // Nothing out now has work left and "Plan next Gen" is on: the first next-Gen step with its date
+  // (owner, 8 Dec 2026), from the hero value steps; tap = its sheet (heroesNextGenSheet).
+  const ng = top ? null : heroesNextGenBest();
+  HP_NG_BEST = ng;
+  el.innerHTML = !top && ng ? `<button type="button" class="adv-bnl" data-hpbestng><span class="adv-bnl-ic" aria-hidden="true">${QUICK_EMOJI.bestupgrades}</span><span class="adv-bnl-t">${esc(t("adv_bn_lead"))}: <b>${esc(ng.top.name)}</b> <small class="hp-ngd">· ${esc(ng.when)}</small></span><b class="adv-bnl-p">${esc(advMoney(ng.top.usd))}</b><span class="adv-bnl-go" aria-hidden="true">&#8250;</span></button>`
+    : top ? `<button type="button" class="adv-bnl" data-hpbest="${esc(top.id)}"><span class="adv-bnl-ic" aria-hidden="true">${QUICK_EMOJI.bestupgrades}</span><span class="adv-bnl-t">${esc(t("adv_bn_lead"))}: <b>${esc(top.name)}</b> · <b class="adv-bnl-p">${esc(advMoney(top.usd))}</b></span><span class="adv-bnl-go" aria-hidden="true">&#8250;</span></button>`
     : `<div class="adv-bnl done"><span class="adv-bnl-ic" aria-hidden="true">${QUICK_EMOJI.bestupgrades}</span><span class="adv-bnl-t">${esc(t("adv_bn_lead"))}: <b>&#10003; ${esc(t("adv_bn_maxed"))}</b></span></div>`;
   // The pop-up may have been drawn before the prices were known.
   if (HEROES_POP && HEROES_DATA) { const h = HEROES_DATA.heroes.find((x) => x.id === HEROES_POP), m = document.getElementById("gearSheet"); if (h && m && m.style.display === "flex" && m.querySelector("[data-hppop]")) heroPopDraw(h); }
+}
+// The next Gen's heroes (not out yet, a target set, "Plan next Gen" on): their steps up to the target,
+// ranked like Best upgrades; { top, rows, when, days, info } or null.
+let HP_NG_BEST = null;
+function heroesNextGenBest() {
+  const D = HEROES_DATA;
+  if (!D || !heroPrepOn() || !visitorCan("bestupgrades")) return null;
+  const steps = [];
+  let info = null;
+  D.heroes.forEach((h) => {
+    const no = heroGenNotOut(h.generation);
+    if (!no || !heroGenNextPlannable(h.generation) || !heroHasWidgets(h) || !heroTargetOf(h.id)) return;
+    info = info || no;
+    // Star steps joined per whole star ("Hank · unlock → 1★"), widget levels as they are.
+    const raw = heroValueSteps(h, 0, heroWidgetLevelOf(h, D.roster), D).filter((x) => x.tgt != null && x.hi <= x.tgt);
+    const isHall = HALL_OF_HEROES_HERO[Number(h.generation) || 0] === h.name || vipPackHero(h.name);
+    const byStar = new Map(), nth = {};
+    raw.forEach((x) => {
+      const k = x.part === "s" ? `${x.track}|${Math.ceil(x.hi / 6)}` : x.id;
+      const g = byStar.get(k);
+      if (!g) { byStar.set(k, { ...x, items: { ...x.items }, gain: { ...x.gain }, lo: x.hi }); return; }
+      Object.entries(x.items).forEach(([n, q]) => { g.items[n] = (g.items[n] || 0) + q; });
+      Object.entries(x.gain).forEach(([n, q]) => { g.gain[n] = (g.gain[n] || 0) + q; });
+      g.hi = x.hi;
+    });
+    byStar.forEach((g) => {
+      if (g.part === "s") g.name = `${dataName(h.name)} · ${g.lo === 1 && isHall ? t("hp_unlock") : heroStepText(g.lo - 1)} → ${heroStepText(g.hi)}`;
+      g.nth = nth[g.track] = nth[g.track] == null ? 0 : nth[g.track] + 1;
+      steps.push(g);
+    });
+  });
+  if (!steps.length) return null;
+  const R = advRank(steps), key = ADV_SET.mode === "pure" ? "ypp" : "wpp";
+  const top = R.buy[0];
+  if (!top) return null;
+  const days = info && info.date ? Math.max(0, Math.round((info.date - packStartOfToday()) / 86400000)) : null;
+  const when = heroGenNotOutShort(info).replace(/^~/, "");
+  // The path: every step, each track's steps in order, tracks by their first step's rank.
+  const order = R.buy.map((r) => r.track), rows = steps.slice().sort((a, b) => order.indexOf(a.track) - order.indexOf(b.track) || a.hi - b.hi);
+  return { top, key, rows, when, days, info, n: steps.length };
+}
+function heroesNextGenSheet() {
+  const B = HP_NG_BEST, D = HEROES_DATA;
+  if (!B || !D) return;
+  const r = B.top, h = D.heroes.find((x) => x.id === r.hero), gen = h ? Number(h.generation) || 0 : 0;
+  const qty = Object.values(r.items || {}).reduce((a, v) => a + (Number(v) || 0), 0);
+  const isW = r.part === "w", unl = !isW && r.lo === 1 && (HALL_OF_HEROES_HERO[gen] === (h && h.name) || (h && vipPackHero(h.name)));
+  const src = h ? heroSource(h.name, gen) : "";
+  const per = r[B.key];
+  const gainTxt = Object.entries(r.gain || {}).reduce((a, [k, v]) => { const [tr, st] = k.split("|"); (a[tr] = a[tr] || []).push([st, v]); return a; }, {});
+  const gl = Object.entries(gainTxt).map(([tr, xs]) => `+${Math.round(xs[0][1]).toLocaleString("en-US")}% ${xs.map((x) => ADV_SHORT[x[0]] || x[0]).join(" · ")} ${troopDisplayName(tr)}`).join(" · ");
+  const sub = [t("hp_gen").replace("{g}", gen), src ? t(`tl_src_${src}`) : "", t("hp_ng_from").replace("{d}", B.when)].filter(Boolean).join(" · ");
+  const box = (lab, v, sm, cls) => `<div class="bs-nbx${cls ? ` ${cls}` : ""}"><small>${esc(lab)}</small><b>${esc(v)}</b>${sm ? `<em>${esc(sm)}</em>` : ""}</div>`;
+  const pathRows = B.rows.map((x, i) => `<div class="hps-r"><span class="hp-ngi">${i + 1}</span><span class="hps-n"><b>${esc(x.name)}</b><small>${esc(t("hp_ng_from").replace("{d}", B.when))}</small></span><span class="hps-v"><b>${esc(advMoney(advUsd(x)))}</b></span></div>`).join("");
+  const m = heroesSheet(t("adv_best_here"), `<span class="pca-pic" style="font-size:22px;">${QUICK_EMOJI.bestupgrades}</span>`,
+    `<p class="meta" style="margin:-4px 0 8px;">${esc(navLabel("heroespage"))}</p>
+    <div class="hp-ngc">${h ? heroShardPicHtml(h, "hp-ngp") : ""}<span class="hps-n"><b>${esc(r.name)}</b><small>${esc(sub)}</small>${gl ? `<small class="g">${esc(gl)}</small>` : ""}</span><span class="hp-ngr"><b>${esc(advMoney(r.usd))}</b>${per != null && Number.isFinite(per) ? advPillHtml(per) : ""}</span></div>
+    <div class="bs-nb hp-ngb">${box(t(isW ? "hp_ng_wneed" : "hp_ng_sneed"), bsNbNum(qty), unl ? t("hp_ng_unl").replace("{a}", HERO_UNLOCK_SHARDS).replace("{b}", bsNbNum(qty - HERO_UNLOCK_SHARDS)).replace("{s}", heroStepText(r.hi)) : "")}${box(t("hp_ng_price"), advMoney(r.usd), "")}${box(t("hp_ng_avail"), B.when, B.days != null ? t("hp_ng_in").replace("{n}", B.days) : "", "am")}</div>
+    <p class="hp-ngnote">${esc(t("hp_ng_note").replace(/\{g\}/g, gen).replace("{d}", B.when))}</p>
+    <button type="button" class="pca-n adv-pth-btn" data-hpngpath><span>${esc(t(B.n === 1 ? "adv_path_btn1" : "adv_path_btn").replace("{n}", B.n))}</span><span aria-hidden="true">&#8250;</span></button>
+    <div class="hps-list" data-hpngrows hidden>${pathRows}</div>
+    <div style="display:flex; gap:8px; margin-top:14px;"><button type="button" class="btn ghost" style="flex:1;" data-hpsclose>${esc(t("close_button"))}</button></div>`);
+  const prev = m.onclick;
+  m.onclick = (ev) => {
+    if (ev.target.closest("[data-hpngpath]")) { const l = m.querySelector("[data-hpngrows]"); if (l) l.hidden = !l.hidden; return; }
+    if (prev) prev(ev);
+  };
 }
 // The hero pop-up (owner picked "compact, with targets" A, 8 Dec 2026): Stars and Widget, each with a
 // NOW row and a TARGET row (− / +, the target part in ice, never below now; now above the target pulls
