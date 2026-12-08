@@ -6974,6 +6974,50 @@ span.mk.mk svg{flex:none}
   .hpp-to2.ok{ border-color:var(--line); background:none; }
   button.bw-hpt{ display:flex !important; flex-direction:row !important; justify-content:flex-start !important; min-height:0 !important; height:auto !important; align-items:center; gap:8px; width:100%; margin:8px 0 0; padding:9px 12px; border:1px solid rgba(111,211,242,.45); border-radius:12px; background:rgba(111,211,242,.07); color:var(--ice); font:inherit; font-size:13.5px; font-weight:600; text-align:start; cursor:pointer; }
   button.bw-hpt > span:first-of-type{ flex:1; text-align:start; }
+  /* Heroes page Backpack card, option A (step 175) */
+  .hp-bpi{ width:18px; height:18px; padding:0; margin-inline-start:4px; border:1px solid var(--line); border-radius:5px; background:none; color:var(--muted); font:inherit; font-size:11px; font-weight:700; line-height:1; text-transform:none; cursor:pointer; }
+  .hp-bph{ margin:0 0 8px; font-size:12px; color:var(--muted); line-height:1.4; }
+  .hp-bpc .bs-tile{ position:relative; }
+  .hp-stk{ position:relative; display:inline-flex; align-items:center; justify-content:center; height:34px; }
+  .hp-stk > img{ width:30px; height:30px; object-fit:contain; margin-inline-start:-12px; filter:drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+  .hp-stk > img:first-child{ margin-inline-start:0; }
+  .hp-stk > img.face{ width:26px; height:26px; border-radius:7px; object-fit:cover; }
+  .hp-stk > .hp-wpic{ width:30px; height:30px; margin-inline-start:-12px; }
+  .hp-stk > .hp-wpic:first-child{ margin-inline-start:0; }
+  .hp-stk > .hp-wpic > img:first-child{ width:30px; height:30px; }
+  .hp-stk > em{ position:absolute; top:-6px; inset-inline-end:-14px; padding:0 4px; border-radius:6px; background:rgba(111,211,242,.18); color:var(--ice); font-style:normal; font-size:10px; font-weight:700; line-height:1.4; }
+  .hp-bpc #hpBest .adv-bnl{ margin-top:10px; }
+  .hp-bpc.g1-folded #hpBest, .hp-bpc.g1-folded .hp-lwl, .hp-bpc.g1-folded .hp-bph{ display:none; }
+  .hp-lwl{ display:flex; align-items:center; gap:6px; width:100%; box-sizing:border-box; margin:8px 0 0; padding:7px 10px; min-height:40px; border:1px solid rgba(232,162,60,.55); border-radius:10px; background:rgba(232,162,60,.08); color:var(--muted); font:inherit; font-size:13px; text-align:start; cursor:pointer; }
+  .hp-lwl b{ color:var(--frost); font-weight:700; white-space:nowrap; }
+  .hp-lwl img.hp-lwf, .hp-lwl .hp-lwf{ width:24px; height:24px; border-radius:6px; object-fit:cover; flex:none; }
+  .hp-lwl img.hp-lwf.own{ object-fit:contain; border-radius:0; }
+  .hp-lwk{ white-space:nowrap; font-size:12.5px; }
+  .hp-lwl .hp-lwn{ min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  .hps .hp-lw{ margin:10px 0 0; border:0; background:none; padding:0; }
+  .hps .hp-lw-h > b{ display:none; }
+  .hp-lwg{ margin-inline-start:auto; color:var(--amber); font-size:16px; }
+  .hps .gs-head > img, .hps .gs-head .hps-hp{ width:36px; height:36px; object-fit:contain; }
+  .hps .gs-head .hps-em{ font-size:26px; }
+  .hps .bs-nb{ margin-top:10px; }
+  .hps-list{ margin-top:8px; }
+  .hps-r{ display:flex; align-items:center; gap:10px; padding:9px 0; border-top:1px solid var(--line); }
+  .hps-r > img, .hps-r .hps-pic{ width:36px; height:36px; object-fit:contain; flex:none; }
+  .hps-r .hps-pic.hp-noimg, .hps-r img.hps-pic:not(.own){ border-radius:8px; object-fit:cover; }
+  .hps-r .hp-wpic.hps-w, .hps .gs-head .hp-wpic.hps-w{ width:34px; height:34px; }
+  .hps .hp-wpic.hps-w > img:first-child{ width:34px; height:34px; }
+  .hps-n{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; }
+  .hps-n b{ font-size:14px; color:var(--frost); }
+  .hps-n small{ font-size:12px; color:var(--muted); }
+  .hps-n small em{ font-style:normal; color:var(--amber); }
+  .hps-v{ display:flex; flex-direction:column; align-items:flex-end; font-size:12.5px; color:var(--muted); white-space:nowrap; }
+  .hps-v b.bad{ color:var(--danger); } .hps-v b.good{ color:var(--good); }
+  .hps-v > b:only-child{ color:var(--frost); font-size:14px; }
+  .hps-sh{ margin-top:10px; padding:8px 12px; border-radius:12px; background:var(--panel-2); border:1px solid var(--line); }
+  .hps-shh{ font-size:11px; font-weight:800; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); margin-bottom:4px; }
+  .hps-shr{ display:flex; align-items:center; gap:8px; padding:5px 0; font-size:13.5px; color:var(--frost); }
+  .hps-shr img{ width:22px; height:22px; object-fit:contain; }
+  .hps-shr span{ flex:1; }
   /* ---- Lucky Wheel (step 147): Budgets card, pack window box ---- */
   .lw-card{ margin-top:10px; padding:10px 12px; border:1px solid var(--line); border-radius:14px; background:var(--panel-2); }
   .lw-h{ display:flex; align-items:center; justify-content:space-between; gap:8px; }

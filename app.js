@@ -2460,6 +2460,24 @@ const T = {
   hv_best_for: { en: "Best next for {h}" },
   hp_desc: { en: "Every hero by Gen with its stars and widget. Tap a hero to set its level now and its target: Budgets plans every hero up to the target set here (no target = nothing planned)." },
   hp_to_target: { en: "{n} to target" },
+  hp_bp_help: { en: "Hero items in your Backpack. \"need\" = what the targets you set need; \"short\" = still missing after trades (General shards, Mystery Points …). Tap a box to change it or see each hero." },
+  hp_bx_shards: { en: "Hero shards" },
+  hp_bx_widgets: { en: "Hero widgets" },
+  hp_bx_gens: { en: "Gen widget boxes" },
+  hp_sh_title: { en: "Hero shards · {n} heroes" },
+  hp_wd_title: { en: "Hero widgets · {n} heroes" },
+  hp_shared_all: { en: "Shared by all {n}" },
+  hp_own_shards: { en: "own shards" },
+  hp_no_shard_pic: { en: "no shard picture yet" },
+  hp_gen_box: { en: "Gen {g} box" },
+  hp_no_box: { en: "Gen {g} · no box picture yet" },
+  hp_widget_ab: { en: "widget {a} → {b}" },
+  hp_n_short: { en: "{n} short" },
+  hp_gen_any: { en: "for any hero of that Gen" },
+  hp_lwl_on: { en: "Wheel on now · ends {d}" },
+  hp_lwl_next: { en: "Wheel {d}" },
+  hp_lwl_kept: { en: "· chips kept for" },
+  hp_lwl_spins: { en: "· chips spin for" },
   hp_to_target1: { en: "1 to target" },
   hp_all_target: { en: "all at target" },
   hp_at_target: { en: "at target" },
@@ -16097,11 +16115,15 @@ function heroNowTgt(h, D) {
   const ts = heroTargetStep(T, s), tw = hw ? heroTargetWidget(T, w) : 0;
   return { s, w, ts, tw, hw, toGo: ts > s || (hw && tw > w) };
 }
-// The hero items' Backpack boxes on the Heroes page (step 175): General Hero Shards, Mystery Points,
-// Widget Chest, Marks of Valor, Lucky Chip, then the Gen widget boxes and the shards / widgets of the
-// heroes with a target. need = the targets (the same plan as Budgets), short = after the hidden trades
-// (General shards → hero shards …) from what is in the Backpack now.
 const HP_BP_BASE = ["Mythic General Hero Shard", "Epic General Hero Shard", "Rare General Hero Shard", "Mystery Points", "Widget Chest", "Marks of Valor", "Lucky Chip"];
+// The hero items' Backpack card on the Heroes page (owner picked top A, 8 Dec 2026; step 175):
+// "🎒 BACKPACK (i)" + Trades / Pack cost + ▴ Hide on one row, the boxes in one sideways row:
+// Mythic General shard, ONE "Hero shards" box (every hero with a shard target), ONE "Hero widgets"
+// box, Lucky Chip, Mystery Points, Marks of Valor, Widget Chest, the Gen widget boxes as one box,
+// Epic / Rare General shards. need = the targets (the same plan as Budgets), short = after the
+// hidden hero trades from the Backpack now. Under them the Best next line and a gold Lucky Wheel line.
+let HP_LW = null;   // the Lucky Wheel line / sheet (set by renderHeroesPage)
+let HP_BP = null;   // the last card's numbers (the grouped boxes' sheets read them)
 async function heroesBpFill(seq) {
   const host = document.getElementById("hpBp");
   if (!host) return;
@@ -16110,38 +16132,72 @@ async function heroesBpFill(seq) {
   if (seq !== RENDER_SEQ || TAB !== "heroespage" || !host.isConnected) return;
   bp = bp || {};
   const totals = (B.groups[0] && B.groups[0].totals) || {};
-  const num = (n) => Number(bp[n === MOV_OLD ? "Marks of Valor" : n]) || 0;
-  const gens = Object.keys(B.owned || {}).filter((n) => /^Gen \d+ Widgets$/.test(n)).sort();
-  const names = [...HP_BP_BASE, ...gens, ...Object.keys(totals)].filter((n, i, a) => a.indexOf(n) === i);
+  const num = (n) => Number(bp[n]) || 0;
+  const rows = ((HERO_PLAN_LAST && HERO_PLAN_LAST.rows) || []);
+  const shR = rows.filter((r) => r.need > 0), wdR = rows.filter((r) => r.hasWidget && r.wNeed > 0);
+  const gens = [...new Set([...Object.keys(bp).filter((n) => /^Gen \d+ Widgets$/.test(n) && num(n) > 0), ...wdR.map((r) => r.gKey)])].sort((a, b) => Number(b.replace(/\D/g, "")) - Number(a.replace(/\D/g, "")));
   const ownedNow = {};
-  names.forEach((n) => { ownedNow[n] = num(n); });
+  Object.keys(totals).forEach((n) => { ownedNow[n] = num(n); });
+  [...HP_BP_BASE, ...gens].forEach((n) => { ownedNow[n] = num(n); });
   ownedNow[MOV_OLD] = num("Marks of Valor"); ownedNow["Marks of Valor"] = 0;
   const tr = applyTrades(HERO_SHARD_TRADES || [], totals, ownedNow, 1).trades || [];
   const got = {}, used = {};
   tr.forEach((x) => { got[x.to] = (got[x.to] || 0) + x.getQty; const f = x.from === MOV_OLD ? "Marks of Valor" : x.from; used[f] = (used[f] || 0) + x.giveQty; });
-  const tile = (n) => {
-    const need = Number(totals[n]) || 0, have = num(n), short = Math.max(0, need - have - (got[n] || 0));
-    let st = need > 0 ? bsTileStatus(need, short) : null;
-    if (!st) st = used[n] > 0 ? { html: `<span class="bs-st"><span style="color:var(--good);">${esc(t("bs_used_trades"))}</span></span>`, off: false } : { html: `<span class="bs-st"><span style="color:var(--muted);">—</span></span>`, off: true };
-    const icon = bpIcon({ name: n });
-    return `<button type="button" class="bp-tile bs-tile${st.off ? " off" : ""}" data-hpbox="${esc(n)}" title="${esc(materialDisplayName(n))}"><span class="bs-mark">&#127890;</span>${icon ? `<img src="${esc(icon)}" alt="" loading="lazy" />` : ""}<span class="bp-qty">${esc(shortAmount(have))}</span><span class="bp-name">${esc(materialDisplayName(itemShortName(n)))}</span>${st.html}</button>`;
+  const per = (r, kind) => {
+    const n = `${r.hero.name} ${kind === "s" ? "Shards" : "Widgets"}`, need = kind === "s" ? r.need : r.wNeed, have = num(n);
+    return { r, n, need, have, short: Math.max(0, Math.round(need - have - (got[n] || 0))) };
   };
+  const sum = (list) => ({ need: list.reduce((a, x) => a + x.need, 0), have: list.reduce((a, x) => a + x.have, 0), short: list.reduce((a, x) => a + x.short, 0), list });
+  const SH = sum(shR.map((r) => per(r, "s"))), WD = sum(wdR.map((r) => per(r, "w")));
+  HP_BP = { SH, WD, gens, num, used };
+  const shPic = (h) => { const own = heroOwnShardIcon(`${h.name} Shards`), im = own || h.image_url || HERO_IMG_BY_NAME[h.name]; return im ? `<img${own ? "" : ' class="face"'} src="${esc(im)}" alt="" loading="lazy" />` : ""; };
+  const stack = (list, pic) => `<span class="hp-stk">${list.slice(0, 3).map((x) => pic(x.r.hero)).join("")}${list.length > 1 ? `<em>&times;${list.length}</em>` : ""}</span>`;
+  const status = (need, short, n) => {
+    if (need > 0) return bsTileStatus(need, short);
+    if (n && used[n] > 0) return { html: `<span class="bs-st"><span style="color:var(--good);">${esc(t("bs_used_trades"))}</span></span>`, off: false };
+    return { html: `<span class="bs-st"><span style="color:var(--muted);">—</span></span>`, off: true };
+  };
+  const box = (key, pic, have, st, title) => `<button type="button" class="bp-tile bs-tile${st.off ? " off" : ""}" data-hpbox="${esc(key)}" title="${esc(title)}">${pic}<span class="bp-qty">${esc(shortAmount(have))}</span>${st.html}</button>`;
+  const one = (n) => { const need = Number(totals[n]) || 0, have = num(n); const icon = bpIcon({ name: n }); return box(n, icon ? `<img src="${esc(icon)}" alt="" loading="lazy" />` : "", have, status(need, Math.max(0, Math.round(need - have - (got[n] || 0))), n), materialDisplayName(n)); };
+  const tiles = [one("Mythic General Hero Shard")];
+  if (SH.list.length) tiles.push(box("@shards", stack(SH.list, shPic), SH.have, status(SH.need, SH.short), t("hp_bx_shards")));
+  if (WD.list.length) tiles.push(box("@widgets", stack(WD.list, (h) => heroWidgetPicHtml(h, "stk")), WD.have, status(WD.need, WD.short), t("hp_bx_widgets")));
+  ["Lucky Chip", "Mystery Points", "Marks of Valor", "Widget Chest"].forEach((n) => tiles.push(one(n)));
+  if (gens.length) { const have = gens.reduce((a, n) => a + num(n), 0), u = gens.reduce((a, n) => a + (used[n] || 0), 0); tiles.push(box("@gens", `<img src="${esc(bpIcon({ name: gens[0] }))}" alt="" loading="lazy" />`, have, u > 0 ? status(0, 0, gens.find((n) => used[n] > 0)) : status(0, 0), gens.join(", "))); }
+  ["Epic General Hero Shard", "Rare General Hero Shard"].forEach((n) => tiles.push(one(n)));
+  // The gold Lucky Wheel line: the running / next wheel and who its chips are for.
+  // Who the chips are for: the plan's hero for this wheel (spins now), else the first later wheel's
+  // hero (chips kept for it), else the next Gen's Lucky Wheel hero.
+  const L = HP_LW, lp = LW_PLAN_LAST, ho = (lp && lp.heroOf) || [], wi = ho.findIndex((x) => !!x);
+  const byName = (nm) => (HEROES_DATA ? HEROES_DATA.heroes.find((h) => h.name === nm) : null) || null;
+  const spin = wi === 0 ? byName(ho[0]) : null;
+  const who = spin || (wi > 0 ? byName(ho[wi]) : null) || (L && L.nextH) || null;
+  const lwLine = L ? `<button type="button" class="hp-lwl" data-hplw>&#127905; <b>${esc(L.on ? t("hp_lwl_on").replace("{d}", L.end) : t("hp_lwl_next").replace("{d}", L.range))}</b>${who ? `<span class="hp-lwk">${esc(t(spin ? "hp_lwl_spins" : "hp_lwl_kept"))}</span>${heroShardPicHtml(who, "hp-lwf")}<b class="hp-lwn">${esc(dataName(who.name))}</b>` : ""}<span class="hp-lwg" aria-hidden="true">&#8250;</span></button>` : "";
   const folded = g1FoldVal("top:heroespage") === false;
   host.innerHTML = `<div class="t12x g1 hp-t"><div class="t12x-card hp-bpc${folded ? " g1-folded" : ""}">
-      <div class="bs-foot"><span>&#127890; ${esc(t("bs_from_backpack"))}</span>${plxBuyBtnsHtml("hero_shards")}<button type="button" class="g1-fold g1-sq" data-g1fold="top:heroespage" aria-expanded="${!folded}"></button></div>
-      <div class="bs-tiles">${names.map(tile).join("")}</div>
+      <div class="bs-foot"><span>&#127890; ${esc(t("bs_from_backpack"))} <button type="button" class="hp-bpi" data-hpbpi aria-label="${esc(t("info_more"))}">i</button></span>${plxBuyBtnsHtml("hero_shards")}<button type="button" class="g1-fold g1-sq" data-g1fold="top:heroespage" aria-expanded="${!folded}"></button></div>
+      <p class="hp-bph" hidden>${esc(t("hp_bp_help"))}</p>
+      <div class="bs-tiles">${tiles.join("")}</div>
+      <div id="hpBest"></div>
+      ${lwLine}
     </div>
     <div class="t12x-card t12x-buy" id="hpBp_buy"><div class="cg-sh-h"><b data-cgbuyt></b>${closeXHtml("data-cgclose")}</div><div data-buybody><div id="hpBp_trades"></div><div id="hpBp_packs"></div></div></div>
     <div class="cg-bd" data-plxbd hidden></div></div>`;
   g1FoldSync(host);
+  bsSlideFit(host);
   const groups = B.groups, owned = B.owned || {};
   const refreshPacks = () => renderPackCostBlock(document.getElementById("hpBp_packs"), "hero_shards", groups, owned);
   renderTradeBlock(document.getElementById("hpBp_trades"), "hero_shards", groups, owned, refreshPacks);
   refreshPacks();
+  const redraw = () => { if (TAB === "heroespage") keepPlace(() => renderHeroesPage()); };
   host.onclick = (e) => {
+    if (e.target.closest("[data-hpbpi]")) { const p = host.querySelector(".hp-bph"); if (p) p.hidden = !p.hidden; return; }
+    if (e.target.closest("[data-hplw]")) { heroesLwSheet(); return; }
     const b = e.target.closest("[data-hpbox]");
     if (!b) return;
-    const n = b.dataset.hpbox, need = Number(totals[n]) || 0, have = num(n);
+    const n = b.dataset.hpbox;
+    if (n === "@shards" || n === "@widgets" || n === "@gens") { heroesGroupSheet(n); return; }
+    const need = Number(totals[n]) || 0, have = num(n);
     plxAmountModal({ top: true, label: materialDisplayName(n), icon: bpIcon({ name: n }), value: have,
       needBox: need > 0 ? { need, have: have + (got[n] || 0) } : null,
       onSave: async (v) => {
@@ -16151,9 +16207,49 @@ async function heroesBpFill(seq) {
         saveCalcState("backpack", next);
         if (typeof budgetInvalidate === "function") budgetInvalidate();
         advInvalidate();
-        if (TAB === "heroespage") keepPlace(() => renderHeroesPage());
+        redraw();
       } });
   };
+  heroesBestFill(seq);
+}
+// A bottom sheet in the site's sheet look (✕ / tap outside / swipe / Esc).
+function heroesSheet(title, pic, body) {
+  const m = gearSheetEl();
+  m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw hpp hps" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="cgw-top" data-cgwgrab><div class="cgw-grab"></div><div class="gs-head">${pic}<b style="flex:1; min-width:0;">${esc(title)}</b>${closeXHtml("data-hpsclose")}</div></div>${body}</div>`;
+  const close = () => closeGearSheet();
+  const sw = wireSheetSwipe(m, { close });
+  m.onkeydown = null;
+  m.onclick = (ev) => { if (sw.dragged) { sw.dragged = false; return; } if (ev.target === m || ev.target.closest("[data-hpsclose]")) close(); };
+  m.style.display = "flex";
+}
+// "Hero shards" / "Hero widgets" / Gen widget boxes: Needed / You have / Short, one row per hero,
+// then what all of them share.
+function heroesGroupSheet(kind) {
+  const P = HP_BP;
+  if (!P) return;
+  const ic = (n) => { const s = bpIcon({ name: n }); return s ? `<img src="${esc(s)}" alt="" />` : ""; };
+  const shared = (list) => list.length ? `<div class="hps-sh"><div class="hps-shh">${esc(t("hp_shared_all").replace("{n}", (kind === "@shards" ? P.SH : P.WD).list.length))}</div>${list.map((n) => `<div class="hps-shr">${ic(n)}<span>${esc(materialDisplayName(n))}</span><b>${esc(bsNbNum(P.num(n)))}</b></div>`).join("")}</div>` : "";
+  if (kind === "@gens") {
+    heroesSheet(t("hp_bx_gens"), ic(P.gens[0]), `<div class="hps-list">${P.gens.map((n) => `<div class="hps-r">${ic(n)}<span class="hps-n"><b>${esc(materialDisplayName(n))}</b><small>${esc(P.used[n] > 0 ? t("bs_used_trades") : t("hp_gen_any"))}</small></span><span class="hps-v"><b>${esc(bsNbNum(P.num(n)))}</b></span></div>`).join("")}</div>`);
+    return;
+  }
+  const G = kind === "@shards" ? P.SH : P.WD, isS = kind === "@shards";
+  const rowHtml = (x) => {
+    const h = x.r.hero, own = heroOwnShardIcon(`${h.name} Shards`), g = Number(h.generation) || 0, tk = troopDisplayName(reachTroopKey(h.troop_type || "Infantry"));
+    const pic = isS ? heroShardPicHtml(h, "hps-pic") : heroWidgetPicHtml(h, "hps-w");
+    const sub = isS ? `${esc(t("hp_sh_sub").replace("{g}", g).replace("{t}", tk))} · ${own ? esc(t("hp_own_shards")) : `<em>${esc(t("hp_no_shard_pic"))}</em>`}`
+      : `${esc(t(genWidgetIcon(g) ? "hp_gen_box" : "hp_no_box").replace("{g}", g))} · ${esc(t("hp_widget_ab").replace("{a}", x.r.wLevel).replace("{b}", x.r.tW))}`;
+    return `<div class="hps-r">${pic}<span class="hps-n"><b>${esc(dataName(h.name))}</b><small>${sub}</small></span><span class="hps-v"><span>${esc(bsNbNum(x.have))} / ${esc(bsNbNum(x.need))}</span>${x.short > 0 ? `<b class="bad">${esc(t("hp_n_short").replace("{n}", bsNbNum(x.short)))}</b>` : `<b class="good">&#10003;</b>`}</span></div>`;
+  };
+  const head = isS ? (G.list[0] ? heroShardPicHtml(G.list[0].r.hero, "hps-hp") : "") : (G.list[0] ? heroWidgetPicHtml(G.list[0].r.hero, "hps-w") : "");
+  const sharedList = isS ? ["Mythic General Hero Shard", "Marks of Valor"] : [...P.gens, "Widget Chest", "Mystery Points"];
+  heroesSheet(t(isS ? "hp_sh_title" : "hp_wd_title").replace("{n}", G.list.length), head,
+    `${bsNeedBoxesHtml({ need: G.need, have: G.have, short: G.short })}<div class="hps-list">${G.list.map(rowHtml).join("")}</div>${shared(sharedList)}`);
+}
+// The Lucky Wheel sheet: the running / next wheel's heroes with their stars and the saving line.
+function heroesLwSheet() {
+  if (!HP_LW) return;
+  heroesSheet(t("hp_lw_title"), `<span class="hps-em" aria-hidden="true">&#127905;</span>`, HP_LW.html);
 }
 async function renderHeroesPage() {
   const seq = RENDER_SEQ;
@@ -16181,6 +16277,7 @@ async function renderHeroesPage() {
   const face = (h, cls) => heroShardPicHtml(h, cls);
   let lwHtml = "";
   const w0 = wheels[0];
+  HP_LW = null;
   if (w0) {
     const on = w0.day <= t0;
     const st = (h) => `<em class="${stepOf(h) >= 30 ? "g" : "a"}">${esc(heroStepText(stepOf(h)))}</em>`;
@@ -16190,6 +16287,7 @@ async function renderHeroesPage() {
     lwHtml = `<div class="hp-lw"><div class="hp-lw-h"><b>&#127905; ${esc(t("hp_lw_title"))}</b><span class="hp-lw-w${on ? " on" : ""}">${on ? `&#9679; ${esc(t("hp_lw_now").replace("{d}", day(w0.end)))}` : esc(t("hp_lw_next").replace("{a}", day(w0.day)).replace("{b}", day(w0.end)))}</span></div>
       <div class="hp-lw-f">${w0.offered.map((h) => `<span class="hp-lw-x">${face(h)}<span>${esc(dataName(h.name))}</span>${st(h)}</span>`).join("") || `<span class="meta">${esc(t("hp_lw_none"))}</span>`}</div>
       ${allDone && nextH ? `<div class="hp-lw-s">&#8594; ${esc(t("hp_lw_save").replace("{g}", nextG).replace("{h}", dataName(nextH.name)).replace("{d}", nextW ? day(nextW.day) : heroGenNotOutShort(heroGenNotOut(nextG)).replace(/^~/, "")))}${face(nextH)}</div>` : ""}</div>`;
+    HP_LW = { html: lwHtml, on, end: day(w0.end), range: w0.day.getUTCMonth() === w0.end.getUTCMonth() ? `${day(w0.day)}–${w0.end.getUTCDate()}` : `${day(w0.day)} – ${day(w0.end)}`, nextH: nextH || null };
   }
   // ---- folds ----
   const nextGen = cur + 1;
@@ -16245,8 +16343,6 @@ async function renderHeroesPage() {
     <div class="plx-head"><h2>${esc(navLabel("heroespage"))}</h2><button type="button" class="hd-btn hp-maxall" id="heroesMaxAllBtn"></button></div>
     <p class="desc">${esc(t("hp_desc"))}</p>
     <div id="hpBp"></div>
-    <div id="hpBest"></div>
-    ${lwHtml}
     <div class="hp-top"><div class="hp-tr">${HERO_TROOPS.map(([, k, ic]) => `<span><img src="${ic}" alt="" />${esc(t(k))}</span>`).join("")}</div><button type="button" class="hp-all" data-hpall="${anyOpen ? "hide" : "show"}">${esc(t(anyOpen ? "hp_hide_all" : "hp_show_all"))}</button></div>
     ${folds.join("")}
   </div>`;
@@ -16291,7 +16387,6 @@ async function renderHeroesPage() {
   };
   if (HEROES_POP) { const h = all.find((x) => x.id === HEROES_POP); const m = document.getElementById("gearSheet"); if (h && m && m.style.display === "flex" && m.querySelector("[data-hppop]")) heroPopDraw(h); }
   heroesBpFill(seq);
-  heroesBestFill(seq);
 }
 // The green "Best next" line under the title: the cheapest hero star / widget step per 1%
 // (the Best upgrades ranking, heroes the person has); tap = its details.
@@ -16304,8 +16399,8 @@ async function heroesBestFill(seq) {
   const top = ADV_LAST.R.buy.find((r) => r.page === "heroes");
   const el = document.getElementById("hpBest");
   if (!el) return;
-  el.innerHTML = top ? `<button type="button" class="adv-bnl hp-bnl" data-hpbest="${esc(top.id)}"><span class="adv-bnl-ic" aria-hidden="true">${QUICK_EMOJI.bestupgrades}</span><span class="adv-bnl-t">${esc(t("adv_bn_lead"))}: <b class="g">${esc(top.name)}</b></span><b class="adv-bnl-p">${esc(advMoney(top.usd))}</b><span class="adv-bnl-go" aria-hidden="true">&#8250;</span></button>`
-    : `<div class="adv-bnl hp-bnl done"><span class="adv-bnl-ic" aria-hidden="true">${QUICK_EMOJI.bestupgrades}</span><span class="adv-bnl-t">${esc(t("adv_bn_lead"))}: <b>&#10003; ${esc(t("adv_bn_maxed"))}</b></span></div>`;
+  el.innerHTML = top ? `<button type="button" class="adv-bnl" data-hpbest="${esc(top.id)}"><span class="adv-bnl-ic" aria-hidden="true">${QUICK_EMOJI.bestupgrades}</span><span class="adv-bnl-t">${esc(t("adv_bn_lead"))}: <b>${esc(top.name)}</b> · <b class="adv-bnl-p">${esc(advMoney(top.usd))}</b></span><span class="adv-bnl-go" aria-hidden="true">&#8250;</span></button>`
+    : `<div class="adv-bnl done"><span class="adv-bnl-ic" aria-hidden="true">${QUICK_EMOJI.bestupgrades}</span><span class="adv-bnl-t">${esc(t("adv_bn_lead"))}: <b>&#10003; ${esc(t("adv_bn_maxed"))}</b></span></div>`;
   // The pop-up may have been drawn before the prices were known.
   if (HEROES_POP && HEROES_DATA) { const h = HEROES_DATA.heroes.find((x) => x.id === HEROES_POP), m = document.getElementById("gearSheet"); if (h && m && m.style.display === "flex" && m.querySelector("[data-hppop]")) heroPopDraw(h); }
 }
