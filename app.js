@@ -15751,7 +15751,7 @@ function stateAgeCardHtml() {
 const TL_ICONS = { t11: "icons/furnace/war-academy.png", "fc 1 3": ["icons/furnace/fc1.png", "icons/furnace/fc2.png", "icons/furnace/fc3.png"],
   "fc 4 5": ["icons/furnace/fc4.png", "icons/furnace/fc5.png"], "fc 6 8": ["icons/furnace/fc6.png", "icons/furnace/fc7.png", "icons/furnace/fc8.png"],
   "fc 9 10": ["icons/furnace/fc9.png", "icons/furnace/fc10.png"], "crystal lab building": "icons/furnace/crystal-lab.png", t12: "icons/item_icon_100082.png", "crystal lab": "icons/item_icon_100082.png",
-  "legendary chief gear": "icons/chief-gear/legendary-t4-tile.png", "chief gear t5 t6": "icons/chief-gear/jacket-t5.webp",
+  "legendary chief gear": "icons/chief-gear/legendary-t4-tile.png", "chief gear t5 t6": "icons/chief-gear/legendary-t6-tile.png",
   "charm 11.1 16": "icons/charms/charm-infantry-12.webp", "charm 16.1 18": "icons/charms/charm-infantry-17.webp" };
 // Where a hero comes from: Admin → Heroes "How to get" (site_config
 // hero_sources = { name: "hall" | "wheel" | "event" | "packs" | "signin" |
