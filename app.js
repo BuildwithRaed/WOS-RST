@@ -24423,7 +24423,7 @@ function noteHeroImages(heroes) { (heroes || []).forEach((h) => { if (h && h.nam
 // Heroes whose own shards have their own picture (the face is in it, so no
 // face badge in the corner).
 // The owner's game pictures (icons/heroes/<name, lower case, spaces as "-">-shards.png).
-const HERO_SHARD_OWN_NAMES = ["Natalia", "Jeronimo", "Jasser", "Bahiti", "Seo-yoon", "Patrick", "Charlie", "Eugene", "Smith", "Lumak Bokan", "Jessie", "Gina", "Sergey", "Ling Xue", "Cloris", "Zinman", "Molly", "Flint", "Alonso", "Philly", "Greg", "Mia", "Logan", "Lynn", "Reina", "Ahmose", "Gwen", "Hector", "Norah", "Renee", "Wu Ming", "Wayne", "Bradley", "Edith", "Gordon", "Hendrik", "Sonya", "Gatot", "Xura", "Fred", "Magnus", "Blanchette", "Freya", "Gregory", "Lloyd", "Eleonora", "Rufus", "Hervor", "Ligeia", "Karol", "Vulcanus", "Flora", "Gisela", "Cara", "Elif", "Dominic"];
+const HERO_SHARD_OWN_NAMES = ["Natalia", "Jeronimo", "Jasser", "Bahiti", "Seo-yoon", "Patrick", "Charlie", "Eugene", "Smith", "Lumak Bokan", "Jessie", "Gina", "Sergey", "Ling Xue", "Cloris", "Zinman", "Molly", "Flint", "Alonso", "Philly", "Greg", "Mia", "Logan", "Lynn", "Reina", "Ahmose", "Gwen", "Hector", "Norah", "Renee", "Wu Ming", "Wayne", "Bradley", "Edith", "Gordon", "Hendrik", "Sonya", "Gatot", "Xura", "Fred", "Magnus", "Blanchette", "Freya", "Gregory", "Lloyd", "Eleonora", "Rufus", "Hervor", "Ligeia", "Karol", "Vulcanus", "Flora", "Gisela", "Cara", "Elif", "Dominic", "Balor", "Luca", "Aurora"];
 const HERO_SHARD_OWN_ICON = Object.fromEntries(HERO_SHARD_OWN_NAMES.map((n) => [n, `icons/heroes/${n.toLowerCase().replace(/\s+/g, "-")}-shards.png`]));
 function heroOwnShardIcon(name) {
   const hm = /^(.+) Shards$/.exec(String(name || ""));
