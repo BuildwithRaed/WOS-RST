@@ -2414,8 +2414,12 @@ const T = {
   tl_open_n: { en: "{n} things already open" },
   tl_open_sub: { en: "Day 0 – {d} · tap to see them" },
   pur_a2_timeline: { en: "State Timeline" },
-  pksw_starts: { en: "Starts" },
-  pksw_starts_sub: { en: "How the first day is set" },
+  pksw_starts: { en: "Opens with" },
+  pksw_starts_sub: { en: "Not on sale before this (each state's own day)" },
+  pksw_none: { en: "Nothing · always on sale" },
+  pksw_none_sub: { en: "Pick a State Timeline stop" },
+  pksw_pick_b: { en: "Pick" },
+  pksw_clear: { en: "Remove" },
   pksw_date: { en: "A date" },
   pksw_tl: { en: "State Timeline" },
   pksw_day: { en: "state day {d} · each state's own date" },
@@ -2423,7 +2427,7 @@ const T = {
   pksw_lasts: { en: "Lasts" },
   pksw_until: { en: "Until bought" },
   pksw_days: { en: "Days" },
-  pksw_pick: { en: "Starts with…" },
+  pksw_pick: { en: "Opens with…" },
   pksw_search: { en: "Search the timeline" },
   pksw_g_unl: { en: "Unlocks" },
   pksw_g_gen: { en: "New heroes" },
@@ -14332,7 +14336,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=898bdaa845",
   scan: "scan.min.js?v=2c2e8167f1",
-  packs: "packs.min.js?v=86a3783ed7",
+  packs: "packs.min.js?v=8753d8eee1",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=820ca7c03a",
   budgets: "budgets.min.js?v=71cc768224",
@@ -17604,10 +17608,10 @@ function packDisplayTitle(fullTitle, name) {
   const tb = tables.find((x) => { const g = String(packLinkFor(x.id).group || ""), tt = String(x.title || ""); return (g && g !== tt ? g + " · " + tt : tt) === full; });
   return tb ? packDisplayName(tb, name) : String(name || "");
 }
-// Packs that start with a State Timeline stop (owner, 8 Dec 2026; e.g. the Refined FC
-// Leap Value Pack comes with T12): link.startWith = "u:<unlock key or name>" | "g:<Gen>",
-// link.untilBought (default true) = on sale from that day until bought; else `window` days.
-// Each state gets the pack on its own day (its state age); no state age = today.
+// "Opens with" a State Timeline stop (owner, 8 Dec 2026; e.g. the FC Shard Weekly Card
+// opens with T11, the Refined FC Leap Value Pack with T12): link.startWith =
+// "u:<unlock key or name>" = not on sale before that day in this state, own schedule after;
+// "n:gen" / "n:pet" = a run at every new heroes / pet unlock (`untilBought` or `window` days).
 function packStartStops() {
   const now = stateAgeDay(), out = [], seen = new Set();
   const expImg = {}; (EXPERTS_LIST || []).forEach((e) => { expImg[e.key] = e.img; });
@@ -17774,10 +17778,16 @@ function packLinkForBase(tableId, own) {
       out.resetDay = rep.day;
       out.window = out.untilBought ? 0 : Math.max(1, out.window || 3);
     } else {
-      const sd = packStartDate(l.startWith);
-      out.reset = 3000;
-      out.resetDay = packDayKey(sd || packStartOfToday());
-      out.window = out.untilBought ? 2000 : Math.max(1, out.window || 3);
+      // "Opens with" (owner, 8 Dec 2026): only the first day it can be on sale in this
+      // state; the pack keeps its own schedule (card, weekly, once …) from then on.
+      const sd = packStartDate(l.startWith), t0 = packStartOfToday();
+      if (sd && sd > t0) {
+        const ok = packDayKey(sd);
+        out.opensDay = ok;
+        if (packStackInfo(out.reset)) out.resetDay = ok;
+        else if (typeof out.reset === "number" && out.reset > 0) out.resetDay = `${out.resetDay || ""}~${ok}~`;
+        else if (out.reset === "once") { out.reset = 3000; out.resetDay = ok; out.window = out.window || 2000; }
+      } else if (out.reset === "once" && sd) out.opensDay = packDayKey(sd);
     }
   }
   // Lucky Wheel packs: every wheel (days 2–4 of each SvS / KOI), from the running or next one.
