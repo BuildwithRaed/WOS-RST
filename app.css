@@ -8218,3 +8218,4 @@ img.hpo{ border-radius:0 !important; object-fit:contain !important; background:n
 .pksw-it{ display:flex; align-items:center; gap:10px; inline-size:100%; min-height:0; margin:0 0 6px; padding:6px 8px; border:1px solid var(--line); border-radius:10px; background:transparent; color:var(--frost); font:inherit; text-align:start; cursor:pointer; }
 .pksw-it.on{ border-color:var(--ice); background:rgba(110,190,255,.1); }
 .pksw-d{ margin-inline-start:auto; color:var(--muted); font-size:12.5px; white-space:nowrap; }
+#pkswSheet{ z-index:1200; }
