@@ -15785,7 +15785,9 @@ function lwFreeChips(wheels, days) {
 // the person's Gen and the 2 before it; the later Gens in one fold, Gen 1 … the rest
 // in one fold with Gen 0 as its own small fold inside. Tap a hero: stars − / Max / +.
 const HERO_TROOPS = [["Infantry", "troop_infantry", "icons/troop-infantry.png"], ["Lancer", "troop_lancers", "icons/troop-lancer.png"], ["Marksman", "troop_marksman", "icons/troop-marksman.png"]];
-let HEROES_FOLD = {};        // fold key -> true (open) / false (closed), for the visit
+let HEROES_FOLD = {};        // fold key -> true (open) / false (closed), saved in calc_state heroes_folds
+let HEROES_FOLD_LOADED = false;
+function heroesFoldSave() { saveCalcState("heroes_folds", { folds: { ...HEROES_FOLD } }); }
 let HEROES_SHEET = null;     // hero id whose stars window is open
 function heroTroopIdx(h) { const s = String((h && h.troop_type) || "").toLowerCase(); return s.startsWith("lanc") ? 1 : s.startsWith("marks") ? 2 : 0; }
 // A hero's star step (0–30) on this page: the saved row, or Natalia / Jeronimo's special stars.
@@ -15827,6 +15829,7 @@ async function renderHeroesPage() {
     dashCached("heroes", () => sb(`heroes?select=id,name,image_url,troop_type,generation,rarity,exp_attack,exp_defense,widget_lethality,widget_health&order=generation.desc.nullslast,name.asc`)).catch(() => []),
     dashCached("player_heroes", () => sb(`player_heroes?select=id,hero_id,current_level,current_stars&user_id=eq.${USER_ID}`)).catch(() => []),
     ensureStateAge(), ensurePackLinks().catch(() => null), maxBeforeLoad("heroes_page"),
+    HEROES_FOLD_LOADED ? null : loadCalcState("heroes_folds").then((v) => { if (!HEROES_FOLD_LOADED && v && v.folds && typeof v.folds === "object") HEROES_FOLD = { ...v.folds, ...HEROES_FOLD }; HEROES_FOLD_LOADED = true; }).catch(() => { HEROES_FOLD_LOADED = true; }),
     ...Object.keys(SPECIAL_HERO_META).map((k) => loadCalcState(`hero_stars_${k.toLowerCase()}`).catch(() => null)),
   ]);
   if (seq !== RENDER_SEQ) return;
@@ -15937,9 +15940,9 @@ async function renderHeroesPage() {
   });
   content.querySelector(".hp").onclick = (e) => {
     const f = e.target.closest("[data-hpfold]");
-    if (f) { const k = f.dataset.hpfold; HEROES_FOLD[k] = !isOpen(k, k.startsWith("g") && k !== "g0"); redraw(); return; }
+    if (f) { const k = f.dataset.hpfold; HEROES_FOLD[k] = !isOpen(k, k.startsWith("g") && k !== "g0"); heroesFoldSave(); redraw(); return; }
     const a = e.target.closest("[data-hpall]");
-    if (a) { const on = a.dataset.hpall === "show"; keys.forEach((k) => { HEROES_FOLD[k] = on; }); redraw(); return; }
+    if (a) { const on = a.dataset.hpall === "show"; keys.forEach((k) => { HEROES_FOLD[k] = on; }); heroesFoldSave(); redraw(); return; }
     if (e.target.closest("[data-hpclose]")) { HEROES_SHEET = null; redraw(); return; }
     const c = e.target.closest("[data-hpc]");
     if (c && !c.disabled) { HEROES_SHEET = HEROES_SHEET === c.dataset.hpc ? null : c.dataset.hpc; redraw(); return; }
