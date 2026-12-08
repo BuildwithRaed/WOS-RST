@@ -2515,7 +2515,6 @@ const T = {
   hp_target: { en: "Target" },
   hp_lv: { en: "Lv" },
   bw_up_targets: { en: "targets" },
-  bw_hp_targets: { en: "Targets set on the Heroes page" },
   hp_max: { en: "max" },
   hp_lw_title: { en: "Lucky Wheel" },
   hp_lw_now: { en: "now · ends {d}" },
@@ -6187,7 +6186,7 @@ const QUICK_ICONS = {
   charmscalc: "icons/charms/charm-infantry-16.webp", chiefgear: "icons/quick/chief-gear.png", herogearcalc: "icons/quick/hero-gear.png",
   expertspage: "icons/quick/experts.png", expertsresearchpage: "icons/quick/experts.png", petsdata: "icons/quick/pets.png", refinepage: "icons/quick/pets.png",
   researchcenter: "icons/quick/research.png", t11helios: "icons/quick/microscope.png", t12research: "icons/quick/microscope.png", rfclab: "icons/quick/microscope.png",
-  skingallery: "icons/quick/castle.png", islandgallery: "icons/quick/decoration.png", "extrabonus:Vip Tier": "icons/quick/vip.png",
+  skingallery: "icons/quick/castle.png", islandgallery: "icons/island-shard.png", "extrabonus:Vip Tier": "icons/quick/vip.png",
   extrabonusheroes: "icons/quick/heroes.png", facilitypage: "icons/quick/facility.png", alliancetechpage: "icons/quick/tech.png",
   albumtundrapage: "icons/quick/tundra.png", collectiongallerypage: "icons/quick/collection.png",
 };
@@ -14310,7 +14309,7 @@ const CODE_FILES = {
   packs: "packs.min.js?v=da39b4471a",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=6f37d750e2",
-  budgets: "budgets.min.js?v=e6b57d3e4a",
+  budgets: "budgets.min.js?v=71cc768224",
 };
 const CODE_P = {}, CODE_OK = {};
 function loadCode(name) {

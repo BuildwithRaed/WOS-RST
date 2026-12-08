@@ -5,7 +5,7 @@
 // code and the Budgets state other pages read (My Purchases, the Menu, the Dashboard,
 // recordBudgetNeeds / budgetInvalidate, admin.js / scan.js / the planner worker) stay
 // in app.js. The site loads the packed copy budgets.min.js (tools/stamp.js).
-window.BUDGETS_BUILD = "e6b57d3e4a";
+window.BUDGETS_BUILD = "71cc768224";
 
 // Order of the Budgets page tiles (owner picked A, 22 Nov 2026): per person in
 // calc_state budget_page_order = { order: [calcKeys] }; display only. Pages
@@ -2172,8 +2172,7 @@ async function renderBudgetsPageMain(opts = {}) {
         ${enemy.length ? `<div class="enemy-chips">${enemy.map((e) => `<span class="enemy-chip">${esc(`${enemyShort(e.k)} ${e.a > 0 ? enemyPct(e.a) : "0%"} → ${enemyPct(e.b)}`)} <small>${esc(e.who)}</small></span>`).join("")}</div>` : ""}
         ${k === "hero_gear" && hgOther.length ? `<div class="meta bw-note">${esc(t("bud_hg_note").replace("{sets}", hgOther.map(gearSetDisplayName).join(" / ")))}</div>` : ""}</div>` : "";
     // Heroes: the targets are set on the Heroes page (step 175).
-    const hpLink = k === "hero_shards" ? `<button type="button" class="bw-hpt" data-bwheroes>&#127919; <span>${esc(t("bw_hp_targets"))}</span><span class="bw-ar">&#8250;</span></button>` : "";
-    const ov = `${sum}${k === "hero_gear" ? hgSetsHtml() : ""}${upHtml}${hpLink}${sfHtml}${stSec}${lwLine}${notes}`;
+    const ov = `${sum}${k === "hero_gear" ? hgSetsHtml() : ""}${upHtml}${sfHtml}${stSec}${lwLine}${notes}`;
     const pane = (key, html) => `<div class="bw-pane" data-bwpane="${key}"${key === tab ? "" : " hidden"}>${html}</div>`;
     return `<div class="modal-overlay adm-sheet-wrap b3-sheet-wrap bw-wrap" data-b3bg><div class="modal-box adm-sheet b3-sheet bw" role="dialog" aria-modal="true" aria-label="${esc(title)}">
       <div class="bw-hd">${ic ? `<img class="bw-pp" src="${esc(ic)}" alt="" />` : ""}<div class="bw-ht"><b title="${esc(title)}">${esc(titleS)}</b><label class="bw-tick"><input type="checkbox" data-budgetinc="${esc(k)}" ${x.inc ? "checked" : ""} /> ${esc(t("bw_count"))}</label></div>${closeXHtml("data-b3close")}</div>
@@ -2274,7 +2273,6 @@ async function renderBudgetsPageMain(opts = {}) {
         card.querySelectorAll("[data-bwmtp]").forEach((p) => { const off = p.dataset.bwmtp !== BUDGET_MT; p.classList.toggle("off", off); p.inert = off; if (off) p.setAttribute("aria-hidden", "true"); else p.removeAttribute("aria-hidden"); });
         return;
       }
-      if (e.target.closest("[data-bwheroes]")) { BUDGET_SHEET = null; goToTab("heroespage"); return; }
       const tb = e.target.closest("[data-bwtab], [data-bwgo]");
       if (tb) { setTab(tb.dataset.bwtab || tb.dataset.bwgo); return; }
       const sb = e.target.closest("[data-bwsub]");
