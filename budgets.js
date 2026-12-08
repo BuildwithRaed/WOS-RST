@@ -5,7 +5,7 @@
 // code and the Budgets state other pages read (My Purchases, the Menu, the Dashboard,
 // recordBudgetNeeds / budgetInvalidate, admin.js / scan.js / the planner worker) stay
 // in app.js. The site loads the packed copy budgets.min.js (tools/stamp.js).
-window.BUDGETS_BUILD = "ade9c9b1fd";
+window.BUDGETS_BUILD = "74a8a8b5dd";
 
 // Order of the Budgets page tiles (owner picked A, 22 Nov 2026): per person in
 // calc_state budget_page_order = { order: [calcKeys] }; display only. Pages
@@ -1087,7 +1087,9 @@ async function renderBudgetsPageMain(opts = {}) {
           if (starsUp) parts.push(`${un ? t("bud_up_unlock") : st(r.step)} → ${st(r.tStep)}`);
           if (wUp) parts.push(t("bud_up_widget").replace("{a}", r.wLevel).replace("{b}", r.tW));
           const tk = troopKeyOf(r.troop || r.hero.troop_type);
-          out.push({ img: r.hero.image_url || HERO_IMG_BY_NAME[r.hero.name] || "", face: true, name: r.hero.name, troop: tk ? troopDisplayName(tk) : "", text: parts.join(" · ") });
+          // Step 173: the hero's own shard picture (round face only without one); widgets = its Gen box.
+          const own = heroOwnShardIcon(`${r.hero.name} Shards`);
+          out.push({ img: own || r.hero.image_url || HERO_IMG_BY_NAME[r.hero.name] || "", face: !own, name: r.hero.name, troop: tk ? troopDisplayName(tk) : "", text: parts.join(" · "), wpic: wUp && heroHasWidgets(r.hero) ? heroWidgetPicHtml(r.hero, "sm") : "" });
         });
       } else {
         goalUpgrades(calcKey).forEach((u) => {
@@ -1266,7 +1268,7 @@ async function renderBudgetsPageMain(opts = {}) {
     // The page window (owner, 2 Dec 2026): Now only, as "Trade today" and "Kept for later".
     if (mode === "nowOnly") {
       if (!nowRows.length && !kept.size) return "";
-      const faceOf = (h) => { const r = hRowOf.get(h); const im = (r && r.hero && r.hero.image_url) || HERO_IMG_BY_NAME[h]; return im ? `<img src="${esc(im)}" alt="" loading="lazy" />` : ""; };
+      const faceOf = (h) => { const r = hRowOf.get(h); return heroPicImg(h, r && r.hero && r.hero.image_url); };
       const genOfRow = (r) => (r && r.notOut && r.notOut.gen) || (r && r.hero && r.hero.generation) || null;
       const genOf = (x) => { const h = heroOf.get(x.to); return genOfRow(h && hRowOf.get(h)); };
       let keptHtml = "";
@@ -1378,7 +1380,7 @@ async function renderBudgetsPageMain(opts = {}) {
     const heroBy = new Map(); (L.rows || []).forEach((r) => heroBy.set(r.hero.name, r));
     const phBy = {}; (L.playerHeroes || []).forEach((p) => { phBy[p.hero_id] = p; });
     const maxed = (h) => Math.max(Number((phBy[h.id] || {}).current_stars) || 0, vipPackHero(h.name) ? Number((L.special || {})[h.name]) || 0 : 0) >= 5;
-    const face = (h) => { const im = h && (h.image_url || HERO_IMG_BY_NAME[h.name]); return im ? `<img src="${esc(im)}" alt="" loading="lazy" />` : ""; };
+    const face = (h) => (h ? heroPicImg(h.name, h.image_url) : "");
     const money = (v) => packFmtLocal(v, cur, true, price0);
     const nextHero = (i) => { for (let k = i + 1; k < steps.length; k++) if (steps[k].spins > 0) return steps[k].hero; return null; };
     const line = (s0) => {
@@ -1421,7 +1423,7 @@ async function renderBudgetsPageMain(opts = {}) {
     const firstTxt = firstSpin && !kept ? t("lw_sum_first").replace("{d}", day(firstSpin.w.day)) : "";
     const sumHtml = `<button type="button" class="lw-sum" data-lwopen><img class="lw-chip" src="icons/lucky-chip.png" alt="" /><span class="lw-st"><b>${esc(title)}</b><small>${sub.map((x) => esc(x)).join(" · ")}${keptHtml ? ` · ${keptHtml}` : ""}${firstTxt ? ` · ${esc(firstTxt)}` : ""}</small></span><span class="lw-go" aria-hidden="true">&#8250;</span></button>`;
     // The sheet's compact rows: date | spin for | chips | shards | price.
-    const hFace = (nm) => { const r = heroBy.get(nm); const im = r && (r.hero.image_url || HERO_IMG_BY_NAME[nm]); return im ? `<img src="${esc(im)}" alt="" loading="lazy" />` : ""; };
+    const hFace = (nm) => { const r = heroBy.get(nm); return r ? heroPicImg(nm, r.hero.image_url) : ""; };
     const trow = (s0) => {
       const w = s0.w, on = w.day <= t0;
       const sameM = w.day.getUTCMonth() === w.end.getUTCMonth();
@@ -2206,12 +2208,12 @@ async function renderBudgetsPageMain(opts = {}) {
       upRows.forEach((r) => {
         const [main, ...more] = String(r.text || "").split(" · ");
         const segs = main.split(/, | \/ /).map((q) => q.replace(/(^|→ )(Red|Mythic|Legendary|Epic|Rare|Uncommon|Common) (?=T\d)/g, "$1").split(" → "));
-        out.push({ img: r.img, face: !!r.face, name: r.name, troop: r.troop || "", from: segs.map((q) => (q.length > 1 ? q[0] : "")).filter(Boolean).join(" / "), to: segs.map((q) => (q.length > 1 ? q[1] : q[0]).replace(/^→\s*/, "")).join(" / "), more: more.join(" · ") });
+        out.push({ img: r.img, face: !!r.face, name: r.name, troop: r.troop || "", from: segs.map((q) => (q.length > 1 ? q[0] : "")).filter(Boolean).join(" / "), to: segs.map((q) => (q.length > 1 ? q[1] : q[0]).replace(/^→\s*/, "")).join(" / "), more: more.join(" · "), wpic: r.wpic || "" });
       });
       return out;
     })();
     const tColor = (tr) => (/^lanc/i.test(tr) ? PLX_TROOP_COLORS.Lancer : /^mark/i.test(tr) ? PLX_TROOP_COLORS.Marksman : /^inf/i.test(tr) ? PLX_TROOP_COLORS.Infantry : "var(--muted)");
-    const upCardsHtml = () => `<div class="bw-ucs">${upCards.map((c) => { const img = c.img || budgetPagePic(k); return `<div class="bw-ucd">${img ? `<img class="${c.face ? "face" : ""}" src="${esc(img)}" alt="" loading="lazy" />` : ""}<b>${esc(c.name)}</b>${c.troop ? `<span class="tr" style="color:${tColor(c.troop)};">${esc(troopDisplayName(troopKeyOf(c.troop) || c.troop) || c.troop)}</span>` : ""}${c.from ? `<span class="fr">${esc(c.from)}</span>` : ""}<span class="to">&rarr; ${esc(c.to)}</span>${c.more ? `<span class="w">${esc(c.more)}</span>` : ""}</div>`; }).join("")}</div>`;
+    const upCardsHtml = () => `<div class="bw-ucs">${upCards.map((c) => { const img = c.img || budgetPagePic(k); return `<div class="bw-ucd">${img ? `<img class="${c.face ? "face" : ""}" src="${esc(img)}" alt="" loading="lazy" />` : ""}<b>${esc(c.name)}</b>${c.troop ? `<span class="tr" style="color:${tColor(c.troop)};">${esc(troopDisplayName(troopKeyOf(c.troop) || c.troop) || c.troop)}</span>` : ""}${c.from ? `<span class="fr">${esc(c.from)}</span>` : ""}<span class="to">&rarr; ${esc(c.to)}</span>${c.more ? `<span class="w">${c.wpic || ""}${esc(c.more)}</span>` : ""}</div>`; }).join("")}</div>`;
     BW_SUB = {
       ups: upCards.length ? { title: t("budgets_plan_detail"), html: k === "shining_skins" && pg.sh ? shiningSkinsSheetHtml(pg.sh) : upCardsHtml() } : null,
     };
@@ -2288,8 +2290,10 @@ async function renderBudgetsPageMain(opts = {}) {
     // Heroes: one line for all the shards, one for all the widgets; tap = which hero is which.
     let matList = `<div class="bw-mxs">${mOrd.map((m, i) => mchip(m, i)).join("")}</div>`, nShort = short.length;
     if (k === "hero_shards") {
-      const hr = heroRows(), faceOf = (n) => { const h = hr.find((r) => `${r.hero.name} Shards` === n || `${r.hero.name} Widgets` === n); const im = h && (h.hero.image_url || HERO_IMG_BY_NAME[h.hero.name]); return im || ""; };
-      const grp = (kind) => mats.filter((m) => new RegExp(` ${kind}$`).test(m.n) && !/^Gen \d+ /.test(m.n) && faceOf(m.n));
+      const hr = heroRows(), heroOfN = (n) => hr.find((r) => `${r.hero.name} Shards` === n || `${r.hero.name} Widgets` === n);
+      const grp = (kind) => mats.filter((m) => new RegExp(` ${kind}$`).test(m.n) && !/^Gen \d+ /.test(m.n) && heroOfN(m.n));
+      // Step 173: a fan of the heroes' shard pictures / Gen boxes with the shard corner (3 + "+N").
+      const fan = (g) => g.slice(0, 3).map((m) => bwMatPic(m.n)).join("") + (g.length > 3 ? `<span class="bw-fanm">+${g.length - 3}</span>` : "");
       const lines = [];
       nShort = 0;
       [["Shards", "bw_g_shards"], ["Widgets", "bw_g_widgets"]].forEach(([kind, key]) => {
@@ -2303,7 +2307,7 @@ async function renderBudgetsPageMain(opts = {}) {
         const rows = src.map((x) => `<div class="bw-hpr">${bwMatPic(x.m.n)}<div class="bw-hpt"><b>${esc(String(x.m.n).replace(/ (Shards|Widgets)$/, ""))}</b><small>${esc(t(kind === "Shards" ? "bw_own_sh" : "bw_own_wd"))} <span class="bw-tg">&#127890; ${esc(qty(x.bp))}</span> · ${esc(t("bw_from_shared"))} <span class="bw-tg tr">&#8644; ${esc(qty(x.tr))}</span></small></div><span class="bw-hpv">${x.m.still > 0 ? `<b class="bad">${esc(qty(x.m.still))}</b>` : `<b class="good">&#10003;</b>`} <span class="meta">/ ${esc(qty(x.m.full))}</span></span></div>`).join("");
         const shBox = shared.length ? `<div class="bw-hps"><div class="bw-hpsh">${esc(t("bw_shared_all").replace("{n}", g.length))}</div>${shared.map(([n, v, lk]) => `<div><span>${esc(t(lk).replace("{g}", n.replace(/ Widgets$/, "")).replace("{tier}", pg.vip ? pg.vip.tier : "").replace("{d}", pg.vip ? shortDay(pg.vip.days) : ""))}</span><b>${esc(qty(v))}</b></div>`).join("")}</div>` : "";
         BW_SUB["h" + kind] = { title: t("bw_hp_title").replace("{k}", t(key)).replace("{n}", g.length), html: `<div class="meta bw-hpsub">${esc(t("bw_hp_sub"))}</div>${rows}${shBox}` };
-        lines.push(`<button type="button" class="bw-hg" data-bwsub="h${kind}"><span class="bw-ust">${g.map((m) => `<img class="face" src="${esc(faceOf(m.n))}" alt="" loading="lazy" />`).join("")}</span><span class="bw-hgt"><b>${esc(t(key))}</b></span><span class="bw-hgv">${still > 0 ? `<b class="bad">${esc(qty(still))}</b>` : `<b class="good">&#10003;</b>`} <span class="meta">/ ${esc(qty(full))}</span></span><span class="bw-ar">&#8250;</span></button>`);
+        lines.push(`<button type="button" class="bw-hg" data-bwsub="h${kind}"><span class="bw-ust bw-fan">${fan(g)}</span><span class="bw-hgt"><b>${esc(t(key))}</b></span><span class="bw-hgv">${still > 0 ? `<b class="bad">${esc(qty(still))}</b>` : `<b class="good">&#10003;</b>`} <span class="meta">/ ${esc(qty(full))}</span></span><span class="bw-ar">&#8250;</span></button>`);
       });
       const rest = mOrd.filter((m) => !grp("Shards").includes(m) && !grp("Widgets").includes(m));
       nShort += rest.filter((m) => m.still > 0).length;

@@ -6899,6 +6899,42 @@ span.mk.mk svg{flex:none}
   #content .hp-sh-b .hd-btn.hp-sh-max{ flex:1 1 auto; color:var(--good); border-color:rgba(91,201,138,.5); background:rgba(91,201,138,.08); }
   #content .hp-sh-b .hd-btn:disabled{ opacity:.45; cursor:default; }
   .hp-sh-n{ margin-top:8px; font-size:12px; text-align:center; }
+  /* Heroes page value (step 173): shard pictures, widget line, pop-up, Best next, Max all */
+  .hp-pic.own, .hp-lw-x img.own, .hp-lw-s img.own, .hpp-pic.own{ object-fit:contain; border-radius:0; }
+  .hp-wl{ display:inline-flex; align-items:center; gap:4px; margin-top:2px; }
+  .hp-wl small{ font-size:11.5px; font-weight:700; color:var(--frost); }
+  .hp-wl.mx small{ color:var(--good); }
+  .hp-wpic{ position:relative; display:inline-block; width:22px; height:22px; flex:none; }
+  .hp-wpic > img:first-child{ width:22px; height:22px; object-fit:contain; }
+  .hp-wpic img.hc-own{ position:absolute; inset-inline-end:-5px; bottom:-4px; width:13px; height:13px; object-fit:contain; filter:drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
+  .hp-wpic.sm{ width:20px; height:20px; }
+  .hp-wpic.sm > img:first-child{ width:20px; height:20px; }
+  #content .hd-btn.hp-maxall{ background:transparent; height:36px; min-height:36px; }
+  #content .hd-btn.hp-maxall:disabled{ opacity:.5; cursor:default; }
+  .hp-bnl{ border-color:rgba(91,201,138,.45) !important; background:rgba(91,201,138,.08) !important; margin:6px 0 10px !important; }
+  .hp-bnl b.g{ color:#7ad98f; }
+  .hpp .gs-head .hpp-pic{ width:40px; height:40px; object-fit:contain; flex:none; }
+  .hpp .gs-head .hp-noimg{ width:40px; height:40px; border-radius:9px; }
+  .hpp-sec{ margin-top:10px; padding:10px; border:1px solid var(--line); border-radius:12px; background:var(--panel-2); }
+  .hpp-h{ display:flex; align-items:center; gap:6px; font-size:12px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); }
+  .hpp-h > span:not(.hp-wpic){ flex:1; }
+  .hpp-h b{ text-transform:none; letter-spacing:0; color:var(--amber); font-size:13px; }
+  .hpp .hp-sh-st{ margin:8px 0 2px; }
+  .hpp-b{ display:flex; align-items:center; gap:8px; margin-top:6px; }
+  .hpp-b > .meta{ flex:1; text-align:center; font-size:12px; }
+  .hpp .hd-btn{ flex:0 0 44px; height:40px; border:1px solid var(--ice); border-radius:10px; background:rgba(111,211,242,.10); color:var(--frost); font:inherit; font-size:18px; font-weight:700; cursor:pointer; }
+  .hpp .hd-btn:disabled{ opacity:.4; cursor:default; }
+  .hpp-bar{ flex:1; display:flex; gap:3px; }
+  .hpp-bar i{ flex:1; height:14px; border-radius:3px; background:rgba(255,255,255,.08); }
+  .hpp-bar i.on{ background:#e8a23c; }
+  .hpp-wn{ margin:6px 0 0; }
+  .hpp-nx{ display:flex; align-items:center; gap:8px; width:100%; margin:8px 0 0; padding:8px; border:1px solid var(--line); border-radius:10px; background:rgba(255,255,255,.03); color:var(--frost); font:inherit; text-align:start; cursor:pointer; }
+  .hpp-nx.best{ border-color:rgba(91,201,138,.7); box-shadow:0 0 0 1px rgba(91,201,138,.35); }
+  .hpp-nx .pca-mid{ flex:1; min-width:0; display:flex; flex-direction:column; }
+  .hpp-to{ display:flex; justify-content:space-between; gap:8px; margin-top:6px; font-size:12.5px; color:var(--muted); }
+  .hpp-to b{ color:var(--frost); white-space:nowrap; }
+  .hpp-done{ margin:8px 0 0; color:var(--good) !important; font-weight:700; }
+  .hpp .hp-bnl{ margin:12px 0 0 !important; }
   /* ---- Lucky Wheel (step 147): Budgets card, pack window box ---- */
   .lw-card{ margin-top:10px; padding:10px 12px; border:1px solid var(--line); border-radius:14px; background:var(--panel-2); }
   .lw-h{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
@@ -7882,3 +7918,19 @@ img.hc-own.pk-hface, img.hc-own.bud-face, img.hc-own.bp-face{ border-radius:0 !i
 .pks1-gpw{ display:block; }
 .pks1-gpw .scan-nc-pic{ margin-top:0; padding-top:0; border-top:0; }
 .pks1-gpok{ margin-top:8px; font-size:12.5px; font-weight:600; color:var(--good); }
+/* Budgets › Heroes window with the hero shard / Gen widget box pictures (step 173) */
+img.hpo{ border-radius:0 !important; object-fit:contain !important; background:none !important; border-color:transparent !important; }
+.bw-ust.bw-fan{ align-items:center; }
+.bw-hg .bw-ust.bw-fan .bw-mi{ width:34px; height:34px; margin-inline-start:-10px; }
+.bw-hg .bw-ust.bw-fan .bw-mi:first-child{ margin-inline-start:0; }
+.bw-hg .bw-ust.bw-fan .bw-mi img{ width:34px; height:34px; margin:0; border:0; background:none; border-radius:0; }
+.bw-hg .bw-ust.bw-fan .bw-mi img.bud-face{ position:absolute; inset-inline-end:-3px; bottom:-3px; width:15px; height:15px; border-radius:50%; object-fit:cover; border:1px solid var(--panel); }
+.bw-hg .bw-ust.bw-fan .bw-mi img.hc-own.bud-face{ border-radius:0; border:0; width:16px; height:16px; }
+.bw-fanm{ margin-inline-start:4px; font-size:12px; font-weight:700; color:var(--muted); }
+.bw-ucd .w .hp-wpic{ vertical-align:middle; margin-inline-end:4px; }
+.bw-ucd .w .hp-wpic img.hc-own{ width:12px; height:12px; }
+.bw-ucd .w .hp-wpic > img:first-child{ width:20px; height:20px; border-radius:0; }
+.bw-ucd .w .hp-wpic{ width:20px; height:20px; }
+  .hpp-h b.g{ color:var(--good); }
+.pca-pic.pca-hc{ position:relative; }
+.pca-pic.pca-hc img.hc-own{ position:absolute; inset-inline-end:2px; bottom:2px; width:15px; height:15px; object-fit:contain; filter:drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
