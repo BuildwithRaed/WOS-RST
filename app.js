@@ -15334,8 +15334,8 @@ const TL_ICONS = { t11: "icons/item_icon_100081.png", t12: "icons/item_icon_1000
 const HERO_SOURCE_DEFAULT = (() => {
   const out = {};
   const put = (src, names) => names.split(",").forEach((n) => { out[n.trim()] = src; });
-  put("wheel", "Zinman, Flint, Mia, Lynn, Hector, Renee, Bradley, Gatot, Fred, Blanchette, Eleonora, Karol, Vulcanus, Elif, Estrella, Aisling, Aiden, Nikola");
-  put("event", "Philly, Greg, Ahmose, Norah, Wayne, Edith, Sonya, Xura, Gregory, Lloyd, Ligeia, Gisela, Dominic, Viveca, Seigel, Bertha, Gina, Aisha");
+  put("wheel", "Zinman, Flint, Mia, Lynn, Hector, Renee, Bradley, Gatot, Fred, Blanchette, Eleonora, Karol, Vulcanus, Elif, Estrella, Aisling, Aiden, Nikola, Aurora");
+  put("event", "Philly, Greg, Ahmose, Norah, Wayne, Edith, Sonya, Xura, Gregory, Lloyd, Ligeia, Gisela, Dominic, Viveca, Seigel, Bertha, Gina, Aisha, Luca");
   put("packs", "Jeronimo, Natalia");
   put("signin", "Molly");
   put("recruit", "Smith, Eugene, Charlie, Cloris, Sergey, Jessie, Patrick, Bahiti, Jasser, Lumak Bokan, Seo-yoon, Ling Xue");
@@ -20339,7 +20339,7 @@ function budgetFreeDays() {
 }
 const HERO_RULES = { marksPerGeneral: 12, marksGeneralWeekly: 100, hallMarksPerShard: 10, hallWeekly: 370, widgetChestGives: 1, mysteryGive: 800, mysteryGet: 2, mysteryDaily: 200 };
 // The one hero of each Gen sold in Hall of Heroes; the Gen's other two heroes aren't.
-const HALL_OF_HEROES_HERO = { 2: "Alonso", 3: "Logan", 4: "Reina", 5: "Gwen", 6: "Wu Ming", 7: "Gordon", 8: "Hendrik", 9: "Magnus", 10: "Freya", 11: "Rufus", 12: "Hervor", 13: "Flora", 14: "Cara", 15: "Hank", 16: "Ursar", 17: "Eleanor", 18: "Jordan" };
+const HALL_OF_HEROES_HERO = { 2: "Alonso", 3: "Logan", 4: "Reina", 5: "Gwen", 6: "Wu Ming", 7: "Gordon", 8: "Hendrik", 9: "Magnus", 10: "Freya", 11: "Rufus", 12: "Hervor", 13: "Flora", 14: "Cara", 15: "Hank", 16: "Ursar", 17: "Eleanor", 18: "Jordan", 19: "Balor" };
 // Islands: packs that give Mythic Island Shards (Myriad Bazaar steps) can pay
 // for building copies the Mark of Revival / Shining City shops would sell:
 // shards per copy -> one copy's Marks / Tomes (hidden, no weekly limit). Only
