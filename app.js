@@ -1321,7 +1321,7 @@ let LANG = localStorage.getItem("lang") || "en";
 // "ui:<text>", "w:<word>", "p:<pattern>") plus the admin's changes in
 // site_config "lang_<code>" (Admin → Languages & Texts). Missing texts show
 // in English.
-const LANG_FILES_VERSION = 152; // bump when a lang/*.json file changes (the offline cache keeps old links)
+const LANG_FILES_VERSION = 153; // bump when a lang/*.json file changes (the offline cache keeps old links)
 // The game's other languages start hidden;
 // the admin shows each one in Admin → Languages & Texts once checked.
 const LANG_BUILTIN = [
@@ -2432,7 +2432,89 @@ const T = {
   tl_gen_day: { en: "Gen {g} · day {d}" },
   tl_kind_unlock: { en: "Unlock" },
   tl_later: { en: "Coming later" },
-  hp_desc: { en: "Every hero by Gen with its stars. The Lucky Wheel plan in Budgets skips maxed heroes, so keep them up to date here." },
+  hv_needs_vip: { en: "needs VIP {n}" },
+  hv_rf_title: { en: "Marks per 1% by tier" },
+  hv_rf_per: { en: "~{n} Common Marks for this 1% · {tier} tier" },
+  hv_rf_mark: { en: "1 Common Mark ≈ {v} (Custom Pet Chest; 1 Advanced = 8 Common)" },
+  hv_rf_tier: { en: "Tier" },
+  hv_rf_marks: { en: "Marks" },
+  hv_widget: { en: "widget" },
+  hv_refine_luck: { en: "average cost · refining is luck" },
+  hv_no_widgets: { en: "no widgets" },
+  hv_no_widgets_l: { en: "Epic and Rare heroes have no widgets." },
+  hv_max_all: { en: "Max all" },
+  hv_reset_all: { en: "Reset all" },
+  hv_max_all_tip: { en: "Set the target of every hero that is out to 5★ and widget 10" },
+  hv_next: { en: "Next" },
+  hv_n_shards: { en: "{n} shards" },
+  hv_n_widgets: { en: "{n} widgets" },
+  hv_avg: { en: "avg {v}/1%" },
+  hv_stars: { en: "Stars" },
+  hv_stars_s: { en: "stars" },
+  hv_tap_star: { en: "tap a star piece to set it" },
+  hv_to_5: { en: "To 5★" },
+  hv_widget_h: { en: "Widget" },
+  hv_lv_of: { en: "Lv {n} / {m}" },
+  hv_w_left: { en: "LETH · HP for {t} · {n} levels left" },
+  hv_to_w: { en: "To widget {n}" },
+  hv_best_for: { en: "Best next for {h}" },
+  hp_desc: { en: "Every hero by Gen with its stars and widget. Tap a hero to set its level now and its target: Budgets plans every hero up to the target set here (no target = nothing planned)." },
+  hp_to_target: { en: "{n} to target" },
+  hp_bp_help: { en: "Hero items in your Backpack. \"need\" = what the targets you set need; \"short\" = still missing after trades (General shards, Mystery Points …). Tap a box to change it or see each hero." },
+  hp_in_trades: { en: "in trades" },
+  hp_shards_word: { en: "Shards" },
+  hp_cov_by: { en: "covered by {g} · {n} General left" },
+  hp_unlock: { en: "unlock" },
+  hp_bx_heroes: { en: "Hero shards (every hero with a stars target)" },
+  hp_own_n: { en: "own {n}" },
+  hp_total: { en: "Total" },
+  hp_general_w: { en: "General" },
+  hp_sh_title: { en: "Hero shards · {n} heroes" },
+  hp_sh_title1: { en: "Hero shards · 1 hero" },
+  hp_you_have: { en: "You have" },
+  hp_prep: { en: "Plan next Gen (Gen {g} · out {d})" },
+  hp_ng_from: { en: "from {d}" },
+  hp_ng_sneed: { en: "Shards needed" },
+  hp_ng_wneed: { en: "Widgets needed" },
+  hp_ng_unl: { en: "{a} unlock + {b} to {s}" },
+  hp_ng_price: { en: "Price" },
+  hp_ng_avail: { en: "Available" },
+  hp_ng_in: { en: "in {n} days" },
+  hp_ng_note: { en: "Gen {g} isn't out yet: save the shards now, use them from {d}." },
+  hp_prep_on: { en: "on · planned now, saving up for release" },
+  hp_prep_off: { en: "off · targets kept, not planned" },
+  hp_paused: { en: "paused" },
+  hp_paused_np: { en: "paused · not planned" },
+  hp_not_planned: { en: "not planned" },
+  hp_own_shards_l: { en: "Own hero shards" },
+  hp_own_widgets_l: { en: "Own hero widgets" },
+  hp_u_widgets: { en: "widgets" },
+  hp_u_shards: { en: "shards" },
+  hp_from_d: { en: "from {d}" },
+  hp_col_hero: { en: "Hero" },
+  hp_col_own: { en: "Own" },
+  hp_col_general: { en: "General" },
+  hp_col_need: { en: "Need" },
+  hp_col_short: { en: "Short" },
+  hp_gen_foot: { en: "* General = Mythic General shards + the ones the Marks of Valor give." },
+  hp_lw_all_skip: { en: "All maxed → skipped" },
+  hp_lw_notgt: { en: "no target → skipped" },
+  hp_bx_widgets: { en: "Hero widgets" },
+  hp_wd_title: { en: "Hero widgets · {n} heroes" },
+  hp_no_shard_pic: { en: "no shard picture yet" },
+  hp_widget_ab: { en: "widget {a} → {b}" },
+  hp_n_short: { en: "{n} short" },
+  hp_lwl_kept: { en: "· chips kept for" },
+  hp_to_target1: { en: "1 to target" },
+  hp_all_target: { en: "all at target" },
+  hp_at_target: { en: "at target" },
+  hp_at_target_all: { en: "At target · nothing planned" },
+  hp_to_target_l: { en: "To target" },
+  hp_per1: { en: "{v}/1%" },
+  hp_now: { en: "Now" },
+  hp_target: { en: "Target" },
+  hp_lv: { en: "Lv" },
+  bw_up_targets: { en: "targets" },
   hp_max: { en: "max" },
   hp_lw_title: { en: "Lucky Wheel" },
   hp_lw_now: { en: "now · ends {d}" },
@@ -2452,7 +2534,7 @@ const T = {
   hp_not_out: { en: "not out yet" },
   hp_hide_all: { en: "Hide all" },
   hp_show_all: { en: "Show all" },
-  hp_all_max_tip: { en: "Every hero is at 5★" },
+  hp_all_max_tip: { en: "Every hero's target is at max" },
   hp_max_all_tip: { en: "Set every hero that is out to 5★" },
   lw_title: { en: "Lucky Wheel · Budgets' plan" },
   lw_now: { en: "now" },
@@ -2483,6 +2565,12 @@ const T = {
   lw_col_for: { en: "Spin for" },
   lw_col_chips: { en: "Chips" },
   lw_col_shards: { en: "Shards" },
+  hp_lw_first: { en: "First spin {d} for {h}" },
+  hp_lw_follow: { en: "Follows your Budgets plan: {v} · gems not used" },
+  hp_lw_next_w: { en: "Next wheel {d}" },
+  hp_lw_gen_out: { en: "Gen {g} out {d}" },
+  hp_lw_skipped: { en: "maxed → skipped" },
+  hp_lw_wait: { en: "Working out the Budgets plan…" },
   lw_info: { en: "Maxed heroes and heroes with no goal are skipped. Chips not spun are kept for the next wheel; free chips (1 a day) are counted." },
   lw_box_main: { en: "{s} shards" },
   lw_box_from: { en: "from {n} chips" },
@@ -3467,22 +3555,7 @@ const T = {
   gu_lock: { en: "Needs {x} first: that research is counted with the rest of the plan, not this goal." },
   gu_stars: { en: "Stars" },
   gu_level: { en: "Level" },
-  ht_title: { en: "Hero targets" },
-  ht_later: { en: "Later" },
   ht_widgets: { en: "widgets" },
-  ht_added: { en: "added" },
-  ht_not_out: { en: "not out yet" },
-  ht_add_next: { en: "Gen {g} \u00b7 not out yet \u00b7 {date}" },
-  ht_add_out: { en: "Heroes out now" },
-  ht_add: { en: "+ Add a hero" },
-  ht_stars_t: { en: "Stars target" },
-  ht_widgets_t: { en: "Widgets target" },
-  ht_unlock: { en: "needs {n} shards to unlock" },
-  ht_done_1: { en: "1 hero at target" },
-  ht_done_n: { en: "{n} heroes at target" },
-  ht_to_go: { en: "Still to go" },
-  ht_add_goals: { en: "+ Add as goals" },
-  ht_add_goals_n: { en: "Adds {n} goals for these heroes together (all their stars, all their widgets). To rush one hero, add that hero from \u201c+ Add goal\u201d." },
   gu_gen_all: { en: "All Gen {g} heroes" },
   gu_stars_l: { en: "stars" },
   gu_locked: { en: "Not unlocked" },
@@ -4390,12 +4463,19 @@ const T = {
   adv_t_skills: { en: "Experts Skills" },
   adv_t_light: { en: "Lighthouses" },
   adv_t_shining: { en: "Shining City skins" },
-  adv_types: { en: "Price by upgrade type \u00b7 reference" },
+  adv_types_t: { en: "Price by upgrade type" },
+  adv_types_sub2: { en: "$ per 1% \u00b7 cheapest first" },
+  adv_tt_per1: { en: "per 1%" },
+  adv_t_isl: { en: "Island building" },
+  adv_t_hero_s: { en: "Hero shards" },
+  adv_t_refine: { en: "Pet Refine" },
+  adv_t_prestige: { en: "Prestige Appearance" },
+  adv_t_hero_w: { en: "Hero widgets" },
+  adv_r_hero_s: { en: "a Gen {g} hero's whole star table, its own shards; ATK · DEF of its troop" },
+  adv_r_hero_w: { en: "a Gen {g} hero's whole widget table, its own widgets; LETH · HP of its troop" },
+  adv_r_refine: { en: "average over every pet's stats, Common Marks per stage; refining is luck" },
   adv_types_desc: { en: "What 1% typically costs for each kind of upgrade: a reference for events and offers." },
-  adv_types_sub: { en: "Every step of each table, not only yours" },
   adv_path_all_pages: { en: "Your path · all pages" },
-  adv_r_range: { en: "{a}–{b} per 1%" },
-  adv_r_one: { en: "{a} per 1%" },
   adv_r_cg: { en: "each star step, all tiers; ATK + DEF of one troop" },
   adv_r_charm: { en: "each stage; LETH + HP of one troop" },
   adv_r_t12: { en: "each level of the stat nodes, research time included" },
@@ -6106,7 +6186,7 @@ const QUICK_ICONS = {
   charmscalc: "icons/charms/charm-infantry-16.webp", chiefgear: "icons/quick/chief-gear.png", herogearcalc: "icons/quick/hero-gear.png",
   expertspage: "icons/quick/experts.png", expertsresearchpage: "icons/quick/experts.png", petsdata: "icons/quick/pets.png", refinepage: "icons/quick/pets.png",
   researchcenter: "icons/quick/research.png", t11helios: "icons/quick/microscope.png", t12research: "icons/quick/microscope.png", rfclab: "icons/quick/microscope.png",
-  skingallery: "icons/quick/castle.png", islandgallery: "icons/quick/decoration.png", "extrabonus:Vip Tier": "icons/quick/vip.png",
+  skingallery: "icons/quick/castle.png", islandgallery: "icons/island-shard.png", "extrabonus:Vip Tier": "icons/quick/vip.png",
   extrabonusheroes: "icons/quick/heroes.png", facilitypage: "icons/quick/facility.png", alliancetechpage: "icons/quick/tech.png",
   albumtundrapage: "icons/quick/tundra.png", collectiongallerypage: "icons/quick/collection.png",
 };
@@ -6382,6 +6462,8 @@ async function renderOverview(opts = {}) {
     // (same request and kept copy as their own pages)
     keptRows("collection_gallery_levels", `collection_gallery_levels?select=${upId("collection_gallery_levels")}stat_type,value_pct&order=sort_order.asc`).catch(() => null),
     keptRows("tundra_album_levels", `tundra_album_levels?select=${upId("tundra_album_levels")}stat_type,value_pct&order=sort_order.asc`).catch(() => null),
+    // (their targets from the Heroes page, and the widget levels kept for heroes out of the slots)
+    ensureHeroTargets().catch(() => null), ensureHeroWidgets().catch(() => null),
   ]);
   // Heroes Special Skills: every hero column in the buff table (Jero, Natalia
   // and any added in Admin) counts by its stars: max = the hero's value in the
@@ -7155,7 +7237,14 @@ async function renderOverview(opts = {}) {
           modal.querySelector("#rosterPickClose").addEventListener("click", () => { modal.style.display = "none"; });
           modal.querySelectorAll("[data-pickhero]").forEach((card) => {
             card.addEventListener("click", async () => {
-              roster[troopKey] = { heroId: card.dataset.pickhero || "", widget: cur.widget, used: cur.used };
+              // One widget level per hero (step 175): the hero leaving the slot keeps its level in
+              // hero_widgets, the hero coming in brings its own (the Heroes page shows the same).
+              const nid = card.dataset.pickhero || "";
+              await ensureHeroWidgets().catch(() => null);
+              HERO_WIDGETS = HERO_WIDGETS || {};
+              if (cur.heroId && cur.heroId !== nid) { if (cur.widget > 0) HERO_WIDGETS[cur.heroId] = cur.widget; else delete HERO_WIDGETS[cur.heroId]; heroWidgetsSave(); }
+              const nw = nid === cur.heroId ? cur.widget : Math.max(0, Math.min(widgetMaxLevel(), Number(HERO_WIDGETS[nid]) || 0));
+              roster[troopKey] = { heroId: nid, widget: nw, used: cur.used };
               await save();
               modal.style.display = "none";
               refreshAfterChange();
@@ -7168,6 +7257,8 @@ async function renderOverview(opts = {}) {
         sel.addEventListener("change", async () => {
           const cur = entryFor(sel.dataset.rosterwidget);
           roster[sel.dataset.rosterwidget] = { heroId: cur.heroId, widget: Number(sel.value) || 0, used: cur.used };
+          // the same level in hero_widgets, so it stays when the hero leaves the slot (step 175)
+          if (cur.heroId) { await ensureHeroWidgets().catch(() => null); HERO_WIDGETS = HERO_WIDGETS || {}; const v = Number(sel.value) || 0; if (v > 0) HERO_WIDGETS[cur.heroId] = v; else delete HERO_WIDGETS[cur.heroId]; heroWidgetsSave(); }
           await save();
           refreshAfterChange();
         });
@@ -8631,6 +8722,8 @@ const ADV_VALUES = {
   "Lucky Gear Chest": { site: null, com: null, tor: 0.118 },
   "XP 100": { site: 0.07561, com: 0.075, tor: 0.072 },
   Mithril: { site: 2.493, com: 4, tor: 4.6 }, "Mythic Gear": { site: 8.663, com: 10, tor: 7.36 }, "Essence Stones": { site: 0.1386, com: 0.14, tor: 0.118 }, "XP Component": { site: 0.0007561, com: 0.00075, tor: 0.00072 },
+  "Hero Shards": { site: 0.459, com: null, tor: null }, "Hero Widgets": { site: 0.734, com: null, tor: null }, "Forge Widgets": { site: 0.377, com: null, tor: null }, "Mystery Points": { site: 0.001836, com: null, tor: null },
+  "Natalia Shards": { site: 0.25, com: null, tor: null }, "Jeronimo Shards": { site: 0.33, com: null, tor: null }, "Common Marks": { site: 0.104, com: null, tor: null },
   Food: { site: null, com: 0.00033, tor: 0.00032 }, Manual: { site: null, com: 0.04, tor: 0.038 }, Potion: { site: null, com: 0.14, tor: 0.132 }, Serum: { site: null, com: 0.28, tor: 0.265 },
 };
 // "Your packs": table title, step price (USD), and either the whole row ("also" = other
@@ -8658,13 +8751,24 @@ const ADV_PACK_SPECS = [
   { item: "Glorious Tome", title: "Shining City Pack", most: true, noGems: true, also: () => ({ "Lucky Glorious Tome Chest": Number(chestGives("Lucky Glorious Tome Chest")["Glorious Tome"]) || 20 }) },
   // Mythic Island Shards: the Myriad Bazaar step with the most shards.
   { item: "Mythic Island Shards", title: "Myriad Bazzar: Heroes Gears", most: true },
+  // Heroes (step 173): a Hero Shard from the Value Hero Pack; widgets from Mystery Points (400 a
+  // widget) or the Gen widget box (Exclusive Gear Enhancement Special), the cheaper; this Gen's
+  // heroes from the whole Exclusive Gear Forge ladder; Natalia / Jeronimo from their VIP packs.
+  { item: "Hero Shards", title: "Hero Ascension Training: Value Hero Pack", price: 4.99 },
+  { item: "Mystery Points", title: "Mystery Badge Pack", price: 4.99 },
+  { item: "Gen Widgets", title: "Exclusive Gear Enhancement Special", price: 4.99 },
+  { item: "Forge Widgets", title: "Exclusive Gear Forge: Widget Pack", whole: "Hero Widgets" },
+  { item: "Natalia Shards", title: "Natalia VIP Packs", whole: "Natalia Shards" },
+  { item: "Jeronimo Shards", title: "Jeronimo VIP Packs", whole: "Jeronimo Shards" },
+  // Pet Refine: a Common Mark from the Custom Pet Chest (one choice slot × 3).
+  { item: "Common Marks", title: "Custom Pet Chest", price: 99.99, slot: "Common Marks" },
 ];
 // Items valued from another one: [item, from, × factor].
 const ADV_PACK_LINKS = [
   ["Research Speedups (minutes)", "Speedups (minutes)", 1], ["Charm Designs", "Charm Guides", 1], ["Hardened Alloy", "Polishing Solution", 0.01],
   ["Amber", "Design Plan", 10], ["FC Shard", "Fire Crystal", 1 / 1.3], ["Refined FC", "Fire Crystal", 18.56], ["Fiery Heart", "Sail of Conquest", 0.1],
   ["Mythic Gear", "Lucky Gear Chest", 62.5], ["XP Component", "XP 100", 0.01],
-  ["Manual", "Pet Chest", 1 / 7], ["Potion", "Pet Chest", 1 / 2], ["Serum", "Pet Chest", 1],
+  ["Advanced Marks", "Common Marks", 8], ["Manual", "Pet Chest", 1 / 7], ["Potion", "Pet Chest", 1 / 2], ["Serum", "Pet Chest", 1],
 ];
 const ADV_GEM_USD = 0.00016;
 // A pack column as an item + how many of it one count is (speedups in minutes).
@@ -8685,6 +8789,13 @@ function advOwnValues() {
       const tb = (tables || []).find((x) => String(x.title || "").trim() === sp.title);
       if (!tb) return;
       const cols = tb.columns || [], pc = Math.max(0, cols.findIndex((c) => String(c).trim() === "$"));
+      // A whole table (every row added up): the column's item at (prices − gems − other items) ÷ amount.
+      if (sp.whole) {
+        let amt = 0, rest = 0;
+        (tb.rows || []).forEach((r) => { const c0 = (r && r.cells) || []; rest += packParseNum(c0[pc]) || 0; cols.forEach((c, ci) => { if (ci === pc) return; const q = packParseNum(c0[ci]); if (!(q > 0)) return; if (String(c).trim() === sp.whole) { amt += q; return; } const it = advColItem(c); rest -= it.k === "Gems" ? q * ADV_GEM_USD : q * it.m * val(it.k); }); });
+        if (amt > 0 && rest > 0) V[sp.item] = rest / amt;
+        return;
+      }
       const also = typeof sp.also === "function" ? sp.also() : sp.also;
       const qtyOf = (r) => cols.reduce((s, c, ci) => { const k = advColItem(c).k; return s + (k === sp.item ? 1 : also && also[k] != null ? also[k] : 0) * (packParseNum(((r && r.cells) || [])[ci]) || 0); }, 0);
       const row = sp.most ? (tb.rows || []).filter((r) => qtyOf(r) > 0).sort((x, y) => qtyOf(y) - qtyOf(x))[0] : (tb.rows || []).find((r) => Math.abs(packParseNum(((r && r.cells) || [])[pc]) - sp.price) < 0.005);
@@ -8704,6 +8815,7 @@ function advOwnValues() {
       });
       if (amt > 0 && rest > 0) { V[sp.item] = rest / amt; links(); }
     });
+    { const mp = V["Mystery Points"] != null ? V["Mystery Points"] * 400 : null, gw = V["Gen Widgets"]; const xs = [mp, gw].filter((x) => x != null && x > 0); if (xs.length) V["Hero Widgets"] = Math.min(...xs); }
     if (V["Sail of Conquest"] != null) V.Affinity = V["Sail of Conquest"] / (Number(AFFINITY_ITEM_VALUE["Sail of Conquest"]) || 1000);
     ADV_OWN = V;
     return V;
@@ -8717,6 +8829,7 @@ const ADV_PAGES = [
   { key: "experts", tab: "expertspage" }, { key: "experts_research", tab: "expertsresearchpage" },
   { key: "islands", tab: "islandgallery" }, { key: "skins", tab: "skingallery" },
   { key: "t11", tab: "t11helios" }, { key: "rc", tab: "researchcenter" }, { key: "hero_gear", tab: "herogearcalc" }, { key: "pets", tab: "petsdata" },
+  { key: "heroes", tab: "heroespage" }, { key: "pet_refine", tab: "refinepage" },
 ];
 // Upgrade types ("Value by type", list chips): name, menu picture's page.
 const ADV_TYPES = [
@@ -8724,14 +8837,18 @@ const ADV_TYPES = [
   { key: "exp_level", tab: "expertspage", label: "expertspage" }, { key: "exp_skill", tab: "expertspage", text: "adv_t_skills" }, { key: "exp_research", tab: "expertsresearchpage", label: "expertsresearchpage" },
   { key: "islands", tab: "islandgallery", label: "islandgallery" }, { key: "lighthouse", tab: "islandgallery", text: "adv_t_light" }, { key: "shining", tab: "skingallery", text: "adv_t_shining" },
   { key: "t11", tab: "t11helios", label: "t11helios" }, { key: "rc", tab: "researchcenter", label: "researchcenter" }, { key: "hero_gear", tab: "herogearcalc", label: "herogearcalc" }, { key: "pets", tab: "petsdata", label: "petsdata" },
+  { key: "heroes", tab: "heroespage", label: "heroespage" }, { key: "pet_refine", tab: "refinepage", label: "refinepage" },
 ];
 const advTypeOf = (k) => ADV_TYPES.find((x) => x.key === k) || ADV_TYPES[0];
 const advTypeName = (k) => { const x = advTypeOf(k); return x.text ? t(x.text) : navLabel(x.label); };
-const ADV_CARD_TABS = Object.fromEntries(ADV_PAGES.map((p) => [p.tab, p.key]));
+const ADV_CARD_TABS = Object.fromEntries(ADV_PAGES.filter((p) => p.tab !== "heroespage").map((p) => [p.tab, p.key]));
 // Globe Level skins (every level's City Skin and extras) are never in the advisor.
 const advIsGlobe = (n) => (typeof ALL_GLOBE_WIRED_NAMES_GLOBAL !== "undefined" && ALL_GLOBE_WIRED_NAMES_GLOBAL.has(n)) || GLOBE_LEVELS.some((g) => g.city === n || (g.extra || []).includes(n));
 const advPageOf = (key) => ADV_PAGES.find((p) => p.key === key) || ADV_PAGES[0];
 function advItemKey(n) {
+  const hm = /^(.+) (Shards|Widgets)$/.exec(String(n || ""));
+  if (hm && HERO_GEN_BY_NAME[hm[1]] != null) return hm[2] === "Shards" ? (vipPackHero(hm[1]) ? n : "Hero Shards") : ADV_HERO_FORGE(hm[1]) ? "Forge Widgets" : "Hero Widgets";
+  if (n === "Mythic General Hero Shard") return "Hero Shards";
   if (/ Sigils$/.test(n)) return "General Sigils";
   if (n === "Expert Speedups (minutes)") return "Speedups (minutes)";
   if (n === "General Accessory Construction Contract") return "Construction Contract";
@@ -9170,6 +9287,137 @@ async function advStepsSkins(out) {
       items: { "Glorious Tome": shiningTomesPer() }, gain: g, kind: "buy", note: t("adv_n_shining") });
   });
 }
+// ---- Heroes (stars, widgets) and Pet Refine in Best upgrades (owner, 8 Dec 2026; step 173) ----
+// Hero star steps cost "<hero> Shards" (valued like a Hero Shard: the Value Hero Pack, or
+// Natalia / Jeronimo from their VIP packs); widget levels cost "<hero> Widgets" (this Gen's /
+// the next Gen's heroes from the Exclusive Gear Forge average, older heroes the cheaper of
+// Mystery Points and the Gen widget box). Gain = the star / widget tables the Dashboard uses
+// for the hero's troop. Epic / Rare heroes (Gen 0) have no price yet and are left out.
+const ADV_HERO_FORGE = (name) => { const g = Number(HERO_GEN_BY_NAME[name]) || 0, cur = typeof newGenGen === "function" ? newGenGen() : 0; return !!(cur && g >= cur); };
+let HERO_WIDGETS = null; // calc_state hero_widgets = { levels: { heroId: 0-10 } } (heroes outside the roster slots)
+async function ensureHeroWidgets() {
+  if (!HERO_WIDGETS) { const s = await loadCalcState("hero_widgets").catch(() => null); HERO_WIDGETS = s && s.levels && typeof s.levels === "object" ? { ...s.levels } : {}; }
+  return HERO_WIDGETS;
+}
+function heroWidgetsSave() { saveCalcState("hero_widgets", { levels: { ...(HERO_WIDGETS || {}) } }); }
+// What the hero pages / steps need: heroes, saved stars, the stat tables, the roster.
+async function heroValData() {
+  const [heroes, ph, starRows, wRows, roster] = await Promise.all([
+    dashCached("heroes", () => sb(`heroes?select=id,name,image_url,troop_type,generation,rarity,exp_attack,exp_defense,widget_lethality,widget_health&order=generation.desc.nullslast,name.asc`)).catch(() => []),
+    dashCached("player_heroes", () => sb(`player_heroes?select=id,hero_id,current_level,current_stars&user_id=eq.${USER_ID}`)).catch(() => []),
+    dashCached("star_stats", () => sb(`hero_gen_star_stats?select=generation,step,atk_pct,def_pct,shards&order=generation,step`)).catch(() => []),
+    dashCached("widget_stats", () => sb(`hero_gen_widget_stats?select=generation,level,leth_pct,hp_pct&order=generation,level`)).catch(() => []),
+    loadCalcState("dashboard_roster").catch(() => null), ensureHeroWidgets(), ensureStateAge(),
+    ...Object.keys(SPECIAL_HERO_META).map((k) => loadCalcState(`hero_stars_${k.toLowerCase()}`).catch(() => null)),
+  ]);
+  noteHeroImages(heroes);
+  const phBy = {};
+  (Array.isArray(ph) ? ph : []).forEach((p) => { phBy[p.hero_id] = p; });
+  const star = {}, wid = {};
+  (starRows || []).forEach((r) => { (star[r.generation] = star[r.generation] || {})[r.step] = r; });
+  (wRows || []).forEach((r) => { (wid[r.generation] = wid[r.generation] || {})[r.level] = r; });
+  return { heroes: (heroes || []).filter((h) => h && h.name), ph: Array.isArray(ph) ? ph : [], phBy, star, wid, costByGen: heroShardCostByGen(starRows), roster: roster || {} };
+}
+// The hero's roster slot ("Infantry" / "Lancers" / "Marksman") or null.
+function heroRosterSlot(h, roster) {
+  return ["Infantry", "Lancers", "Marksman"].find((k) => { const e = (roster || {})[k]; return e && (typeof e === "string" ? e : e.heroId) === h.id; }) || null;
+}
+// Widget level: the roster slot's for a roster hero, else hero_widgets.
+function heroWidgetLevelOf(h, roster) {
+  const s = heroRosterSlot(h, roster), e = s ? roster[s] : null;
+  const v = e && typeof e === "object" ? e.widget : (HERO_WIDGETS || {})[h.id];
+  return Math.max(0, Math.min(widgetMaxLevel(), Number(v) || 0));
+}
+const heroHasWidgets = (h) => !!h && h.rarity === "Legendary" && (Number(h.generation) || 0) >= 1;
+// "needs VIP N": the VIP level whose pack rows (in order) first cover `shards` (from 0★, unlock included).
+function heroVipNeed(name, shards) {
+  const tb = (PACK_TABLES_CACHE || []).find((x) => String(x.title || "").trim() === `${name} VIP Packs`);
+  if (!tb) return 0;
+  const cols = tb.columns || [], ci = cols.findIndex((c) => String(c).trim() === `${name} Shards`);
+  if (ci < 0) return 0;
+  let cum = 0;
+  for (let ri = 0; ri < (tb.rows || []).length; ri++) {
+    cum += packParseNum(((tb.rows[ri] || {}).cells || [])[ci]) || 0;
+    if (cum >= shards) return vipRowLevel(tb.id, ri) || 0;
+  }
+  return 0;
+}
+// Every step of one hero: stars from `step` to 5★, widgets from `wLevel` to the top.
+function heroValueSteps(h, step, wLevel, D) {
+  const out = [], gen = Number(h.generation) || 0, nm = h.name, troop = h.troop_type || "Infantry";
+  if (!heroHasWidgets(h)) return out;
+  const st = D.star[gen] || {}, atk = (k) => (k <= 0 ? 0 : Number((st[k] || {}).atk_pct) || 0), def = (k) => (k <= 0 ? 0 : Number((st[k] || {}).def_pct) || 0);
+  const vip = vipPackHero(nm), img = heroOwnShardIcon(`${nm} Shards`) || h.image_url || "";
+  // Targets from the Heroes page (step 175): no target = the current level.
+  const TT = (heroTargetPausedGen(h.generation) ? null : heroTargetOf(h.id, true)), tgtS = heroTargetStep(TT, step), tgtW = heroTargetWidget(TT, wLevel);
+  const isHall = HALL_OF_HEROES_HERO[gen] === nm || vip;
+  let cum = isHall ? HERO_UNLOCK_SHARDS : 0;
+  for (let k = 1; k <= step; k++) cum += heroShardStepCost(D.costByGen, gen, k);
+  for (let k = step + 1; k <= 30; k++) {
+    let cost = heroShardStepCost(D.costByGen, gen, k);
+    if (k === 1 && step === 0 && isHall) cost += HERO_UNLOCK_SHARDS;
+    cum += heroShardStepCost(D.costByGen, gen, k);
+    const g = advGain({}, troop, ["Attack"], atk(k) - atk(k - 1));
+    advGain(g, troop, ["Defense"], def(k) - def(k - 1));
+    const vn = vip ? heroVipNeed(nm, cum) : 0;
+    out.push({ id: `hs|${h.id}|${k}`, track: `hs|${h.id}`, nth: k - step - 1, page: "heroes", type: "heroes", hero: h.id, part: "s", base: dataName(nm), la: heroStepText(k - 1), lb: heroStepText(k), hi: k, tgt: tgtS,
+      name: `${dataName(nm)} ${heroStepText(k - 1)} → ${heroStepText(k)}`, img, items: { [`${nm} Shards`]: cost }, gain: g, kind: "buy", note: vn && vn > vipTierNow() ? t("hv_needs_vip").replace("{n}", vn) : "", vip: vn });
+  }
+  const wt = D.wid[gen] || {}, le = (l) => (l <= 0 ? 0 : Number((wt[l] || {}).leth_pct) || 0), hp = (l) => (l <= 0 ? 0 : Number((wt[l] || {}).hp_pct) || 0);
+  const wBox = genWidgetIcon(gen) || HERO_ITEM_ICON.widget, wOwn = heroShardPicOf(nm);
+  const wImg = wOwn ? `${wBox}#hc=${encodeURIComponent(wOwn)}` : wBox;
+  for (let l = wLevel + 1; l <= widgetMaxLevel(); l++) {
+    const g = advGain({}, troop, ["Lethality"], le(l) - le(l - 1));
+    advGain(g, troop, ["Health"], hp(l) - hp(l - 1));
+    out.push({ id: `hw|${h.id}|${l}`, track: `hw|${h.id}`, nth: l - wLevel - 1, page: "heroes", type: "heroes", hero: h.id, part: "w", base: `${dataName(nm)} ${t("hv_widget")}`, la: String(l - 1), lb: String(l), hi: l, tgt: tgtW,
+      name: `${dataName(nm)} ${t("hv_widget")} ${l - 1} → ${l}`, img: wImg, items: { [`${nm} Widgets`]: Number(WIDGET_LEVEL_COST[l]) || 0 }, gain: g, kind: "buy", note: "" });
+  }
+  return out;
+}
+// Best upgrades: heroes the person has (saved stars, a widget level, a roster slot or
+// Natalia / Jeronimo's special stars), out in their state and not maxed.
+async function advStepsHeroes(out) {
+  const [D] = await Promise.all([heroValData(), ensureHeroTargets().catch(() => null)]);
+  await ensurePackTables().catch(() => null);
+  D.heroes.forEach((h) => {
+    if (!heroHasWidgets(h) || heroGenNotOut(h.generation)) return;
+    const step = heroPageStep(h, D.phBy), w = heroWidgetLevelOf(h, D.roster);
+    if (!(step > 0 || w > 0 || heroRosterSlot(h, D.roster) || (!heroTargetPausedGen(h.generation) && heroTargetOf(h.id, true)))) return;
+    // Natalia / Jeronimo: widgets only while in a roster slot (as Budgets plans them).
+    const noW = vipPackHero(h.name) && !heroRosterSlot(h, D.roster);
+    heroValueSteps(h, step, w, D).forEach((s) => { if (!(noW && s.part === "w")) out.push(s); });
+  });
+}
+// Pet Refine: each pet's stat, +1% at a time to its released max; marks = the page's rate per
+// 1% of the stage it is in (with the person's adjustment), priced as Common Marks (Custom Pet
+// Chest). Only pets with something typed on Pet Refine (like the heroes, what the person has).
+const ADV_REFINE_STATS = [["il", "infantry_lethality_pct", "Infantry", "Lethality"], ["ih", "infantry_health_pct", "Infantry", "Health"], ["ll", "lancer_lethality_pct", "Lancer", "Lethality"], ["lh", "lancer_health_pct", "Lancer", "Health"], ["ml", "marksman_lethality_pct", "Marksman", "Lethality"], ["mh", "marksman_health_pct", "Marksman", "Health"]];
+async function advStepsRefine(out) {
+  await Promise.all([ensurePetsData(), ensurePetMarksState()]);
+  const pct1 = (raw) => Math.round(Number(raw) * 10000) / 100, rates = (PET_MARKS_STATE && PET_MARKS_STATE.rates) || PET_MARKS_DEFAULT_RATES;
+  const adj = 1 + ((PET_MARKS_STATE && PET_MARKS_STATE.adjust) || 0) / 100;
+  Object.keys(PET_REFINE_CACHE || {}).forEach((pet) => {
+    if (hiddenForVisitor("pets", pet) || !isPetUnlocked(pet)) return;
+    const s = (PET_REFINE_TYPED_STATE || {})[pet];
+    if (!s || typeof s !== "object" || !ADV_REFINE_STATS.some(([k]) => Number(s[k]) > 0)) return;
+    const rows = PET_REFINE_CACHE[pet] || [], top = rows[Math.max(0, releasedLastIdx("pet_refine_nodes", rows))];
+    if (!top) return;
+    ADV_REFINE_STATS.forEach(([key, mk, troop, stat]) => {
+      const cap = pct1(top[mk]);
+      let lo = Math.min(Number(s[key]) || 0, cap), n = 0;
+      const stageAt = (v) => { const r = rows.find((x) => pct1(x[mk]) >= v + 0.0001) || rows[rows.length - 1]; return r ? r.stage : ""; };
+      while (lo < cap - 0.005) {
+        const hi = Math.min(cap, Math.round((lo + 1) * 100) / 100);
+        let marks = 0, prev = 0;
+        rows.forEach((r) => { const sm = pct1(r[mk]), a = Math.max(prev, lo), b = Math.min(sm, hi); if (b > a) marks += (b - a) * (Number(rates[r.stage]) || 0); prev = Math.max(prev, sm); });
+        const lab = (v) => `${(Math.round(v * 10) / 10).toLocaleString("en-US")}%`;
+        out.push({ id: `pr|${pet}|${key}|${n}`, track: `pr|${pet}|${key}`, nth: n, page: "pet_refine", type: "pet_refine", base: `${dataName(pet)} · ${troopDisplayName(troop)} ${ADV_SHORT[stat]}`, la: lab(lo), lb: lab(hi), hi: n + 1, tgt: null,
+          name: `${dataName(pet)} · ${troopDisplayName(troop)} ${ADV_SHORT[stat]} ${lab(lo)} → ${lab(hi)}`, img: petImage(pet) || QUICK_ICONS.refinepage, items: { "Common Marks": marks * adj }, gain: advGain({}, troop, [stat], hi - lo), kind: "buy", note: t("hv_refine_luck"), refine: { stage: stageAt(lo), per: marks * adj / Math.max(0.01, hi - lo) } });
+        lo = hi; n++;
+      }
+    });
+  });
+}
 // The steps, worked out once per visit; any save (calc_state) or skins change starts again.
 let ADV_STEPS = null;   // { seq, p }
 let ADV_BUILDING = false;
@@ -9179,7 +9427,7 @@ function advSteps() {
   const seq = CALC_SAVE_SEQ, out = [];
   ADV_BUILDING = true;
   // The Dashboard's totals first: enemy stats are worth your own stats at those numbers.
-  const p = advDashTotals().then(() => Promise.all([advOwnValues().catch((e) => console.warn("best upgrades: pack values", e)), advStepsChiefGear, advStepsCharm, advStepsT12, advStepsExperts, advStepsExpertsResearch, advStepsIslands, advStepsSkins, advStepsMore]
+  const p = advDashTotals().then(() => Promise.all([advOwnValues().catch((e) => console.warn("best upgrades: pack values", e)), advStepsChiefGear, advStepsCharm, advStepsT12, advStepsExperts, advStepsExpertsResearch, advStepsIslands, advStepsSkins, advStepsMore, advStepsHeroes, advStepsRefine]
     .map((f) => (typeof f === "function" ? f(out).catch((e) => console.warn("best upgrades", f.name, e)) : f))))
     .then(() => out).finally(() => { ADV_BUILDING = false; });
   ADV_STEPS = { seq, p };
@@ -9323,7 +9571,12 @@ function advGivesText(gain) {
   Object.entries(gain).forEach(([k, v]) => { const [tr, st] = k.split("|"), r = Math.round(v * 100) / 100; const kk = `${st}|${r}`; (by[kk] = by[kk] || []).push(tr); });
   return Object.entries(by).map(([kk, trs]) => { const [st, v] = kk.split("|"); return `+${v}% ${ADV_SHORT[st]} ${trs.length === 3 ? t("adv_all_troops") : trs.map((x) => troopDisplayName(x)).join("/")}`; }).join(", ");
 }
-const advPic = (src, page) => { const s = src || (page ? QUICK_ICONS[advPageOf(page).tab] : ""); return `<span class="pca-pic">${s ? `<img src="${esc(s)}" alt="" loading="lazy" />` : ""}</span>`; };
+// A picture with "#hc=<url>" carries a small corner picture (a hero's Gen widget box + its shard).
+const advPic = (src, page) => {
+  const s = src || (page ? QUICK_ICONS[advPageOf(page).tab] : ""), m = /^(.*)#hc=(.+)$/.exec(s || "");
+  if (m) return `<span class="pca-pic pca-hc"><img src="${esc(m[1])}" alt="" loading="lazy" /><img class="hc-own" src="${esc(decodeURIComponent(m[2]))}" alt="" loading="lazy" /></span>`;
+  return `<span class="pca-pic">${s ? `<img src="${esc(s)}" alt="" loading="lazy" />` : ""}</span>`;
+};
 function advRowHtml(r, o = {}) {
   const per = advPer(r, o.key);
   if (r.page === "skins") {
@@ -9516,7 +9769,7 @@ function advArmyCardHtml() {
 }
 let ADV_LAST = null;   // { steps, ranked } shown on the page
 // The page a list chip belongs to (its path, its Best next): null for All.
-const advChipPage = () => (ADV_SET.page === "all" ? null : ADV_CARD_TABS[advTypeOf(ADV_SET.page).tab] || null);
+const advChipPage = () => { if (ADV_SET.page === "all") return null; const tb = advTypeOf(ADV_SET.page).tab, p = ADV_PAGES.find((x) => x.tab === tb); return p ? p.key : null; };
 // The green "Best next" row at the top of the Best upgrades card (tag before the name).
 const advBnTag = () => `<span class="adv-bn-tag">${esc(t("adv_bn_tag"))}</span>`;
 const advBnWrap = (html) => `<div class="adv-bn">${html.replace('<span class="pca-mid">', `<span class="pca-mid">${advBnTag()}`)}</div>`;
@@ -9573,10 +9826,6 @@ function advPageHtml(steps) {
 }
 // "Price by upgrade type · reference": a slim button right under the title; the list opens in
 // its window (advOpenTypesSheet).
-function advTypesRowsHtml(list) {
-  const f = (v) => `$${v.toFixed(2)}`;
-  return list.map((x) => `<details class="pca-pk"><summary>${advPic(x.img)}<span class="pca-mid"><span class="pca-nm">${esc(x.name)}</span><span class="pca-sb">${esc(`${x.n > 1 && x.hi - x.lo > 0.005 ? t("adv_r_range").replace("{a}", f(x.lo)).replace("{b}", f(x.hi)) : t("adv_r_one").replace("{a}", f(x.lo))} · ${x.note}`)}</span></span><b class="pca-pr">${advPillHtml(x.mid)}</b></summary></details>`).join("");
-}
 function advTypesBtnHtml() {
   return `<button type="button" class="hd-btn adv-ty-hd" data-advtypesmore><span aria-hidden="true">&#128202;</span>${esc(t("adv_prices_btn"))} &#8250;</button>`;
 }
@@ -9839,6 +10088,17 @@ function advFind(id) {
   if (!R) return null;
   return R.buy.find((r) => r.id === id) || null;
 }
+// Pet Refine step: marks per 1% of the tier it is in, a Common Mark's value, every tier's marks.
+function advRefineBoxHtml(r) {
+  const rates = (PET_MARKS_STATE && PET_MARKS_STATE.rates) || PET_MARKS_DEFAULT_RATES, cm = advVal("Common Marks"), adj = 1 + ((PET_MARKS_STATE && PET_MARKS_STATE.adjust) || 0) / 100;
+  const n = (v) => (Math.round(v * 10) / 10).toLocaleString("en-US");
+  return `<div class="adv-box"><div class="adv-bh adv-cap">${esc(t("hv_rf_title"))}</div>
+    <div class="adv-ppr"><span class="adv-ppn">${esc(t("hv_rf_per").replace("{n}", n(r.refine.per)).replace("{tier}", dataName(r.refine.stage)))}</span></div>
+    <div class="adv-ppr"><span class="adv-ppn">${esc(t("hv_rf_mark").replace("{v}", `$${cm.toFixed(3)}`))}</span></div>
+    <table class="adv-gt"><thead><tr><th>${esc(t("hv_rf_tier"))}</th><th>${esc(t("hv_rf_marks"))}</th><th>&asymp; $</th></tr></thead><tbody>
+    ${Object.keys(rates).map((st) => `<tr${st === r.refine.stage ? ' class="en"' : ""}><td>${esc(dataName(st))}</td><td>${esc(n(rates[st] * adj))}</td><td>${esc(`$${(rates[st] * adj * cm).toFixed(2)}`)}</td></tr>`).join("")}
+    </tbody></table></div>`;
+}
 function advOpenSheet(r, opts) {
   const o = opts || {};
   const m = gearSheetEl(), pg = advPageOf(r.page);
@@ -9906,6 +10166,7 @@ function advOpenSheet(r, opts) {
     ${what}
     ${r.march > 0 ? `<div class="adv-mc"><span aria-hidden="true">${CG_MARCH_IC}</span> <b>+${esc(Math.round(r.march).toLocaleString("en-US"))}</b> ${esc(t("adv_march_line"))}</div><p class="pca-sb" style="margin:4px 0 0;">${esc(t("adv_march_note"))}</p>` : ""}
     ${price}
+    ${r.refine ? advRefineBoxHtml(r) : ""}
     ${perBox}
     ${members}
     ${r.note ? `<p class="pca-sb" style="margin:10px 0 0;">${esc(r.note)}</p>` : ""}
@@ -10061,8 +10322,50 @@ function advRefTypes() {
       // ($0); its gold item and chest aren't counted).
       const P = ADV_PRESTIGE, pack = P.price - P.gems * ADV_GEM_USD - P.speedH * 60 * advVal("Speedups (minutes)");
       const app = (kinds.get("Chief Appearance") || []).find((r) => r.name === P.appearance);
-      add("sk_prestige", "skingallery", t("adv_r_prestige_t"), t("adv_r_prestige").replace("{n}", P.packs), [{ usd: P.packs * pack, g: 3 * (P.leth * advWMaxAvg("Lethality") + P.hp * advWMaxAvg("Health")), wf: 1 }], { img: (app && app.image_url) || QUICK_ICONS.skingallery });
+      add("sk_prestige", "skingallery", t("adv_t_prestige"), `${t("adv_r_prestige_t")} · ${t("adv_r_prestige").replace("{n}", P.packs)}`, [{ usd: P.packs * pack, g: 3 * (P.leth * advWMaxAvg("Lethality") + P.hp * advWMaxAvg("Health")), wf: 1 }], { img: (app && app.image_url) || QUICK_ICONS.skingallery });
     });
+    // Heroes (owner, 8 Dec 2026): a typical hero = a Legendary hero of the newest Gen out (not
+    // Natalia / Jeronimo), its whole star table (ATK · DEF) and widget table (LETH · HP), from 0,
+    // priced with the hero value steps (its own shards / widgets); one troop each.
+    await safe(async () => {
+      const D = await heroValData();
+      const out0 = D.heroes.filter((h) => heroHasWidgets(h) && !vipPackHero(h.name) && !heroGenNotOut(h.generation) && Number(h.generation) > 0);
+      const gMax = Math.max(0, ...out0.map((h) => Number(h.generation) || 0)), h = out0.find((x) => (Number(x.generation) || 0) === gMax);
+      if (!h) return;
+      const steps = heroValueSteps(h, 0, 0, D);
+      const gOf = (gain) => Object.entries(gain || {}).reduce((a, [k, v]) => a + v * advWMaxAvg(k.split("|")[1]), 0);
+      const list = (part) => steps.filter((x) => x.part === part).map((x) => ({ usd: cost(x.items), g: gOf(x.gain), wf: 1 }));
+      add("hero_s", "heroespage", t("adv_t_hero_s"), t("adv_r_hero_s").replace("{g}", gMax), list("s"), { img: bpIcon({ name: "Mythic General Hero Shard" }) || heroOwnShardIcon(`${h.name} Shards`) || "" });
+      add("hero_w", "heroespage", t("adv_t_hero_w"), t("adv_r_hero_w").replace("{g}", gMax), list("w"), { img: genWidgetIcon(gMax) || HERO_ITEM_ICON.widget });
+    });
+    // Pet Refine: every pet's six stats from 0 to the released top, marks per stage at the page's
+    // rates, priced as Common Marks: an average (refining is luck).
+    await safe(async () => {
+      await Promise.all([ensurePetsData(), ensurePetMarksState()]);
+      const pct1 = (raw) => Math.round(Number(raw) * 10000) / 100, rates = (PET_MARKS_STATE && PET_MARKS_STATE.rates) || PET_MARKS_DEFAULT_RATES;
+      const adj = 1 + ((PET_MARKS_STATE && PET_MARKS_STATE.adjust) || 0) / 100, list = [];
+      Object.keys(PET_REFINE_CACHE || {}).forEach((pet) => {
+        const rows = PET_REFINE_CACHE[pet] || [], top = rows[Math.max(0, releasedLastIdx("pet_refine_nodes", rows))];
+        if (!top) return;
+        ADV_REFINE_STATS.forEach(([, mk, , stat]) => {
+          let prev = 0, marks = 0;
+          rows.forEach((r) => { const sm = pct1(r[mk]); if (sm > prev && sm <= pct1(top[mk]) + 1e-9) { marks += (sm - prev) * (Number(rates[r.stage]) || 0); prev = sm; } });
+          if (prev > 0) list.push({ usd: cost({ "Common Marks": marks * adj }), g: prev * advWMaxAvg(stat), wf: 1 });
+        });
+      });
+      add("pet_refine", "refinepage", t("adv_t_refine"), t("adv_r_refine"), list);
+    });
+    // One tile per kind, the cheapest way (owner, 8 Dec 2026): island buildings (a copy at $10,
+    // shards, Mark shop, Shining City) and City Skins (bought or Shining City).
+    const keepCheapest = (keys, key, name) => {
+      const xs = out.filter((x) => keys.includes(x.key) && x.n && x.mid != null);
+      if (!xs.length) return;
+      const best = xs.reduce((a, x) => (x.mid < a.mid ? x : a));
+      for (let i = out.length - 1; i >= 0; i--) if (keys.includes(out[i].key) && out[i] !== best) out.splice(i, 1);
+      best.key = key; best.way = best.name; best.name = name;
+    };
+    keepCheapest(["isl_copy", "isl_shard", "isl_mark", "isl_tome"], "isl", t("adv_t_isl"));
+    keepCheapest(["sk_City Skin", "sk_shining"], "city_skin", dataName("City Skin"));
     return out.filter((x) => x.n).sort((x, y) => x.mid - y.mid);
   })();
   ADV_REF = { seq: CALC_SAVE_SEQ, p };
@@ -10070,15 +10373,58 @@ function advRefTypes() {
 }
 async function advOpenTypesSheet() {
   const m = gearSheetEl(), list = await advRefTypes();
-  m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw" role="dialog" aria-modal="true" aria-label="${esc(t("adv_types"))}">
+  // Two-column tiles, cheapest first (owner picked P3c, 8 Dec 2026): picture, short name, the
+  // coloured $ / 1% pill; tap (hover on PC) = a small bubble with the value and what it counts.
+  const tile = (x, i) => `<button type="button" class="adv-tt" data-advtt="${i}">${advPic(x.img)}<span class="adv-tt-t"><b>${esc(x.name)}</b>${x.mid != null ? advPillHtml(x.mid) : ""}</span></button>`;
+  m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw adv-tts" role="dialog" aria-modal="true" aria-label="${esc(t("adv_types_t"))}">
     <div class="cgw-top" data-cgwgrab><div class="cgw-grab"></div>
-    <div class="gs-head"><span class="pca-pic" style="font-size:22px;">${QUICK_EMOJI.bestupgrades}</span><div style="flex:1; min-width:0;"><b>${esc(t("adv_types"))}</b><div class="meta">${esc(t("adv_types_sub"))}</div></div>${closeXHtml("data-advclose")}</div></div>
-    <p class="pca-sb" style="margin:0 0 8px;">${esc(t("adv_types_desc"))}</p>
-    ${advTypesRowsHtml(list)}
-    <p class="pca-sb" style="margin:10px 0 0;">${esc(t("adv_ts_note"))}</p>
+    <div class="gs-head"><div style="flex:1; min-width:0;"><b>${esc(t("adv_types_t"))}</b><div class="meta">${esc(t("adv_types_sub2"))} <button type="button" class="hp-bpi adv-tt-i" data-advtti aria-label="${esc(t("info_more"))}">i</button></div></div>${closeXHtml("data-advclose")}</div></div>
+    <div class="adv-ttg">${list.map(tile).join("")}</div>
     <div style="display:flex; gap:8px; margin-top:14px;"><button type="button" class="btn ghost" style="flex:1;" data-advclose>${esc(t("close_button"))}</button></div>
   </div>`;
   advWireSheet(m);
+  const box = m.querySelector(".adv-tts");
+  let pop = null, at = null;
+  const grid = box.querySelector(".adv-ttg");
+  const close = () => { if (pop && pop.parentNode) pop.parentNode.removeChild(pop); pop = null; if (at) at.classList.remove("on"); at = null; };
+  // The bubble sits in the tapped tile's column (owner, 8 Dec 2026): its edge on the tile's edge
+  // (start edge for the left column, end edge for the right one), just below the tile (above it
+  // when there is no room below), the arrow at the tile's centre; it never covers the tile.
+  const open = (btn, html) => {
+    if (at === btn) return;
+    close();
+    pop = document.createElement("div"); pop.className = "cg-tip adv-ttp"; pop.innerHTML = html;
+    const host = btn.closest(".adv-ttg") || btn.parentNode;
+    host.appendChild(pop); at = btn; btn.classList.add("on");
+    const gw = host.clientWidth, w = Math.min(240, gw), rtl = getComputedStyle(host).direction === "rtl";
+    pop.style.width = `${w}px`; pop.style.maxWidth = `${w}px`;
+    const L = btn.offsetLeft, R = L + btn.offsetWidth, mid = (L + R) / 2;
+    const startCol = rtl ? R > gw / 2 + 1 : L < gw / 2 - 1;
+    let left = (startCol !== rtl) ? L : R - w;
+    left = Math.max(0, Math.min(gw - w, left));
+    pop.style.left = `${left}px`; pop.style.right = "auto"; pop.style.insetInlineStart = "auto";
+    pop.style.setProperty("left", `${left}px`, "important");
+    const ph = pop.offsetHeight, below = btn.offsetTop + btn.offsetHeight + 8;
+    const sb = box.scrollHeight, hostTop = host.offsetTop;
+    const up = hostTop + below + ph > sb - 4 && btn.offsetTop - ph - 8 >= 0;
+    pop.style.top = `${up ? btn.offsetTop - ph - 8 : below}px`;
+    pop.classList.toggle("pp-up", up);
+    const ax = rtl ? left + w - mid - 5 : mid - left - 5;
+    pop.style.setProperty("--cg-tip-x", `${Math.max(10, Math.min(w - 20, ax))}px`);
+  };
+  const tipOf = (x) => `<b>${esc(x.name)}</b><div><b class="v">${esc(`$${x.mid.toFixed(2)}`)}</b> ${esc(t("adv_tt_per1"))}</div><small>${esc(x.way ? `${x.way} · ${x.note}` : x.note)}</small>`;
+  const prev = m.onclick;
+  m.onclick = (ev) => {
+    const b = ev.target.closest("[data-advtt]");
+    if (b) { const x = list[Number(b.dataset.advtt)]; if (at === b) close(); else if (x && x.mid != null) open(b, tipOf(x)); return; }
+    const ii = ev.target.closest("[data-advtti]");
+    if (ii) { if (at === ii) close(); else open(ii, `<small>${esc(t("adv_types_desc"))} ${esc(t("adv_ts_note"))}</small>`); return; }
+    if (pop && !ev.target.closest(".adv-ttp")) close();
+    if (prev) prev(ev);
+  };
+  if (window.matchMedia && window.matchMedia("(hover:hover) and (pointer:fine)").matches) {
+    box.querySelectorAll("[data-advtt]").forEach((b) => { b.onpointerenter = () => { const x = list[Number(b.dataset.advtt)]; if (x && x.mid != null) open(b, tipOf(x)); }; b.onpointerleave = () => { if (at === b) close(); }; });
+  }
 }
 // ---- "Best next here" card on the planner pages (owner only) ----
 // Under the best next step, "Your path": every step to the page's targets in best order
@@ -11158,7 +11504,7 @@ const CDA_PAGES = [
     return { tracks, have: { "Glorious Tome": shiningTomesIn(bp || {}) }, conv: [], pic: (tr) => tr.img, step: () => t("cda_buy_skin") };
   } },
   { key: "hero_shards", tab: "budgets", go: "budgets:hero_shards", label: () => t("b3_tile_hero_shards"), icon: () => budgetPagePic("hero_shards"), unit: "cda_u_heroes", async build() {
-    // The heroes Budgets plans (roster + Hero targets / added heroes, not Later): stars in
+    // The heroes Budgets plans (every hero with a target set on the Heroes page): stars in
     // 1/6 steps paid with the hero's own shards, then the rarity's General shard 1:1 (not
     // Natalia / Jeronimo); widget levels from its own widgets, its Gen's widgets, Widget
     // Chests and Mystery Points (800 → 2). A hero not out yet gets no widget levels
@@ -13039,9 +13385,9 @@ function heroShardCostByGen(starRows) {
 // For each roster troop: how many shards to 5★ and to the next star, the
 // hero's own shards, and how many general shards it gets (shared in troop
 // order: Infantry, Lancers, Marksman).
-// `targets` (Budgets, admin): { heroId: { stars 1-5, widget 0-10, later, wNow } }
-// sets each hero's own target (default 5★ / widget 10); `extra` = heroes
-// planned besides the roster (e.g. a new Gen's heroes to push).
+// `targets` (default: HERO_TARGETS, set on the Heroes page): { heroId: { stars 0-5, widget 0-10 } };
+// no target = the hero's current level (nothing planned, owner 8 Dec 2026, also for the roster);
+// `extra` = heroes planned besides the roster (Budgets: every hero with a target).
 // `special` = { hero name: whole stars } from Heroes Special Skills (Natalia /
 // Jeronimo): their level is the higher of it and the saved player_heroes row
 // (roster or not); stars > 0 = unlocked. Out of the roster they get no widgets.
@@ -13057,7 +13403,7 @@ function heroShardPlan({ heroes, roster, playerHeroes, starRows, bp, targets, ex
   const notOut = [];
   const slots = ["Infantry", "Lancers", "Marksman"].map((troop) => ({ troop, id: entry(troop), inRoster: true }));
   (extra || []).forEach((id) => { if (id && !slots.some((x) => x.id === id)) slots.push({ troop: null, id, inRoster: false }); });
-  const tg = targets || {};
+  const tg = targets || (HERO_TARGETS && HERO_TARGETS.heroes) || {};
   // The shared pools (General shards, a Gen's widgets) go to the heroes in slot order:
   // the roster (Infantry, Lancers, Marksman), then the extra heroes as added. With
   // `order` (Budgets: the hero ids in the Order of goals) those heroes are served
@@ -13071,9 +13417,10 @@ function heroShardPlan({ heroes, roster, playerHeroes, starRows, bp, targets, ex
     const hero = (heroes || []).find((h) => h.id === id);
     if (!hero) return null;
     const troop = slotTroop || hero.troop_type || "";
-    const T = tg[hero.id] || {};
+    // "Plan before release" off: a hero not out yet keeps its saved target but isn't planned.
+    const T = heroTargetPausedGen(hero.generation) ? {} : tg[hero.id] || {};
     // Not out yet in the person's state: no shards to plan for, except a hero of the
-    // NEXT Gen added by hand in Budgets' Hero targets (planned ahead, from 0 stars).
+    // NEXT Gen with a target set on the Heroes page (planned ahead, from 0 stars; not while "Plan next Gen" is off).
     const notOutInfo = heroGenNotOut(hero.generation);
     if (notOutInfo && (inRoster || !heroGenNextPlannable(hero.generation))) { notOut.push({ troop, hero }); return null; }
     const sp = special && vipPackHero(hero.name) ? Math.max(0, Math.min(5, Math.floor(Number(special[hero.name]) || 0))) : 0;
@@ -13082,13 +13429,13 @@ function heroShardPlan({ heroes, roster, playerHeroes, starRows, bp, targets, ex
     const v = Math.max(Number((ph || {}).current_stars) || 0, sp);
     const star = Math.min(5, Math.floor(v)), sub = Math.min(6, Math.round((v - star) * 10));
     const step = Math.min(30, star * 6 + sub);
-    const tStep = T.later ? step : Math.max(step, Math.min(30, T.stars != null ? Number(T.stars) * 6 : 30));
+    const tStep = heroTargetStep(T, step);
     // A hero not unlocked yet (not in the roster, no saved stars) takes HERO_UNLOCK_SHARDS
     // shards before its first star step, but only the Gen's Hall of Heroes hero has to
     // buy them; the other new heroes are unlocked free (Lucky Wheel / events).
     // Natalia / Jeronimo (VIP packs only) need it too.
     const isHall = HALL_OF_HEROES_HERO[Number(hero.generation)] === hero.name || vipPackHero(hero.name);
-    const unlock = isHall && !inRoster && !ph && !sp && !T.later ? HERO_UNLOCK_SHARDS : 0;
+    const unlock = isHall && !inRoster && !ph && !sp && tStep > step ? HERO_UNLOCK_SHARDS : 0;
     let need = unlock;
     const cum = {}; // shards from now to each whole star (mini targets)
     for (let k = step + 1; k <= tStep; k++) { need += heroShardStepCost(costByGen, hero.generation, k); if (k % 6 === 0) cum[k / 6] = need; }
@@ -13106,10 +13453,12 @@ function heroShardPlan({ heroes, roster, playerHeroes, starRows, bp, targets, ex
     while (left >= 0 && reach < 30 && left >= heroShardStepCost(costByGen, hero.generation, reach + 1)) { left -= heroShardStepCost(costByGen, hero.generation, reach + 1); reach++; }
     // Widgets (mythic heroes): from the roster's widget level to 10.
     const e = inRoster ? (roster || {})[troop] : null;
-    const wLevel = e && typeof e === "object" ? Math.max(0, Math.min(widgetMaxLevel(), Number(e.widget) || 0)) : Math.max(0, Math.min(widgetMaxLevel(), Number(T.wNow) || 0));
+    // Out of the roster: the level saved on the Heroes page (calc_state hero_widgets).
+    const wSaved = !inRoster && typeof HERO_WIDGETS === "object" && HERO_WIDGETS ? HERO_WIDGETS[hero.id] : 0;
+    const wLevel = e && typeof e === "object" ? Math.max(0, Math.min(widgetMaxLevel(), Number(e.widget) || 0)) : Math.max(0, Math.min(widgetMaxLevel(), Number(wSaved) || 0));
     // Natalia / Jeronimo: widgets only while in a roster slot (owner: tracked for their special skills).
     const hasWidget = hero.rarity === "Legendary" && (inRoster || !vipPackHero(hero.name));
-    const tW = T.later ? wLevel : Math.max(wLevel, Math.min(widgetMaxLevel(), T.widget != null ? Number(T.widget) : widgetMaxLevel()));
+    const tW = heroTargetWidget(T, wLevel);
     const wNeed = hasWidget ? widgetNeedFrom(wLevel) - widgetNeedFrom(tW) : 0;
     // Own widgets first, then that Gen's general widgets ("Gen 14 Widgets", any hero of the Gen).
     const wMine = hasWidget ? Number((bp || {})[`${hero.name} Widgets`]) || 0 : 0;
@@ -13529,9 +13878,9 @@ async function renderInventory() {
           <button type="button" class="bpw-x" data-bpwrm="${esc(r)}" aria-label="${esc(t("backpack_remove_hero"))}">&times;</button>
         </div>`;
       }
-      const h = byName(r), hBox = HERO_SHARD_OWN_ICON[h.name] ? genWidgetIcon(h.generation) : "";
+      const h = byName(r), hBox = heroShardPicOf(h.name) ? genWidgetIcon(h.generation) : "";
       return `<div class="bpw-row">
-          ${hBox ? `<span class="bpw-pic"><img src="${esc(hBox)}" alt="" loading="lazy" /><img class="hc-own" src="${esc(HERO_SHARD_OWN_ICON[h.name])}" alt="" loading="lazy" /></span>` : `<span class="bpw-face">${h.image_url ? `<img src="${esc(h.image_url)}" alt="" loading="lazy" />` : ""}</span>`}
+          ${hBox ? `<span class="bpw-pic"><img src="${esc(hBox)}" alt="" loading="lazy" /><img class="hc-own" src="${esc(heroShardPicOf(h.name))}" alt="" loading="lazy" /></span>` : `<span class="bpw-face">${h.image_url ? `<img src="${esc(h.image_url)}" alt="" loading="lazy" />` : ""}</span>`}
           <span class="bpw-name"><b>${esc(dataName(r))}</b>${h.generation ? `<span class="meta">${esc(t("gen_prefix"))} ${h.generation} · ${esc(t("bpw_one_hero"))}</span>` : ""}</span>
           <input type="number" min="0" inputmode="numeric" data-bpwqty="${esc(r)}" value="${draft[r] || ""}" placeholder="0" />
           <button type="button" class="bpw-x" data-bpwrm="${esc(r)}" aria-label="${esc(t("backpack_remove_hero"))}">&times;</button>
@@ -13955,12 +14304,12 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 // running mismatched code; if it still doesn't match, the promise fails with
 // err.stale and the caller says so.
 const CODE_FILES = {
-  admin: "admin.min.js?v=4f23b6a471",
+  admin: "admin.min.js?v=898bdaa845",
   scan: "scan.min.js?v=2c2e8167f1",
   packs: "packs.min.js?v=da39b4471a",
   gallery: "gallery.min.js?v=28a7717641",
-  purchases: "purchases.min.js?v=91a9cff5cf",
-  budgets: "budgets.min.js?v=ade9c9b1fd",
+  purchases: "purchases.min.js?v=6f37d750e2",
+  budgets: "budgets.min.js?v=71cc768224",
 };
 const CODE_P = {}, CODE_OK = {};
 function loadCode(name) {
@@ -15651,7 +16000,7 @@ function heroGenNotOut(gen) {
   return { day: day != null ? day : stateAgeDay() != null ? STATE_GEN_DAYS[g - 1] || null : null, date };
 }
 // The Gen right after the person's newest one (Gen 15 while in Gen 14): its heroes
-// can be added in Budgets' Hero targets before they're out, to plan ahead.
+// can get a target on the Heroes page before they're out, to plan ahead ("Plan next Gen").
 function heroGenNextPlannable(gen) {
   const cur = newGenGen();
   return !!cur && Math.floor(Number(gen) || 0) === cur + 1;
@@ -15758,6 +16107,87 @@ function lwHeroRules(rows, heroes, order) {
   });
   return { wheels, heroOf, rules: out };
 }
+// ---- Lucky Wheel plan table (shared by Budgets' Heroes window and the Heroes page, step 175) ----
+// What the plan does at each wheel: the Lucky Chip Packs it buys, put on their wheel; the
+// shards it counts from chips for each wheel hero (`goal` = { hero name: shards }); the chips
+// spun at that hero's wheels, chests first, only as many as needed; chips left kept for later.
+// `schedAt(j)` = the plan row j's buys ([{ off, count }]).
+function lwDayTxt(d) { try { return d.toLocaleDateString(LANG === "en" ? undefined : LANG, { day: "numeric", month: "short", timeZone: "UTC" }); } catch { return packDayKey(d); } }
+function lwPlanSteps(pl, schedAt, goal0) {
+  const L = LW_PLAN_LAST;
+  if (!L || !(L.wheels || []).length) return null;
+  const t0 = packStartOfToday(), wheels = L.wheels.slice(0, 12);
+  const buy = wheels.map(() => ({ chips: 0, cost: 0, rows: [] }));
+  let cur = null, price0 = null;
+  if (pl && pl.rows) pl.rows.forEach((r, j) => {
+    const per = Number((r.gives || {})[LW_RULES.item]) || 0;
+    if (!(per > 0)) return;
+    cur = cur || r.currency; price0 = price0 || r.price;
+    (schedAt(j) || []).forEach((x) => {
+      const d = new Date(t0.getTime() + x.off * 86400000);
+      const wi = wheels.findIndex((w) => d.getTime() >= w.day.getTime() && d.getTime() <= w.end.getTime());
+      const k = wi < 0 ? wheels.findIndex((w) => w.end.getTime() >= d.getTime()) : wi;
+      if (k < 0) return;
+      // The store price in the shown currency (r.price is in the table's own currency).
+      const unit = packRowLocalUnits(r).reduce((a2, v) => a2 + v, 0);
+      buy[k].chips += per * x.count; buy[k].cost += unit * x.count;
+      const e = buy[k].rows.find((y) => y.label === r.label);
+      if (e) e.n += x.count; else buy[k].rows.push({ label: r.label, n: x.count, price: r.price });
+    });
+  });
+  const goal = { ...(goal0 || {}) };
+  let bank = L.chips;
+  const freeIn = (w) => { let n = 0; for (let d = w.day.getTime(); d <= w.end.getTime(); d += 86400000) if (d >= lwFreeFrom()) n += lwFreePerDay(); return n; };
+  const steps = wheels.map((w, i) => {
+    const saved = bank, free = freeIn(w), have = saved + free + buy[i].chips;
+    const h = L.heroOf[i];
+    let spins = 0;
+    if (h && (goal[h] || 0) > 0.5) {
+      while (spins < lwMaxSpins() && lwChipsFor(spins + 1) <= have && lwShardsFor(spins) < goal[h]) spins++;
+      goal[h] -= lwShardsFor(spins);
+    }
+    bank = have - lwChipsFor(spins);
+    return { w, i, saved, free, buy: buy[i], hero: h, spins, shards: lwShardsFor(spins), left: bank };
+  });
+  let last = 0;
+  steps.forEach((s0, i) => { if (s0.spins > 0 || s0.buy.chips > 0) last = i; });
+  const show = steps.slice(0, Math.min(6, Math.max(1, last + 1)));
+  const firstSpin = steps.find((s0) => s0.spins > 0);
+  const kept = firstSpin && firstSpin.i > 0 ? firstSpin.saved : 0;
+  // Where the chips kept for the first spin come from (owner, 2 Dec 2026: "saved" read as chips already owned).
+  const kPre = kept > 0 ? steps.slice(0, firstSpin.i) : [];
+  const kFree = kPre.reduce((a, s0) => a + s0.free, 0), kBuy = kPre.reduce((a, s0) => a + s0.buy.chips, 0);
+  const kBp = Math.max(0, kept - kFree - kBuy);
+  const heroBy = new Map(); (L.rows || []).forEach((r) => heroBy.set(r.hero.name, r));
+  return { L, t0, steps, show, cur, price0, firstSpin, kept, kFree, kBuy, kBp, heroBy,
+    shardsSum: show.reduce((a, s0) => a + (s0.spins > 0 ? s0.shards : 0), 0), costSum: show.reduce((a, s0) => a + s0.buy.cost, 0),
+    spinHeroes: [...new Set(show.filter((s0) => s0.spins > 0).map((s0) => s0.hero))] };
+}
+// The table (one row per wheel: date | spin for | chips | shards | price, then the total) and the
+// chips box ("N chips by <date> for <hero>", Backpack + free + to buy, first spin); `foot` = the
+// line under it (which plan, gems not used).
+function lwTableHtml(P, foot, withFirst) {
+  const day = lwDayTxt, t0 = P.t0;
+  const hFace = (nm) => { const r = P.heroBy.get(nm); return r ? heroPicImg(nm, r.hero.image_url) : ""; };
+  const trow = (s0) => {
+    const w = s0.w, on = w.day <= t0;
+    const sameM = w.day.getUTCMonth() === w.end.getUTCMonth();
+    const when = `<b>${esc(day(w.day))}${sameM ? `–${w.end.getUTCDate()}` : ` – ${esc(day(w.end))}`}</b>${on ? `<small class="lw-on">&#9679; ${esc(t("lw_now"))}</small>` : ""}`;
+    let who, chips, sh;
+    if (s0.spins > 0) { who = `<span class="lw-who">${hFace(s0.hero)}<span>${esc(dataName(s0.hero))}</span></span>`; chips = lwChipsFor(s0.spins).toLocaleString(); sh = `<b class="g">&asymp;${Math.round(s0.shards).toLocaleString()}</b>`; }
+    else if (s0.buy.chips > 0) { who = `<span class="lw-save">&#128190; ${esc(t("lw_save"))}</span>`; chips = `<b class="i">+${s0.buy.chips.toLocaleString()}</b>`; sh = "—"; }
+    else { who = `<span class="meta">${esc(t("lw_nothing_s"))}</span>`; chips = "—"; sh = "—"; }
+    return `<tr class="${on ? "on" : ""}"><td>${when}</td><td>${who}</td><td class="n">${chips}</td><td class="n">${sh}</td><td class="n">${s0.buy.cost > 0 ? esc(Math.round(s0.buy.cost).toLocaleString()) : "—"}</td></tr>`;
+  };
+  const cc = packLocalCode(P.cur, P.price0), show = P.show, kept = P.kept, fs = P.firstSpin;
+  const keptBy = kept > 0 ? t("lw_sum_by").replace("{n}", kept.toLocaleString()).replace("{d}", day(fs.w.day)) : "";
+  const keptParts = kept > 0 ? [P.kBp > 0 ? t("lw_by_bp").replace("{n}", P.kBp.toLocaleString()) : "", P.kFree > 0 ? t("lw_by_free").replace("{n}", P.kFree.toLocaleString()) : "", P.kBuy > 0 ? t("lw_by_buy").replace("{n}", P.kBuy.toLocaleString()) : ""].filter(Boolean).join(" + ") : "";
+  const first = withFirst && fs ? t("hp_lw_first").replace("{d}", day(fs.w.day)).replace("{h}", dataName(fs.hero)) : "";
+  return `<table class="lw-t"><thead><tr><th>${esc(t("lw_col_wheel"))}</th><th>${esc(t("lw_col_for"))}</th><th class="n">${esc(t("lw_col_chips"))}</th><th class="n">${esc(t("lw_col_shards"))}</th><th class="n">${esc(cc)}</th></tr></thead>
+      <tbody>${show.map(trow).join("")}</tbody>
+      <tfoot><tr><td colspan="3"><b>${esc(t(show.length === 1 ? "lw_sum_wheel1" : "lw_sum_wheels").replace("{n}", show.length))}</b></td><td class="n"><b class="g">${P.shardsSum > 0 ? `&asymp;${Math.round(P.shardsSum).toLocaleString()}` : "—"}</b></td><td class="n"><b>${P.costSum > 0 ? esc(Math.round(P.costSum).toLocaleString()) : "—"}</b></td></tr></tfoot></table>
+      <div class="lw-sf"><img src="icons/lucky-chip.png" alt="" /><span>${kept > 0 ? `<em class="lw-sg">${esc(keptBy)}</em> ${esc(t("lw_for_h").replace("{h}", dataName(fs.hero)))}<br><span class="lw-kp">${esc(keptParts)}</span><br>` : ""}${first ? `${esc(first)}<br>` : ""}${esc(foot)}</span></div>`;
+}
 // The pack window's green box (Lucky Chip Pack): the average shards `n` chips bring
 // while the wheel's chests are left, and after the last chest.
 function lwShardsBoxHtml(n) {
@@ -15802,7 +16232,6 @@ const HERO_TROOPS = [["Infantry", "troop_infantry", "icons/troop-infantry.png"],
 let HEROES_FOLD = {};        // fold key -> true (open) / false (closed), saved in calc_state heroes_folds
 let HEROES_FOLD_LOADED = false;
 function heroesFoldSave() { saveCalcState("heroes_folds", { folds: { ...HEROES_FOLD } }); }
-let HEROES_SHEET = null;     // hero id whose stars window is open
 function heroTroopIdx(h) { const s = String((h && h.troop_type) || "").toLowerCase(); return s.startsWith("lanc") ? 1 : s.startsWith("marks") ? 2 : 0; }
 // A hero's star step (0–30) on this page: the saved row, or Natalia / Jeronimo's special stars.
 function heroPageStep(h, phBy) {
@@ -15827,53 +16256,435 @@ async function heroPageSave(h, step, phList, phBy) {
   if (!value) return;
   const tmp = { hero_id: h.id, current_stars: value };
   phBy[h.id] = tmp;
+  // In the kept list at once, so a redraw before the save answers keeps the stars (Max all).
+  if (Array.isArray(phList)) phList.push(tmp);
+  const drop = () => { if (phBy[h.id] === tmp) delete phBy[h.id]; if (Array.isArray(phList)) { const i = phList.indexOf(tmp); if (i >= 0) phList.splice(i, 1); } };
   try {
     const [made] = await sb(`player_heroes`, { method: "POST", body: JSON.stringify({ user_id: USER_ID, hero_id: h.id, current_level: 0, current_stars: value }) });
-    if (made) { Object.assign(tmp, made, { current_stars: tmp.current_stars }); if (Array.isArray(phList)) phList.push(tmp); if (made.current_stars !== tmp.current_stars) patchRowQueued("player_heroes", made.id, { current_stars: tmp.current_stars, updated_at: new Date().toISOString() }).catch(() => {}); }
-  } catch { delete phBy[h.id]; toast("Couldn't save", true); }
+    if (made) { Object.assign(tmp, made, { current_stars: tmp.current_stars }); if (made.current_stars !== tmp.current_stars) patchRowQueued("player_heroes", made.id, { current_stars: tmp.current_stars, updated_at: new Date().toISOString() }).catch(() => {}); }
+    else drop();
+  } catch { drop(); toast("Couldn't save", true); }
 }
 function heroStarsRowHtml(step, size, tap) {
   let html = "";
   for (let i = 1; i <= 5; i++) html += heroStarSvg(Math.max(0, Math.min(6, step - (i - 1) * 6)), { size, ...(tap ? { starIndex: i } : {}) });
   return html;
 }
+// A hero's picture outside the Heroes page (Budgets): its own shard picture (class "hpo", shown
+// whole, no round crop), else its round face; "" when none.
+function heroPicImg(name, img) {
+  const own = heroOwnShardIcon(`${name} Shards`), im = own || img || HERO_IMG_BY_NAME[name];
+  return im ? `<img${own ? ' class="hpo"' : ""} src="${esc(im)}" alt="" loading="lazy" />` : "";
+}
+// The hero's widget picture: its Gen box with its own shard picture small in the corner
+// (the plain widget box when the Gen has no box yet; no corner without a shard picture).
+function heroWidgetPicHtml(h, cls) {
+  const box = genWidgetIcon(h.generation) || HERO_ITEM_ICON.widget, own = heroShardPicOf(h.name);
+  return `<span class="hp-wpic${cls ? ` ${cls}` : ""}"><img src="${esc(box)}" alt="" loading="lazy" />${own ? `<img class="hc-own" src="${esc(own)}" alt="" loading="lazy" />` : ""}</span>`;
+}
+// The hero's own shard picture, else its face.
+function heroShardPicHtml(h, cls) {
+  const own = heroOwnShardIcon(`${h.name} Shards`), im = own || h.image_url || HERO_IMG_BY_NAME[h.name];
+  return im ? `<img class="${cls || ""}${own ? " own" : ""}" src="${esc(im)}" alt="" loading="lazy" />` : `<span class="${cls || ""} hp-noimg">${esc(String(h.name).slice(0, 1))}</span>`;
+}
+let HEROES_POP = null; // hero id whose pop-up is open
+let HEROES_DATA = null; // the last draw's data (the pop-up reads it)
+// Saves a hero's widget level: the roster slot's for a roster hero, else hero_widgets.
+async function heroWidgetSave(h, level, D) {
+  level = Math.max(0, Math.min(widgetMaxLevel(), level));
+  const slot = heroRosterSlot(h, D.roster);
+  // One level per hero (step 175): the roster slot (a roster hero) and hero_widgets both get it.
+  if (slot && D.roster[slot]) { const e = D.roster[slot]; D.roster[slot] = typeof e === "object" ? { ...e, widget: level } : { heroId: e, widget: level, used: true }; saveCalcState("dashboard_roster", { ...D.roster }); }
+  HERO_WIDGETS = HERO_WIDGETS || {}; if (level > 0) HERO_WIDGETS[h.id] = level; else delete HERO_WIDGETS[h.id]; heroWidgetsSave();
+  if (typeof budgetInvalidate === "function") budgetInvalidate();
+}
+// Value parts for the Heroes page (only with Best upgrades on): one hero's steps scored.
+// ts / tw = the "To target" tracks (to the target set on this page; none without a target).
+function heroValueOf(h, D) {
+  if (!visitorCan("bestupgrades") || !heroHasWidgets(h) || !ADV_DASH_LAST) return null;
+  const steps = heroValueSteps(h, heroPageStepOf(h, D), heroWidgetLevelOf(h, D.roster), D);
+  const R = advRank(steps), key = advKey();
+  const nx = (part) => R.buy.find((r) => r.part === part) || null;
+  const to = (part) => R.tracks.find((r) => r.track === `h${part}|${h.id}`) || null;
+  return { R, key, s: nx("s"), w: nx("w"), ts: to("s"), tw: to("w") };
+}
+// A hero's star step on this page (0 while its Gen isn't out: saved rows from trying it are ignored).
+function heroPageStepOf(h, D) { return heroGenNotOut(h.generation) ? 0 : heroPageStep(h, D.phBy); }
+// The cards and pop-up: now and target (target never below now; no target = now).
+function heroNowTgt(h, D) {
+  const s = heroPageStepOf(h, D), hw = heroHasWidgets(h), w = hw ? heroWidgetLevelOf(h, D.roster) : 0, R = heroTargetOf(h.id, true);
+  const paused = heroTargetPausedGen(h.generation), T = paused ? null : R;
+  const ts = heroTargetStep(T, s), tw = hw ? heroTargetWidget(T, w) : 0;
+  // pts / ptw = the saved target (kept while "Plan before release" is off: the card shows it paused)
+  const pts = heroTargetStep(R, s), ptw = hw ? heroTargetWidget(R, w) : 0;
+  return { s, w, ts, tw, hw, toGo: ts > s || (hw && tw > w), paused: paused && (pts > s || (hw && ptw > w)), pts, ptw };
+}
+const HP_BP_BASE = ["Mythic General Hero Shard", "Epic General Hero Shard", "Rare General Hero Shard", "Mystery Points", "Widget Chest", "Marks of Valor", "Lucky Chip"];
+// The hero items' Backpack card on the Heroes page (owner picked top A, 8 Dec 2026; step 175):
+// "🎒 BACKPACK (i)" + Trades / Pack cost + ▴ Hide on one row, the boxes in one sideways row:
+// Mythic General shard, ONE "Hero shards" box (every hero with a shard target), ONE "Hero widgets"
+// box, Lucky Chip, Mystery Points, Marks of Valor, Widget Chest, the Gen widget boxes as one box,
+// Epic / Rare General shards. need = the targets (the same plan as Budgets), short = after the
+// hidden hero trades from the Backpack now. Under them the Best next line and a gold Lucky Wheel line.
+let HP_LW = null;   // the Lucky Wheel line / sheet (set by renderHeroesPage)
+let HP_BP = null;   // the last card's numbers (the boxes' sheets read them)
+// Heroes page Backpack card (owner, 8 Dec 2026; step 175): row 1 = Hero widgets (one box for every
+// hero with a widget target), Lucky Chip, Mystery Points; row 2 (its own sideways row, label
+// "SHARDS · N heroes · N short") = the Mythic General Hero Shard ("N left" after the heroes' own
+// need), Epic / Rare General shards only while such a hero has a target, then one small box per
+// hero with a stars target. need = the targets (the same plan as Budgets); short = after the hidden
+// hero trades from the Backpack now. Under them the Best next line and the gold Lucky Wheel line.
+async function heroesBpFill(seq) {
+  const host = document.getElementById("hpBp");
+  if (!host) return;
+  let B = null, bp = null;
+  try { [B, bp] = await Promise.all([heroShardBudget(), loadCalcState("backpack").catch(() => null), ensurePackTables().catch(() => null), ensureTradeRates().catch(() => null)]); } catch (e) { console.warn("heroes bp", e); return; }
+  if (seq !== RENDER_SEQ || TAB !== "heroespage" || !host.isConnected) return;
+  bp = bp || {};
+  const totals = (B.groups[0] && B.groups[0].totals) || {};
+  const num = (n) => Number(bp[n]) || 0;
+  const rows = ((HERO_PLAN_LAST && HERO_PLAN_LAST.rows) || []);
+  const shR = rows.filter((r) => r.need > 0), wdR = rows.filter((r) => r.hasWidget && r.wNeed > 0);
+  const gens = [...new Set([...Object.keys(bp).filter((n) => /^Gen \d+ Widgets$/.test(n) && num(n) > 0), ...wdR.map((r) => r.gKey)])].sort((a, b) => Number(b.replace(/\D/g, "")) - Number(a.replace(/\D/g, "")));
+  const ownedNow = {};
+  Object.keys(totals).forEach((n) => { ownedNow[n] = num(n); });
+  [...HP_BP_BASE, ...gens].forEach((n) => { ownedNow[n] = num(n); });
+  ownedNow[MOV_OLD] = num("Marks of Valor"); ownedNow["Marks of Valor"] = 0;
+  // What the plan's hero trades will do by the Budgets date (30 days without one): trades that open
+  // later (a Gen not out yet: Mystery Points → its widgets from release week) count too.
+  const trWeeks = Math.max(1, Math.ceil(budgetFreeDays() / 7));
+  const tr = applyTrades(HERO_SHARD_TRADES || [], totals, ownedNow, trWeeks).trades || [];
+  const got = {}, used = {}, gotGen = {};
+  tr.forEach((x) => {
+    got[x.to] = (got[x.to] || 0) + x.getQty;
+    const f = x.from === MOV_OLD ? "Marks of Valor" : x.from;
+    used[f] = (used[f] || 0) + x.giveQty;
+    if (/General Hero Shard$/.test(f)) gotGen[x.to] = (gotGen[x.to] || 0) + x.getQty;
+  });
+  // Epic / Rare heroes' General shards are handed out before planning (fromGeneral).
+  rows.forEach((r) => { if (r.rarity !== "Legendary" && r.fromGeneral > 0) { const n = `${r.hero.name} Shards`, g = HERO_GENERAL_SHARD[r.rarity]; got[n] = (got[n] || 0) + r.fromGeneral; gotGen[n] = (gotGen[n] || 0) + r.fromGeneral; used[g] = (used[g] || 0) + r.fromGeneral; } });
+  const per = (r, kind) => {
+    const n = `${r.hero.name} ${kind === "s" ? "Shards" : "Widgets"}`, need = kind === "s" ? r.need : r.wNeed, have = num(n);
+    return { r, n, need, have, gen: Math.round(Math.min(got[n] || 0, Math.max(0, need - have))), short: Math.max(0, Math.round(need - have - (got[n] || 0))) };
+  };
+  const sum = (list) => ({ need: list.reduce((a, x) => a + x.need, 0), have: list.reduce((a, x) => a + x.have, 0), short: list.reduce((a, x) => a + x.short, 0), list });
+  const SH = sum(shR.map((r) => per(r, "s"))), WD = sum(wdR.map((r) => per(r, "w")));
+  // Shards the Marks of Valor buy (12 → 1, straight into the heroes' shards) count with the General shards here.
+  const markGen = tr.filter((x) => x.from === MOV_OLD || x.from === "Marks of Valor").reduce((a, x) => a + x.getQty, 0);
+  const marksUsed = used["Marks of Valor"] || 0;
+  const genLeft = (n) => Math.max(0, Math.round(num(n) - (used[n] || 0)));
+  HP_BP = { SH, WD, gens, num, used, genLeft, totals, got, markGen, marksUsed };
+  const stack = (list, pic) => `<span class="hp-stk">${list.slice(0, 3).map((x) => pic(x.r.hero)).join("")}${list.length > 1 ? `<em>&times;${list.length}</em>` : ""}</span>`;
+  // One short status line (layout b): "825 short" / "need 1,075 ✓" / "in trades" / —.
+  const st1 = (need, short, n) => {
+    if (need > 0) return short > 0 ? `<span class="hp-s1 bad">${esc(t("hp_n_short").replace("{n}", shortAmount(short)))}</span>` : `<span class="hp-s1">${esc(t("bs_need").replace("{n}", shortAmount(need)))} <i class="good">&#10003;</i></span>`;
+    if (n && used[n] > 0) return `<span class="hp-s1 good">${esc(t("hp_in_trades"))}</span>`;
+    return `<span class="hp-s1 off">—</span>`;
+  };
+  const box = (key, pic, have, st, title, cls) => `<button type="button" class="bp-tile bs-tile hp-bx${cls ? ` ${cls}` : ""}" data-hpbox="${esc(key)}" title="${esc(title)}">${pic}<span class="bp-qty">${esc(shortAmount(have))}</span>${st}</button>`;
+  const icImg = (n) => { const s = bpIcon({ name: n }); return s ? `<img src="${esc(s)}" alt="" loading="lazy" />` : ""; };
+  const one = (n) => { const need = Number(totals[n]) || 0, have = num(n); return box(n, icImg(n), have, st1(need, Math.max(0, Math.round(need - have - (got[n] || 0))), n), materialDisplayName(n)); };
+  // One row that slides (owner, 8 Dec 2026, v7): Mythic General, Heroes (every hero with a stars
+  // target), Marks of Valor, Hero widgets, Mystery Points, Lucky Chip. Every box keeps only the planner
+  // pages' standard lines: amount, "need N", then "N short" / ✓ / "—" (need = what the plan's hero
+  // trades use of it now; a group box = its heroes' need).
+  const stdSt = (need, short) => need > 0 ? `<span class="bs-need">${esc(t("bs_need").replace("{n}", shortAmount(need)))}</span>${short > 0 ? `<span class="hp-s1 bad">${esc(t("hp_n_short").replace("{n}", shortAmount(short)))}</span>` : `<span class="hp-s1"><i class="good">&#10003;</i></span>`}` : `<span class="hp-s1 off">&mdash;</span>`;
+  const usedOf = (n) => Math.round(used[n] || 0);
+  const std = (n) => { const need = usedOf(n), have = num(n); return box(n, icImg(n), have, stdSt(need, Math.max(0, need - have)), materialDisplayName(n)); };
+  const rar = new Set(SH.list.map((x) => x.r.rarity));
+  // ONE shards box (owner, 8 Dec 2026, variant 1): the Mythic General shard picture with the target
+  // heroes' pictures stacked small above it; amount = General shards, need = every hero's shard need.
+  const gN = "Mythic General Hero Shard";
+  const shPic = `<span class="hp-shb">${SH.list.length ? `<span class="hp-shf">${SH.list.slice(0, 4).map((x) => heroShardPicHtml(x.r.hero, "f")).join("")}${SH.list.length > 4 ? `<em>+${SH.list.length - 4}</em>` : ""}</span>` : ""}${icImg(gN)}</span>`;
+  const row1 = [SH.list.length ? box("@heroes", shPic, num(gN), stdSt(SH.need, SH.short), t("hp_bx_heroes")) : std(gN)];
+  // Hero widgets always stays (owner, 8 Dec 2026): nothing to plan = the plain widget box, "—".
+  row1.push(WD.list.length ? box("@widgets", stack(WD.list, (h) => heroWidgetPicHtml(h, "stk")), WD.have, stdSt(WD.need, WD.short), t("hp_bx_widgets"))
+    : box("@widgets0", `<img src="${esc(HERO_ITEM_ICON.widget)}" alt="" loading="lazy" />`, 0, stdSt(0, 0), t("hp_bx_widgets")));
+  // Order (owner, 8 Dec 2026): Shards, Hero widgets, Mystery Points, Marks of Valor, Lucky Chip, Epic, Rare.
+  row1.push(std("Mystery Points"), std("Marks of Valor"), std("Lucky Chip"), std(HERO_GENERAL_SHARD.Epic), std(HERO_GENERAL_SHARD.Rare));
+  // Where each hero item's shards / widgets come from: the plan's hero trades now, summed per source.
+  const tgtSet = (list) => new Set(list.map((x) => x.n));
+  const srcOf = (list) => {
+    const T = tgtSet(list), by = {};
+    tr.forEach((x) => { if (!T.has(x.to)) return; const f = x.from === MOV_OLD ? "Marks of Valor" : x.from; const o = by[f] || (by[f] = { f, give: 0, get: 0, to: new Set() }); o.give += x.giveQty; o.get += x.getQty; o.to.add(x.to); });
+    list.forEach((x) => { if (x.r.rarity !== "Legendary" && x.r.fromGeneral > 0 && x.n.endsWith(" Shards")) { const f = HERO_GENERAL_SHARD[x.r.rarity]; const o = by[f] || (by[f] = { f, give: 0, get: 0, to: new Set() }); o.give += x.r.fromGeneral; o.get += x.r.fromGeneral; o.to.add(x.n); } });
+    return Object.values(by).filter((o) => o.get > 0.5);
+  };
+  const heroOfName = (nm) => { const x = [...SH.list, ...WD.list].find((y) => y.n === nm); return x ? x.r.hero : null; };
+  const opensOf = (o) => { let d = null; o.to.forEach((nm) => { const h = heroOfName(nm); const no = h && heroGenNotOut(h.generation); if (no) d = heroGenNotOutShort(no) || d; }); return d; };
+  const unitOf = (o) => (/Widgets$/.test([...o.to][0] || "") ? t("hp_u_widgets") : o.f === "Marks of Valor" ? t("hp_general_w") : t("hp_u_shards"));
+  // One "You have" row: an item the Backpack gives 1:1 (General shards, Gen widget boxes) = "Backpack";
+  // any other = the trade "Trade N <item> →" with what it gives (from <date> while its heroes aren't out).
+  const hvRow = (o, unit, asTrade) => {
+    const one = !asTrade && /General Hero Shard$|^Gen \d+ Widgets$/.test(o.f) && Math.abs(o.give - o.get) < 0.5, d = opensOf(o);
+    const label = one ? materialDisplayName(o.f) : t("bs_hv_trade_do").replace("{g}", bidiNum(bsNbNum(Math.round(o.give)))).replace("{item}", materialDisplayName(o.f));
+    const sub = one ? t("bs_hv_backpack") : d ? t("hp_from_d").replace("{d}", d) : t("bs_hv_trade_todo");
+    return `<div class="bs-hv-r">${icImg(o.f) || '<span class="bs-hv-i"></span>'}<span class="bs-hv-n">${esc(label)}<small>${esc(sub)}</small></span><b${one ? "" : ' class="g"'}>${one ? "" : "+"}${esc(bsNbNum(Math.round(o.get)))}${unit ? ` ${esc(unit)}` : ""}</b></div>`;
+  };
+  HP_BP.srcOf = srcOf; HP_BP.hvRow = hvRow; HP_BP.unitOf = unitOf; HP_BP.icImg = icImg;
+  // The gold Lucky Wheel line: who its chips are for (the plan's hero for this wheel → "spin for",
+  // a later wheel's → "kept for", else the next Gen's Lucky Wheel hero).
+  const L = HP_LW, lp = LW_PLAN_LAST, ho = (lp && lp.heroOf) || [], wi = ho.findIndex((x) => !!x);
+  const byName = (nm) => (HEROES_DATA ? HEROES_DATA.heroes.find((h) => h.name === nm) : null) || null;
+  const spin = wi === 0 ? byName(ho[0]) : null;
+  // (the next Gen's hero only when it has a target here: no target = nothing planned)
+  const nh = L && L.nextH && HEROES_DATA && heroNowTgt(L.nextH, HEROES_DATA).toGo ? L.nextH : null;
+  const who = spin || (wi > 0 ? byName(ho[wi]) : null) || nh || null;
+  if (L) L.who = who;
+  // "Plan next Gen" switch (owner, 8 Dec 2026: a row under the boxes): the next Gen while it isn't out.
+  const ngG = (HEROES_DATA ? [...new Set(HEROES_DATA.heroes.map((h) => Number(h.generation) || 0))] : []).filter((g) => heroGenNotOut(g) && heroGenNextPlannable(g)).sort((a, b) => a - b)[0];
+  const prepOn = heroPrepOn();
+  const prepRow = ngG ? `<label class="hp-prep"><span><b>${esc(t("hp_prep").replace("{g}", ngG).replace("{d}", heroGenNotOutShort(heroGenNotOut(ngG)) || ""))}</b><small>${esc(prepOn ? t("hp_prep_on") : t("hp_prep_off"))}</small></span><input type="checkbox" class="pkv-sw" role="switch" data-hpprep${prepOn ? " checked" : ""} /></label>` : "";
+  const folded = g1FoldVal("top:heroespage") === false;
+  host.innerHTML = `<div class="t12x g1 hp-t"><div class="t12x-card hp-bpc${folded ? " g1-folded" : ""}">
+      <div class="bs-foot"><span>&#127890; ${esc(t("bs_from_backpack"))} <button type="button" class="hp-bpi" data-hpbpi aria-label="${esc(t("info_more"))}">i</button></span>${plxBuyBtnsHtml("hero_shards")}<button type="button" class="g1-fold g1-sq" data-g1fold="top:heroespage" aria-expanded="${!folded}"></button></div>
+      <p class="hp-bph" hidden>${esc(t("hp_bp_help"))}</p>
+      <div class="bs-tiles hp-r1 hp-one">${row1.join("")}</div>
+      ${prepRow}
+      <div id="hpBest"></div>
+    </div>
+    <div class="t12x-card t12x-buy" id="hpBp_buy"><div class="cg-sh-h"><b data-cgbuyt></b>${closeXHtml("data-cgclose")}</div><div data-buybody><div id="hpBp_trades"></div><div id="hpBp_packs"></div></div></div>
+    <div class="cg-bd" data-plxbd hidden></div></div>`;
+  g1FoldSync(host);
+  heroesShardLinesFill(SH);
+  const groups = B.groups, owned = B.owned || {};
+  const refreshPacks = () => renderPackCostBlock(document.getElementById("hpBp_packs"), "hero_shards", groups, owned);
+  renderTradeBlock(document.getElementById("hpBp_trades"), "hero_shards", groups, owned, refreshPacks);
+  refreshPacks();
+  const redraw = () => { if (TAB === "heroespage") keepPlace(() => renderHeroesPage()); };
+  const saveBp = async (n, v) => {
+    const cur = (await loadCalcState("backpack").catch(() => null)) || {};
+    const next = { ...cur };
+    if (v > 0) next[n] = v; else delete next[n];
+    saveCalcState("backpack", next);
+    if (typeof budgetInvalidate === "function") budgetInvalidate();
+    advInvalidate();
+    redraw();
+  };
+  HP_BP.saveBp = saveBp; HP_BP.redraw = redraw;
+  const pp = host.querySelector("[data-hpprep]");
+  if (pp) pp.onchange = () => { heroPrepSet(!!pp.checked); redraw(); };
+  host.onclick = (e) => {
+    if (e.target.closest("[data-hpbpi]")) { const p = host.querySelector(".hp-bph"); if (p) p.hidden = !p.hidden; return; }
+    const b = e.target.closest("[data-hpbox]");
+    if (!b) return;
+    const n = b.dataset.hpbox;
+    if (n === "@widgets") { heroesGroupSheet(n); return; }
+    if (n === "@widgets0") return;
+    if (n === "@heroes") { heroesShardSheet(); return; }
+    // The standard box pop-up: amount + Save, Needed / You have / Short, the You have card with what the
+    // plan trades it into (the full amount), Use Backpack; Lucky Chip adds "🎡 Lucky Wheel ›".
+    const need = usedOf(n), have = num(n);
+    const outs = {};
+    tr.forEach((x) => { const f = x.from === MOV_OLD ? "Marks of Valor" : x.from; if (f !== n) return; const u = /Widgets$/.test(x.to) ? "w" : "s"; const o = outs[u] || (outs[u] = { f, give: 0, get: 0, to: new Set() }); o.give += x.giveQty; o.get += x.getQty; o.to.add(x.to); });
+    const bpRow = `<div class="bs-hv-r"><span class="bs-hv-i" aria-hidden="true">&#127890;</span><span class="bs-hv-n">${esc(t("bs_hv_backpack"))}</span><b>${esc(bsNbNum(have))}</b></div>`;
+    const tRows = Object.values(outs).filter((o) => o.get > 0.5).map((o) => hvRow(o, unitOf(o), true)).join("");
+    const lw = n === "Lucky Chip" && HP_LW ? `<button type="button" class="hp-lwgo" data-hplwgo>&#127905; <b>${esc(t("hp_lw_title"))}</b><span aria-hidden="true">&#8250;</span></button>` : "";
+    plxAmountModal({ top: true, label: materialDisplayName(n), icon: bpIcon({ name: n }), value: have,
+      needBox: { need, have, short: Math.max(0, need - have) },
+      extra: () => `${need > 0 ? "" : `<div class="bs-nb"><div class="bs-nbx"><small>${esc(t("bs_nb_needed"))}</small><b>0</b></div><div class="bs-nbx"><small>${esc(t("bs_nb_have"))}</small><b>${bidiNum(bsNbNum(have))}</b></div><div class="bs-nbx ok"><small>${esc(t("bs_nb_spare"))}</small><b>${have > 0 ? bidiNum(bsNbNum(have)) : "&mdash;"}</b></div></div>`}<div class="bs-hv">${bpRow}${tRows}</div>${lw}`,
+      onSave: (v) => saveBp(n, v) });
+    const m = document.getElementById("bsEditModal"), prev = m && m.onclick;
+    if (m) m.onclick = (ev) => { if (ev.target.closest("[data-hplwgo]")) { m.style.display = "none"; m._extra = null; heroesLwSheet(); return; } if (prev) prev(ev); };
+  };
+  heroesBestFill(seq);
+}
+// Each hero card with a stars target: "own N · [General] G / need · N short" (or ✓), from the same
+// split as the Backpack card (own shards, General shards incl. Marks of Valor, need); each Gen header
+// with targets adds "· N short" (its "N to target" is dropped when the line would wrap).
+function heroesShardLinesFill(SH) {
+  const gi = bpIcon({ name: "Mythic General Hero Shard" });
+  const by = new Map(SH.list.map((x) => [String(x.r.hero.id), x]));
+  document.querySelectorAll("#content [data-hpshn]").forEach((el) => {
+    const x = by.get(el.dataset.hpshn);
+    if (!x) { el.hidden = true; return; }
+    const g = x.gen > 0 || x.r.rarity === "Legendary" ? `<i class="hp-shg">${gi ? `<img src="${esc(gi)}" alt="" />` : ""}<b>${esc(shortAmount(x.gen))}</b></i>` : "";
+    el.innerHTML = `<span>${esc(t("hp_own_n").replace("{n}", shortAmount(x.have)))}${g ? ` · ${g}` : ""}</span><span>/ ${esc(shortAmount(x.need))} · ${x.short > 0 ? `<em class="bad">${esc(t("hp_n_short").replace("{n}", shortAmount(x.short)))}</em>` : `<em class="good">&#10003;</em>`}</span>`;
+    el.hidden = false;
+  });
+  document.querySelectorAll("#content [data-hpgsh]").forEach((el) => {
+    const gs = el.dataset.hpgsh.split(",").map(Number);
+    const list = SH.list.filter((x) => gs.includes(Number(x.r.hero.generation) || 0));
+    const short = list.reduce((a, x) => a + x.short, 0);
+    if (!list.length || short <= 0) { el.innerHTML = ""; return; }
+    el.innerHTML = ` · <em class="bad">${esc(t("hp_n_short").replace("{n}", shortAmount(short)))}</em>`;
+    const fs = el.closest(".hp-fs"), lt = fs && fs.querySelector(".hp-lt");
+    if (fs && lt) {
+      const lh = parseFloat(getComputedStyle(fs).lineHeight) || 18;
+      if (fs.getBoundingClientRect().height > lh * 1.5) { const sep = lt.previousSibling; lt.hidden = true; lt.style.display = "none"; if (sep && sep.nodeType === 3 && /·\s*$/.test(sep.textContent)) sep.textContent = sep.textContent.replace(/\s*·\s*$/, " "); }
+    }
+  });
+}
+// A hero's own shards pop-up: type them (Backpack "<hero> Shards"); the line says how many the General shards cover.
+function heroesShardPop(x) {
+  const P = HP_BP;
+  if (!P || !x) return;
+  const g = HERO_GENERAL_SHARD[x.r.rarity] || "Mythic General Hero Shard", h = x.r.hero;
+  const nt = heroNowTgt(h, HEROES_DATA);
+  const sub = `${t("hp_sh_sub").replace("{g}", Number(h.generation) || 0).replace("{t}", troopDisplayName(reachTroopKey(h.troop_type || "Infantry")))} · ${x.r.unlock > 0 && x.r.step === 0 ? t("hp_unlock") : heroStepText(nt.s)} → ${nt.ts / 6}★${heroOwnShardIcon(`${h.name} Shards`) ? "" : ` · ${t("hp_no_shard_pic")}`}`;
+  plxAmountModal({ top: true, label: `${dataName(h.name)} ${t("hp_shards_word")}`, icon: heroOwnShardIcon(`${h.name} Shards`) || h.image_url || "", value: x.have, linked: true, onUse: () => P.redraw(),
+    needBox: { need: x.need, have: x.have, short: x.short },
+    extra: () => `<p class="bs-sub">${esc(sub)}</p><div class="hp-cov${x.gen > 0 ? "" : " none"}"><img src="${esc(bpIcon({ name: g }))}" alt="" /><span><b>${esc(shortAmount(x.gen))}</b> ${esc(t("hp_cov_by").replace("{g}", materialDisplayName(g)).replace("{n}", shortAmount(P.genLeft(g))))}</span></div>`,
+    onSave: (v) => P.saveBp(`${h.name} Shards`, v) });
+}
+// "You have" card of a group window: own items, then each source the plan's hero trades use for
+// these heroes (no zero lines, nothing that can't go to a target).
+function heroesHvCard(list, ownLabel) {
+  const P = HP_BP, own = list.reduce((a, x) => a + x.have, 0);
+  const rows = [];
+  if (own > 0) rows.push(`<div class="bs-hv-r"><span class="bs-hv-i" aria-hidden="true">&#127890;</span><span class="bs-hv-n">${esc(ownLabel)}<small>${esc(t("bs_hv_backpack"))}</small></span><b>${esc(bsNbNum(own))}</b></div>`);
+  P.srcOf(list).sort((a, b) => b.get - a.get).forEach((o) => rows.push(P.hvRow(o, "")));
+  return rows.length ? `<div class="hpw-h">${esc(t("hp_you_have"))}</div><div class="bs-hv">${rows.join("")}</div>` : "";
+}
+// Rows by Gen (newest first), each Gen with its "out ~date" while it isn't out.
+function heroesByGen(list, rowHtml, head) {
+  const gens = [...new Set(list.map((x) => Number(x.r.hero.generation) || 0))].sort((a, b) => b - a);
+  return gens.map((g) => { const no = heroGenNotOut(g); return `<div class="hpw-gh"><b>${esc(t("hp_gen").replace("{g}", g))}</b>${no ? `<em>${esc(t("hp_out").replace("{d}", heroGenNotOutShort(no) || ""))}</em>` : ""}</div>${head || ""}${list.filter((x) => (Number(x.r.hero.generation) || 0) === g).map(rowHtml).join("")}`; }).join("");
+}
+// "Heroes" box window (owner, 8 Dec 2026, v8): Needed / You have / Short, the You have card, then
+// Hero · Own · General* · Need · Short by Gen with a total; tap a hero row = its own shards pop-up.
+function heroesShardSheet() {
+  const P = HP_BP;
+  if (!P) return;
+  const G = P.SH, own = G.have, gen = G.list.reduce((a, x) => a + x.gen, 0);
+  const N = (v) => esc(bsNbNum(Math.round(v)));
+  const rowHtml = (x) => {
+    const h = x.r.hero, nt = heroNowTgt(h, HEROES_DATA);
+    const sub = `${x.r.unlock > 0 && x.r.step === 0 ? t("hp_unlock") : heroStepText(nt.s)} → ${nt.ts / 6}★`;
+    return `<tr data-hpsr="${esc(h.id)}"><td><span class="hpt-h">${heroShardPicHtml(h, "hpt-p")}<span><b>${esc(dataName(h.name))}</b><small>${esc(sub)}</small></span></span></td><td>${N(x.have)}</td><td class="g">${N(x.gen)}</td><td>${N(x.need)}</td><td>${x.short > 0 ? `<b class="bad">${N(x.short)}</b>` : `<b class="good">&#10003;</b>`}</td></tr>`;
+  };
+  const gens = [...new Set(G.list.map((x) => Number(x.r.hero.generation) || 0))].sort((a, b) => b - a);
+  const body = gens.map((g) => { const no = heroGenNotOut(g); return `<tr class="hpt-gh"><td colspan="3">${esc(t("hp_gen").replace("{g}", g))}</td><td colspan="2" class="o">${no ? esc(t("hp_out").replace("{d}", heroGenNotOutShort(no) || "")) : ""}</td></tr>${G.list.filter((x) => (Number(x.r.hero.generation) || 0) === g).map(rowHtml).join("")}`; }).join("");
+  const tot = `<tr class="hpt-tot"><td>${esc(t("hp_total"))}</td><td>${N(own)}</td><td class="g">${N(gen)}</td><td>${N(G.need)}</td><td>${G.short > 0 ? `<b class="bad">${N(G.short)}</b>` : `<b class="good">&#10003;</b>`}</td></tr>`;
+  const gname = "Mythic General Hero Shard";
+  const m = heroesSheet(t(G.list.length === 1 ? "hp_sh_title1" : "hp_sh_title").replace("{n}", G.list.length), P.icImg(gname),
+    `${bsNeedBoxesHtml({ need: G.need, have: own + gen, short: G.short })}${heroesHvCard(G.list, t("hp_own_shards_l"))}
+     <table class="hpt"><thead><tr><th>${esc(t("hp_col_hero"))}</th><th>${esc(t("hp_col_own"))}</th><th>${esc(t("hp_col_general"))}*</th><th>${esc(t("hp_col_need"))}</th><th>${esc(t("hp_col_short"))}</th></tr></thead><tbody>${body}${tot}</tbody></table>
+     <p class="hpt-fn">${esc(t("hp_gen_foot"))}</p>`);
+  const prev = m.onclick;
+  m.onclick = (ev) => {
+    const r = ev.target.closest("[data-hpsr]");
+    if (r) { const x = G.list.find((y) => String(y.r.hero.id) === r.dataset.hpsr); closeGearSheet(); heroesShardPop(x); return; }
+    if (prev) prev(ev);
+  };
+}
+// A bottom sheet in the site's sheet look (✕ / tap outside / swipe / Esc).
+function heroesSheet(title, pic, body) {
+  const m = gearSheetEl();
+  m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw hpp hps" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="cgw-top" data-cgwgrab><div class="cgw-grab"></div><div class="gs-head">${pic}<b style="flex:1; min-width:0;">${esc(title)}</b>${closeXHtml("data-hpsclose")}</div></div><div class="hps-body">${body}</div></div>`;
+  const close = () => closeGearSheet();
+  const sw = wireSheetSwipe(m, { close });
+  m.onkeydown = null;
+  m.onclick = (ev) => {
+    if (sw.dragged) { sw.dragged = false; return; }
+    if (ev.target === m || ev.target.closest("[data-hpsclose]")) { close(); return; }
+    if (ev.target.closest("[data-lwinfo]")) { const p = m.querySelector(".lw-ii"); if (p) p.hidden = !p.hidden; }
+  };
+  m.style.display = "flex";
+  return m;
+}
+// "Hero widgets" window (owner, 8 Dec 2026, v8): Needed / You have / Short, the You have card,
+// then each hero by Gen: troop · widget a → b, have / need, short (have = its own widgets + what the
+// plan's trades give it).
+function heroesGroupSheet() {
+  const P = HP_BP;
+  if (!P) return;
+  const G = P.WD;
+  const hv = (x) => Math.min(x.need, Math.round(x.have + (P.got[x.n] || 0)));
+  const rowHtml = (x) => {
+    const h = x.r.hero, tk = troopDisplayName(reachTroopKey(h.troop_type || "Infantry"));
+    const sub = `${esc(tk)} · ${esc(t("hp_widget_ab").replace("{a}", x.r.wLevel).replace("{b}", x.r.tW))}`;
+    return `<div class="hps-r">${heroWidgetPicHtml(h, "hps-w")}<span class="hps-n"><b>${esc(dataName(h.name))}</b><small>${sub}</small></span><span class="hps-v"><span>${esc(bsNbNum(hv(x)))} / ${esc(bsNbNum(x.need))}</span>${x.short > 0 ? `<b class="bad">${esc(t("hp_n_short").replace("{n}", bsNbNum(x.short)))}</b>` : `<b class="good">&#10003;</b>`}</span></div>`;
+  };
+  const have = G.list.reduce((a, x) => a + hv(x), 0);
+  heroesSheet(t("hp_wd_title").replace("{n}", G.list.length), G.list[0] ? heroWidgetPicHtml(G.list[0].r.hero, "hps-w") : "",
+    `${bsNeedBoxesHtml({ need: G.need, have, short: G.short })}${heroesHvCard(G.list, t("hp_own_widgets_l"))}<div class="hps-list">${heroesByGen(G.list, rowHtml)}</div>`);
+}
+// The Lucky Wheel sheet (option A): the next wheel and its heroes, then the Budgets plan's table
+// (lwPlanSteps / lwTableHtml, the same as Budgets' Heroes window), from the plan Budgets follows.
+let HP_LW_PLAN = null; // { key, html } the last table worked out (for the visit)
+async function heroesLwSheet() {
+  const L = HP_LW;
+  if (!L) return;
+  const D = HEROES_DATA, stepOf = (h) => (D ? heroPageStep(h, D.phBy) : 0);
+  const head = () => {
+    const offered = (L.offered || []).map((h) => `<span class="hp-lw-x">${heroShardPicHtml(h)}<span>${esc(dataName(h.name))}</span><em class="${stepOf(h) >= 30 ? "g" : "a"}">${esc(heroStepText(stepOf(h)))}</em></span>`).join("");
+    // Maxed heroes are skipped; heroes below 5★ with no target here aren't planned either.
+    const off = L.offered || [], mx = off.filter((h) => stepOf(h) >= 30), ng = off.filter((h) => stepOf(h) < 30 && !heroNowTgt(h, D).toGo);
+    const parts = [mx.length ? (mx.length === off.length ? t("hp_lw_all_skip") : `${mx.map((h) => dataName(h.name)).join(", ")} ${t("hp_lw_skipped")}`) : "", ng.length ? `${ng.map((h) => dataName(h.name)).join(", ")} ${t("hp_lw_notgt")}` : ""].filter(Boolean);
+    const skip = parts.length ? `${parts.join(" · ")}${L.who ? ` · ${t("hp_lwl_kept").replace(/^·\s*/, "")} ${dataName(L.who.name)}` : ""}` : "";
+    return `<div class="hp-lwn-box"><div class="hp-lwn-h"><span>${esc(t("hp_lw_next_w").replace("{d}", ""))}<b>${esc(L.range)}</b></span>${L.genOut ? `<span>${esc(L.genOut)}</span>` : ""}</div><div class="hp-lw-f">${offered}</div>${skip ? `<p class="meta">${esc(skip)}</p>` : ""}</div>`;
+  };
+  const title = t("hp_lw_title");
+  const pic = `<span class="hps-em" aria-hidden="true">&#127905;</span>`;
+  const draw = (body) => heroesSheet(title, pic, `<p class="meta lw-ii" hidden>${esc(t("lw_info"))}</p>${head()}${body}`);
+  const key = `${PACK_GROUPS_GEN}|${budgetFollowView()}`;
+  if (HP_LW_PLAN && HP_LW_PLAN.key === key) { draw(HP_LW_PLAN.html); return; }
+  draw(`<p class="meta hp-lw-wait">${esc(t("hp_lw_wait"))}</p>`);
+  try {
+    const plan = await budgetSuggestedPlan();
+    let targetDays = null;
+    if (BUDGET_TARGET) { const d = packParseDay(BUDGET_TARGET); if (d) targetDays = Math.round((d - packStartOfToday()) / 86400000); }
+    const pg = await budgetForPage("hero_shards", targetDays, { noPlan: true });
+    // Shards the plan gets from chips, per hero: what the hero page still needs after the plan's
+    // packs, through the page's trades (chips → wheel hero), plus trades from chips already owned.
+    const goal = {};
+    const addG = (x) => { if (x && x.from === LW_RULES.item && x.getQty > 0) { const nm = String(x.to).replace(/ Shards$/, ""); goal[nm] = (goal[nm] || 0) + x.getQty; } };
+    (pg.trades || []).forEach(addG); (pg.hiddenTrades || []).forEach(addG);
+    if (plan && plan.rows) {
+      const rem = { ...(pg.need || {}) };
+      plan.rows.forEach((r) => Object.entries(r.gives || {}).forEach(([n, v]) => { rem[n] = (rem[n] || 0) - v * (r.count || 0); }));
+      const ctx = packTradeCtx("hero_shards", plan.days || 0);
+      if (ctx) packShortAfterTrades(rem, ctx).trades.forEach((x) => { if (x.silent) addG(x); });
+    }
+    const rows = plan && plan.rows ? plan.rows : [];
+    const sched = plan && plan.spendSched ? plan.spendSched : packPlanSchedule(rows);
+    const P = lwPlanSteps(plan, (j) => sched[j], goal);
+    const v = budgetFollowView();
+    const vl = plan && plan.dated ? t("budgets_view_dates") : v === "budget" ? t("budgets_view_budget") : v === "fastest" ? t("budgets_view_fastest") : v === "cheapest" ? t("budgets_view_cheapest") : t("budgets_view_target");
+    const html = P ? lwTableHtml(P, t("hp_lw_follow").replace("{v}", vl), true) : `<p class="meta">${esc(t("lw_sum_none"))}</p>`;
+    HP_LW_PLAN = { key, html };
+    const m = document.getElementById("gearSheet");
+    if (m && m.style.display === "flex" && m.querySelector(".hp-lw-wait")) draw(html);
+  } catch (e) { console.warn("heroes wheel", e); }
+}
 async function renderHeroesPage() {
   const seq = RENDER_SEQ;
-  const [heroes, ph] = await Promise.all([
-    dashCached("heroes", () => sb(`heroes?select=id,name,image_url,troop_type,generation,rarity,exp_attack,exp_defense,widget_lethality,widget_health&order=generation.desc.nullslast,name.asc`)).catch(() => []),
-    dashCached("player_heroes", () => sb(`player_heroes?select=id,hero_id,current_level,current_stars&user_id=eq.${USER_ID}`)).catch(() => []),
-    ensureStateAge(), ensurePackLinks().catch(() => null), maxBeforeLoad("heroes_page"),
+  const [D] = await Promise.all([
+    heroValData(), ensurePackLinks().catch(() => null), ensurePackTables().catch(() => null), maxBeforeLoad("heroes_targets"), ensureHeroTargets().catch(() => null),
     HEROES_FOLD_LOADED ? null : loadCalcState("heroes_folds").then((v) => { if (!HEROES_FOLD_LOADED && v && v.folds && typeof v.folds === "object") HEROES_FOLD = { ...v.folds, ...HEROES_FOLD }; HEROES_FOLD_LOADED = true; }).catch(() => { HEROES_FOLD_LOADED = true; }),
-    ...Object.keys(SPECIAL_HERO_META).map((k) => loadCalcState(`hero_stars_${k.toLowerCase()}`).catch(() => null)),
   ]);
   if (seq !== RENDER_SEQ) return;
-  noteHeroImages(heroes);
-  const phList = Array.isArray(ph) ? ph : [];
-  const phBy = {};
-  phList.forEach((p) => { phBy[p.hero_id] = p; });
-  const all = (heroes || []).filter((h) => h && h.name);
+  HEROES_DATA = D;
+  const { phBy } = D, all = D.heroes;
   const gens = [...new Set(all.map((h) => Number(h.generation) || 0))].sort((a, b) => b - a);
   const cur = newGenGen() || Math.max(0, ...all.filter((h) => !heroGenNotOut(h.generation)).map((h) => Number(h.generation) || 0));
   const notOut = (h) => !!heroGenNotOut(h.generation);
+  // The next Gen's heroes can be opened and get targets before they come out (Budgets saves up for them).
+  const canOpen = (h) => !notOut(h) || heroGenNextPlannable(h.generation);
   const released = all.filter((h) => !notOut(h));
   const stepOf = (h) => heroPageStep(h, phBy);
-  const allMax = () => released.length > 0 && released.every((h) => stepOf(h) >= 30);
+  const NT = (h) => heroNowTgt(h, D);
+  // Max all / Reset all work on the targets (like the other planner pages' Max).
+  const tgtMax = (h) => { const x = NT(h); return x.ts >= 30 && (!x.hw || x.tw >= widgetMaxLevel()); };
+  const allMax = () => released.length > 0 && released.every(tgtMax);
   // ---- Lucky Wheel card: the running or next wheel's heroes ----
   const t0 = packStartOfToday(), wheels = luckyWheels(all, t0, new Date(t0.getTime() + 200 * 86400000));
   const day = (d) => { try { return d.toLocaleDateString(LANG === "en" ? undefined : LANG, { day: "numeric", month: "short", timeZone: "UTC" }); } catch { return packDayKey(d); } };
-  const face = (h, cls) => { const im = h.image_url || HERO_IMG_BY_NAME[h.name]; return im ? `<img class="${cls || ""}" src="${esc(im)}" alt="" loading="lazy" />` : `<span class="${cls || ""} hp-noimg">${esc(h.name.slice(0, 1))}</span>`; };
+  const face = (h, cls) => heroShardPicHtml(h, cls);
   let lwHtml = "";
   const w0 = wheels[0];
+  HP_LW = null;
   if (w0) {
     const on = w0.day <= t0;
-    const st = (h) => { const s = stepOf(h); return s >= 30 ? `<em class="g">&#10003;${esc(t("hp_max"))}</em>` : `<em class="a">${esc(heroStepText(s))}</em>`; };
+    const st = (h) => `<em class="${stepOf(h) >= 30 ? "g" : "a"}">${esc(heroStepText(stepOf(h)))}</em>`;
     const allDone = w0.offered.length > 0 && w0.offered.every((h) => stepOf(h) >= 30);
-    // All offered heroes maxed: the next Gen's wheel hero is what the chips are kept for.
     const nextG = cur ? cur + 1 : null, nextH = nextG ? all.find((h) => Number(h.generation) === nextG && heroSource(h.name, h.generation) === "wheel") : null;
     const nextW = nextH ? wheels.find((w) => w.offered.some((h) => h.id === nextH.id)) : null;
     lwHtml = `<div class="hp-lw"><div class="hp-lw-h"><b>&#127905; ${esc(t("hp_lw_title"))}</b><span class="hp-lw-w${on ? " on" : ""}">${on ? `&#9679; ${esc(t("hp_lw_now").replace("{d}", day(w0.end)))}` : esc(t("hp_lw_next").replace("{a}", day(w0.day)).replace("{b}", day(w0.end)))}</span></div>
       <div class="hp-lw-f">${w0.offered.map((h) => `<span class="hp-lw-x">${face(h)}<span>${esc(dataName(h.name))}</span>${st(h)}</span>`).join("") || `<span class="meta">${esc(t("hp_lw_none"))}</span>`}</div>
       ${allDone && nextH ? `<div class="hp-lw-s">&#8594; ${esc(t("hp_lw_save").replace("{g}", nextG).replace("{h}", dataName(nextH.name)).replace("{d}", nextW ? day(nextW.day) : heroGenNotOutShort(heroGenNotOut(nextG)).replace(/^~/, "")))}${face(nextH)}</div>` : ""}</div>`;
+    HP_LW = { html: lwHtml, offered: w0.offered, genOut: nextG && heroGenNotOut(nextG) ? t("hp_lw_gen_out").replace("{g}", nextG).replace("{d}", heroGenNotOutShort(heroGenNotOut(nextG)).replace(/^~/, "")) : "", on, end: day(w0.end), range: w0.day.getUTCMonth() === w0.end.getUTCMonth() ? `${day(w0.day)}–${w0.end.getUTCDate()}` : `${day(w0.day)} – ${day(w0.end)}`, nextH: nextH || null };
   }
   // ---- folds ----
   const nextGen = cur + 1;
@@ -15883,41 +16694,35 @@ async function renderHeroesPage() {
   const hasG0 = gens.includes(0);
   const isOpen = (k, def) => (k in HEROES_FOLD ? HEROES_FOLD[k] : def);
   const byGen = (g) => all.filter((h) => (Number(h.generation) || 0) === g);
+  const top = widgetMaxLevel();
+  // Cards (owner picked "target 2", 8 Dec 2026): an ice corner chip with the stars target only
+  // ("→5★", none at target); the widget line "6 →10" (target small in ice), "N/10" at target.
   const cardHtml = (h) => {
-    const no = notOut(h), s = stepOf(h), src = heroSource(h.name, h.generation);
-    const sub = no ? `<small class="hp-out">${esc(t("hp_out").replace("{d}", heroGenNotOutShort(heroGenNotOut(h.generation)) || ""))}</small>` : s >= 30 ? `<small class="hp-mx">&#10003; ${esc(t("hp_max"))}</small>` : `<small class="hp-st">${esc(heroStepText(s))}</small>`;
-    return `<button type="button" class="hp-c${no ? " no" : ""}${HEROES_SHEET === h.id ? " on" : ""}" data-hpc="${esc(h.id)}"${no ? " disabled" : ""} title="${esc(dataName(h.name))}">
-      ${src ? `<span class="hp-src" aria-hidden="true">${HERO_SOURCE_ICON[src] || ""}</span>` : ""}${face(h, "hp-pic")}
-      <b>${esc(dataName(h.name))}</b><span class="hp-stars" aria-hidden="true">${heroStarsRowHtml(no ? 0 : s, 13)}</span>${sub}</button>`;
+    const no = notOut(h), op = canOpen(h), x = NT(h), src = heroSource(h.name, h.generation);
+    const sub = no ? `<small class="hp-out">${esc(t("hp_out").replace("{d}", heroGenNotOutShort(heroGenNotOut(h.generation)) || ""))}</small>` : x.hw ? "" : `<small class="hp-st">${esc(heroStepText(x.s))}</small>`;
+    const wl = x.hw ? `<span class="hp-wl">${heroWidgetPicHtml(h)}<small>${x.tw > x.w ? `${x.w} <i class="hp-wt">&rarr;${x.tw}</i>` : `${x.w}/${top}`}</small></span>` : "";
+    const chip = x.paused ? (x.pts > x.s ? `<span class="hp-tg ps">&rarr;${x.pts / 6}&#9733; ${esc(t("hp_paused"))}</span>` : "") : x.ts > x.s ? `<span class="hp-tg">&rarr;${x.ts / 6}&#9733;</span>` : "";
+    return `<button type="button" class="hp-c${op ? "" : " no"}${x.paused ? " hp-ps" : ""}${HEROES_POP === h.id ? " on" : ""}" data-hpc="${esc(h.id)}"${op ? "" : " disabled"} title="${esc(dataName(h.name))}">
+      ${src ? `<span class="hp-src" aria-hidden="true">${HERO_SOURCE_ICON[src] || ""}</span>` : ""}${chip}${face(h, "hp-pic")}
+      <b>${esc(dataName(h.name))}</b><span class="hp-stars" aria-hidden="true">${heroStarsRowHtml(x.s, 13)}</span>${wl}${sub}${x.paused ? `<span class="hp-shn ps">${esc(t("hp_paused_np"))}</span>` : x.ts > x.s ? `<span class="hp-shn" data-hpshn="${esc(h.id)}"></span>` : ""}</button>`;
   };
-  const sheetHtml = (h) => {
-    const s = stepOf(h), src = heroSource(h.name, h.generation);
-    return `<div class="hp-sh" data-hpsheet="${esc(h.id)}"><div class="hp-sh-h">${face(h)}<div><b>${esc(dataName(h.name))}</b><small>${esc(t("hp_sh_sub").replace("{g}", Number(h.generation) || 0).replace("{t}", t(HERO_TROOPS[heroTroopIdx(h)][1])))}${src ? ` · ${HERO_SOURCE_ICON[src] || ""} ${esc(heroSourceLabel(src))}` : ""}</small></div>${closeXHtml("data-hpclose")}</div>
-      <div class="hp-sh-st">${heroStarsRowHtml(s, 40, true)}</div>
-      <div class="hp-sh-v">${s >= 30 ? `${esc(heroStepText(s))} · ${esc(t("hp_max"))}` : esc(heroStepText(s))}</div>
-      <div class="hp-sh-b"><button type="button" class="hd-btn" data-hpstep="-1" aria-label="−"${s <= 0 ? " disabled" : ""}>&minus;</button><button type="button" class="hd-btn hp-sh-max" data-hpstep="max"${s >= 30 ? " disabled" : ""}>${s >= 30 ? "&#10003; " : ""}${esc(t("max_button"))}</button><button type="button" class="hd-btn" data-hpstep="1" aria-label="+"${s >= 30 ? " disabled" : ""}>+</button></div>
-      <div class="meta hp-sh-n">${esc(t("hp_sh_note"))}</div></div>`;
-  };
-  // One Gen's cards in troop columns (extra heroes of a troop on more rows); the stars
-  // window opens under the row that holds the picked hero.
   const gridHtml = (g) => {
     const cols = [[], [], []];
     byGen(g).forEach((h) => cols[heroTroopIdx(h)].push(h));
     const n = Math.max(...cols.map((c) => c.length));
     let html = "";
-    for (let r = 0; r < n; r++) {
-      const row = cols.map((c) => c[r] || null);
-      html += `<div class="hp-g">${row.map((h) => (h ? cardHtml(h) : `<span class="hp-c hp-empty"></span>`)).join("")}</div>`;
-      const pick = row.find((h) => h && h.id === HEROES_SHEET);
-      if (pick) html += sheetHtml(pick);
-    }
+    for (let r = 0; r < n; r++) html += `<div class="hp-g">${cols.map((c) => c[r] || null).map((h) => (h ? cardHtml(h) : `<span class="hp-c hp-empty"></span>`)).join("")}</div>`;
     return html;
   };
+  // Gen headers: "N to target" / "all at target ✓" (and "out ~date" for a Gen not out yet).
   const genSub = (list) => {
-    const out = list.filter(notOut);
-    if (out.length === list.length) return `<em class="a">${esc(t("hp_out").replace("{d}", heroGenNotOutShort(heroGenNotOut(list[0] && list[0].generation)) || ""))}</em>`;
-    const left = list.filter((h) => !notOut(h) && stepOf(h) < 30).length;
-    return left ? `<em class="a">${esc(t(left === 1 ? "hp_left1" : "hp_left").replace("{n}", left))}</em>` : `<em class="g">${esc(t("hp_all_max"))} &#10003;</em>`;
+    const out = list.filter(notOut), left = list.filter((h) => canOpen(h) && NT(h).toGo).length;
+    const leftTxt = left ? `<em class="i hp-lt">${esc(t(left === 1 ? "hp_to_target1" : "hp_to_target").replace("{n}", left))}</em>` : "";
+    const gs = [...new Set(list.map((h) => Number(h.generation) || 0))].join(",");
+    if (out.length === list.length && list.some((h) => NT(h).paused)) return `<em class="a">${esc(t("hp_out").replace("{d}", heroGenNotOutShort(heroGenNotOut(list[0] && list[0].generation)) || ""))}</em> · <em class="np">${esc(t("hp_not_planned"))}</em>`;
+    const sh = list.some((h) => canOpen(h) && NT(h).ts > NT(h).s) ? `<span data-hpgsh="${gs}"></span>` : "";
+    if (out.length === list.length) return `<em class="a">${esc(t("hp_out").replace("{d}", heroGenNotOutShort(heroGenNotOut(list[0] && list[0].generation)) || ""))}</em>${leftTxt ? ` · ${leftTxt}` : ""}${sh}`;
+    return leftTxt ? `${leftTxt}${sh}` : `<em class="g">${esc(t("hp_all_target"))} &#10003;</em>`;
   };
   const foldHtml = (k, title, sub, body, open, small) => `<div class="hp-f${open ? " open" : ""}${small ? " sm" : ""}"><button type="button" class="hp-fh" data-hpfold="${esc(k)}" aria-expanded="${open}"><b>${title}</b><span class="hp-fs">${sub}</span><span class="hp-fc" aria-hidden="true">${open ? "&#9662;" : "&#9656;"}</span></button>${open ? `<div class="hp-fb">${body}</div>` : ""}</div>`;
   const folds = [];
@@ -15925,6 +16730,7 @@ async function renderHeroesPage() {
     const list = upGens.flatMap(byGen), k = "up", open = isOpen(k, false);
     folds.push(foldHtml(k, esc(t("hp_gens").replace("{a}", Math.min(...upGens)).replace("{b}", Math.max(...upGens))), `· ${esc(t("hp_n_gens").replace("{n}", upGens.length))} · ${esc(t("hp_n_heroes").replace("{n}", list.length))} · <em class="a">${esc(t("hp_not_out"))}</em>`, upGens.map((g) => `<div class="hp-gg">${gridHtml(g)}</div>`).join(""), open));
   }
+  // "Plan before release" switch (placement b): in the fold of the next Gen while it isn't out.
   ownGens.forEach((g) => { const k = `g${g}`, open = isOpen(k, true); folds.push(foldHtml(k, esc(t("hp_gen").replace("{g}", g)), `· ${esc(t("hp_n_heroes").replace("{n}", byGen(g).length))} · ${genSub(byGen(g))}`, gridHtml(g), open)); });
   if (oldGens.length || hasG0) {
     const list = oldGens.flatMap(byGen).concat(hasG0 ? byGen(0) : []), k = "old", open = isOpen(k, false);
@@ -15935,43 +16741,220 @@ async function renderHeroesPage() {
   const keys = [...(upGens.length ? ["up"] : []), ...ownGens.map((g) => `g${g}`), ...(oldGens.length || hasG0 ? ["old"] : []), ...(hasG0 ? ["g0"] : [])];
   const anyOpen = keys.some((k) => isOpen(k, k.startsWith("g") && k !== "g0"));
   content.innerHTML = `<div class="hp">
-    <div class="plx-head"><h2>${esc(navLabel("heroespage"))}</h2><button type="button" class="plx-maxbtn plx-max" id="heroesMaxAllBtn">${esc(t("max_button"))}</button></div>
+    <div class="plx-head"><h2>${esc(navLabel("heroespage"))}</h2><button type="button" class="hd-btn hp-maxall" id="heroesMaxAllBtn"></button></div>
     <p class="desc">${esc(t("hp_desc"))}</p>
-    ${lwHtml}
+    <div id="hpBp"></div>
     <div class="hp-top"><div class="hp-tr">${HERO_TROOPS.map(([, k, ic]) => `<span><img src="${ic}" alt="" />${esc(t(k))}</span>`).join("")}</div><button type="button" class="hp-all" data-hpall="${anyOpen ? "hide" : "show"}">${esc(t(anyOpen ? "hp_hide_all" : "hp_show_all"))}</button></div>
     ${folds.join("")}
   </div>`;
   const redraw = () => keepPlace(() => renderHeroesPage());
-  const syncMax = () => maxBtnSync("heroesMaxAllBtn", "heroes_page", allMax(), ["hp_all_max_tip", "hp_max_all_tip"]);
+  // Max all / Reset all: every hero that is out gets the top target (5★, widget 10); Reset all puts
+  // back the targets saved before Max all (calc_state heroes_targets_before_max { tgt, at }).
+  const syncMax = () => {
+    const btn = document.getElementById("heroesMaxAllBtn");
+    if (!btn) return;
+    const back = allMax() && !!MAX_BEFORE.heroes_targets;
+    btn.innerHTML = back ? `&#10226; ${esc(t("hv_reset_all"))}` : `&#10514; ${esc(t("hv_max_all"))}`;
+    btn.disabled = allMax() && !back;
+    btn.title = t(back ? "cg_reset_tip" : allMax() ? "hp_all_max_tip" : "hv_max_all_tip");
+  };
   syncMax();
   const btn = document.getElementById("heroesMaxAllBtn");
   if (btn) btn.onclick = pageMaxClick({
-    key: "heroes_page", allMax,
-    keep: () => ({ cur: Object.fromEntries(released.map((h) => [h.id, stepOf(h)])) }),
-    max: () => { released.forEach((h) => { if (stepOf(h) < 30) heroPageSave(h, 30, phList, phBy); }); },
-    reset: (b) => { Object.entries((b && b.cur) || {}).forEach(([id, s]) => { const h = released.find((x) => x.id === id); if (h && stepOf(h) !== s) heroPageSave(h, s, phList, phBy); }); },
-    done: () => { syncMax(); redraw(); },
+    key: "heroes_targets", allMax,
+    keep: () => ({ tgt: Object.fromEntries(released.map((h) => [h.id, heroTargetOf(h.id, true) ? { ...heroTargetOf(h.id, true) } : null])) }),
+    max: () => {
+      const heroes = { ...((HERO_TARGETS && HERO_TARGETS.heroes) || {}) };
+      released.forEach((h) => { heroes[h.id] = { ...(heroes[h.id] || {}), stars: 5, ...(heroHasWidgets(h) ? { widget: widgetMaxLevel() } : {}) }; });
+      HERO_TARGETS = { ...(HERO_TARGETS || {}), heroes };
+      heroTargetsSave(); if (typeof budgetInvalidate === "function") budgetInvalidate();
+    },
+    reset: (b) => {
+      const heroes = { ...((HERO_TARGETS && HERO_TARGETS.heroes) || {}) };
+      Object.entries((b && b.tgt) || {}).forEach(([id, v]) => { if (v) heroes[id] = v; else delete heroes[id]; });
+      HERO_TARGETS = { ...(HERO_TARGETS || {}), heroes };
+      heroTargetsSave(); if (typeof budgetInvalidate === "function") budgetInvalidate();
+    },
+    done: () => { syncMax(); advInvalidate(); redraw(); },
   });
   content.querySelector(".hp").onclick = (e) => {
     const f = e.target.closest("[data-hpfold]");
     if (f) { const k = f.dataset.hpfold; HEROES_FOLD[k] = !isOpen(k, k.startsWith("g") && k !== "g0"); heroesFoldSave(); redraw(); return; }
     const a = e.target.closest("[data-hpall]");
     if (a) { const on = a.dataset.hpall === "show"; keys.forEach((k) => { HEROES_FOLD[k] = on; }); heroesFoldSave(); redraw(); return; }
-    if (e.target.closest("[data-hpclose]")) { HEROES_SHEET = null; redraw(); return; }
+    if (e.target.closest("[data-hpbestng]")) { heroesNextGenSheet(); return; }
+    if (e.target.closest("[data-hpbest]")) { const r = advFind(e.target.closest("[data-hpbest]").dataset.hpbest); if (r) advOpenSheet(r); return; }
     const c = e.target.closest("[data-hpc]");
-    if (c && !c.disabled) { HEROES_SHEET = HEROES_SHEET === c.dataset.hpc ? null : c.dataset.hpc; redraw(); return; }
-    const sh = e.target.closest("[data-hpsheet]");
-    const h = sh && all.find((x) => x.id === sh.dataset.hpsheet);
-    if (!h) return;
-    const seg = e.target.closest("[data-starseg]");
-    const stp = e.target.closest("[data-hpstep]");
-    let next = null;
-    if (seg) { const [si, pi] = seg.dataset.starseg.split("|").map(Number); next = (si - 1) * 6 + pi; if (next === stepOf(h)) next -= 1; }
-    else if (stp) next = stp.dataset.hpstep === "max" ? 30 : stepOf(h) + Number(stp.dataset.hpstep);
-    if (next == null) return;
-    heroPageSave(h, next, phList, phBy);
-    redraw();
+    if (c && !c.disabled) { const h = all.find((x) => x.id === c.dataset.hpc); if (h) heroPopOpen(h); }
   };
+  if (HEROES_POP) { const h = all.find((x) => x.id === HEROES_POP); const m = document.getElementById("gearSheet"); if (h && m && m.style.display === "flex" && m.querySelector("[data-hppop]")) heroPopDraw(h); }
+  heroesBpFill(seq);
+}
+// The green "Best next" line under the title: the cheapest hero star / widget step per 1%
+// (the Best upgrades ranking, heroes the person has); tap = its details.
+async function heroesBestFill(seq) {
+  if (!visitorCan("bestupgrades")) return;
+  await ensureUpgradeOrder();
+  const steps = await advSteps().catch(() => null);
+  if (seq !== RENDER_SEQ || TAB !== "heroespage" || !steps) return;
+  ADV_LAST = advRankFor("heroes", steps);
+  const top = ADV_LAST.R.buy.find((r) => r.page === "heroes");
+  const el = document.getElementById("hpBest");
+  if (!el) return;
+  // Nothing out now has work left and "Plan next Gen" is on: the first next-Gen step with its date
+  // (owner, 8 Dec 2026), from the hero value steps; tap = its sheet (heroesNextGenSheet).
+  const ng = top ? null : heroesNextGenBest();
+  HP_NG_BEST = ng;
+  el.innerHTML = !top && ng ? `<button type="button" class="adv-bnl" data-hpbestng><span class="adv-bnl-ic" aria-hidden="true">${QUICK_EMOJI.bestupgrades}</span><span class="adv-bnl-t">${esc(t("adv_bn_lead"))}: <b>${esc(ng.top.name)}</b> <small class="hp-ngd">· ${esc(ng.when)}</small></span><b class="adv-bnl-p">${esc(advMoney(ng.top.usd))}</b><span class="adv-bnl-go" aria-hidden="true">&#8250;</span></button>`
+    : top ? `<button type="button" class="adv-bnl" data-hpbest="${esc(top.id)}"><span class="adv-bnl-ic" aria-hidden="true">${QUICK_EMOJI.bestupgrades}</span><span class="adv-bnl-t">${esc(t("adv_bn_lead"))}: <b>${esc(top.name)}</b> · <b class="adv-bnl-p">${esc(advMoney(top.usd))}</b></span><span class="adv-bnl-go" aria-hidden="true">&#8250;</span></button>`
+    : `<div class="adv-bnl done"><span class="adv-bnl-ic" aria-hidden="true">${QUICK_EMOJI.bestupgrades}</span><span class="adv-bnl-t">${esc(t("adv_bn_lead"))}: <b>&#10003; ${esc(t("adv_bn_maxed"))}</b></span></div>`;
+  // The pop-up may have been drawn before the prices were known.
+  if (HEROES_POP && HEROES_DATA) { const h = HEROES_DATA.heroes.find((x) => x.id === HEROES_POP), m = document.getElementById("gearSheet"); if (h && m && m.style.display === "flex" && m.querySelector("[data-hppop]")) heroPopDraw(h); }
+}
+// The next Gen's heroes (not out yet, a target set, "Plan next Gen" on): their steps up to the target,
+// ranked like Best upgrades; { top, rows, when, days, info } or null.
+let HP_NG_BEST = null;
+function heroesNextGenBest() {
+  const D = HEROES_DATA;
+  if (!D || !heroPrepOn() || !visitorCan("bestupgrades")) return null;
+  const steps = [];
+  let info = null;
+  D.heroes.forEach((h) => {
+    const no = heroGenNotOut(h.generation);
+    if (!no || !heroGenNextPlannable(h.generation) || !heroHasWidgets(h) || !heroTargetOf(h.id)) return;
+    info = info || no;
+    // Star steps joined per whole star ("Hank · unlock → 1★"), widget levels as they are.
+    const raw = heroValueSteps(h, 0, heroWidgetLevelOf(h, D.roster), D).filter((x) => x.tgt != null && x.hi <= x.tgt);
+    const isHall = HALL_OF_HEROES_HERO[Number(h.generation) || 0] === h.name || vipPackHero(h.name);
+    const byStar = new Map(), nth = {};
+    raw.forEach((x) => {
+      const k = x.part === "s" ? `${x.track}|${Math.ceil(x.hi / 6)}` : x.id;
+      const g = byStar.get(k);
+      if (!g) { byStar.set(k, { ...x, items: { ...x.items }, gain: { ...x.gain }, lo: x.hi }); return; }
+      Object.entries(x.items).forEach(([n, q]) => { g.items[n] = (g.items[n] || 0) + q; });
+      Object.entries(x.gain).forEach(([n, q]) => { g.gain[n] = (g.gain[n] || 0) + q; });
+      g.hi = x.hi;
+    });
+    byStar.forEach((g) => {
+      if (g.part === "s") g.name = `${dataName(h.name)} · ${g.lo === 1 && isHall ? t("hp_unlock") : heroStepText(g.lo - 1)} → ${heroStepText(g.hi)}`;
+      g.nth = nth[g.track] = nth[g.track] == null ? 0 : nth[g.track] + 1;
+      steps.push(g);
+    });
+  });
+  if (!steps.length) return null;
+  const R = advRank(steps), key = ADV_SET.mode === "pure" ? "ypp" : "wpp";
+  const top = R.buy[0];
+  if (!top) return null;
+  const days = info && info.date ? Math.max(0, Math.round((info.date - packStartOfToday()) / 86400000)) : null;
+  const when = heroGenNotOutShort(info).replace(/^~/, "");
+  // The path: every step, each track's steps in order, tracks by their first step's rank.
+  const order = R.buy.map((r) => r.track), rows = steps.slice().sort((a, b) => order.indexOf(a.track) - order.indexOf(b.track) || a.hi - b.hi);
+  return { top, key, rows, when, days, info, n: steps.length };
+}
+function heroesNextGenSheet() {
+  const B = HP_NG_BEST, D = HEROES_DATA;
+  if (!B || !D) return;
+  const r = B.top, h = D.heroes.find((x) => x.id === r.hero), gen = h ? Number(h.generation) || 0 : 0;
+  const qty = Object.values(r.items || {}).reduce((a, v) => a + (Number(v) || 0), 0);
+  const isW = r.part === "w", unl = !isW && r.lo === 1 && (HALL_OF_HEROES_HERO[gen] === (h && h.name) || (h && vipPackHero(h.name)));
+  const src = h ? heroSource(h.name, gen) : "";
+  const per = r[B.key];
+  const gainTxt = Object.entries(r.gain || {}).reduce((a, [k, v]) => { const [tr, st] = k.split("|"); (a[tr] = a[tr] || []).push([st, v]); return a; }, {});
+  const gl = Object.entries(gainTxt).map(([tr, xs]) => `+${Math.round(xs[0][1]).toLocaleString("en-US")}% ${xs.map((x) => ADV_SHORT[x[0]] || x[0]).join(" · ")} ${troopDisplayName(tr)}`).join(" · ");
+  const sub = [t("hp_gen").replace("{g}", gen), src ? t(`tl_src_${src}`) : "", t("hp_ng_from").replace("{d}", B.when)].filter(Boolean).join(" · ");
+  const box = (lab, v, sm, cls) => `<div class="bs-nbx${cls ? ` ${cls}` : ""}"><small>${esc(lab)}</small><b>${esc(v)}</b>${sm ? `<em>${esc(sm)}</em>` : ""}</div>`;
+  const pathRows = B.rows.map((x, i) => `<div class="hps-r"><span class="hp-ngi">${i + 1}</span><span class="hps-n"><b>${esc(x.name)}</b><small>${esc(t("hp_ng_from").replace("{d}", B.when))}</small></span><span class="hps-v"><b>${esc(advMoney(advUsd(x)))}</b></span></div>`).join("");
+  const m = heroesSheet(t("adv_best_here"), `<span class="pca-pic" style="font-size:22px;">${QUICK_EMOJI.bestupgrades}</span>`,
+    `<p class="meta" style="margin:-4px 0 8px;">${esc(navLabel("heroespage"))}</p>
+    <div class="hp-ngc">${h ? heroShardPicHtml(h, "hp-ngp") : ""}<span class="hps-n"><b>${esc(r.name)}</b><small>${esc(sub)}</small>${gl ? `<small class="g">${esc(gl)}</small>` : ""}</span><span class="hp-ngr"><b>${esc(advMoney(r.usd))}</b>${per != null && Number.isFinite(per) ? advPillHtml(per) : ""}</span></div>
+    <div class="bs-nb hp-ngb">${box(t(isW ? "hp_ng_wneed" : "hp_ng_sneed"), bsNbNum(qty), unl ? t("hp_ng_unl").replace("{a}", HERO_UNLOCK_SHARDS).replace("{b}", bsNbNum(qty - HERO_UNLOCK_SHARDS)).replace("{s}", heroStepText(r.hi)) : "")}${box(t("hp_ng_price"), advMoney(r.usd), "")}${box(t("hp_ng_avail"), B.when, B.days != null ? t("hp_ng_in").replace("{n}", B.days) : "", "am")}</div>
+    <p class="hp-ngnote">${esc(t("hp_ng_note").replace(/\{g\}/g, gen).replace("{d}", B.when))}</p>
+    <button type="button" class="pca-n adv-pth-btn" data-hpngpath><span>${esc(t(B.n === 1 ? "adv_path_btn1" : "adv_path_btn").replace("{n}", B.n))}</span><span aria-hidden="true">&#8250;</span></button>
+    <div class="hps-list" data-hpngrows hidden>${pathRows}</div>
+    <div style="display:flex; gap:8px; margin-top:14px;"><button type="button" class="btn ghost" style="flex:1;" data-hpsclose>${esc(t("close_button"))}</button></div>`);
+  const prev = m.onclick;
+  m.onclick = (ev) => {
+    if (ev.target.closest("[data-hpngpath]")) { const l = m.querySelector("[data-hpngrows]"); if (l) l.hidden = !l.hidden; return; }
+    if (prev) prev(ev);
+  };
+}
+// The hero pop-up (owner picked "compact, with targets" A, 8 Dec 2026): Stars and Widget, each with a
+// NOW row and a TARGET row (− / +, the target part in ice, never below now; now above the target pulls
+// it along), the stats now → at target, a slim Next line ($ and $ per 1%), and "To target" at the
+// bottom (shards, widgets, price). No Done: ✕, tap outside, swipe down or Esc close it.
+function heroPopOpen(h) { HEROES_POP = h.id; heroPopDraw(h); }
+function heroPopDraw(h) {
+  const D = HEROES_DATA;
+  if (!D) return;
+  const m = gearSheetEl(), x = heroNowTgt(h, D), { s, w, hw } = x, ts = x.pts, tw = x.ptw, top = widgetMaxLevel();
+  const src = heroSource(h.name, h.generation), V = heroValueOf(h, D), key = V ? V.key : "ypp";
+  const gen = Number(h.generation) || 0, stR = D.star[gen] || {}, wR = D.wid[gen] || {};
+  const sv = (k, f) => (k <= 0 ? 0 : Number((stR[k] || {})[f]) || 0), wv = (l, f) => (l <= 0 ? 0 : Number((wR[l] || {})[f]) || 0);
+  const pct = (v) => `+${Math.round(v).toLocaleString("en-US")}%`;
+  // "ATK · DEF +1,960% → +2,180%" (one number when both stats are the same).
+  const statLine = (la, lb, a0, b0, a1, b1, at) => {
+    const same = Math.abs(a0 - b0) < 0.01 && Math.abs(a1 - b1) < 0.01;
+    const v = (a, b) => (same ? pct(a) : `${pct(a)} / ${pct(b)}`);
+    return `<div class="hpp-sl"><span>${esc(la)} · ${esc(lb)}</span><b>${esc(v(a0, b0))}</b>${at ? ` <i>&rarr; ${esc(v(a1, b1))}</i><small>${esc(t("hp_at_target"))}</small>` : ""}</div>`;
+  };
+  const nx = (r, lab) => (r ? `<button type="button" class="hpp-nx2" data-hpprow="${esc(r.id)}">${advPic(r.img, r.page)}<span>${esc(t("hv_next"))} ${esc(lab)}</span><b>${esc(advMoney(r.usd))}</b>${Number.isFinite(r[key]) ? `<em class="${r[key] < 5 ? "g" : r[key] <= 20 ? "a" : "r"}">${esc(t("hp_per1").replace("{v}", `$${r[key].toFixed(2)}`))}</em>` : ""}</button>` : "");
+  const btns = (attr, v, lo, hi) => [`<button type="button" class="hd-btn" data-${attr}="-1" aria-label="&minus;"${v <= lo ? " disabled" : ""}>&minus;</button>`, `<button type="button" class="hd-btn" data-${attr}="1" aria-label="+"${v >= hi ? " disabled" : ""}>+</button>`];
+  const ts6 = ts / 6, sFloor = Math.floor(s / 6);
+  const [sm, sp] = btns("hpstep", s, 0, 30), [tm, tp] = btns("hptstep", ts > s ? ts6 : sFloor, sFloor, 5);
+  const [wm, wp] = btns("hpw", w, 0, top), [twm, twp] = btns("hptw", tw, w, top);
+  const segs = (n, tg) => Array.from({ length: top }, (_, i) => `<i class="${i < n ? "on" : i < tg ? "tg" : ""}"></i>`).join("");
+  // To target: shards / widgets still to get from now to the targets, and their price.
+  let shN = 0;
+  for (let k = s + 1; k <= ts; k++) shN += heroShardStepCost(D.costByGen, gen, k);
+  if (ts > s && s === 0 && (HALL_OF_HEROES_HERO[gen] === h.name || vipPackHero(h.name)) && !D.phBy[h.id]) shN += HERO_UNLOCK_SHARDS;
+  const wdN = hw ? widgetNeedFrom(w) - widgetNeedFrom(tw) : 0;
+  const usd = V ? (V.ts ? V.ts.usd : 0) + (V.tw ? V.tw.usd : 0) : 0;
+  const toParts = [shN ? t("hv_n_shards").replace("{n}", shN.toLocaleString("en-US")) : "", wdN ? t("hv_n_widgets").replace("{n}", wdN.toLocaleString("en-US")) : ""].filter(Boolean).join(" · ");
+  const toHtml = x.toGo ? `<div class="hpp-to2"><span>&#127919; <b>${esc(t("hp_to_target_l"))}</b> ${esc(toParts)}</span>${usd > 0 ? `<b>${esc(advMoney(usd))}</b>` : ""}</div>` : `<div class="hpp-to2 ok"><span>&#127919; ${esc(t("hp_at_target_all"))}</span></div>`;
+  m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw hpp" role="dialog" aria-modal="true" aria-label="${esc(dataName(h.name))}" data-hppop="${esc(h.id)}">
+    <div class="cgw-top" data-cgwgrab><div class="cgw-grab"></div>
+    <div class="gs-head">${heroShardPicHtml(h, "hpp-pic")}<div style="flex:1; min-width:0;"><b>${esc(dataName(h.name))}</b><div class="meta">${esc(t("hp_sh_sub").replace("{g}", gen).replace("{t}", t(HERO_TROOPS[heroTroopIdx(h)][1])))}${src ? ` · ${HERO_SOURCE_ICON[src] || ""} ${esc(heroSourceLabel(src))}` : ""}${heroGenNotOut(h.generation) ? ` · ${esc(t("hp_out").replace("{d}", heroGenNotOutShort(heroGenNotOut(h.generation)) || ""))}` : ""}</div></div>${closeXHtml("data-hppclose")}</div></div>
+    <div class="hpp-sec">
+      <div class="hpp-h"><span>&#9733; ${esc(t("hv_stars"))}</span><b>${esc(heroStepText(s))}${ts > s ? ` <i>&rarr; ${ts6}&#9733;</i>` : ""}</b></div>
+      <div class="hpp-r"><span class="hpp-k">${esc(t("hp_now"))}</span>${sm}<span class="hpp-p" data-hpnrow>${heroStarsRowHtml(s, 26, true)}</span>${sp}</div>
+      <div class="hpp-r tg"><span class="hpp-k">${esc(t("hp_target"))}</span>${tm}<span class="hpp-p" data-hptrow>${heroStarsRowHtml(ts, 26, true)}</span>${tp}</div>
+      ${statLine("ATK", "DEF", sv(s, "atk_pct"), sv(s, "def_pct"), sv(ts, "atk_pct"), sv(ts, "def_pct"), ts > s)}
+      ${V && V.s ? nx(V.s, V.s.lb) : ""}
+    </div>
+    ${hw ? `<div class="hpp-sec">
+      <div class="hpp-h">${heroWidgetPicHtml(h, "sm")}<span>${esc(t("hv_widget_h"))}</span><b>${esc(t("hp_lv"))} ${w}${tw > w ? ` <i>&rarr; ${tw}</i>` : ""}</b></div>
+      <div class="hpp-r"><span class="hpp-k">${esc(t("hp_now"))}</span>${wm}<span class="hpp-bar" aria-hidden="true">${segs(w, w)}</span>${wp}</div>
+      <div class="hpp-r tg"><span class="hpp-k">${esc(t("hp_target"))}</span>${twm}<span class="hpp-bar" aria-hidden="true">${segs(w, tw)}</span>${twp}</div>
+      ${statLine("LETH", "HP", wv(w, "leth_pct"), wv(w, "hp_pct"), wv(tw, "leth_pct"), wv(tw, "hp_pct"), tw > w)}
+      ${V && V.w ? nx(V.w, `${t("hp_lv")} ${V.w.lb}`) : ""}
+    </div>` : `<p class="pca-sb hpp-wn">${esc(t("hv_no_widgets_l"))}</p>`}
+    ${toHtml}
+  </div>`;
+  const close = () => { HEROES_POP = null; closeGearSheet(); if (TAB === "heroespage") keepPlace(() => renderHeroesPage()); };
+  const sw = wireSheetSwipe(m, { close });
+  m.onkeydown = null;
+  const setT = (patch) => { heroTargetSet(h.id, patch); advInvalidate(); heroPopDraw(h); };
+  m.onclick = (ev) => {
+    if (sw.dragged) { sw.dragged = false; return; }
+    if (ev.target === m || ev.target.closest("[data-hppclose]")) { close(); return; }
+    const row = ev.target.closest("[data-hpprow]");
+    if (row && V) { const r = V.R.buy.find((y) => y.id === row.dataset.hpprow); if (r) advOpenSheet(r, { goBack: () => heroPopDraw(h) }); return; }
+    const seg = ev.target.closest("[data-starseg]");
+    // Target petals: a whole star (tapping the target's own star goes one lower); never below now.
+    if (seg && seg.closest("[data-hptrow]")) { const si = Number(seg.dataset.starseg.split("|")[0]); setT({ stars: Math.max(sFloor, si === ts6 && ts > s ? si - 1 : si) }); return; }
+    const tst = ev.target.closest("[data-hptstep]");
+    if (tst) { const base = ts > s ? ts6 : sFloor; setT({ stars: Math.max(sFloor, Math.min(5, base + Number(tst.dataset.hptstep))) }); return; }
+    const tw0 = ev.target.closest("[data-hptw]");
+    if (tw0) { setT({ widget: Math.max(w, Math.min(top, tw + Number(tw0.dataset.hptw))) }); return; }
+    const stp = ev.target.closest("[data-hpstep]"), wb = ev.target.closest("[data-hpw]");
+    let next = null;
+    if (seg) { const [si, pi] = seg.dataset.starseg.split("|").map(Number); next = (si - 1) * 6 + pi; if (next === s) next -= 1; }
+    else if (stp) next = s + Number(stp.dataset.hpstep);
+    // Now above the target pulls the target up (whole stars; the target reads as now anyway).
+    if (next != null) { next = Math.max(0, Math.min(30, next)); const T = heroTargetOf(h.id, true); if (T && T.stars != null && next > T.stars * 6) heroTargetSet(h.id, { stars: Math.floor(next / 6) }); heroPageSave(h, next, D.ph, D.phBy); advInvalidate(); heroPopDraw(h); return; }
+    if (wb) { const nw = Math.max(0, Math.min(top, w + Number(wb.dataset.hpw))); const T = heroTargetOf(h.id, true); if (T && T.widget != null && nw > T.widget) heroTargetSet(h.id, { widget: nw }); heroWidgetSave(h, nw, D); advInvalidate(); heroPopDraw(h); }
+  };
+  m.style.display = "flex";
 }
 // This pack's appearances from the generation starts: [{ start, days, gen (0 = the base one) }].
 function newGenAppearances(tableId, win) {
@@ -16255,7 +17238,17 @@ function ngFirstVirtual(force) {
       if (!tb || real.has(id) || !packInBudgets(id)) return;
       const lk = packLinkFor(id), offers = packOffersFor(tb, true);
       if (!offers.length) return;
-      const row = lk.sequential ? Math.max(...offers.map((o) => Number(o.row) || 0)) : Number(offers[0].row) || 0;
+      // Only what the target needs (audit, 8 Dec 2026): a ladder (Exclusive Gear Forge) up to the
+      // step that reaches the need, a single pack (Value Hero Pack) only when it fits under it.
+      const item = `${r.hero.name} ${k === "s" ? "Shards" : "Widgets"}`, need = k === "s" ? r.need : r.wNeed;
+      let row;
+      if (lk.sequential) {
+        let cum = 0;
+        for (const o of offers.slice().sort((a, b) => (Number(a.row) || 0) - (Number(b.row) || 0))) { cum += Number((o.gives || {})[item]) || 0; row = Number(o.row) || 0; if (cum >= need - 1e-9) break; }
+      } else {
+        if ((Number((offers[0].gives || {})[item]) || 0) > need + 1e-9) return;
+        row = Number(offers[0].row) || 0;
+      }
       const st = packParseDay(lk.resetDay), sk = st ? packDayKey(st) : today;
       out.push({ id: "ngv-" + id, table: id, row, from: 0, count: 1, date: sk > today ? sk : today, status: "planned", virtual: true, hero: r.hero.name, kind: k });
     });
@@ -16276,7 +17269,7 @@ function ngFirstRows() {
     const gs = tb ? packGroupsForBuild([tb], strip) : [];
     const g = gs[0];
     if (!g) return null;
-    const o = g.ladder ? g.offers.filter((x) => !x.extra).pop() : g.offers.find((x) => x.row === p.row) || g.offers[0];
+    const o = g.ladder ? g.offers.filter((x) => !x.extra).find((x) => x.row === p.row) || g.offers.filter((x) => !x.extra).pop() : g.offers.find((x) => x.row === p.row) || g.offers[0];
     if (!o) return null;
     return { grp: "ngf:" + p.table, title: o.tableTitle, label: o.label, price: o.price, currency: o.currency, count: 1, subtotal: o.price, reset: g.reset, resetDay: g.resetDay, cycles: 1, perCycle: g.perCycle, gives: o.gives, steps: o.steps, row: o.row, from: g.ladder ? 0 : o.from, window: g.window, tables: g.tables, usedNow: 0, usedAt: null, ngFirst: true, hero: p.hero, kind: p.kind };
   }).filter(Boolean);
@@ -18667,7 +19660,7 @@ function g1FoldVal(key) {
 }
 function g1FoldSync(root) {
   (root || document).querySelectorAll("[data-g1fold]").forEach((b) => {
-    const folded = g1FoldVal(b.dataset.g1fold) === false, box = b.closest(".g1-top, .cg-ans, .b3-hd, .pca-tc, .trd-rules, .pur-dn, .adv-wt");
+    const folded = g1FoldVal(b.dataset.g1fold) === false, box = b.closest(".g1-top, .cg-ans, .b3-hd, .pca-tc, .trd-rules, .pur-dn, .adv-wt, .hp-bpc");
     if (box) box.classList.toggle("g1-folded", folded);
     // Compared as text: innerHTML gives back the real arrow, not "&#9662;", so an
     // HTML compare rewrote the button every time and the #content observer looped.
@@ -20858,14 +21851,55 @@ function budgetPageSetUp(calcKey) {
   if (st) return st.some(calcStateHas) || (calcKey === "hero_shards" && !!(HERO_PLAN_LAST && HERO_PLAN_LAST.rows && HERO_PLAN_LAST.rows.length));
   return !!(BUDGET_NEEDS_SNAPSHOT && BUDGET_NEEDS_SNAPSHOT[calcKey]);
 }
-// Hero targets: calc_state "hero_targets" =
-// { heroes: { heroId: { push, stars, widget, later, wNow } }, extra: [heroId], pushGen }.
+// Hero targets (step 175): set on the Heroes page, one per person, calc_state "hero_targets" =
+// { heroes: { heroId: { stars: 0-5 (whole stars), widget: 0-10 } } }. No entry = the hero's
+// current level (nothing planned). Saved as { heroes: { id: { stars?, widget? } }, nextGenOff? } only
+// (the old Budgets editor's push / later / wNow / extra / pushGen are dropped on the next save).
 let HERO_TARGETS = null;
+// A hero's target star step (0-30) / widget level from its saved target, never below now.
+function heroTargetStep(T, step) { return T && T.stars != null ? Math.max(step, Math.min(30, Math.round(Number(T.stars) || 0) * 6)) : step; }
+function heroTargetWidget(T, w) { return T && T.widget != null ? Math.max(w, Math.min(widgetMaxLevel(), Math.round(Number(T.widget) || 0))) : w; }
+// "Plan before release" (owner picked placement b, 8 Dec 2026): calc_state hero_targets.nextGenOff
+// (missing = on). Off = targets of heroes not out yet are kept but ignored everywhere (raw = the saved one).
+function heroTargetsClean(h) {
+  const out = {};
+  Object.entries(h && typeof h === "object" ? h : {}).forEach(([id, T]) => { if (!T || typeof T !== "object") return; const o = {}; if (T.stars != null) o.stars = T.stars; if (T.widget != null) o.widget = T.widget; if (Object.keys(o).length) out[id] = o; });
+  return out;
+}
+function heroTargetsSave() {
+  const H = HERO_TARGETS || {};
+  HERO_TARGETS = { heroes: heroTargetsClean(H.heroes), ...(H.nextGenOff ? { nextGenOff: true } : {}) };
+  saveCalcState("hero_targets", HERO_TARGETS);
+}
+function heroPrepOn() { return !(HERO_TARGETS && HERO_TARGETS.nextGenOff); }
+function heroTargetPausedGen(gen) { return !heroPrepOn() && !!heroGenNotOut(gen); }
+function heroTargetOf(id, raw) {
+  const T = ((HERO_TARGETS && HERO_TARGETS.heroes) || {})[id] || null;
+  if (!T || raw) return T;
+  return id in HERO_GEN_BY_ID && heroTargetPausedGen(HERO_GEN_BY_ID[id]) ? null : T;
+}
+function heroPrepSet(on) {
+  HERO_TARGETS = { ...(HERO_TARGETS || { heroes: {} }) };
+  if (on) delete HERO_TARGETS.nextGenOff; else HERO_TARGETS.nextGenOff = true;
+  heroTargetsSave();
+  if (typeof budgetInvalidate === "function") budgetInvalidate();
+  if (typeof advInvalidate === "function") advInvalidate();
+}
+// Saves one hero's target (patch = { stars } / { widget }; null removes the entry).
+function heroTargetSet(id, patch) {
+  if (!HERO_TARGETS) HERO_TARGETS = { heroes: {} };
+  const heroes = { ...HERO_TARGETS.heroes };
+  if (patch === null) delete heroes[id];
+  else heroes[id] = { ...(heroes[id] || {}), ...patch };
+  HERO_TARGETS = { ...HERO_TARGETS, heroes };
+  heroTargetsSave();
+  if (typeof budgetInvalidate === "function") budgetInvalidate();
+}
 let HERO_PLAN_LAST = null; // the last hero shard plan (rows, heroes, roster) for Order of goals
 async function ensureHeroTargets() {
   if (!HERO_TARGETS) {
     const s = (await loadCalcState("hero_targets")) || {};
-    HERO_TARGETS = { heroes: s.heroes && typeof s.heroes === "object" ? s.heroes : {}, extra: Array.isArray(s.extra) ? s.extra : [], pushGen: !!s.pushGen };
+    HERO_TARGETS = { heroes: heroTargetsClean(s.heroes), ...(s.nextGenOff ? { nextGenOff: true } : {}) };
   }
   return HERO_TARGETS;
 }
@@ -20887,7 +21921,7 @@ async function heroShardBudget() {
     dashCached("player_heroes", () => sb(`player_heroes?select=id,hero_id,current_level,current_stars&user_id=eq.${USER_ID}`)).catch(() => []),
     dashCached("star_stats", () => sb(`hero_gen_star_stats?select=generation,step,atk_pct,def_pct,shards&order=generation,step`)).catch(() => []),
     loadCalcState("backpack").catch(() => null),
-    ensureStateAge(),
+    ensureStateAge(), ensureHeroWidgets(),
   ]);
   const vipTier = await loadCalcState("vip_tier").catch(() => null);
   // Natalia / Jeronimo's stars from Heroes Special Skills (calc_state hero_stars_<key>).
@@ -20897,25 +21931,30 @@ async function heroShardBudget() {
     special[m.name] = Number((s || {}).__shared__) || 0;
   }));
   noteHeroImages(heroes);
-  // Each hero's own target and extra heroes (admin, Order of goals).
-  const ht = visitorCan("goals") ? await ensureHeroTargets() : null;
+  // Each hero's own target (the Heroes page, everyone).
+  const ht = await ensureHeroTargets();
   // Free General shards / Gen widgets go first to the heroes in the Order of goals (Budgets only).
   const order = [];
-  if (ht) {
+  if (visitorCan("goals")) {
     await ensureBudgetGoals();
     HERO_GOAL_ORDER_SIG = heroGoalOrderSig();
+    // A "gen<N>" goal = the heroes of that Gen with a target that isn't paused ("Plan next Gen" off).
+    const hasT = (h) => { const T = heroTargetOf(h.id); return !!T && (T.stars != null || T.widget != null); };
     heroGoalOrderKeys().forEach((k) => {
       const gm = /^gen(\d+)$/.exec(k);
-      if (gm) (heroes || []).filter((h) => Number(h.generation) === Number(gm[1])).forEach((h) => order.push(h.id));
+      if (gm) (heroes || []).filter((h) => Number(h.generation) === Number(gm[1]) && hasT(h)).forEach((h) => order.push(h.id));
       else order.push(k);
     });
   }
-  // The next Gen's Lucky Wheel hero is planned to 5★ by itself until the person sets
-  // a target for it (owner, 2 Dec 2026).
-  const extra = ht && Array.isArray(ht.extra) ? ht.extra.slice() : [];
-  const nextGen = newGenGen() ? newGenGen() + 1 : null;
-  if (nextGen) (heroes || []).forEach((h) => { if (Number(h.generation) === nextGen && heroSource(h.name, h.generation) === "wheel" && !extra.includes(h.id) && !(ht && ht.heroes && ht.heroes[h.id])) extra.push(h.id); });
-  const plan = heroShardPlan({ heroes, roster, playerHeroes, starRows, bp: bp || {}, targets: ht ? ht.heroes : null, extra, special, order });
+  // Every hero with a target set on the Heroes page is planned (roster or not, step 175).
+  const extra = Object.keys(ht.heroes || {}).filter((id) => { const T = ht.heroes[id]; return T && (T.stars != null || T.widget != null); });
+  // Only goal ids whose hero has something to plan keep a place in the order (audit, 8 Dec 2026).
+  if (order.length) {
+    const p0 = heroShardPlan({ heroes, roster, playerHeroes, starRows, bp: bp || {}, targets: ht.heroes, extra, special });
+    const live = new Set(p0.rows.filter((r) => r.need > 0 || r.wNeed > 0).map((r) => r.hero.id));
+    for (let i = order.length - 1; i >= 0; i--) if (!live.has(order[i])) order.splice(i, 1);
+  }
+  const plan = heroShardPlan({ heroes, roster, playerHeroes, starRows, bp: bp || {}, targets: ht.heroes, extra, special, order });
   HERO_PLAN_LAST = { rows: plan.rows, heroes, roster };
   const totals = {}, owned = {}, rules = [];
   const rule = (from, to, give, get, max, more) => rules.push({ from, to, give, get, max, hidden: true, silent: true, ...(more || {}) });
@@ -22988,7 +24027,7 @@ function goalUpgrades(page) {
     // A hero of a Gen not out yet: its goals carry the release (days from today) and the Forge pack's day.
     const outOf = (r) => { const o = goalNotOutInfo(r.hero.generation); return o ? { notOut: o } : {}; };
     // "All Gen 15 heroes · widgets": one goal for every not-out hero of that Gen
-    // (added in Hero targets), each up to the level (never past its own target).
+    // (a target set on the Heroes page), each up to the level (never past its own target).
     const grp = new Map(), grpS = new Map();
     // (A hero to unlock - the Gen's Hall of Heroes hero, Natalia / Jeronimo - starts at "0★" = Unlocked.)
     const needsUnlock = (r) => r.unlock > 0 && r.step === 0;
@@ -24416,8 +25455,8 @@ const BAR_SUMMARY_HOST = { t12_research: "t12Need", t11_helios: "t11Need", resea
 const BAR_AFTER_CHANGE = {}; // { calcKey: fn } called after an owned amount changes
 // Picture for an item name (chests, custom pack items, materials).
 // Hero pictures by name, for "<hero> Shards" / "<hero> Widgets" items (filled when the hero list loads).
-const HERO_IMG_BY_NAME = {}, HERO_RARITY_BY_NAME = {}, HERO_GEN_BY_NAME = {};
-function noteHeroImages(heroes) { (heroes || []).forEach((h) => { if (h && h.name && h.image_url) { HERO_IMG_BY_NAME[h.name] = h.image_url; HERO_RARITY_BY_NAME[h.name] = h.rarity; } if (h && h.name && Number(h.generation) > 0) HERO_GEN_BY_NAME[h.name] = Number(h.generation); }); return heroes; }
+const HERO_IMG_BY_NAME = {}, HERO_RARITY_BY_NAME = {}, HERO_GEN_BY_NAME = {}, HERO_GEN_BY_ID = {};
+function noteHeroImages(heroes) { (heroes || []).forEach((h) => { if (h && h.name && h.image_url) { HERO_IMG_BY_NAME[h.name] = h.image_url; HERO_RARITY_BY_NAME[h.name] = h.rarity; } if (h && h.name && Number(h.generation) > 0) HERO_GEN_BY_NAME[h.name] = Number(h.generation); if (h && h.id) HERO_GEN_BY_ID[h.id] = Number(h.generation) || 0; }); return heroes; }
 // A hero's own shards / widgets show the item (the rarity's shard, the widget
 // box), with the hero's face in the corner.
 // Heroes whose own shards have their own picture (the face is in it, so no
@@ -24425,9 +25464,14 @@ function noteHeroImages(heroes) { (heroes || []).forEach((h) => { if (h && h.nam
 // The owner's game pictures (icons/heroes/<name, lower case, spaces as "-">-shards.png).
 const HERO_SHARD_OWN_NAMES = ["Natalia", "Jeronimo", "Jasser", "Bahiti", "Seo-yoon", "Patrick", "Charlie", "Eugene", "Smith", "Lumak Bokan", "Jessie", "Gina", "Sergey", "Ling Xue", "Cloris", "Zinman", "Molly", "Flint", "Alonso", "Philly", "Greg", "Mia", "Logan", "Lynn", "Reina", "Ahmose", "Gwen", "Hector", "Norah", "Renee", "Wu Ming", "Wayne", "Bradley", "Edith", "Gordon", "Hendrik", "Sonya", "Gatot", "Xura", "Fred", "Magnus", "Blanchette", "Freya", "Gregory", "Lloyd", "Eleonora", "Rufus", "Hervor", "Ligeia", "Karol", "Vulcanus", "Flora", "Gisela", "Cara", "Elif", "Dominic"];
 const HERO_SHARD_OWN_ICON = Object.fromEntries(HERO_SHARD_OWN_NAMES.map((n) => [n, `icons/heroes/${n.toLowerCase().replace(/\s+/g, "-")}-shards.png`]));
+// A hero's own shard picture (owner, 8 Dec 2026): the one uploaded in Admin → Heroes / Pictures
+// (site_config "hero_shard_pics" = { hero name: url }), then the built-in file, else "" (callers
+// fall back to the portrait).
+function heroShardPicSaved(name) { const m = (typeof siteConfig === "function" ? siteConfig("hero_shard_pics", null) : null) || {}; return safeImgUrl(m[name]); }
+function heroShardPicOf(name) { return heroShardPicSaved(name) || HERO_SHARD_OWN_ICON[name] || ""; }
 function heroOwnShardIcon(name) {
   const hm = /^(.+) Shards$/.exec(String(name || ""));
-  return (hm && HERO_SHARD_OWN_ICON[hm[1]]) || "";
+  return (hm && heroShardPicOf(hm[1])) || "";
 }
 // A Gen's widget box (the game's S2 … S14 boxes; Gen 1 = the plain widget box);
 // "" for a Gen with no picture yet.
@@ -24435,12 +25479,14 @@ function heroOwnShardIcon(name) {
 // { "<Gen>": "data:image/png;base64,…" }, cleaned on the phone, owner only; in the bulk
 // settings read: one small picture a new Gen).
 function genWidgetFileIcon(g) { g = Number(g) || 0; return g === 1 ? "icons/hero-widgets.png" : g >= 2 && g <= 14 ? `icons/widgets/gen${g}.png` : ""; }
-function genWidgetIcon(g) {
-  const f = genWidgetFileIcon(g);
-  if (f) return f;
-  const u = (siteConfig("gen_widget_pics", null) || {})[String(Number(g) || 0)];
-  return typeof u === "string" && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(u) ? u : "";
+// The saved picture comes first (uploaded in Admin → Heroes / Pictures: a Storage link, or a
+// Scan picture as a data URL), then the built-in file.
+function genWidgetPicSaved(g) {
+  const u = ((typeof siteConfig === "function" ? siteConfig("gen_widget_pics", null) : null) || {})[String(Number(g) || 0)];
+  if (typeof u !== "string") return "";
+  return /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(u) ? u : safeImgUrl(u);
 }
+function genWidgetIcon(g) { return genWidgetPicSaved(g) || genWidgetFileIcon(g); }
 // "Gen 14 Widgets" → its box; the generic "Gen Widgets" pack item → the current Gen's box.
 function genBoxIcon(name) {
   const m = /^Gen (\d+) Widgets$/i.exec(String(name || "").trim()) || /^Gen (\d+) Widgets$/i.exec(genBoxIs(name) ? String(genBoxNow()) : "");
@@ -24450,7 +25496,7 @@ function genBoxIcon(name) {
 // heroCornerPic); "" when the hero has no shard picture or no Gen box (old look).
 function heroWidgetIcon(name) {
   const hm = /^(.+) Widgets$/.exec(String(name || ""));
-  return hm && HERO_SHARD_OWN_ICON[hm[1]] ? genWidgetIcon(HERO_GEN_BY_NAME[hm[1]]) : "";
+  return hm && heroShardPicOf(hm[1]) ? genWidgetIcon(HERO_GEN_BY_NAME[hm[1]]) : "";
 }
 // The small picture in the corner of a hero's shards / widgets item: none for shards with
 // their own picture, the hero's shard picture on a Gen widget box, else the round face.
@@ -24461,7 +25507,7 @@ function heroCornerHtml(name, cls) {
 function heroCornerPic(name) {
   const hm = /^(.+) (Shards|Widgets)$/.exec(String(name || ""));
   if (!hm || heroOwnShardIcon(name)) return null;
-  if (hm[2] === "Widgets" && heroWidgetIcon(name)) return { src: HERO_SHARD_OWN_ICON[hm[1]], own: true };
+  if (hm[2] === "Widgets" && heroWidgetIcon(name)) return { src: heroShardPicOf(hm[1]), own: true };
   return HERO_IMG_BY_NAME[hm[1]] ? { src: HERO_IMG_BY_NAME[hm[1]], own: false } : null;
 }
 const HERO_ITEM_ICON = {
