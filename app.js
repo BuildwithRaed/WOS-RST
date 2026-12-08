@@ -17626,7 +17626,10 @@ function packStartStops() {
   // New heroes: only the next new Gen (owner, 8 Dec 2026).
   const gds = stateGenDaysFor(now), sg = stateGenInfo(), ng = sg ? sg.gen + 1 : null;
   if (ng && gds[ng - 1] != null) out.push({ id: "g:" + ng, label: t("tl_gen_heroes").replace("{g}", ng), day: gds[ng - 1], grp: "gen", img: "" });
-  return out.sort((a, b) => (a.day == null ? 1e9 : a.day) - (b.day == null ? 1e9 : b.day));
+  out.sort((a, b) => (a.day == null ? 1e9 : a.day) - (b.day == null ? 1e9 : b.day));
+  // Pets: only the next new pet, like the next new Gen (owner, 8 Dec 2026).
+  const firstPet = out.find((x) => x.grp === "pets");
+  return out.filter((x) => x.grp !== "pets" || x === firstPet);
 }
 function packStartStop(id) { return packStartStops().find((x) => x.id === id) || null; }
 function packStartDate(id) {
