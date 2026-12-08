@@ -15667,7 +15667,7 @@ const STATE_UNLOCKS = [
   { kind: "furnace", key: "crystal lab building", name: "crystal lab building", tabs: [], day: 150, label: "Crystal Lab (building)" },
   { kind: "furnace", key: "fc 6 8", name: "fc 6 8", tabs: [], day: 315, label: "FC 6 – 8" },
   { kind: "furnace", key: "fc 9 10", name: "fc 9 10", tabs: [], day: 500, label: "FC 9 – 10" },
-  { kind: "gear", key: "legendary chief gear", name: "legendary chief gear", tabs: ["chiefgear"], day: 180, label: "Legendary Chief Gear T1 – T3" },
+  { kind: "gear", key: "legendary chief gear", name: "legendary chief gear", tabs: ["chiefgear"], day: 180, label: "Legendary Chief Gear T1 – T4" },
   { kind: "gear", key: "chief gear t5 t6", name: "chief gear t5 t6", tabs: ["chiefgear"], day: 360, label: "Chief Gear Legendary T5 – T6" }, // with Gen 6 heroes (owner, 8 Dec 2026)
   { kind: "gear", key: "charm 11.1 16", name: "charm 11.1 16", tabs: ["charmscalc"], day: 440, label: "Chief Charm Lv 12 – 16" }, // with Gen 7 heroes
   { kind: "gear", key: "charm 16.1 18", name: "charm 16.1 18", tabs: ["charmscalc"], day: 520, label: "Chief Charm Lv 17 – 18" }, // with Gen 8 heroes
@@ -15751,7 +15751,7 @@ function stateAgeCardHtml() {
 const TL_ICONS = { t11: "icons/furnace/war-academy.png", "fc 1 3": ["icons/furnace/fc1.png", "icons/furnace/fc2.png", "icons/furnace/fc3.png"],
   "fc 4 5": ["icons/furnace/fc4.png", "icons/furnace/fc5.png"], "fc 6 8": ["icons/furnace/fc6.png", "icons/furnace/fc7.png", "icons/furnace/fc8.png"],
   "fc 9 10": ["icons/furnace/fc9.png", "icons/furnace/fc10.png"], "crystal lab building": "icons/furnace/crystal-lab.png", t12: "icons/item_icon_100082.png", "crystal lab": "icons/item_icon_100082.png",
-  "legendary chief gear": "icons/chief-gear/legendary-t3-tile.png", "chief gear t5 t6": "icons/chief-gear/jacket-t5.webp",
+  "legendary chief gear": "icons/chief-gear/legendary-t4-tile.png", "chief gear t5 t6": "icons/chief-gear/jacket-t5.webp",
   "charm 11.1 16": "icons/charms/charm-infantry-12.webp", "charm 16.1 18": "icons/charms/charm-infantry-17.webp" };
 // Where a hero comes from: Admin → Heroes "How to get" (site_config
 // hero_sources = { name: "hall" | "wheel" | "event" | "packs" | "signin" |
