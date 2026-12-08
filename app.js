@@ -2472,8 +2472,8 @@ const T = {
   hp_sh_title: { en: "Hero shards · {n} heroes" },
   hp_sh_title1: { en: "Hero shards · 1 hero" },
   hp_you_have: { en: "You have" },
-  hp_prep: { en: "Plan before release" },
-  hp_prep_on: { en: "saves up for {d}" },
+  hp_prep: { en: "Plan next Gen (Gen {g} · out {d})" },
+  hp_prep_on: { en: "on · planned now, saving up for release" },
   hp_prep_off: { en: "off · targets kept, not planned" },
   hp_paused: { en: "paused" },
   hp_paused_np: { en: "paused · not planned" },
@@ -16270,7 +16270,10 @@ async function heroesBpFill(seq) {
   Object.keys(totals).forEach((n) => { ownedNow[n] = num(n); });
   [...HP_BP_BASE, ...gens].forEach((n) => { ownedNow[n] = num(n); });
   ownedNow[MOV_OLD] = num("Marks of Valor"); ownedNow["Marks of Valor"] = 0;
-  const tr = applyTrades(HERO_SHARD_TRADES || [], totals, ownedNow, 1).trades || [];
+  // What the plan's hero trades will do by the Budgets date (30 days without one): trades that open
+  // later (a Gen not out yet: Mystery Points → its widgets from release week) count too.
+  const trWeeks = Math.max(1, Math.ceil(budgetFreeDays() / 7));
+  const tr = applyTrades(HERO_SHARD_TRADES || [], totals, ownedNow, trWeeks).trades || [];
   const got = {}, used = {}, gotGen = {};
   tr.forEach((x) => {
     got[x.to] = (got[x.to] || 0) + x.getQty;
@@ -16309,11 +16312,14 @@ async function heroesBpFill(seq) {
   const usedOf = (n) => Math.round(used[n] || 0);
   const std = (n) => { const need = usedOf(n), have = num(n); return box(n, icImg(n), have, stdSt(need, Math.max(0, need - have)), materialDisplayName(n)); };
   const rar = new Set(SH.list.map((x) => x.r.rarity));
-  const row1 = [std("Mythic General Hero Shard"), ...["Epic", "Rare"].filter((r) => rar.has(r)).map((r) => std(HERO_GENERAL_SHARD[r]))];
-  if (SH.list.length) row1.push(box("@heroes", stack(SH.list, (h) => heroShardPicHtml(h, "stk")), SH.have, stdSt(SH.need, SH.short), t("hp_bx_heroes")));
+  // ONE shards box (owner, 8 Dec 2026, variant 1): the Mythic General shard picture with the target
+  // heroes' pictures stacked small above it; amount = General shards, need = every hero's shard need.
+  const gN = "Mythic General Hero Shard";
+  const shPic = `<span class="hp-shb">${SH.list.length ? `<span class="hp-shf">${SH.list.slice(0, 4).map((x) => heroShardPicHtml(x.r.hero, "f")).join("")}${SH.list.length > 4 ? `<em>+${SH.list.length - 4}</em>` : ""}</span>` : ""}${icImg(gN)}</span>`;
+  const row1 = [SH.list.length ? box("@heroes", shPic, num(gN), stdSt(SH.need, SH.short), t("hp_bx_heroes")) : std(gN)];
   row1.push(std("Marks of Valor"));
   if (WD.list.length) row1.push(box("@widgets", stack(WD.list, (h) => heroWidgetPicHtml(h, "stk")), WD.have, stdSt(WD.need, WD.short), t("hp_bx_widgets")));
-  row1.push(std("Mystery Points"), std("Lucky Chip"));
+  row1.push(std("Mystery Points"), std("Lucky Chip"), std(HERO_GENERAL_SHARD.Epic), std(HERO_GENERAL_SHARD.Rare));
   // Where each hero item's shards / widgets come from: the plan's hero trades now, summed per source.
   const tgtSet = (list) => new Set(list.map((x) => x.n));
   const srcOf = (list) => {
@@ -16343,11 +16349,16 @@ async function heroesBpFill(seq) {
   const nh = L && L.nextH && HEROES_DATA && heroNowTgt(L.nextH, HEROES_DATA).toGo ? L.nextH : null;
   const who = spin || (wi > 0 ? byName(ho[wi]) : null) || nh || null;
   if (L) L.who = who;
+  // "Plan next Gen" switch (owner, 8 Dec 2026: a row under the boxes): the next Gen while it isn't out.
+  const ngG = (HEROES_DATA ? [...new Set(HEROES_DATA.heroes.map((h) => Number(h.generation) || 0))] : []).filter((g) => heroGenNotOut(g) && heroGenNextPlannable(g)).sort((a, b) => a - b)[0];
+  const prepOn = heroPrepOn();
+  const prepRow = ngG ? `<label class="hp-prep"><span><b>${esc(t("hp_prep").replace("{g}", ngG).replace("{d}", heroGenNotOutShort(heroGenNotOut(ngG)) || ""))}</b><small>${esc(prepOn ? t("hp_prep_on") : t("hp_prep_off"))}</small></span><input type="checkbox" class="pkv-sw" role="switch" data-hpprep${prepOn ? " checked" : ""} /></label>` : "";
   const folded = g1FoldVal("top:heroespage") === false;
   host.innerHTML = `<div class="t12x g1 hp-t"><div class="t12x-card hp-bpc${folded ? " g1-folded" : ""}">
       <div class="bs-foot"><span>&#127890; ${esc(t("bs_from_backpack"))} <button type="button" class="hp-bpi" data-hpbpi aria-label="${esc(t("info_more"))}">i</button></span>${plxBuyBtnsHtml("hero_shards")}<button type="button" class="g1-fold g1-sq" data-g1fold="top:heroespage" aria-expanded="${!folded}"></button></div>
       <p class="hp-bph" hidden>${esc(t("hp_bp_help"))}</p>
       <div class="bs-tiles hp-r1 hp-one">${row1.join("")}</div>
+      ${prepRow}
       <div id="hpBest"></div>
     </div>
     <div class="t12x-card t12x-buy" id="hpBp_buy"><div class="cg-sh-h"><b data-cgbuyt></b>${closeXHtml("data-cgclose")}</div><div data-buybody><div id="hpBp_trades"></div><div id="hpBp_packs"></div></div></div>
@@ -16369,6 +16380,8 @@ async function heroesBpFill(seq) {
     redraw();
   };
   HP_BP.saveBp = saveBp; HP_BP.redraw = redraw;
+  const pp = host.querySelector("[data-hpprep]");
+  if (pp) pp.onchange = () => { heroPrepSet(!!pp.checked); redraw(); };
   host.onclick = (e) => {
     if (e.target.closest("[data-hpbpi]")) { const p = host.querySelector(".hp-bph"); if (p) p.hidden = !p.hidden; return; }
     const b = e.target.closest("[data-hpbox]");
@@ -16635,8 +16648,7 @@ async function renderHeroesPage() {
     folds.push(foldHtml(k, esc(t("hp_gens").replace("{a}", Math.min(...upGens)).replace("{b}", Math.max(...upGens))), `· ${esc(t("hp_n_gens").replace("{n}", upGens.length))} · ${esc(t("hp_n_heroes").replace("{n}", list.length))} · <em class="a">${esc(t("hp_not_out"))}</em>`, upGens.map((g) => `<div class="hp-gg">${gridHtml(g)}</div>`).join(""), open));
   }
   // "Plan before release" switch (placement b): in the fold of the next Gen while it isn't out.
-  const prepRow = (g) => { const no = heroGenNotOut(g); if (!no || !heroGenNextPlannable(g)) return ""; const on = heroPrepOn(); return `<div class="hp-prep"><span><b>${esc(t("hp_prep"))}</b><small>${esc(on ? t("hp_prep_on").replace("{d}", heroGenNotOutShort(no) || "") : t("hp_prep_off"))}</small></span><input type="checkbox" class="pkv-sw" role="switch" aria-label="${esc(t("hp_prep"))}" data-hpprep${on ? " checked" : ""} /></div>`; };
-  ownGens.forEach((g) => { const k = `g${g}`, open = isOpen(k, true); folds.push(foldHtml(k, esc(t("hp_gen").replace("{g}", g)), `· ${esc(t("hp_n_heroes").replace("{n}", byGen(g).length))} · ${genSub(byGen(g))}`, prepRow(g) + gridHtml(g), open)); });
+  ownGens.forEach((g) => { const k = `g${g}`, open = isOpen(k, true); folds.push(foldHtml(k, esc(t("hp_gen").replace("{g}", g)), `· ${esc(t("hp_n_heroes").replace("{n}", byGen(g).length))} · ${genSub(byGen(g))}`, gridHtml(g), open)); });
   if (oldGens.length || hasG0) {
     const list = oldGens.flatMap(byGen).concat(hasG0 ? byGen(0) : []), k = "old", open = isOpen(k, false);
     const lo = hasG0 ? 0 : Math.min(...oldGens), hi = oldGens.length ? Math.max(...oldGens) : 0;
@@ -16683,8 +16695,6 @@ async function renderHeroesPage() {
     done: () => { syncMax(); advInvalidate(); redraw(); },
   });
   content.querySelector(".hp").onclick = (e) => {
-    const pp = e.target.closest("[data-hpprep]");
-    if (pp) { heroPrepSet(!!pp.checked); redraw(); return; }
     const f = e.target.closest("[data-hpfold]");
     if (f) { const k = f.dataset.hpfold; HEROES_FOLD[k] = !isOpen(k, k.startsWith("g") && k !== "g0"); heroesFoldSave(); redraw(); return; }
     const a = e.target.closest("[data-hpall]");
