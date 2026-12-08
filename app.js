@@ -16397,11 +16397,11 @@ async function heroesBpFill(seq) {
   const gN = "Mythic General Hero Shard";
   const shPic = `<span class="hp-shb">${SH.list.length ? `<span class="hp-shf">${SH.list.slice(0, 4).map((x) => heroShardPicHtml(x.r.hero, "f")).join("")}${SH.list.length > 4 ? `<em>+${SH.list.length - 4}</em>` : ""}</span>` : ""}${icImg(gN)}</span>`;
   const row1 = [SH.list.length ? box("@heroes", shPic, num(gN), stdSt(SH.need, SH.short), t("hp_bx_heroes")) : std(gN)];
-  row1.push(std("Marks of Valor"));
   // Hero widgets always stays (owner, 8 Dec 2026): nothing to plan = the plain widget box, "—".
   row1.push(WD.list.length ? box("@widgets", stack(WD.list, (h) => heroWidgetPicHtml(h, "stk")), WD.have, stdSt(WD.need, WD.short), t("hp_bx_widgets"))
     : box("@widgets0", `<img src="${esc(HERO_ITEM_ICON.widget)}" alt="" loading="lazy" />`, 0, stdSt(0, 0), t("hp_bx_widgets")));
-  row1.push(std("Mystery Points"), std("Lucky Chip"), std(HERO_GENERAL_SHARD.Epic), std(HERO_GENERAL_SHARD.Rare));
+  // Order (owner, 8 Dec 2026): Shards, Hero widgets, Mystery Points, Marks of Valor, Lucky Chip, Epic, Rare.
+  row1.push(std("Mystery Points"), std("Marks of Valor"), std("Lucky Chip"), std(HERO_GENERAL_SHARD.Epic), std(HERO_GENERAL_SHARD.Rare));
   // Where each hero item's shards / widgets come from: the plan's hero trades now, summed per source.
   const tgtSet = (list) => new Set(list.map((x) => x.n));
   const srcOf = (list) => {
