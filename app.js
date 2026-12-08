@@ -2462,47 +2462,35 @@ const T = {
   hp_to_target: { en: "{n} to target" },
   hp_bp_help: { en: "Hero items in your Backpack. \"need\" = what the targets you set need; \"short\" = still missing after trades (General shards, Mystery Points …). Tap a box to change it or see each hero." },
   hp_in_trades: { en: "in trades" },
-  hp_n_left: { en: "{n} left" },
   hp_shards_word: { en: "Shards" },
   hp_cov_by: { en: "covered by {g} · {n} General left" },
   hp_unlock: { en: "unlock" },
-  hp_all_used: { en: "all used" },
   hp_bx_heroes: { en: "Hero shards (every hero with a stars target)" },
   hp_own_n: { en: "own {n}" },
   hp_total: { en: "Total" },
-  hp_gen_shards_h: { en: "General shards" },
   hp_general_w: { en: "General" },
-  hp_marks_h: { en: "Marks of Valor" },
-  hp_n_marks: { en: "{n} marks" },
-  hp_marks_rate: { en: "12 → 1 General" },
-  hp_have_split: { en: "You have = own {o} + General {g} + {m} from Marks" },
   hp_sh_title: { en: "Hero shards · {n} heroes" },
   hp_sh_title1: { en: "Hero shards · 1 hero" },
+  hp_you_have: { en: "You have" },
+  hp_own_shards_l: { en: "Own hero shards" },
+  hp_own_widgets_l: { en: "Own hero widgets" },
+  hp_u_widgets: { en: "widgets" },
+  hp_u_shards: { en: "shards" },
+  hp_from_d: { en: "from {d}" },
   hp_col_hero: { en: "Hero" },
   hp_col_own: { en: "Own" },
   hp_col_general: { en: "General" },
   hp_col_need: { en: "Need" },
   hp_col_short: { en: "Short" },
   hp_gen_foot: { en: "* General = Mythic General shards + the ones the Marks of Valor give." },
-  hp_epic: { en: "Epic" },
-  hp_rare: { en: "Rare" },
-  hp_idle: { en: "Not used now (no Epic / Rare hero has a target): {list}" },
-  hp_gen_box_only: { en: "S{g} box · Gen {g} heroes only" },
-  hp_gen_only: { en: "Gen {g} heroes only" },
-  hp_wc_any: { en: "any hero's widget" },
-  hp_mp_rate: { en: "800 → 2 widgets" },
   hp_lw_all_skip: { en: "All maxed → skipped" },
   hp_lw_notgt: { en: "no target → skipped" },
   hp_bx_widgets: { en: "Hero widgets" },
   hp_wd_title: { en: "Hero widgets · {n} heroes" },
-  hp_shared_all: { en: "Shared by all {n}" },
   hp_no_shard_pic: { en: "no shard picture yet" },
   hp_widget_ab: { en: "widget {a} → {b}" },
   hp_n_short: { en: "{n} short" },
-  hp_lwl_on: { en: "Wheel on now · ends {d}" },
-  hp_lwl_next: { en: "Wheel {d}" },
   hp_lwl_kept: { en: "· chips kept for" },
-  hp_lwl_spins: { en: "· chips spin for" },
   hp_to_target1: { en: "1 to target" },
   hp_all_target: { en: "all at target" },
   hp_at_target: { en: "at target" },
@@ -16303,16 +16291,39 @@ async function heroesBpFill(seq) {
   const box = (key, pic, have, st, title, cls) => `<button type="button" class="bp-tile bs-tile hp-bx${cls ? ` ${cls}` : ""}" data-hpbox="${esc(key)}" title="${esc(title)}">${pic}<span class="bp-qty">${esc(shortAmount(have))}</span>${st}</button>`;
   const icImg = (n) => { const s = bpIcon({ name: n }); return s ? `<img src="${esc(s)}" alt="" loading="lazy" />` : ""; };
   const one = (n) => { const need = Number(totals[n]) || 0, have = num(n); return box(n, icImg(n), have, st1(need, Math.max(0, Math.round(need - have - (got[n] || 0))), n), materialDisplayName(n)); };
-  // One row (owner picked S4, 8 Dec 2026): Mythic General shard ("all used" / "N left"), ONE
-  // "Heroes" box (every hero with a stars target), Hero widgets, Lucky Chip, Mystery Points.
-  const genBox = (n) => { const left = genLeft(n); return box(n, icImg(n), num(n), `<span class="hp-s1 ${left > 0 ? "good" : "off"}">${esc(left > 0 ? t("hp_n_left").replace("{n}", shortAmount(left)) : t("hp_all_used"))}</span>`, materialDisplayName(n), "hp-gen"); };
+  // One row that slides (owner, 8 Dec 2026, v7): Mythic General, Heroes (every hero with a stars
+  // target), Marks of Valor, Hero widgets, Mystery Points, Lucky Chip. Every box keeps only the planner
+  // pages' standard lines: amount, "need N", then "N short" / ✓ / "—" (need = what the plan's hero
+  // trades use of it now; a group box = its heroes' need).
+  const stdSt = (need, short) => need > 0 ? `<span class="bs-need">${esc(t("bs_need").replace("{n}", shortAmount(need)))}</span>${short > 0 ? `<span class="hp-s1 bad">${esc(t("hp_n_short").replace("{n}", shortAmount(short)))}</span>` : `<span class="hp-s1"><i class="good">&#10003;</i></span>`}` : `<span class="hp-s1 off">&mdash;</span>`;
+  const usedOf = (n) => Math.round(used[n] || 0);
+  const std = (n) => { const need = usedOf(n), have = num(n); return box(n, icImg(n), have, stdSt(need, Math.max(0, need - have)), materialDisplayName(n)); };
   const rar = new Set(SH.list.map((x) => x.r.rarity));
-  const row1 = [genBox("Mythic General Hero Shard"), ...["Epic", "Rare"].filter((r) => rar.has(r)).map((r) => genBox(HERO_GENERAL_SHARD[r]))];
-  if (SH.list.length) row1.push(box("@heroes", stack(SH.list, (h) => heroShardPicHtml(h, "stk")), SH.have, st1(SH.need, SH.short), t("hp_bx_heroes")));
-  if (WD.list.length) row1.push(box("@widgets", stack(WD.list, (h) => heroWidgetPicHtml(h, "stk")), WD.have, st1(WD.need, WD.short), t("hp_bx_widgets")));
-  row1.push(one("Lucky Chip"), one("Mystery Points"));
-  const idle = ["Epic", "Rare"].filter((r) => !rar.has(r) && num(HERO_GENERAL_SHARD[r]) > 0).map((r) => ({ r, n: num(HERO_GENERAL_SHARD[r]) }));
-  HP_BP.idle = idle;
+  const row1 = [std("Mythic General Hero Shard"), ...["Epic", "Rare"].filter((r) => rar.has(r)).map((r) => std(HERO_GENERAL_SHARD[r]))];
+  if (SH.list.length) row1.push(box("@heroes", stack(SH.list, (h) => heroShardPicHtml(h, "stk")), SH.have, stdSt(SH.need, SH.short), t("hp_bx_heroes")));
+  row1.push(std("Marks of Valor"));
+  if (WD.list.length) row1.push(box("@widgets", stack(WD.list, (h) => heroWidgetPicHtml(h, "stk")), WD.have, stdSt(WD.need, WD.short), t("hp_bx_widgets")));
+  row1.push(std("Mystery Points"), std("Lucky Chip"));
+  // Where each hero item's shards / widgets come from: the plan's hero trades now, summed per source.
+  const tgtSet = (list) => new Set(list.map((x) => x.n));
+  const srcOf = (list) => {
+    const T = tgtSet(list), by = {};
+    tr.forEach((x) => { if (!T.has(x.to)) return; const f = x.from === MOV_OLD ? "Marks of Valor" : x.from; const o = by[f] || (by[f] = { f, give: 0, get: 0, to: new Set() }); o.give += x.giveQty; o.get += x.getQty; o.to.add(x.to); });
+    list.forEach((x) => { if (x.r.rarity !== "Legendary" && x.r.fromGeneral > 0 && x.n.endsWith(" Shards")) { const f = HERO_GENERAL_SHARD[x.r.rarity]; const o = by[f] || (by[f] = { f, give: 0, get: 0, to: new Set() }); o.give += x.r.fromGeneral; o.get += x.r.fromGeneral; o.to.add(x.n); } });
+    return Object.values(by).filter((o) => o.get > 0.5);
+  };
+  const heroOfName = (nm) => { const x = [...SH.list, ...WD.list].find((y) => y.n === nm); return x ? x.r.hero : null; };
+  const opensOf = (o) => { let d = null; o.to.forEach((nm) => { const h = heroOfName(nm); const no = h && heroGenNotOut(h.generation); if (no) d = heroGenNotOutShort(no) || d; }); return d; };
+  const unitOf = (o) => (/Widgets$/.test([...o.to][0] || "") ? t("hp_u_widgets") : o.f === "Marks of Valor" ? t("hp_general_w") : t("hp_u_shards"));
+  // One "You have" row: an item the Backpack gives 1:1 (General shards, Gen widget boxes) = "Backpack";
+  // any other = the trade "Trade N <item> →" with what it gives (from <date> while its heroes aren't out).
+  const hvRow = (o, unit, asTrade) => {
+    const one = !asTrade && /General Hero Shard$|^Gen \d+ Widgets$/.test(o.f) && Math.abs(o.give - o.get) < 0.5, d = opensOf(o);
+    const label = one ? materialDisplayName(o.f) : t("bs_hv_trade_do").replace("{g}", bidiNum(bsNbNum(Math.round(o.give)))).replace("{item}", materialDisplayName(o.f));
+    const sub = one ? t("bs_hv_backpack") : d ? t("hp_from_d").replace("{d}", d) : t("bs_hv_trade_todo");
+    return `<div class="bs-hv-r">${icImg(o.f) || '<span class="bs-hv-i"></span>'}<span class="bs-hv-n">${esc(label)}<small>${esc(sub)}</small></span><b${one ? "" : ' class="g"'}>${one ? "" : "+"}${esc(bsNbNum(Math.round(o.get)))}${unit ? ` ${esc(unit)}` : ""}</b></div>`;
+  };
+  HP_BP.srcOf = srcOf; HP_BP.hvRow = hvRow; HP_BP.unitOf = unitOf; HP_BP.icImg = icImg;
   // The gold Lucky Wheel line: who its chips are for (the plan's hero for this wheel → "spin for",
   // a later wheel's → "kept for", else the next Gen's Lucky Wheel hero).
   const L = HP_LW, lp = LW_PLAN_LAST, ho = (lp && lp.heroOf) || [], wi = ho.findIndex((x) => !!x);
@@ -16322,14 +16333,12 @@ async function heroesBpFill(seq) {
   const nh = L && L.nextH && HEROES_DATA && heroNowTgt(L.nextH, HEROES_DATA).toGo ? L.nextH : null;
   const who = spin || (wi > 0 ? byName(ho[wi]) : null) || nh || null;
   if (L) L.who = who;
-  const lwLine = L ? `<button type="button" class="hp-lwl" data-hplw>&#127905; <b>${esc(L.on ? t("hp_lwl_on").replace("{d}", L.end) : t("hp_lwl_next").replace("{d}", L.range))}</b>${who ? `<span class="hp-lwk">${esc(t(spin ? "hp_lwl_spins" : "hp_lwl_kept"))}</span>${heroShardPicHtml(who, "hp-lwf")}<b class="hp-lwn">${esc(dataName(who.name))}</b>` : ""}<span class="hp-lwg" aria-hidden="true">&#8250;</span></button>` : "";
   const folded = g1FoldVal("top:heroespage") === false;
   host.innerHTML = `<div class="t12x g1 hp-t"><div class="t12x-card hp-bpc${folded ? " g1-folded" : ""}">
       <div class="bs-foot"><span>&#127890; ${esc(t("bs_from_backpack"))} <button type="button" class="hp-bpi" data-hpbpi aria-label="${esc(t("info_more"))}">i</button></span>${plxBuyBtnsHtml("hero_shards")}<button type="button" class="g1-fold g1-sq" data-g1fold="top:heroespage" aria-expanded="${!folded}"></button></div>
       <p class="hp-bph" hidden>${esc(t("hp_bp_help"))}</p>
       <div class="bs-tiles hp-r1 hp-one">${row1.join("")}</div>
       <div id="hpBest"></div>
-      ${lwLine}
     </div>
     <div class="t12x-card t12x-buy" id="hpBp_buy"><div class="cg-sh-h"><b data-cgbuyt></b>${closeXHtml("data-cgclose")}</div><div data-buybody><div id="hpBp_trades"></div><div id="hpBp_packs"></div></div></div>
     <div class="cg-bd" data-plxbd hidden></div></div>`;
@@ -16352,16 +16361,25 @@ async function heroesBpFill(seq) {
   HP_BP.saveBp = saveBp; HP_BP.redraw = redraw;
   host.onclick = (e) => {
     if (e.target.closest("[data-hpbpi]")) { const p = host.querySelector(".hp-bph"); if (p) p.hidden = !p.hidden; return; }
-    if (e.target.closest("[data-hplw]")) { heroesLwSheet(); return; }
     const b = e.target.closest("[data-hpbox]");
     if (!b) return;
     const n = b.dataset.hpbox;
     if (n === "@widgets") { heroesGroupSheet(n); return; }
     if (n === "@heroes") { heroesShardSheet(); return; }
-    const need = Number(totals[n]) || 0, have = num(n);
+    // The standard box pop-up: amount + Save, Needed / You have / Short, the You have card with what the
+    // plan trades it into (the full amount), Use Backpack; Lucky Chip adds "🎡 Lucky Wheel ›".
+    const need = usedOf(n), have = num(n);
+    const outs = {};
+    tr.forEach((x) => { const f = x.from === MOV_OLD ? "Marks of Valor" : x.from; if (f !== n) return; const u = /Widgets$/.test(x.to) ? "w" : "s"; const o = outs[u] || (outs[u] = { f, give: 0, get: 0, to: new Set() }); o.give += x.giveQty; o.get += x.getQty; o.to.add(x.to); });
+    const bpRow = `<div class="bs-hv-r"><span class="bs-hv-i" aria-hidden="true">&#127890;</span><span class="bs-hv-n">${esc(t("bs_hv_backpack"))}</span><b>${esc(bsNbNum(have))}</b></div>`;
+    const tRows = Object.values(outs).filter((o) => o.get > 0.5).map((o) => hvRow(o, unitOf(o), true)).join("");
+    const lw = n === "Lucky Chip" && HP_LW ? `<button type="button" class="hp-lwgo" data-hplwgo>&#127905; <b>${esc(t("hp_lw_title"))}</b><span aria-hidden="true">&#8250;</span></button>` : "";
     plxAmountModal({ top: true, label: materialDisplayName(n), icon: bpIcon({ name: n }), value: have,
-      needBox: need > 0 ? { need, have: have + (got[n] || 0) } : null,
+      needBox: { need, have, short: Math.max(0, need - have) },
+      extra: () => `${need > 0 ? "" : `<div class="bs-nb"><div class="bs-nbx"><small>${esc(t("bs_nb_needed"))}</small><b>0</b></div><div class="bs-nbx"><small>${esc(t("bs_nb_have"))}</small><b>${bidiNum(bsNbNum(have))}</b></div><div class="bs-nbx ok"><small>${esc(t("bs_nb_spare"))}</small><b>${have > 0 ? bidiNum(bsNbNum(have)) : "&mdash;"}</b></div></div>`}<div class="bs-hv">${bpRow}${tRows}</div>${lw}`,
       onSave: (v) => saveBp(n, v) });
+    const m = document.getElementById("bsEditModal"), prev = m && m.onclick;
+    if (m) m.onclick = (ev) => { if (ev.target.closest("[data-hplwgo]")) { m.style.display = "none"; m._extra = null; heroesLwSheet(); return; } if (prev) prev(ev); };
   };
   heroesBestFill(seq);
 }
@@ -16403,33 +16421,40 @@ function heroesShardPop(x) {
     extra: () => `<p class="bs-sub">${esc(sub)}</p><div class="hp-cov${x.gen > 0 ? "" : " none"}"><img src="${esc(bpIcon({ name: g }))}" alt="" /><span><b>${esc(shortAmount(x.gen))}</b> ${esc(t("hp_cov_by").replace("{g}", materialDisplayName(g)).replace("{n}", shortAmount(P.genLeft(g))))}</span></div>`,
     onSave: (v) => P.saveBp(`${h.name} Shards`, v) });
 }
-// "Heroes" box window (owner picked S4, 8 Dec 2026): Needed / You have (own + General + from Marks) /
-// Short, a table Hero · Own · General* · Need · Short by Gen (newest first) with a total row, then the
-// General shards and Marks of Valor boxes; tap a hero row = its own shards pop-up.
+// "You have" card of a group window: own items, then each source the plan's hero trades use for
+// these heroes (no zero lines, nothing that can't go to a target).
+function heroesHvCard(list, ownLabel) {
+  const P = HP_BP, own = list.reduce((a, x) => a + x.have, 0);
+  const rows = [];
+  if (own > 0) rows.push(`<div class="bs-hv-r"><span class="bs-hv-i" aria-hidden="true">&#127890;</span><span class="bs-hv-n">${esc(ownLabel)}<small>${esc(t("bs_hv_backpack"))}</small></span><b>${esc(bsNbNum(own))}</b></div>`);
+  P.srcOf(list).sort((a, b) => b.get - a.get).forEach((o) => rows.push(P.hvRow(o, "")));
+  return rows.length ? `<div class="hpw-h">${esc(t("hp_you_have"))}</div><div class="bs-hv">${rows.join("")}</div>` : "";
+}
+// Rows by Gen (newest first), each Gen with its "out ~date" while it isn't out.
+function heroesByGen(list, rowHtml, head) {
+  const gens = [...new Set(list.map((x) => Number(x.r.hero.generation) || 0))].sort((a, b) => b - a);
+  return gens.map((g) => { const no = heroGenNotOut(g); return `<div class="hpw-gh"><b>${esc(t("hp_gen").replace("{g}", g))}</b>${no ? `<em>${esc(t("hp_out").replace("{d}", heroGenNotOutShort(no) || ""))}</em>` : ""}</div>${head || ""}${list.filter((x) => (Number(x.r.hero.generation) || 0) === g).map(rowHtml).join("")}`; }).join("");
+}
+// "Heroes" box window (owner, 8 Dec 2026, v8): Needed / You have / Short, the You have card, then
+// Hero · Own · General* · Need · Short by Gen with a total; tap a hero row = its own shards pop-up.
 function heroesShardSheet() {
   const P = HP_BP;
   if (!P) return;
-  const G = P.SH, gens = [...new Set(G.list.map((x) => Number(x.r.hero.generation) || 0))].sort((a, b) => b - a);
-  const own = G.have, gen = G.list.reduce((a, x) => a + x.gen, 0), fromM = Math.min(gen, Math.round(P.markGen || 0));
+  const G = P.SH, own = G.have, gen = G.list.reduce((a, x) => a + x.gen, 0);
   const N = (v) => esc(bsNbNum(Math.round(v)));
   const rowHtml = (x) => {
     const h = x.r.hero, nt = heroNowTgt(h, HEROES_DATA);
-    const sub = `${t("hp_gen").replace("{g}", Number(h.generation) || 0)} · ${x.r.unlock > 0 && x.r.step === 0 ? t("hp_unlock") : heroStepText(nt.s)} → ${nt.ts / 6}★`;
+    const sub = `${x.r.unlock > 0 && x.r.step === 0 ? t("hp_unlock") : heroStepText(nt.s)} → ${nt.ts / 6}★`;
     return `<tr data-hpsr="${esc(h.id)}"><td><span class="hpt-h">${heroShardPicHtml(h, "hpt-p")}<span><b>${esc(dataName(h.name))}</b><small>${esc(sub)}</small></span></span></td><td>${N(x.have)}</td><td class="g">${N(x.gen)}</td><td>${N(x.need)}</td><td>${x.short > 0 ? `<b class="bad">${N(x.short)}</b>` : `<b class="good">&#10003;</b>`}</td></tr>`;
   };
-  const body = gens.map((g) => `${gens.length > 1 ? `<tr class="hpt-gh"><td colspan="5">${esc(t("hp_gen").replace("{g}", g))}</td></tr>` : ""}${G.list.filter((x) => (Number(x.r.hero.generation) || 0) === g).map(rowHtml).join("")}`).join("");
+  const gens = [...new Set(G.list.map((x) => Number(x.r.hero.generation) || 0))].sort((a, b) => b - a);
+  const body = gens.map((g) => { const no = heroGenNotOut(g); return `<tr class="hpt-gh"><td colspan="3">${esc(t("hp_gen").replace("{g}", g))}</td><td colspan="2" class="o">${no ? esc(t("hp_out").replace("{d}", heroGenNotOutShort(no) || "")) : ""}</td></tr>${G.list.filter((x) => (Number(x.r.hero.generation) || 0) === g).map(rowHtml).join("")}`; }).join("");
   const tot = `<tr class="hpt-tot"><td>${esc(t("hp_total"))}</td><td>${N(own)}</td><td class="g">${N(gen)}</td><td>${N(G.need)}</td><td>${G.short > 0 ? `<b class="bad">${N(G.short)}</b>` : `<b class="good">&#10003;</b>`}</td></tr>`;
-  const gi = (n) => { const s = bpIcon({ name: n }); return s ? `<img src="${esc(s)}" alt="" />` : ""; };
-  const gname = "Mythic General Hero Shard", left = P.genLeft(gname);
-  const mk = P.num("Marks of Valor");
-  const boxes = `<div class="hpt-bx"><div><small>${esc(t("hp_gen_shards_h"))}</small><span>${gi(gname)}<span><b>${esc(t("hp_general_w"))}</b><em>1 &rarr; 1 · ${esc(left > 0 ? t("hp_n_left").replace("{n}", shortAmount(left)) : t("hp_all_used"))}</em></span><b>${N(P.num(gname))}</b></span></div>
-    <div><small>${esc(t("hp_marks_h"))}</small><span>${gi("Marks of Valor")}<span><b>${esc(t("hp_n_marks").replace("{n}", shortAmount(mk)))}</b><em>${esc(t("hp_marks_rate"))}</em></span><b>+${N(fromM)}</b></span></div></div>`;
-  const idle = (P.idle || []).length ? `<p class="hp-idle">${esc(t("hp_idle").replace("{list}", P.idle.map((x) => `${t(x.r === "Epic" ? "hp_epic" : "hp_rare")} ${shortAmount(x.n)}`).join(" · ")))}</p>` : "";
-  const haveSub = `<small class="hpt-hs">${esc(t("hp_have_split").replace("{o}", shortAmount(own)).replace("{g}", shortAmount(gen - fromM)).replace("{m}", shortAmount(fromM)))}</small>`;
-  const m = heroesSheet(t(G.list.length === 1 ? "hp_sh_title1" : "hp_sh_title").replace("{n}", G.list.length), gi(gname),
-    `${bsNeedBoxesHtml({ need: G.need, have: own + gen, short: G.short })}${haveSub}
+  const gname = "Mythic General Hero Shard";
+  const m = heroesSheet(t(G.list.length === 1 ? "hp_sh_title1" : "hp_sh_title").replace("{n}", G.list.length), P.icImg(gname),
+    `${bsNeedBoxesHtml({ need: G.need, have: own + gen, short: G.short })}${heroesHvCard(G.list, t("hp_own_shards_l"))}
      <table class="hpt"><thead><tr><th>${esc(t("hp_col_hero"))}</th><th>${esc(t("hp_col_own"))}</th><th>${esc(t("hp_col_general"))}*</th><th>${esc(t("hp_col_need"))}</th><th>${esc(t("hp_col_short"))}</th></tr></thead><tbody>${body}${tot}</tbody></table>
-     <p class="hpt-fn">${esc(t("hp_gen_foot"))}</p>${boxes}${idle}`);
+     <p class="hpt-fn">${esc(t("hp_gen_foot"))}</p>`);
   const prev = m.onclick;
   m.onclick = (ev) => {
     const r = ev.target.closest("[data-hpsr]");
@@ -16452,24 +16477,22 @@ function heroesSheet(title, pic, body) {
   m.style.display = "flex";
   return m;
 }
-// "Hero widgets": Needed / You have / Short, one row per hero, then what all of them share.
+// "Hero widgets" window (owner, 8 Dec 2026, v8): Needed / You have / Short, the You have card,
+// then each hero by Gen: troop · widget a → b, have / need, short (have = its own widgets + what the
+// plan's trades give it).
 function heroesGroupSheet() {
   const P = HP_BP;
   if (!P) return;
-  const G = P.WD, ic = (n) => { const s = bpIcon({ name: n }); return s ? `<img src="${esc(s)}" alt="" />` : ""; };
+  const G = P.WD;
+  const hv = (x) => Math.min(x.need, Math.round(x.have + (P.got[x.n] || 0)));
   const rowHtml = (x) => {
-    const h = x.r.hero, g = Number(h.generation) || 0, tk = troopDisplayName(reachTroopKey(h.troop_type || "Infantry"));
-    const sub = `${esc(t("hp_sh_sub").replace("{g}", g).replace("{t}", tk))} · ${esc(t("hp_widget_ab").replace("{a}", x.r.wLevel).replace("{b}", x.r.tW))}`;
-    return `<div class="hps-r">${heroWidgetPicHtml(h, "hps-w")}<span class="hps-n"><b>${esc(dataName(h.name))}</b><small>${sub}</small></span><span class="hps-v"><span>${esc(bsNbNum(x.have))} / ${esc(bsNbNum(x.need))}</span>${x.short > 0 ? `<b class="bad">${esc(t("hp_n_short").replace("{n}", bsNbNum(x.short)))}</b>` : `<b class="good">&#10003;</b>`}</span></div>`;
+    const h = x.r.hero, tk = troopDisplayName(reachTroopKey(h.troop_type || "Infantry"));
+    const sub = `${esc(tk)} · ${esc(t("hp_widget_ab").replace("{a}", x.r.wLevel).replace("{b}", x.r.tW))}`;
+    return `<div class="hps-r">${heroWidgetPicHtml(h, "hps-w")}<span class="hps-n"><b>${esc(dataName(h.name))}</b><small>${sub}</small></span><span class="hps-v"><span>${esc(bsNbNum(hv(x)))} / ${esc(bsNbNum(x.need))}</span>${x.short > 0 ? `<b class="bad">${esc(t("hp_n_short").replace("{n}", bsNbNum(x.short)))}</b>` : `<b class="good">&#10003;</b>`}</span></div>`;
   };
-  const shr = (n, sub, v) => `<div class="hps-shr">${ic(n)}<span><b>${esc(materialDisplayName(n))}</b><small>${esc(sub)}</small></span><b>${esc(shortAmount(v))}</b></div>`;
-  const shared = [
-    ...P.gens.map((n) => { const g = Number(n.replace(/\D/g, "")); return shr(n, t(genWidgetIcon(g) ? "hp_gen_box_only" : "hp_gen_only").replace(/\{g\}/g, g), P.num(n)); }),
-    shr("Widget Chest", t("hp_wc_any"), P.num("Widget Chest")),
-    shr("Mystery Points", t("hp_mp_rate"), P.num("Mystery Points")),
-  ].join("");
+  const have = G.list.reduce((a, x) => a + hv(x), 0);
   heroesSheet(t("hp_wd_title").replace("{n}", G.list.length), G.list[0] ? heroWidgetPicHtml(G.list[0].r.hero, "hps-w") : "",
-    `${bsNeedBoxesHtml({ need: G.need, have: G.have, short: G.short })}<div class="hps-list">${G.list.map(rowHtml).join("")}</div><div class="hps-sh"><div class="hps-shh">${esc(t("hp_shared_all").replace("{n}", G.list.length))}</div>${shared}</div>`);
+    `${bsNeedBoxesHtml({ need: G.need, have, short: G.short })}${heroesHvCard(G.list, t("hp_own_widgets_l"))}<div class="hps-list">${heroesByGen(G.list, rowHtml)}</div>`);
 }
 // The Lucky Wheel sheet (option A): the next wheel and its heroes, then the Budgets plan's table
 // (lwPlanSteps / lwTableHtml, the same as Budgets' Heroes window), from the plan Budgets follows.
