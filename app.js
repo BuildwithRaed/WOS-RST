@@ -2430,8 +2430,9 @@ const T = {
   pksw_g_pets: { en: "Pets" },
   pksw_g_experts: { en: "Experts" },
   pksw_later: { en: "coming later" },
-  pksw_new_heroes: { en: "New heroes unlock" },
-  pksw_new_pets: { en: "New pets unlock" },
+  pksw_new_heroes: { en: "Every new heroes unlock" },
+  pksw_new_pets: { en: "Every new pet unlock" },
+  pksw_next_is: { en: "next: {x}" },
   pksw_g_next: { en: "Coming next" },
   pksw_with: { en: "With {s}" },
   tl_src_own: { en: "From your new heroes date ({date} · Gen {g})" },
@@ -17638,9 +17639,32 @@ function packStartStops() {
 function packStartChoices() {
   const all = packStartStops(), g = all.find((x) => x.grp === "gen"), pt = all.find((x) => x.grp === "pets");
   const out = all.filter((x) => x.grp === "unl");
-  out.push({ id: "n:gen", label: t("pksw_new_heroes"), sub: g ? g.label : "", day: g ? g.day : null, grp: "next", img: "" });
-  out.push({ id: "n:pet", label: t("pksw_new_pets"), sub: pt ? pt.label : "", day: pt ? pt.day : null, grp: "next", img: pt ? pt.img : "" });
+  out.push({ id: "n:gen", label: t("pksw_new_heroes"), sub: g ? t("pksw_next_is").replace("{x}", g.label) : "", day: g ? g.day : null, grp: "next", img: "" });
+  out.push({ id: "n:pet", label: t("pksw_new_pets"), sub: pt ? t("pksw_next_is").replace("{x}", pt.label) : "", day: pt ? pt.day : null, grp: "next", img: pt ? pt.img : "" });
   return out;
+}
+// "New heroes unlock" / "New pets unlock" mean EVERY unlock (owner, 8 Dec 2026): the pack
+// comes each time new heroes / a new pet open in this state. Returns { day, reset }: the
+// running run (the last unlock, or the next one when none has happened) and the days to
+// the following unlock (84 a Gen; for pets the gap to the next pet, else one time).
+function packStartRepeat(id) {
+  if (id !== "n:gen" && id !== "n:pet") return null;
+  const now = stateAgeDay();
+  if (now == null) return null;
+  let days;
+  if (id === "n:gen") days = stateGenDaysFor(now);
+  else days = [...new Set((STATE_UNLOCKS || []).filter((u) => u.kind === "pets" && u.day != null && u.day !== "" && Number(u.day) >= 0).map((u) => Number(u.day)))];
+  days = days.filter((d) => d >= 0).sort((a, b) => a - b);
+  if (!days.length) return null;
+  let i = -1; days.forEach((d, k) => { if (d <= now) i = k; });
+  if (i < 0) i = 0;
+  const cur = days[i], nx = days[i + 1];
+  if (id === "n:gen") {
+    // New heroes come on a Monday, every 84 days (the new-heroes rule).
+    const st = stateDateOfDay(cur), mon = new Date(st.getTime() - ((st.getUTCDay() + 6) % 7) * 86400000);
+    return { day: packDayKey(mon), reset: 84 };
+  }
+  return { day: packDayKey(stateDateOfDay(cur)), reset: Math.max(1, nx != null ? nx - cur : 3000) };
 }
 function packStartStop(id) { return packStartChoices().find((x) => x.id === id) || packStartStops().find((x) => x.id === id) || null; }
 function packStartDate(id) {
@@ -17739,12 +17763,20 @@ function packLinkForBase(tableId, own) {
   };
   // Starts with a State Timeline stop: one run from that day (this state's own day).
   if (!trig && !template && !out.wheel && !out.newGen && typeof l.startWith === "string" && l.startWith) {
-    const sd = packStartDate(l.startWith);
     out.startWith = l.startWith;
     out.untilBought = l.untilBought !== false;
-    out.reset = 3000;
-    out.resetDay = packDayKey(sd || packStartOfToday());
-    out.window = out.untilBought ? 2000 : Math.max(1, out.window || 14);
+    const rep = packStartRepeat(l.startWith);
+    if (rep) {
+      // Every new heroes / every new pet: a run each time one unlocks; "until bought" = until the next one.
+      out.reset = rep.reset;
+      out.resetDay = rep.day;
+      out.window = out.untilBought ? 0 : Math.max(1, out.window || 14);
+    } else {
+      const sd = packStartDate(l.startWith);
+      out.reset = 3000;
+      out.resetDay = packDayKey(sd || packStartOfToday());
+      out.window = out.untilBought ? 2000 : Math.max(1, out.window || 14);
+    }
   }
   // Lucky Wheel packs: every wheel (days 2–4 of each SvS / KOI), from the running or next one.
   if (out.wheel && !template) {
