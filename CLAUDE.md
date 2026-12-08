@@ -901,6 +901,8 @@ Built on branch `claude/youthful-einstein-n9eoau`, now live. What it contains:
 
 **Translations for steps 168–169 (8 Dec 2026; step 171):** the English-only texts of steps 168–169 translated into all 16 lang files: 56 added (Budgets header tiles `b3_follow_short`, `b3_coming_short`, `b3t_*`; Packs counted filter `bpk_f_*`, `bpk_nu_*`, `bpk_untick_all`, `bpk_not_any`, `bpk_after`; Free now by page `fn_*`; Backpack hero shards by Gen `bp_*`; Scan / Scan packs Gen box `scan_new_bp`, `scan_gen_*`, `scan_owner_tag`, `pks1_gen_*`), none changed, 47 removed from T and every lang file as used nowhere since steps 168–169 (old Free now texts `cda_*` / `cdb_*` / `cdp_*` / `rch_first` / `rch_all_up` / `rch_with_trades`, old Budgets header `b3_flags`, `b3_follow`, `b3_follow_pick`, `b3_goals_n`, `b3_target`, `bpk_line`, old hero picker `backpack_add_hero`, `backpack_pick_hero`, `backpack_all_added`). Kept (built in code): `cda_s_*`, `adv_ord_*_sub`, `sal_apply_ch`, `pca_tr_*` and the other families. `LANG_FILES_VERSION` 152.
 
+**Heroes page folds remembered (owner, 8 Dec 2026; step 172):** the Gen folds (and Hide all / Show all) are saved per account in calc_state `heroes_folds` = { folds: { "g<gen>" / "up" / "old" / "g0": true open | false closed } } (`heroesFoldSave`, loaded once per visit, `HEROES_FOLD_LOADED`); folds never touched keep their default. Before, they were kept for the visit only and opened again after every refresh.
+
 ## Restore point before the big jump (owner, 7 Nov 2026)
 The owner is starting a big change. Everything up to PR #144 is the last known-good site: if the big change goes wrong, go back to the `main` commit that merged PR #144 (`git log origin/main --merges -1 --grep "#144"`) with a revert PR (never force-push `main`).
 - Code: index.html + app.css + app.js + admin.js, sw.js cache `wosrst-v2`, `LANG_FILES_VERSION` 73; run `node tools/stamp.js` after any app.js / app.css / admin.js edit (since Speed plan Step 5 it also writes the .min copies the site loads).
@@ -1160,3 +1162,4 @@ The owner is starting a big change. Everything up to PR #144 is the last known-g
 - Backpack hero shards grouped by Gen with the heroes' own shard pictures, Gen widget boxes for "Gen N Widgets" and single heroes' widgets (step 169, preview)
 - Scan reads a new Gen widget box by its S label (packs and Backpack), "New in your Backpack" card, owner can give the Gen its cleaned box picture (step 169, preview)
 - Translations for steps 168–169: Budgets header tiles, Packs counted filter, Free now by page, Backpack hero shards by Gen and the Scan Gen box in all 16 languages; 47 unused texts removed (step 171, LANG_FILES_VERSION 152)
+- Heroes page: folded Gens stay folded after a refresh (step 172)
