@@ -2429,6 +2429,7 @@ const T = {
   pksw_g_gen: { en: "New heroes" },
   pksw_g_pets: { en: "Pets" },
   pksw_g_experts: { en: "Experts" },
+  pksw_later: { en: "coming later" },
   pksw_with: { en: "With {s}" },
   tl_src_own: { en: "From your new heroes date ({date} · Gen {g})" },
   tl_src_change: { en: "Change" },
@@ -14327,7 +14328,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=898bdaa845",
   scan: "scan.min.js?v=2c2e8167f1",
-  packs: "packs.min.js?v=04b3f3c5a2",
+  packs: "packs.min.js?v=3cc2da0f16",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=820ca7c03a",
   budgets: "budgets.min.js?v=71cc768224",
@@ -17604,24 +17605,35 @@ function packDisplayTitle(fullTitle, name) {
 // link.untilBought (default true) = on sale from that day until bought; else `window` days.
 // Each state gets the pack on its own day (its state age); no state age = today.
 function packStartStops() {
-  const now = stateAgeDay(), out = [];
+  const now = stateAgeDay(), out = [], seen = new Set();
+  const expImg = {}; (EXPERTS_LIST || []).forEach((e) => { expImg[e.key] = e.img; });
+  const imgOf = (kind, name, key) => kind === "pets" ? (petImage(name) || petImage(String(name).replace(/-/g, "")) || "") : kind === "experts" ? (expImg[name] || "") : (typeof TL_ICONS !== "undefined" && TL_ICONS[String(key || name).toLowerCase()]) || "";
+  const upOf = (kind, name) => kind === "pets" ? petIsUpcoming(name) : kind === "experts" ? !!EXPERT_UPCOMING_GLOBAL[name] : false;
   (STATE_UNLOCKS || []).forEach((u) => {
-    if (!(u.day >= 0) || u.auto) return;
     const k = u.kind === "pets" ? "pets" : u.kind === "experts" ? "experts" : "unl";
-    // Pets: only new pets (not open yet in this state, or upcoming) (owner, 8 Dec 2026).
-    if (k === "pets" && !(petIsUpcoming(u.name) || now == null || Number(u.day) > now)) return;
-    const img = u.kind === "pets" ? (petImage(u.name) || "") : (typeof TL_ICONS !== "undefined" && TL_ICONS[String(u.key || u.name).toLowerCase()]) || "";
-    out.push({ id: "u:" + (u.key || u.name), label: u.kind === "pets" || u.kind === "experts" ? dataName(u.name) : (u.label || u.name), day: Number(u.day), grp: k, img });
+    const up = upOf(u.kind, u.name), hasDay = u.day != null && u.day !== "" && Number(u.day) >= 0;
+    if (!hasDay && !up) return;
+    if (u.auto && !up) return;
+    // Pets and experts: only new ones (not open yet in this state, or upcoming) (owner, 8 Dec 2026).
+    if (k !== "unl" && !(up || now == null || (hasDay && Number(u.day) > now))) return;
+    const id = "u:" + (u.key || u.name);
+    if (seen.has(id)) return; seen.add(id);
+    out.push({ id, label: k !== "unl" ? dataName(u.name) : (u.label || u.name), day: hasDay ? Number(u.day) : null, grp: k, img: imgOf(u.kind, u.name, u.key) });
   });
+  // Upcoming pets / experts with no row in the timeline yet
+  (siteConfig("upcoming_pets", []) || []).forEach((n) => { const id = "u:" + n; if (!seen.has(id)) { seen.add(id); out.push({ id, label: dataName(n), day: null, grp: "pets", img: imgOf("pets", n) }); } });
+  Object.keys(EXPERT_UPCOMING_GLOBAL || {}).forEach((n) => { if (!EXPERT_UPCOMING_GLOBAL[n]) return; const id = "u:" + n; if (!seen.has(id)) { seen.add(id); out.push({ id, label: dataName(n), day: null, grp: "experts", img: imgOf("experts", n) }); } });
   // New heroes: only the next new Gen (owner, 8 Dec 2026).
   const gds = stateGenDaysFor(now), sg = stateGenInfo(), ng = sg ? sg.gen + 1 : null;
   if (ng && gds[ng - 1] != null) out.push({ id: "g:" + ng, label: t("tl_gen_heroes").replace("{g}", ng), day: gds[ng - 1], grp: "gen", img: "" });
-  return out.sort((a, b) => a.day - b.day);
+  return out.sort((a, b) => (a.day == null ? 1e9 : a.day) - (b.day == null ? 1e9 : b.day));
 }
 function packStartStop(id) { return packStartStops().find((x) => x.id === id) || null; }
 function packStartDate(id) {
   const st = packStartStop(id);
   if (!st || stateAgeDay() == null) return null;
+  // No day yet (upcoming, "coming later"): not on sale until a day is set.
+  if (st.day == null) return new Date(packStartOfToday().getTime() + 2500 * 86400000);
   return stateDateOfDay(st.day);
 }
 function packLinkForBase(tableId, own) {
