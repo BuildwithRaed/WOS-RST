@@ -4349,6 +4349,17 @@ const T = {
   adv_ord_unlocks_sub: { en: "T12 Troop Unlock · Troop Skill · T11 Helios + Training" },
   adv_ord_march_sub: { en: "Solar Supremacy · Regimental Expansion · Flame Squad" },
   adv_ord_first: { en: "always first" },
+  adv_ord_first_s: { en: "first" },
+  adv_ord_rest: { en: "ranked with the rest" },
+  adv_ord_total_l: { en: "Total = Army power \u00d7 Formation \u00d7 your order" },
+  adv_ord_col: { en: "Order" },
+  adv_ord_col_tot: { en: "Total" },
+  adv_rk_by: { en: "Rank upgrades by" },
+  adv_sw_prio: { en: "My priorities" },
+  adv_sw_army: { en: "By Army power" },
+  adv_rk_same: { en: "\"Rank upgrades by\" is the same setting as Budgets \u203a Free now. \u21c5 (My priorities) opens your upgrade order with what 1% of each troop + stat is worth." },
+  adv_prices_btn: { en: "Prices" },
+  adv_prio_off_h: { en: "ranked with the rest" },
   adv_bn_tag: { en: "Best next" },
   adv_path_btn_pg: { en: "Your path \u00b7 {page} \u00b7 {n} steps" },
   adv_path_btn_pg1: { en: "Your path \u00b7 {page} \u00b7 1 step" },
@@ -4412,6 +4423,24 @@ const T = {
   adv_path_raise: { en: "Raise {what} target to {lv} to unlock {for}" },
   adv_path_blocked: { en: "{what} can't be planned with your targets yet" },
   adv_path_waits: { en: "needs {what} first" },
+  dash_sw_stats: { en: "Stats" },
+  dash_sw_battle: { en: "Battle" },
+  dash_bt_army: { en: "Army power" },
+  dash_bt_attack: { en: "Attack" },
+  dash_bt_defense: { en: "Defense" },
+  dash_bt_of_max: { en: "of max" },
+  dash_bt_atk_sub: { en: "ATK \u00d7 LETH" },
+  dash_bt_def_sub: { en: "DEF \u00d7 HP" },
+  dash_bt_strong_both: { en: "{troop} strongest in Attack and Defense" },
+  dash_bt_strong_a: { en: "{troop} strongest in Attack" },
+  dash_bt_strong_d: { en: "{troop} strongest in Defense" },
+  dash_bt_best: { en: "Best next" },
+  dash_bt_best_link: { en: "Best upgrades" },
+  dash_bt_none_short: { en: "\u2713 Done" },
+  dash_bt_of: { en: "of" },
+  dash_bt_tap: { en: "tap a troop" },
+  dash_bt_total: { en: "Total" },
+  dash_bt_form_desc: { en: "Each troop's share of your army. Army power and Best upgrades use it." },
   adv_form_title: { en: "Formation" },
   adv_form_sub: { en: "your army mix" },
   adv_form_reset: { en: "Reset to 33/33/33" },
@@ -6247,6 +6276,7 @@ function fitDashToScreen() {
   const el = document.getElementById("troopSections"), box = el && el.closest(".dash-fit");
   if (!el || !box) return;
   el.style.minHeight = ""; box.style.removeProperty("--sx");
+  if (el.querySelector(".dbt")) return; // Battle side: nothing stretched (the page may scroll)
   const dh3 = el.querySelector(".dh3");
   if (dh3) {
     // Phones: the 4 rows of troop boxes grow to fill the screen, so the footer starts
@@ -6941,6 +6971,7 @@ async function renderOverview(opts = {}) {
     ${visitorCan("quickpages") ? `<div id="quickRow" class="qk-wrap"></div>` : ""}
     <div id="stateAgeCard" class="dash-sec">${stateAgeCardHtml()}</div>
     ${dashTodayOn() ? `<div id="dashToday" class="dash-sec"></div>` : ""}
+    <div id="dashViewRow" class="dash-sec"></div>
     <div id="dashboardRoster" class="dash-sec"></div>
     <div id="troopSections" class="dash-sec2"></div>
   </div>`;
@@ -7049,11 +7080,10 @@ async function renderOverview(opts = {}) {
           const gens = TROOP_TYPES.map((t) => heroCatalog.find((h) => h.id === entryFor(t.key).heroId)).filter((h) => h && h.generation != null).map((h) => Number(h.generation));
           const topGen = gens.length ? Math.max(...gens) : null;
           const off = !allUsed || (topGen != null && !roster.maxTopGen);
-          return `<div id="rosterCollapseToggle" class="rc-head">
-          <h2 style="margin:0;">${esc(t("roster_heroes_title"))}</h2>
-          <button type="button" class="rc-gear${off ? " off" : ""}" data-rcset aria-label="${esc(t("rc_settings"))}" title="${esc(t("rc_settings"))}">&#9881;</button>
-        </div>
-        <div class="rc-set-ov" data-rcsetbd ${ROSTER_SET_OPEN ? "" : "hidden"}>
+          // A2: no "Roster" title; its ⚙ sits at the end of the Stats | Battle row (#dashViewRow).
+          DASH_RC_OFF = off;
+          document.querySelectorAll("#dashViewRow [data-rcset]").forEach((g) => g.classList.toggle("off", off));
+          return `<div class="rc-set-ov" data-rcsetbd ${ROSTER_SET_OPEN ? "" : "hidden"}>
           <div class="rc-set" role="dialog" aria-label="${esc(t("rc_settings"))}">
             <div class="rc-set-h"><b>${esc(t("rc_settings"))}</b>${closeXHtml("data-rcsetclose", "exp-x")}</div>
             <label class="rc-set-row"><span><b>${esc(t("count_in_dashboard"))}</b><small>${esc(t("rc_count_desc"))}</small></span><input type="checkbox" class="bset-sw" id="rosterUsedAll" ${allUsed ? "checked" : ""} /></label>
@@ -7096,7 +7126,6 @@ async function renderOverview(opts = {}) {
         </div>
       </div>`;
       // C1: ⚙ opens the roster settings sheet; ✕ or the dim edge closes it.
-      rosterEl.querySelectorAll("[data-rcset]").forEach((b) => b.addEventListener("click", () => { ROSTER_SET_OPEN = true; const ov = rosterEl.querySelector("[data-rcsetbd]"); if (ov) ov.hidden = false; }));
       rosterEl.querySelectorAll("[data-rcsetclose]").forEach((b) => b.addEventListener("click", () => { ROSTER_SET_OPEN = false; const ov = rosterEl.querySelector("[data-rcsetbd]"); if (ov) ov.hidden = true; }));
       { const ov = rosterEl.querySelector("[data-rcsetbd]"); if (ov) ov.addEventListener("click", (ev) => { if (ev.target === ov) { ROSTER_SET_OPEN = false; ov.hidden = true; } }); }
       // The roster is always shown (closed, the stats stretched to fill the screen).
@@ -7250,18 +7279,34 @@ async function renderOverview(opts = {}) {
         </button>`;
       }).join("")}
     </div>`).join("")}</div>
-    <div id="dashEnemy">${DASH_ENEMY_HTML}</div>
   </div>`;
-  sections.innerHTML = statsHtml();
+  // Battle side: each troop's Attack / Defense power from the same totals and max as the boxes.
+  const battleData = TROOP_TYPES.map((tt) => {
+    const g = (k) => 1 + (Number(statFor(tt.key, k).total) || 0) / 100, m = (k) => 1 + (Number(maxStatFor(tt.key, k)) || 0) / 100;
+    return { tr: reachTroopKey(tt.key), color: DASH_TROOP_COLORS[tt.key] || "var(--ice)", a: g("ATT") * g("DMG"), am: m("ATT") * m("DMG"), d: g("DEF") * g("HP"), dm: m("DEF") * m("HP") };
+  });
+  const statsBody = statsHtml();
+  const dvSaved = await Promise.all([loadCalcState("dash_view").catch(() => null), ensureUpgradeOrder()]).then(([v]) => v);
+  if (seq !== RENDER_SEQ) return;
+  let dashView = dvSaved && dvSaved.view === "battle" ? "battle" : "stats";
+  const drawSections = () => {
+    const vr = document.getElementById("dashViewRow");
+    if (vr) vr.innerHTML = dashViewSwHtml(dashView);
+    sections.innerHTML = dashView === "battle" ? dashBattleHtml(battleData) : `${statsBody}<div id="dashEnemy">${DASH_ENEMY_HTML}</div>`;
+    if (dashView === "battle") dashBattleFill(seq).catch((e) => console.warn("dashboard best next", e));
+  };
   // Best upgrades: the gap from max per troop + stat, the same numbers as these boxes.
-  try { const SK = { ATT: "Attack", DEF: "Defense", DMG: "Lethality", HP: "Health" }, g = {}; TROOP_TYPES.forEach((tt) => STATS.forEach((st) => { g[`${reachTroopKey(tt.key)}|${SK[st.key]}`] = { now: statFor(tt.key, st.key).total, max: maxStatFor(tt.key, st.key) }; })); advGapSet(g); advDashSet(Object.fromEntries(Object.entries(g).map(([k, v]) => [k, v.now])), Object.fromEntries(Object.entries(g).map(([k, v]) => [k, v.max]))); } catch (e) { /* not kept */ }
+  try { const SK = { ATT: "Attack", DEF: "Defense", DMG: "Lethality", HP: "Health" }, g = {}; TROOP_TYPES.forEach((tt) => STATS.forEach((st) => { g[`${reachTroopKey(tt.key)}|${SK[st.key]}`] = { now: statFor(tt.key, st.key).total, max: maxStatFor(tt.key, st.key) }; })); advGapSet(g); advDashSet(Object.fromEntries(Object.entries(g).map(([k, v]) => [k, v.now])), Object.fromEntries(Object.entries(g).map(([k, v]) => [k, v.max]))); if (!ADV_DASH || ADV_DASH.seq !== CALC_SAVE_SEQ) ADV_DASH = { seq: CALC_SAVE_SEQ, p: Promise.resolve(ADV_DASH_LAST) }; } catch (e) { /* not kept */ }
+  drawSections();
   statPassMemo = null; // first paint done - recompute fresh from here on
   // Enemy stats down (Gareth's Fearsome Reputation, pet skills): one slim card under the boxes, never in the totals.
   enemyStatsNow().then((list) => {
     if (seq !== RENDER_SEQ) return;
     const html = enemyCardHtml(list), h = document.getElementById("dashEnemy");
-    DASH_ENEMY_HTML = html;
+    DASH_ENEMY_HTML = html; DASH_ENEMY_LIST = list || [];
     if (h && h.innerHTML !== html) { h.innerHTML = html; fitDashToScreen(); }
+    const bf = document.querySelector("#troopSections [data-dbtenemy]"), bh = dbtEnemyHtml(DASH_ENEMY_LIST);
+    if (bf && bf.innerHTML !== bh) bf.innerHTML = bh;
   }).catch((e) => console.warn("enemy stats", e));
   fitDashToScreen();
 
@@ -7317,7 +7362,17 @@ async function renderOverview(opts = {}) {
           return { total, maxTotal, combined };
         };
   // One handler for every stat in the block.
+  const viewRow = document.getElementById("dashViewRow");
+  if (viewRow) viewRow.onclick = (ev) => {
+    const vw = ev.target.closest("[data-dashview]");
+    if (vw) { if (vw.dataset.dashview !== dashView) { dashView = vw.dataset.dashview; saveCalcState("dash_view", { view: dashView }); drawSections(); fitDashToScreen(); } return; }
+    if (ev.target.closest("[data-rcset]")) { ROSTER_SET_OPEN = true; const ov = document.querySelector("#dashboardRoster [data-rcsetbd]"); if (ov) ov.hidden = false; }
+  };
   sections.onclick = (ev) => {
+    if (ev.target.closest("[data-dbtform]")) { dashFormSheet(() => { if (seq === RENDER_SEQ) { drawSections(); fitDashToScreen(); } }); return; }
+    if (ev.target.closest("[data-dbtgo]")) { goToTab("bestupgrades"); return; }
+    const bn = ev.target.closest("[data-dbtbnr]");
+    if (bn) { const r = DASH_BN && DASH_BN.pick && DASH_BN.pick[bn.dataset.dbtbnr]; if (r) advOpenSheet(r); return; }
     const card = ev.target.closest("[data-drilldown]");
     if (!card) return;
     {
@@ -8295,11 +8350,24 @@ async function ensureUpgradeOrder() {
     const ok = Array.isArray(s.rows) && s.rows.length === UPGRADE_ORDER_DEFAULT.length && s.rows.every((r) => Array.isArray(r) && UPGRADE_ORDER_DEFAULT.some((d) => d[0] === r[0] && d[1] === r[1]));
     UPGRADE_ORDER = { mode: s.mode === "order" ? "order" : "best", rows: ok ? s.rows.map((r) => r.slice()) : UPGRADE_ORDER_DEFAULT.map((r) => r.slice()) };
     if (advFormOk(s.formation)) UPGRADE_ORDER.formation = { inf: Number(s.formation.inf), lan: Number(s.formation.lan), mar: Number(s.formation.mar) };
+    if (s.prioOff && typeof s.prioOff === "object" && (s.prioOff.unlock || s.prioOff.march)) UPGRADE_ORDER.prioOff = { unlock: !!s.prioOff.unlock, march: !!s.prioOff.march };
   }
   // One setting for Free now and Best upgrades: with no mode saved yet it starts on Best value.
   return UPGRADE_ORDER;
 }
 function saveUpgradeOrder() { saveCalcState("upgrade_order", UPGRADE_ORDER); }
+// Troop unlocks / march capacity "first" (the order sheet's two switches, upgrade_order.prioOff
+// = { unlock, march }, missing = both first). A priority key ("t12|Lancer|solar", "t11|…|Flame
+// Squad", "rc|…") → its kind: T12 Troop Unlock slots / Troop Skill and T11 Helios Unlock /
+// Training are unlocks; T12 Solar Supremacy, T11 Flame Squad and Research Center are march.
+function advPrioKind(key) {
+  const k = String(key), [pg, , node] = k.split("|");
+  if (pg === "t12") return node === "solar" ? "march" : "unlock";
+  if (pg === "t11") return /\|Flame Squad$/.test(k) ? "march" : "unlock";
+  return "march";
+}
+const advPrioOff = (kind) => !!(UPGRADE_ORDER.prioOff && UPGRADE_ORDER.prioOff[kind]);
+const advPrioFirst = (key) => !advPrioOff(advPrioKind(key));
 const BAR_HAVE = {};   // calcKey -> what the Backpack boxes count (after chests / hidden trades)
 const REACH_HOOKS = {}; // calcKey -> redraw the page's "can reach" marks
 const BAR_LAB = {};     // calcKey -> { rfc, left }: Research Lab Refined FC still to come this week ("Can do now")
@@ -8585,9 +8653,9 @@ function reachPlan(tracks, have, mode, rows, conv, opts) {
 // Flame Squad, Research Center Regimental Expansion.
 function reachIsPrio(pageKey, tr) {
   const raw = String((tr && tr.raw) || "");
-  if (pageKey === "t12_research") return ADV_T12_PRIO.includes(raw.split("|")[1]);
-  if (pageKey === "t11_helios") return /\|(Helios .* (Unlock|Training)|Flame Squad)$/.test(raw);
-  if (pageKey === "research_center") return /^Regimental Expansion /.test(raw);
+  if (pageKey === "t12_research") { const n = raw.split("|")[1]; return ADV_T12_PRIO.includes(n) && !advPrioOff(n === "solar" ? "march" : "unlock"); }
+  if (pageKey === "t11_helios") return /\|(Helios .* (Unlock|Training)|Flame Squad)$/.test(raw) && !advPrioOff(/\|Flame Squad$/.test(raw) ? "march" : "unlock");
+  if (pageKey === "research_center") return /^Regimental Expansion /.test(raw) && !advPrioOff("march");
   return false;
 }
 // reachPlan with the unlock / march tracks (prio(tr) true) planned first: a first plan takes
@@ -9662,24 +9730,8 @@ function advGapGet() {
   try { const v = JSON.parse(localStorage.getItem(`adv_gap_v1:${USER_ID}`) || "null"); if (v && typeof v === "object") ADV_GAP = v; } catch (e) { /* none */ }
   return ADV_GAP;
 }
-function advGapHtml() {
-  const gap = advGapGet();
-  if (!gap) return `<div class="panel"><div class="t12x-title">${esc(t("adv_gap_title"))}</div><p class="meta" style="margin:6px 0 10px;">${esc(t("adv_gap_none"))}</p><button type="button" class="btn small" data-advopen="overview">${esc(t("adv_open_dash"))} &#8250;</button></div>`;
-  const left = (tr) => ADV_STATS.reduce((a, s) => { const x = gap[`${tr}|${s}`]; return a + (x ? Math.max(0, x.max - x.now) : 0); }, 0);
-  const worst = PLX_TROOPS.slice().sort((a, b) => left(b) - left(a))[0];
-  if (!PLX_TROOP.adv) PLX_TROOP.adv = worst;
-  const tr = plxTroopOf("adv");
-  const boxes = `<div class="dh3-cols" style="grid-template-columns:repeat(4, minmax(0, 1fr));">${ADV_STATS.map((s) => {
-    const x = gap[`${tr}|${s}`] || { now: 0, max: 0 }, d = Math.max(0, x.max - x.now), pct = x.max > 0 ? Math.min(100, (x.now / x.max) * 100) : 0;
-    return `<div class="dh3-bx" style="--tc:${PLX_TROOP_COLORS[tr]}; cursor:default;"><span class="dh3-top"><span class="dh3-l">${ADV_SHORT[s]}</span>${d > 0.05 ? `<em>${bidiNum(d.toFixed(0))}</em>` : `<em class="ok">&#10003;</em>`}</span><b>${bidiNum(x.now.toFixed(0))}</b><span class="dh3-max">${bidiNum("/ " + x.max.toFixed(0))}</span><span class="dh3-bar"><i style="width:${pct}%;"></i></span></div>`;
-  }).join("")}</div>`;
-  return `<div class="panel" data-advgap><div class="t12x-title">${esc(t("adv_gap_title"))} <small class="meta" style="font-weight:600; text-transform:none; letter-spacing:0;">· ${esc(t("adv_gap_worst").replace("{troop}", troopDisplayName(worst)))}</small></div><p class="desc">${esc(t("adv_gap_desc"))}</p>${plxTroopSwitchHtml("adv", boxes)}</div>`;
-}
-// "How upgrades are ranked": one card for the sort (My order | Best value, shared with Free
-// now), the formation and the final weight of each troop + stat (what 1% of it counts as:
-// your Dashboard stat weight × formation, × the upgrade order's weight on My order). A box
-// opens how its number is made. Hide / Show kept on the account (calc_state bar_hidden "adv:weights").
-// The parts of one troop + stat's final weight.
+// The parts of one troop + stat's final weight (what 1% of it counts as: your Dashboard stat
+// weight × formation, × the upgrade order's weight on My priorities); the order sheet's Total.
 function advFinalW(k) {
   const w = advStatW(), F = advFormF(), tr = k.split("|")[0], ord = ADV_SET.mode !== "pure";
   const R = {};
@@ -9687,49 +9739,34 @@ function advFinalW(k) {
   const stat = w ? w[k] || 1 : 1, form = advFormEqual(advForm()) ? 1 : F[tr] || 1, o = ord ? advWeights()[k] || 1 : 1;
   return { stat, form, o, rank: R[k] || null, ord, fin: stat * form * o };
 }
-function advRankCardHtml() {
-  barFoldDefault("adv:weights");
-  const hid = BAR_SHOW_ALL["adv:weights"] === false, w = advStatW();
-  const fold = `<button type="button" class="g1-fold" data-g1fold="adv:weights" aria-expanded="${!hid}">${esc(t(hid ? "g1_show" : "g1_hide"))} ${hid ? "&#9662;" : "&#9652;"}</button>`;
-  const seg = `<span class="seg"><button type="button" data-advmode="prio" class="${ADV_SET.mode === "prio" ? "active" : ""}">${esc(t("adv_prio"))}</button><button type="button" data-advmode="pure" class="${ADV_SET.mode === "pure" ? "active" : ""}">${esc(t("adv_pure"))}</button></span>`;
-  const same = `<p class="pca-sb" style="margin:6px 0 0;">${esc(t("adv_same_free"))} ${visitorCan("cando") ? `<a href="#" data-advfree style="color:var(--ice); font-weight:700; text-decoration:none;">${esc(t("adv_same_free_l"))}</a>` : `<b>${esc(t("adv_same_free_l"))}</b>`}</p>`;
-  const fm = advForm(), fmEq = advFormEqual(fm), F = advFormF(), fv = (k) => (fm ? Number(fm[k]) : 100 / 3);
-  const formRow = `<div class="adv-form" data-advformbox>
-      <div class="adv-form-h"><span><b>${esc(t("adv_form_title"))}</b> <small class="meta">· ${esc(t("adv_form_sub"))}</small></span>${fmEq ? "" : `<button type="button" class="adv-form-reset" data-advformp="33.3/33.3/33.3">${esc(t("adv_form_reset"))}</button>`}</div>
-      <div class="adv-form-bx">${ADV_FORM_KEYS.map(([k, tr]) => `<label class="adv-form-c"><span><img src="${esc(`icons/troop-${tr.toLowerCase()}.png`)}" alt="" />${esc(troopDisplayName(tr))}</span><span class="adv-form-in"><input type="number" inputmode="decimal" min="0" max="100" step="0.1" data-advform="${k}" value="${esc(advFormPct(fv(k)))}" aria-label="${esc(troopDisplayName(tr))} %" /><i>%</i></span><small>×${F[tr].toFixed(1)}</small></label>`).join("")}</div>
-      <div class="adv-form-bar">${ADV_FORM_KEYS.map(([k, tr]) => `<i style="width:${fv(k).toFixed(2)}%; background:${PLX_TROOP_COLORS[tr]};"></i>`).join("")}</div>
-      <div class="adv-form-ps">${ADV_FORM_PRESETS.map((p) => { const on = p.split("/").every((x, i) => Math.abs(Number(x) - fv(ADV_FORM_KEYS[i][0])) < 0.5); return `<button type="button" class="adv-form-p${on ? " on" : ""}" data-advformp="${p}">${esc(p.replace(/33\.3/g, "33"))}</button>`; }).join("")}<span data-advformsum class="ok adv-form-sum">${esc(t("adv_form_ok"))}</span></div>
-    </div>`;
-  const ord = ADV_SET.mode !== "pure";
-  const grid = `<div class="adv-og-h"><span>${esc(t("adv_fw_title"))}</span><small class="meta">${esc(t("adv_fw_sub"))}</small></div>
-      <div class="adv-og"><span></span>${ADV_STATS.map((st) => `<span class="adv-og-c">${esc(ADV_SHORT[st])}</span>`).join("")}
-      ${PLX_TROOPS.map((tr) => `<span class="adv-og-t"><i style="background:${PLX_TROOP_COLORS[tr]};"></i>${esc(troopDisplayName(tr))}</span>${ADV_STATS.map((st) => { const k = `${tr}|${st}`, x = advFinalW(k); return `<button type="button" class="adv-og-x" data-advfw="${esc(k)}" aria-label="${esc(`${troopDisplayName(tr)} ${ADV_SHORT[st]} ×${x.fin.toFixed(2)}`)}"><b class="${x.fin >= 1 ? "adv-up" : "adv-dn"}">×${x.fin.toFixed(2)}</b><small>${esc(ord ? `#${x.rank || "—"}` : t("adv_fw_sf"))}</small></button>`; }).join("")}`).join("")}</div>
-      ${w ? "" : `<p class="pca-sb" style="margin:6px 0 0;">${esc(t("adv_wt_none"))} <a href="#" data-advopen="overview" style="color:var(--ice); font-weight:700; text-decoration:none;">${esc(t("adv_open_dash"))} &#8250;</a></p>`}
-      <p class="pca-sb" style="margin:8px 0 0;">${esc(t("adv_fw_less"))}</p>`;
-  return `<div class="panel adv-wt adv-rk${hid ? " g1-folded" : ""}">
-    <div class="adv-wt-hd"><span class="t12x-title adv-wt-t">${esc(t("adv_rk_title"))}</span>${fold}</div>
-    <p class="desc">${esc(t("adv_rk_desc"))}</p>
-    <div class="adv-sort"><span class="meta">${esc(t("adv_sort"))}</span>${seg}<button type="button" class="btn ghost small" data-advorder>&#8645; ${esc(t("adv_order"))}</button></div>
-    <div class="adv-wt-body">${same}${formRow}${grid}</div>
-    <button type="button" class="adv-rk-fold" data-advrkopen aria-label="${esc(t("g1_show"))}"><span class="adv-rk-fb">${ADV_FORM_KEYS.map(([k, tr]) => `<i style="width:${fv(k).toFixed(2)}%; background:${PLX_TROOP_COLORS[tr]};"></i>`).join("")}</span><span class="adv-rk-ft">${esc(t("adv_form_short").replace("{f}", advFormTxt(fm || { inf: 33.3, lan: 33.3, mar: 33.3 })))}</span><span class="adv-rk-fa" aria-hidden="true">&#8250;</span></button>
+// The Army power card (owner approved mock-up I4, 8 Dec 2026): "Rank upgrades by" (My priorities |
+// By Army power = upgrade_order.mode, shared with Free now; ⇅ the order sheet on My priorities),
+// then Army power by the formation (the Dashboard's Battle numbers: Attack = ATK × LETH,
+// Defense = DEF × HP, from its totals / max), Hide / Show (calc_state bar_hidden "adv:army")
+// folding the Enemy chips and the troop table.
+function advArmyData() {
+  const T = ADV_DASH_LAST, M = ADV_DASH_MAX;
+  if (!T || !M) return null;
+  return PLX_TROOPS.map((tr) => {
+    const g = (k) => 1 + (Number(T[`${tr}|${k}`]) || 0) / 100, m = (k) => 1 + (Number(M[`${tr}|${k}`]) || 0) / 100;
+    return { tr, color: PLX_TROOP_COLORS[tr], a: g("Attack") * g("Lethality"), am: m("Attack") * m("Lethality"), d: g("Defense") * g("Health"), dm: m("Defense") * m("Health") };
+  });
+}
+function advArmyCardHtml() {
+  const hid = BAR_SHOW_ALL["adv:army"] === false, ord = ADV_SET.mode !== "pure";
+  const b = (v, k) => `<button type="button" role="tab" aria-selected="${ADV_SET.mode === v}" data-advmode="${v}" class="${ADV_SET.mode === v ? "on" : ""}">${esc(t(k))}</button>`;
+  const rank = `<div class="adv-rkrow"><span class="adv-rkl">${esc(t("adv_rk_by"))}</span><div class="plx-tsw adv-rksw"><div class="plx-tsw-seg" role="tablist">${b("prio", "adv_sw_prio")}${b("pure", "adv_sw_army")}</div></div>${ord ? `<button type="button" class="adv-ordb" data-advorder aria-label="${esc(t("adv_order"))}" title="${esc(t("adv_order"))}">&#8645;</button>` : ""}</div>`;
+  const D = advArmyData();
+  if (!D) return `<div class="panel adv-wt adv-army">${rank}<p class="meta" style="margin:10px 0 8px;">${esc(t("adv_gap_none"))}</p><button type="button" class="btn small" data-advopen="overview">${esc(t("adv_open_dash"))} &#8250;</button></div>`;
+  const P = dbtParts(D);
+  const fold = `<button type="button" class="g1-fold" data-g1fold="adv:army" aria-expanded="${!hid}">${esc(t(hid ? "g1_show" : "g1_hide"))} ${hid ? "&#9662;" : "&#9652;"}</button>`;
+  return `<div class="panel adv-wt adv-army${hid ? " g1-folded" : ""}">
+    ${rank}
+    <div class="dbt-ch adv-armh"><b>&#9876; ${esc(t("dash_bt_army"))}</b>${P.chip}${fold}</div>
+    ${P.ar2}
+    <div class="adv-army-b"><div data-dbtenemy>${dbtEnemyHtml(DASH_ENEMY_LIST)}</div><div class="dbt-tbl">${P.rows}</div><div class="dbt-note">${P.note}</div></div>
   </div>`;
 }
-// A final weight box tapped: how its number is made (a small pop-over).
-function advFwPop(btn) {
-  mkPopClose();
-  const k = btn.dataset.advfw, [tr, st] = k.split("|"), x = advFinalW(k), fm = advForm(), pct = fm ? Number(fm[ADV_FORM_KEYS.find((y) => y[1] === tr)[0]]) : 100 / 3;
-  const row = (l, v) => `<div class="adv-fwp-r"><span>${esc(l)}</span><b>×${v.toFixed(2)}</b></div>`;
-  const pop = document.createElement("div");
-  pop.className = "mk-pop adv-fwp";
-  pop.setAttribute("role", "dialog");
-  pop.innerHTML = `<b class="t"><i style="background:${PLX_TROOP_COLORS[tr]};"></i>${esc(`${troopDisplayName(tr)} ${ADV_SHORT[st]}`)}</b>`
-    + row(t("adv_fw_stat"), x.stat) + row(t("adv_fw_form").replace("{p}", advFormPct(pct)), x.form) + (x.ord ? row(t("adv_fw_order").replace("{n}", x.rank || "—"), x.o) : "")
-    + `<div class="adv-fwp-r fin"><span>${esc(t("adv_fw_final"))}</span><b class="${x.fin >= 1 ? "adv-up" : "adv-dn"}">×${x.fin.toFixed(2)}</b></div>`
-    + `<div class="mk-ft">${esc(t("adv_fw_counts").replace("{what}", `${troopDisplayName(tr)} ${ADV_SHORT[st]}`).replace("{v}", (Math.round(x.fin * 100) / 100).toLocaleString("en-US")))}</div>`;
-  document.body.appendChild(pop);
-  placePop(pop, btn, { gap: 8, onPlace: tipArrow(pop, btn), away: mkPopClose });
-}
-let ADV_FW_FOR = null;
 let ADV_LAST = null;   // { steps, ranked } shown on the page
 // The page a list chip belongs to (its path, its Best next): null for All.
 const advChipPage = () => { if (ADV_SET.page === "all") return null; const tb = advTypeOf(ADV_SET.page).tab, p = ADV_PAGES.find((x) => x.tab === tb); return p ? p.key : null; };
@@ -9741,7 +9778,10 @@ const advBnWrap = (html) => `<div class="adv-bn">${html.replace('<span class="pc
 function advPageHtml(steps) {
   const R = advRank(steps), shown = ADV_SET.page === "all" ? R.buy : R.buy.filter((r) => r.type === ADV_SET.page);
   ADV_LAST = { steps, R };
-  const P = ADV_PRIO || [], ALL = ADV_SET.page === "all", PK = advChipPage();
+  // Troop unlocks / march capacity switched off in the order sheet (upgrade_order.prioOff) aren't
+  // pinned first: they have no % value, so they come after the % steps ("ranked with the rest").
+  const PA = ADV_PRIO || [], ALL = ADV_SET.page === "all", PK = advChipPage();
+  const P = PA.filter((x) => advPrioFirst(x.key)), PL = ALL ? PA.filter((x) => !advPrioFirst(x.key)) : [];
   let list = shown, prioList = ALL ? P : [];
   const listCount = t(shown.length === 1 ? "adv_n_up1" : "adv_n_ups").replace("{n}", shown.length);
   // Best next: All = troop unlocks / march first, else the best row; a page chip = that
@@ -9765,11 +9805,12 @@ function advPageHtml(steps) {
   const pathLabel = ALL ? t(NP === 1 ? "adv_path_btn1" : "adv_path_btn").replace("{n}", NP) : t(NP === 1 ? "adv_path_btn_pg1" : "adv_path_btn_pg").replace("{page}", navLabel(advPageOf(PK).tab)).replace("{n}", NP);
   const pathBtn = NP ? `<button type="button" class="pca-n adv-pth-btn" data-advpath="${esc(pathKey)}"><span>${esc(pathLabel)}</span><span aria-hidden="true">&#8250;</span></button>` : "";
   const chips = `<div class="cat-tabs pk-cat-row" data-advchips style="margin:2px 0 10px;"><button type="button" data-advpage="all" class="${ALL ? "active" : ""}">${esc(t("adv_all"))}</button>${R.types.map((ty) => `<button type="button" data-advpage="${ty.key}" class="${ADV_SET.page === ty.key ? "active" : ""}">${esc(advTypeName(ty.key))}</button>`).join("")}</div>`;
-  const doneHtml = ALL && !P.length ? `<p class="pca-note ok" style="margin:10px 0 0;">&#10003; ${esc(t("adv_p_done"))}</p>` : "";
+  const doneHtml = ALL && !PA.length ? `<p class="pca-note ok" style="margin:10px 0 0;">&#10003; ${esc(t("adv_p_done"))}</p>` : "";
   const prioHtml = prioList.length ? `<div class="pca-h">${esc(t("adv_p_list_h"))}</div>${prioList.map(advPrioRowHtml).join("")}` : "";
   const pctH = prioList.length && list.length ? `<div class="pca-h">${esc(t("adv_p_pct_h"))}</div>` : "";
-  const boxN = list.length + prioList.length;
-  const boxHtml = boxN ? `<div class="adv-lbox" data-advlbox>${prioHtml}${pctH}${advSlimListHtml(list)}</div><p class="pca-sb adv-lbox-n">${esc(boxN > 6 ? `${listCount} · ${t("adv_lbox_scroll")}` : listCount)}</p>` : bestHtml ? "" : `<div class="meta">${esc(t("adv_nothing"))}</div>`;
+  const lateHtml = PL.length ? `<div class="pca-h">${esc(t("adv_p_list_h"))} <small class="meta">· ${esc(t("adv_prio_off_h"))}</small></div>${PL.map(advPrioRowHtml).join("")}` : "";
+  const boxN = list.length + prioList.length + PL.length;
+  const boxHtml = boxN ? `<div class="adv-lbox" data-advlbox>${prioHtml}${pctH}${advSlimListHtml(list)}${lateHtml}</div><p class="pca-sb adv-lbox-n">${esc(boxN > 6 ? `${listCount} · ${t("adv_lbox_scroll")}` : listCount)}</p>` : bestHtml ? "" : `<div class="meta">${esc(t("adv_nothing"))}</div>`;
   const card = `<div class="panel" data-advlist>
       <div class="t12x-title adv-lh"><span>${esc(t("adv_title"))} <small class="meta" style="font-weight:600; text-transform:none; letter-spacing:0;">· ${esc(listCount)}</small></span><small class="meta" style="font-weight:600; text-transform:none; letter-spacing:0;">${esc(t(ADV_SET.mode === "pure" ? "adv_lh_you" : "adv_lh_order"))}</small></div>
       <p class="desc">${esc(t("adv_ranked_desc"))}</p>
@@ -9781,7 +9822,7 @@ function advPageHtml(steps) {
       ${advRsOffHtml()}
       <p class="pca-sb" style="margin:10px 0 0;">${esc(t("adv_legend"))}</p>
     </div>`;
-  return `<div class="page-head"><div><h2>${esc(t("adv_title"))}</h2><p class="desc">${esc(t("adv_desc"))}</p></div></div>${advTypesBtnHtml()}${advGapHtml()}${advRankCardHtml()}${card}`;
+  return `<div class="page-head"><div><h2>${esc(t("adv_title"))}</h2><p class="desc">${esc(t("adv_desc"))} ${esc(t("adv_rk_same"))}</p></div>${advTypesBtnHtml()}</div>${advArmyCardHtml()}${card}`;
 }
 // "Price by upgrade type · reference": a slim button right under the title; the list opens in
 // its window (advOpenTypesSheet).
@@ -9790,7 +9831,7 @@ function advTypesRowsHtml(list) {
   return list.map((x) => `<details class="pca-pk"><summary>${advPic(x.img)}<span class="pca-mid"><span class="pca-nm">${esc(x.name)}</span><span class="pca-sb">${esc(`${x.n > 1 && x.hi - x.lo > 0.005 ? t("adv_r_range").replace("{a}", f(x.lo)).replace("{b}", f(x.hi)) : t("adv_r_one").replace("{a}", f(x.lo))} · ${x.note}`)}</span></span><b class="pca-pr">${advPillHtml(x.mid)}</b></summary></details>`).join("");
 }
 function advTypesBtnHtml() {
-  return `<button type="button" class="pca-n adv-pth-btn adv-ty-btn" data-advtypesmore><span><span class="adv-ty-ic" aria-hidden="true">&#128202;</span>${esc(t("adv_types"))}</span><span aria-hidden="true">&#8250;</span></button>`;
+  return `<button type="button" class="hd-btn adv-ty-hd" data-advtypesmore><span aria-hidden="true">&#128202;</span>${esc(t("adv_prices_btn"))} &#8250;</button>`;
 }
 // "Your path · all pages": each page's own path (every expert), merged into one list: unlocks /
 // march capacity (and what they wait for) first, then (Goals first) your goals, then the runs by
@@ -9802,7 +9843,7 @@ async function advPathDataAll(opts = {}) {
   const prioAll = await advPathPrio(), tt = await advPathPrioTT();
   const keys = [...new Set(ADV_PAGES.map((p) => p.key))];
   const cores = keys.map((k) => { try { return advPathCore(k, R, prioAll, tt, { all: true, max: !!opts.max, tags: true }); } catch (e) { console.warn("best path", k, e); return null; } }).filter(Boolean);
-  const tierOf = (r) => (r.prio ? 0 : 1);
+  const tierOf = (r) => (r.prio ? (advPrioFirst(r.prio.key) ? 0 : 2) : 1);
   const subOf = (r) => (r.prio ? (r.prio.per != null && Number.isFinite(r.prio.per) ? r.prio.per : -1) : Number.isFinite(r.per) ? r.per : Infinity);
   const merge = (lists) => {
     // A run tagged "needed for …" travels with the run it is for.
@@ -9895,9 +9936,10 @@ function advDraw(opts = {}) {
 async function renderBestUpgradesPage() {
   const seq = RENDER_SEQ, content = document.getElementById("content");
   await Promise.all([ensureUpgradeOrder(), ensureBarHidden()]);
-  const [steps, prio] = await Promise.all([advSteps(), advPriority().catch((e) => { console.warn("best upgrades: priority", e); return []; })]);
+  const [steps, prio, , enemy] = await Promise.all([advSteps(), advPriority().catch((e) => { console.warn("best upgrades: priority", e); return []; }), advDashTotals(), enemyStatsNow().catch(() => null)]);
   if (seq !== RENDER_SEQ) return;
   ADV_PRIO = prio;
+  if (Array.isArray(enemy)) DASH_ENEMY_LIST = enemy;
   ADV_LAST = { steps, R: advRank(steps) };
   ADV_PATH_LAST.all = await advPathDataAll().catch((e) => { console.warn("best path", e); return null; });
   if (seq !== RENDER_SEQ) return;
@@ -10409,8 +10451,9 @@ function advPathResearch(pageKey, tracks, prio, tt, key, opts = {}) {
     steps.forEach((y) => { if (lvNow(y.k) >= y.l) return; placed.set(y.k, y.l); const pf = y.k === k ? "" : pfor; out.push(y.s ? { tr: y.tr, s: y.s, why: y.k === k ? "" : label, g: flag, pf } : { pk: y.pk, x: y.x, why: y.k === k ? "" : label, g: flag, pf }); });
     return true;
   };
-  // Unlocks / march capacity first, each after what it waits for.
-  (prio || []).forEach((x) => {
+  // Unlocks / march capacity first, each after what it waits for (those switched off in the
+  // order sheet are placed after the stat steps the same way).
+  const placePrio = (x) => {
     const lbl = `${x.base} ${x.lvTo}`;
     pfor = x.add > 0 || ttBy.has(x.key) && (ttBy.get(x.key).add || 0) > 0 ? "march" : "unlock";
     // Up to the node's target (march capacity to its target, not only the next level).
@@ -10418,9 +10461,12 @@ function advPathResearch(pageKey, tracks, prio, tt, key, opts = {}) {
     let ok = true;
     for (const [rk, rl] of advResNeeds(x.key, x.lvTo, nodes)) if (!commit(rk, rl, lbl)) { ok = false; break; }
     if (ok) out.push({ pk: x.key, x: { ...x, lv: x.lvTo, node: x }, why: "" });
-  });
+  };
+  (prio || []).filter((x) => advPrioFirst(x.key)).forEach(placePrio);
   pfor = "";
-  const runs = advPathOrder(tracks, key, { out, plan: (k, lv, tmp) => plan(k, lv, tmp, true), commit, done });
+  let runs = advPathOrder(tracks, key, { out, plan: (k, lv, tmp) => plan(k, lv, tmp, true), commit, done });
+  const late = (prio || []).filter((x) => !advPrioFirst(x.key));
+  if (late.length) { late.forEach(placePrio); pfor = ""; runs = advPathRuns(out, key === "ypp" ? "yg" : "wg"); }
   // Stat steps that can't come at all (their research isn't in the targets): say what they wait for.
   if (!opts.max) tracks.forEach((tr) => {
     const left = tr.steps.find((s) => lvNow(tr.track) < s.hi), info = advResKey(tr.track);
@@ -11076,30 +11122,13 @@ document.addEventListener("click", (ev) => {
   if (TAB !== "bestupgrades") return;
   const pgb = ev.target.closest("[data-advpage]");
   if (pgb) { ADV_SET.page = pgb.dataset.advpage; advDraw(); return; }
-  const fw = ev.target.closest("[data-advfw]");
-  if (fw) { ev.preventDefault(); if (document.querySelector(".adv-fwp") && ADV_FW_FOR === fw) { mkPopClose(); ADV_FW_FOR = null; } else { advFwPop(fw); ADV_FW_FOR = fw; } return; }
   const md = ev.target.closest("[data-advmode]");
   if (md) { if (ADV_SET.mode !== md.dataset.advmode) { ADV_SET.mode = md.dataset.advmode; advDraw(); } return; }
   const pr = ev.target.closest("[data-advprio]");
   if (pr) { ev.preventDefault(); advOpenPrioSheet(pr.dataset.advprio, "next"); return; }
   if (ev.target.closest("[data-advtypesmore]")) { advOpenTypesSheet().catch((e) => console.warn("value by type", e)); return; }
-  if (ev.target.closest("[data-advrkopen]")) { const f = ev.target.closest(".adv-rk")?.querySelector(".adv-wt-hd [data-g1fold]"); if (f) f.click(); return; }
+  if (ev.target.closest("[data-dbtform]")) { dashFormSheet(() => { if (TAB === "bestupgrades") advDraw(); }); return; }
   if (ev.target.closest("[data-advorder]")) { cdaOrderSheet({ weights: true, after: advDraw }); return; }
-  const fp = ev.target.closest("[data-advformp]");
-  if (fp) { const v = fp.dataset.advformp.split("/").map(Number); advFormSet({ inf: v[0], lan: v[1], mar: v[2] }); advDraw(); return; }
-  const tw = ev.target.closest("[data-advgap] [data-tswtroop]");
-  if (tw) { PLX_TROOP.adv = tw.dataset.tswtroop; advDraw(); }
-});
-// Formation boxes: saved when the three add up to 100% (else a warning, the last good one stays).
-document.addEventListener("change", (ev) => {
-  const inp = ev.target.closest && ev.target.closest("[data-advform]");
-  if (!inp || TAB !== "bestupgrades") return;
-  const box = inp.closest("[data-advformbox]"), f = {};
-  ADV_FORM_KEYS.forEach(([k]) => { const el = box.querySelector(`[data-advform="${k}"]`); f[k] = Math.max(0, Number(el && el.value) || 0); });
-  const sum = f.inf + f.lan + f.mar, msg = box.querySelector("[data-advformsum]");
-  if (Math.abs(sum - 100) > 0.5) { if (msg) { msg.className = "bad adv-form-sum"; msg.textContent = t("adv_form_bad").replace("{n}", advFormPct(sum)); } return; }
-  advFormSet(f);
-  advDraw();
 });
 document.addEventListener("keydown", (ev) => {
   if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches && ev.target.matches("#content [data-advgrp]")) { ev.preventDefault(); advOpenRankGrp(ev.target.dataset.advgrp); return; }
@@ -11537,7 +11566,7 @@ function cdaAdvInputs() {
 }
 let CDA_R_MEMO = null;
 function cdaAdvR(steps) {
-  const sig = `${UPGRADE_ORDER.mode}|${JSON.stringify(UPGRADE_ORDER.rows)}|${JSON.stringify(UPGRADE_ORDER.formation || null)}|${ADV_OWN ? 1 : 0}|${ADV_DASH_LAST ? 1 : 0}`;
+  const sig = `${UPGRADE_ORDER.mode}|${JSON.stringify(UPGRADE_ORDER.rows)}|${JSON.stringify(UPGRADE_ORDER.formation || null)}|${JSON.stringify(UPGRADE_ORDER.prioOff || null)}|${ADV_OWN ? 1 : 0}|${ADV_DASH_LAST ? 1 : 0}`;
   if (CDA_R_MEMO && CDA_R_MEMO.steps === steps && CDA_R_MEMO.sig === sig) return CDA_R_MEMO.R;
   const R = advRank(steps);
   CDA_R_MEMO = { steps, sig, R };
@@ -11557,7 +11586,7 @@ function cdaPathOrder(keys) {
       runs = advPathCore(ak, R, v.prio, v.tt, { all: true }).runs;
     } catch (e) { console.warn("free now path", ck, e); return; }
     if (!runs.length) return;
-    const lastPrio = runs.map((r) => !!r.prio).lastIndexOf(true);
+    const lastPrio = runs.map((r) => !!r.prio && advPrioFirst(r.prio.key)).lastIndexOf(true);
     // Free now ignores goals (owner, step 168): unlocks / march first, then the lowest $ per 1%.
     const keyOf = runs.map((r, i) => (i <= lastPrio ? -Infinity : Number.isFinite(r.per) ? r.per : Infinity));
     lists.push({ ck, ak, pi, runs, keyOf, ends, at: 0 });
@@ -11598,7 +11627,7 @@ function cdaRun(opts) {
   return { plan, tracks, have, pages };
 }
 function cdaPlan() {
-  const sig = `${CDA_ADV && CDA_ADV.v ? CDA_ADV.seq : "-"}|${ADV_OWN ? 1 : 0}${ADV_DASH_LAST ? 1 : 0}|${JSON.stringify(UPGRADE_ORDER.formation || null)}|${UPGRADE_ORDER.mode}|${JSON.stringify(UPGRADE_ORDER.rows)}|${CDA_PAGES.map((pg) => (budgetPageSetUp(pg.key) ? 1 : 0)).join("")}|${CDA_SET.packs}|${CDA_LOADED}`;
+  const sig = `${CDA_ADV && CDA_ADV.v ? CDA_ADV.seq : "-"}|${ADV_OWN ? 1 : 0}${ADV_DASH_LAST ? 1 : 0}|${JSON.stringify(UPGRADE_ORDER.formation || null)}|${JSON.stringify(UPGRADE_ORDER.prioOff || null)}|${UPGRADE_ORDER.mode}|${JSON.stringify(UPGRADE_ORDER.rows)}|${CDA_PAGES.map((pg) => (budgetPageSetUp(pg.key) ? 1 : 0)).join("")}|${CDA_SET.packs}|${CDA_LOADED}`;
   if (CDA_PLAN_MEMO && CDA_PLAN_MEMO.sig === sig) return CDA_PLAN_MEMO;
   const main = cdaRun();
   // With the packs on, the plan without them shows which pages the packs help.
@@ -12116,8 +12145,9 @@ function cdaOrderSheet(opts = {}) {
     m.innerHTML = `<div class="modal-box adm-sheet cando-box" role="dialog" aria-modal="true" aria-label="${esc(t("cando_order"))}">
       <div class="cando-hd"><b>${esc(t("cando_order"))}</b>${closeXHtml("data-cdx")}</div>
       <div class="cando-oh"><span class="meta cando-desc">${esc(t("cando_drag_hint"))}</span><span class="cando-ob">${arrangeBtnHtml("upgrade_order")}<button type="button" class="btn ghost small" data-cdreset>${esc(t("rch_order_reset"))}</button></span></div>
-      ${opts.weights ? `<div class="cando-ord" style="margin-bottom:6px;">${["adv_ord_unlocks", "adv_ord_march"].map((k) => `<div class="rch-ord-row"><b>&#128274;</b><span>${esc(t(k))}<small class="meta" style="display:block; font-weight:400;">${esc(t(k + "_sub"))}</small></span><small class="meta">${esc(t("adv_ord_first"))}</small></div>`).join("")}</div>` : ""}
-      <div class="cando-ord"${arrangeHostAttr("upgrade_order")}>${UPGRADE_ORDER.rows.map(([troop, stat], i) => `<div class="rch-ord-row" data-cdrow="${i}" data-cdkey="${esc(troop + "|" + stat)}"><b>${i + 1}</b><span style="color:${CANDO_COLORS[troop] || "inherit"};">${esc(troopDisplayName(troop))}</span><span class="st">${esc(ABBR[stat] || stat)}</span>${opts.weights ? `<small class="meta">&times;${advOrderW(i).toFixed(2)}</small>` : ""}${dsHandleHtml("data-cddrag")}</div>`).join("")}</div>
+      ${opts.weights ? `<p class="cando-tot-l">${esc(t("adv_ord_total_l"))}</p>
+      <div class="cando-ord cando-prio" style="margin-bottom:6px;">${[["unlock", "adv_ord_unlocks"], ["march", "adv_ord_march"]].map(([kind, k]) => { const on = !advPrioOff(kind); return `<label class="rch-ord-row${on ? "" : " off"}"><b>${on ? "&#128274;" : ""}</b><span>${esc(t(k))}<small class="meta" style="display:block; font-weight:400;">${esc(t(k + "_sub"))}</small></span><span class="cando-psw"><input type="checkbox" class="pkv-sw" data-cdprio="${kind}" ${on ? "checked" : ""} aria-label="${esc(t(k))}" /><small class="${on ? "on" : ""}">${esc(t(on ? "adv_ord_first_s" : "adv_ord_rest"))}</small></span></label>`; }).join("")}</div>` : ""}
+      <div class="cando-ord${opts.weights ? " cando-tot" : ""}"${arrangeHostAttr("upgrade_order")}>${opts.weights ? `<div class="rch-ord-row cando-th"><b></b><span></span><span class="st"></span><small>${esc(t("adv_ord_col"))}</small><small class="tt">${esc(t("adv_ord_col_tot"))}</small><i class="ds-ph"></i></div>` : ""}${UPGRADE_ORDER.rows.map(([troop, stat], i) => { const fin = opts.weights ? (() => { const x = advFinalW(`${reachTroopKey(troop)}|${stat}`); return x.stat * x.form * advOrderW(i); })() : 0; return `<div class="rch-ord-row" data-cdrow="${i}" data-cdkey="${esc(troop + "|" + stat)}"><b>${i + 1}</b><span style="color:${CANDO_COLORS[troop] || "inherit"};">${esc(troopDisplayName(troop))}</span><span class="st">${esc(ABBR[stat] || stat)}</span>${opts.weights ? `<small class="meta">&times;${advOrderW(i).toFixed(2)}</small><small class="tt">&times;${fin.toFixed(2)}</small>` : ""}${dsHandleHtml("data-cddrag")}</div>`; }).join("")}</div>
       <div class="cando-foot"><button type="button" class="btn cando-done" data-cdx>${esc(t("gs_done"))}</button></div>
     </div>`;
     m.querySelectorAll("[data-cddrag]").forEach((h) => dragSort(h, {
@@ -12130,6 +12160,14 @@ function cdaOrderSheet(opts = {}) {
   m.onclick = (ev) => {
     if (ev.target === m || ev.target.closest("[data-cdx]")) { m.style.display = "none"; return; }
     if (ev.target.closest("[data-cdreset]")) { UPGRADE_ORDER.rows = UPGRADE_ORDER_DEFAULT.map((r) => r.slice()); changed(); }
+  };
+  m.onchange = (ev) => {
+    const sw = ev.target.closest && ev.target.closest("[data-cdprio]");
+    if (!sw) return;
+    const off = { ...(UPGRADE_ORDER.prioOff || {}) };
+    off[sw.dataset.cdprio] = !sw.checked;
+    if (off.unlock || off.march) UPGRADE_ORDER.prioOff = { unlock: !!off.unlock, march: !!off.march }; else delete UPGRADE_ORDER.prioOff;
+    changed();
   };
   draw();
   m.style.display = "flex";
@@ -28170,6 +28208,148 @@ function petSkillRowHtml(pet, from, to) {
 // Budgets: enemy stats a page's targets change ({ calcKey: [{ k, a, b, who }] }, set by budgetStatDeltasMore).
 const BUDGET_ENEMY = {};
 let DASH_ENEMY_HTML = ""; // the Dashboard's Enemy stats down card (kept for its redraws)
+// ---- Dashboard "Stats | Battle" (owner approved mock-up A3, 8 Dec 2026) ----
+// Battle = each troop's Attack power (1 + ATK%) × (1 + LETH%) and Defense power
+// (1 + DEF%) × (1 + HP%) from the Dashboard's own totals and max; Army power = the same
+// averaged by the formation (calc_state upgrade_order.formation, shared with Best upgrades);
+// Best next = per troop the Best upgrades step with the lowest price per weighted 1% on
+// that troop. The switch is kept per person in calc_state "dash_view" = { view: "battle" }.
+let DASH_BN = null; // { seq, pick: { Infantry: row } } (Best next rows, filled after the draw)
+const dbtX = (v) => bidiNum(`×${(Math.round(v * 10) / 10).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`);
+const dbtPct = (a, b) => (b > 0 ? Math.min(100, (a / b) * 100) : 0);
+const dbtP1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
+function dbtShares() {
+  const f = advForm(), o = {};
+  ADV_FORM_KEYS.forEach(([k, tr]) => { o[tr] = f ? Number(f[k]) / 100 : 1 / 3; });
+  return o;
+}
+function dashViewSwHtml(view) {
+  const b = (v, k) => `<button type="button" role="tab" aria-selected="${view === v}" data-dashview="${v}" class="${view === v ? "on" : ""}">${esc(t(k))}</button>`;
+  // A2: the switch sits above the roster, the roster's ⚙ (its settings sheet) small at its end.
+  return `<div class="dbt-swrow"><div class="plx-tsw dbt-sw"><div class="plx-tsw-seg" role="tablist">${b("stats", "dash_sw_stats")}${b("battle", "dash_sw_battle")}</div></div><button type="button" class="rc-gear dbt-gear${DASH_RC_OFF ? " off" : ""}" data-rcset aria-label="${esc(t("rc_settings"))}" title="${esc(t("rc_settings"))}">&#9881;</button></div>`;
+}
+let DASH_RC_OFF = false; // a roster setting is off (amber dot on the ⚙ in the switch row)
+let DASH_ENEMY_LIST = []; // the Enemy stats list (chips in the Army power card on the Battle side)
+function dbtEnemyHtml(list) {
+  if (!list || !list.length) return "";
+  return `<div class="dbt-enf" title="${esc(t("enemy_card_note"))}"><span class="dbt-enc">${list.map((x) => `<span class="enemy-chip">${esc(`${enemyShort(x.k)} ${enemyPct(x.v)}`)} <small>${esc(x.who)}</small></span>`).join("")}</span><span class="dbt-enn">${esc(t("enemy_card_note"))}</span></div>`;
+}
+// "Infantry Jacket T6 ★1 → T6 ★1.1" → "Jacket ★1.1" (the full name stays in the cell's title).
+function dbtShortStep(r, tr) {
+  let n = String(advLineName(r) || "");
+  [tr, troopDisplayName(tr), `${tr}s`].forEach((w) => { if (w) n = n.replace(new RegExp(`^${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s+`, "i"), ""); });
+  const m = n.split(/\s*(?:→|->)\s*/);
+  if (m.length < 2) return n;
+  const words = m[0].split(/\s+/).filter((w) => !/[0-9★]/.test(w));
+  const lv = m[1].split(/\s+/).pop();
+  return `${words.join(" ")} ${lv}`.trim();
+}
+const dbtStar = (on) => (on ? ` <span class="dbt-st" aria-hidden="true">&#9733;</span>` : "");
+// The Army power parts, shared by the Dashboard's Battle side and Best upgrades' Army power card.
+// D = [{ tr: "Infantry" | "Lancer" | "Marksman", color, a, am, d, dm }]
+function dbtParts(D) {
+  const S = dbtShares(), f = advForm();
+  const army = (k) => D.reduce((s, x) => s + (S[x.tr] || 0) * x[k], 0);
+  const A = army("a"), Am = army("am"), Df = army("d"), Dm = army("dm");
+  const ia = D.reduce((b, x, i) => (x.a > D[b].a ? i : b), 0), id = D.reduce((b, x, i) => (x.d > D[b].d ? i : b), 0);
+  const nm = (x) => `<b style="color:${x.color};">${esc(troopDisplayName(x.tr))}</b>`;
+  const lead = ia === id ? t("dash_bt_strong_both").replace("{troop}", nm(D[ia]))
+    : `${t("dash_bt_strong_a").replace("{troop}", nm(D[ia]))} · ${t("dash_bt_strong_d").replace("{troop}", nm(D[id]))}`;
+  const others = D.filter((x, i) => !(i === ia && i === id)).map((x) => `${esc(troopDisplayName(x.tr))} ${bidiNum(`${dbtP1(dbtPct(x.a, D[ia].a))}% / ${dbtP1(dbtPct(x.d, D[id].d))}%`)}`);
+  const fv = (k) => (f ? Number(f[k]) : 100 / 3);
+  const chip = `<button type="button" class="dbt-fchip" data-dbtform><span class="dbt-fb">${ADV_FORM_KEYS.map(([k, tr]) => `<i style="flex:${fv(k).toFixed(2)}; background:${PLX_TROOP_COLORS[tr]};"></i>`).join("")}</span><span>${esc(t("adv_form_short").replace("{f}", advFormTxt(f || { inf: 33.3, lan: 33.3, mar: 33.3 })))} &#8250;</span></button>`;
+  const ab = (ic, lab, v, m) => { const p = dbtPct(v, m); return `<div class="dbt-ab"><span class="l">${ic} ${esc(t(lab))}</span><b>${bidiNum(`${dbtP1(p)}%`)} <small>${esc(t("dash_bt_of_max"))}</small></b><span class="x">${dbtX(v)} / ${dbtX(m)}</span><span class="dbt-tb"><i style="width:${p.toFixed(1)}%;"></i></span></div>`; };
+  const cell = (x, v, m, star) => { const p = dbtPct(v, m); return `<div class="dbt-td" style="--tc:${x.color};" title="${esc(troopDisplayName(x.tr))}"><b>${bidiNum(`${dbtP1(p)}%`)}${star}</b><span class="x">${dbtX(v)}</span><span class="x">${esc(t("dash_bt_of"))} ${dbtX(m)}</span><span class="dbt-tb"><i style="width:${p.toFixed(1)}%;"></i></span></div>`; };
+  const both = ia === id;
+  const head = `<div class="dbt-th"></div>${D.map((x, i) => `<div class="dbt-th" style="color:${x.color};">${esc(troopDisplayName(x.tr))}${dbtStar(both && i === ia)}</div>`).join("")}`;
+  const row = (lab, sub, k, km, best) => `<div class="dbt-tl"><b>${esc(t(lab))}</b><span>${esc(t(sub))}</span></div>${D.map((x, i) => cell(x, x[k], x[km], !both && i === best ? dbtStar(true) : "")).join("")}`;
+  return {
+    chip,
+    ar2: `<div class="dbt-ar2">${ab("&#9876;", "dash_bt_attack", A, Am)}${ab("&#128737;", "dash_bt_defense", Df, Dm)}</div>`,
+    rows: `${head}${row("dash_bt_attack", "dash_bt_atk_sub", "a", "am", ia)}${row("dash_bt_defense", "dash_bt_def_sub", "d", "dm", id)}`,
+    note: `&#9733; ${lead}${others.length ? ` · ${others.join(" · ")}` : ""}`,
+  };
+}
+function dashBattleHtml(D) {
+  const P = dbtParts(D), bn = visitorCan("bestupgrades");
+  return `<div class="dbt">
+    <div class="dbt-card dbt-army">
+      <div class="dbt-ch"><b>${esc(t("dash_bt_army"))}</b>${P.chip}</div>
+      ${P.ar2}
+      <div data-dbtenemy>${dbtEnemyHtml(DASH_ENEMY_LIST)}</div>
+    </div>
+    <div class="dbt-card dbt-tcard">
+      <div class="dbt-tbl">${P.rows}${bn ? dbtBestRowHtml(DASH_BN && DASH_BN.seq === CALC_SAVE_SEQ ? DASH_BN.pick : null) : ""}</div>
+      <div class="dbt-note">${P.note}${bn ? ` · <button type="button" class="dbt-lk" data-dbtgo>${esc(t("dash_bt_best_link"))} &#8250;</button>` : ""}</div>
+    </div>
+  </div>`;
+}
+// A2: the table's third row, each troop's Best next step in its column (tap = its details).
+function dbtBestRowHtml(pick) {
+  const cells = PLX_TROOPS.map((tr) => {
+    const r = pick ? pick[tr] : undefined, c = PLX_TROOP_COLORS[tr];
+    if (r === undefined) return `<div class="dbt-bc" style="--tc:${c};"><small>…</small></div>`;
+    if (!r) return `<div class="dbt-bc" style="--tc:${c};"><small>${esc(t("dash_bt_none_short"))}</small></div>`;
+    return `<button type="button" class="dbt-bc" style="--tc:${c};" data-dbtbnr="${tr}" title="${esc(`${advLineName(r)} · ${advMoney(r.usd || 0)}`)}"><small>${esc(dbtShortStep(r, tr))}</small><b>${esc(advMoney(r.usd || 0))} &#8250;</b></button>`;
+  }).join("");
+  return `<div class="dbt-tl dbt-bl" data-dbtbnrow><b>${QUICK_EMOJI.bestupgrades} ${esc(t("dash_bt_best"))}</b><span>${esc(t("dash_bt_tap"))}</span></div>${cells}`;
+}
+// Best next per troop, after the draw (the Best upgrades steps load every page's data once per visit).
+async function dashBattleFill(seq) {
+  if (!visitorCan("bestupgrades")) return;
+  await ensureUpgradeOrder();
+  const steps = await advSteps();
+  if (seq !== RENDER_SEQ || TAB !== "overview") return;
+  const R = advRank(steps);
+  ADV_LAST = { steps, R };
+  const W = advWeights(), SW = advStatWF(), ord = ADV_SET.mode !== "pure", pick = {};
+  PLX_TROOPS.forEach((tr) => {
+    let best = null, bv = Infinity;
+    R.buy.forEach((r) => {
+      if (!(r.usd > 0)) return;
+      let g = 0;
+      Object.entries(r.gain || {}).forEach(([k, v]) => { if (k.split("|")[0] === tr) g += v * (SW ? SW[k] || 1 : 1) * (ord ? W[k] || 1 : 1); });
+      if (g > 1e-9 && r.usd / g < bv) { bv = r.usd / g; best = r; }
+    });
+    pick[tr] = best;
+  });
+  DASH_BN = { seq: CALC_SAVE_SEQ, pick };
+  const el = document.querySelector("#troopSections [data-dbtbnrow]");
+  if (el) { const tbl = el.parentElement, i = [...tbl.children].indexOf(el); [...tbl.children].slice(i).forEach((x) => x.remove()); tbl.insertAdjacentHTML("beforeend", dbtBestRowHtml(pick)); }
+}
+// Formation sheet: presets + − / + per troop (5% steps), saved only when the three add up to 100%.
+function dashFormSheet(after) {
+  const fm = advForm(), f = {};
+  ADV_FORM_KEYS.forEach(([k]) => { f[k] = fm ? Number(fm[k]) : 100 / 3; });
+  const m = gearSheetEl();
+  const body = () => {
+    const sum = ADV_FORM_KEYS.reduce((s, [k]) => s + f[k], 0), ok = Math.abs(sum - 100) <= 0.5;
+    const ps = ADV_FORM_PRESETS.map((p) => { const v = p.split("/").map(Number), on = v.every((x, i) => Math.abs(x - f[ADV_FORM_KEYS[i][0]]) < 0.5); return `<button type="button" class="dbt-fp${on ? " on" : ""}" data-dbtfp="${p}"><span class="dbt-fb">${ADV_FORM_KEYS.map(([, tr], i) => `<i style="flex:${v[i]}; background:${PLX_TROOP_COLORS[tr]};"></i>`).join("")}</span><b>${esc(p.replace(/33\.3/g, "33"))}</b></button>`; }).join("");
+    const rows = ADV_FORM_KEYS.map(([k, tr]) => `<div class="dbt-fr"><span class="dbt-fn"><i style="background:${PLX_TROOP_COLORS[tr]};"></i>${esc(troopDisplayName(tr))}</span><span class="pur-step"><button type="button" data-dbtfs="${k}|-1" aria-label="&minus;" ${f[k] <= 0 ? "disabled" : ""}>&minus;</button><b>${bidiNum(`${advFormPct(f[k])}%`)}</b><button type="button" data-dbtfs="${k}|1" aria-label="+" ${f[k] >= 100 ? "disabled" : ""}>+</button></span></div>`).join("");
+    return `<div class="dbt-fps">${ps}</div>${rows}<div class="dbt-ftot"><span>${esc(t("dash_bt_total"))}</span><b class="${ok ? "ok" : "bad"}">${bidiNum(`${advFormPct(sum)}%`)}${ok ? " &#10003;" : ""}</b></div>
+      <div style="display:flex; gap:8px; margin-top:12px;"><button type="button" class="btn ghost" style="flex:1;" data-advclose>${esc(t("cancel"))}</button><button type="button" class="btn" style="flex:1;" data-dbtfsave ${ok ? "" : "disabled"}>${esc(t("save"))}</button></div>`;
+  };
+  m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw" role="dialog" aria-modal="true" aria-label="${esc(t("adv_form_title"))}">
+    <div class="cgw-top" data-cgwgrab><div class="cgw-grab"></div>
+    <div class="gs-head"><div style="flex:1; min-width:0;"><b>${esc(t("adv_form_title"))}</b></div>${closeXHtml("data-advclose")}</div></div>
+    <p class="pca-sb" style="margin:0 0 10px;">${esc(t("dash_bt_form_desc"))}</p>
+    <div data-dbtfbody>${body()}</div>
+  </div>`;
+  advWireSheet(m);
+  const base = m.onclick, redraw = () => { const b = m.querySelector("[data-dbtfbody]"); if (b) b.innerHTML = body(); };
+  m.onclick = (ev) => {
+    const p = ev.target.closest("[data-dbtfp]");
+    if (p) { const v = p.dataset.dbtfp.split("/").map(Number); ADV_FORM_KEYS.forEach(([k], i) => { f[k] = v[i]; }); redraw(); return; }
+    const s = ev.target.closest("[data-dbtfs]");
+    if (s) { const [k, d] = s.dataset.dbtfs.split("|"), v = f[k]; f[k] = Number(d) > 0 ? Math.min(100, Math.floor(v / 5 + 1e-9) * 5 + 5) : Math.max(0, Math.ceil(v / 5 - 1e-9) * 5 - 5); redraw(); return; }
+    if (ev.target.closest("[data-dbtfsave]")) {
+      const sum = ADV_FORM_KEYS.reduce((a, [k]) => a + f[k], 0);
+      if (Math.abs(sum - 100) > 0.5) return;
+      advFormSet({ ...f }); DASH_BN = null; closeGearSheet(); if (after) after(); return;
+    }
+    base(ev);
+  };
+}
 function petIsUpcoming(pet) { const l = siteConfig("upcoming_pets", []); return Array.isArray(l) && l.includes(pet); }
 function unlockedFor(kind, name, savedFlag) {
   if (hiddenForVisitor(kind, name)) return false;
