@@ -16318,7 +16318,9 @@ async function heroesBpFill(seq) {
   const shPic = `<span class="hp-shb">${SH.list.length ? `<span class="hp-shf">${SH.list.slice(0, 4).map((x) => heroShardPicHtml(x.r.hero, "f")).join("")}${SH.list.length > 4 ? `<em>+${SH.list.length - 4}</em>` : ""}</span>` : ""}${icImg(gN)}</span>`;
   const row1 = [SH.list.length ? box("@heroes", shPic, num(gN), stdSt(SH.need, SH.short), t("hp_bx_heroes")) : std(gN)];
   row1.push(std("Marks of Valor"));
-  if (WD.list.length) row1.push(box("@widgets", stack(WD.list, (h) => heroWidgetPicHtml(h, "stk")), WD.have, stdSt(WD.need, WD.short), t("hp_bx_widgets")));
+  // Hero widgets always stays (owner, 8 Dec 2026): nothing to plan = the plain widget box, "—".
+  row1.push(WD.list.length ? box("@widgets", stack(WD.list, (h) => heroWidgetPicHtml(h, "stk")), WD.have, stdSt(WD.need, WD.short), t("hp_bx_widgets"))
+    : box("@widgets0", `<img src="${esc(HERO_ITEM_ICON.widget)}" alt="" loading="lazy" />`, 0, stdSt(0, 0), t("hp_bx_widgets")));
   row1.push(std("Mystery Points"), std("Lucky Chip"), std(HERO_GENERAL_SHARD.Epic), std(HERO_GENERAL_SHARD.Rare));
   // Where each hero item's shards / widgets come from: the plan's hero trades now, summed per source.
   const tgtSet = (list) => new Set(list.map((x) => x.n));
@@ -16388,6 +16390,7 @@ async function heroesBpFill(seq) {
     if (!b) return;
     const n = b.dataset.hpbox;
     if (n === "@widgets") { heroesGroupSheet(n); return; }
+    if (n === "@widgets0") return;
     if (n === "@heroes") { heroesShardSheet(); return; }
     // The standard box pop-up: amount + Save, Needed / You have / Short, the You have card with what the
     // plan trades it into (the full amount), Use Backpack; Lucky Chip adds "🎡 Lucky Wheel ›".

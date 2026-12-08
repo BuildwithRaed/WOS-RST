@@ -7015,7 +7015,8 @@ span.mk.mk svg{flex:none}
   .hp-idle{ margin:6px 0 0; font-size:12px; color:var(--muted); }
   /* step 175 e (S4): one row of boxes that fits a phone, shard lines on the cards, the Heroes table */
   .hp-bpc .bs-tiles.hp-one{ gap:5px; }
-  .hp-bpc .hp-one .hp-bx{ flex:1 0 74px; min-width:74px; width:auto; min-height:88px; padding:7px 2px 6px; }
+  .hp-bpc .hp-one .hp-bx{ flex:0 0 calc((100% - 18px) / 4.35); min-width:72px; width:auto; height:96px; min-height:96px; padding:7px 2px 6px; justify-content:flex-start; overflow:hidden; }
+  .hp-bpc .hp-one .hp-bx > img, .hp-bpc .hp-one .hp-bx > .hp-stk, .hp-bpc .hp-one .hp-bx > .hp-shb{ flex:none; height:34px; }
   .hp-bpc .hp-one .hp-bx .bp-qty{ font-size:14px; }
   .hp-bpc .hp-one .hp-s1{ font-size:10.5px; }
   .hp-bpc .hp-one .hp-bx > .hp-stk{ margin-inline-end:10px; }
@@ -7051,10 +7052,10 @@ span.mk.mk svg{flex:none}
   table.hpt tr.hpt-gh td.o{ text-align:end; text-transform:none; letter-spacing:0; color:var(--amber); font-weight:600; }
   .hp-lwgo{ display:flex; align-items:center; gap:8px; width:100%; margin-top:8px; padding:10px 12px; border:1px solid rgba(240,180,80,.45); border-radius:12px; background:rgba(240,180,80,.08); color:var(--frost); font:inherit; font-size:13.5px; text-align:start; cursor:pointer; }
   .hp-lwgo b{ flex:1; font-weight:700; } .hp-lwgo span{ color:var(--amber); font-size:18px; }
-  .hp-shb{ display:flex; flex-direction:column; align-items:center; height:34px; justify-content:flex-end; }
-  .hp-shb > img{ width:24px; height:24px; object-fit:contain; }
-  .hp-shf{ display:flex; align-items:center; height:17px; margin-bottom:-3px; }
-  .hp-shf img.f{ width:17px; height:17px; object-fit:contain; margin-inline-start:-4px; filter:drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
+  .hp-shb{ position:relative; display:block; width:40px; height:34px; }
+  .hp-shb > img{ position:absolute; left:50%; bottom:0; transform:translateX(-50%); width:28px; height:28px; object-fit:contain; }
+  .hp-shf{ position:absolute; top:-3px; inset-inline-end:-6px; z-index:1; display:flex; align-items:center; height:15px; }
+  .hp-shf img.f{ width:15px; height:15px; object-fit:contain; margin-inline-start:-4px; filter:drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
   .hp-shf img.f:first-child{ margin-inline-start:0; } .hp-shf img.f:not(.own){ border-radius:4px; object-fit:cover; }
   .hp-shf em{ font-style:normal; font-size:9px; font-weight:700; color:var(--ice); margin-inline-start:2px; }
   .hp-bpc.g1-folded .hp-prep{ display:none; }
