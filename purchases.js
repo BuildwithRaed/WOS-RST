@@ -5,7 +5,7 @@
 // live here; anything another page (Budgets, the Menu, the Dashboard, admin.js /
 // scan.js / the planner worker) uses stays in app.js. The site loads the packed copy
 // purchases.min.js (tools/stamp.js).
-window.PURCHASES_BUILD = "6f37d750e2";
+window.PURCHASES_BUILD = "820ca7c03a";
 
 function packOpenSettingsOnPacks(id) {
   PACK_SETTINGS_FOCUS = String(id);
@@ -283,9 +283,9 @@ let PUR_CHK_ALL = false; // My Purchases: this week's list shows all packs (for 
 function openNewHeroesWindow(onClose) {
   document.getElementById("purNgSheet")?.remove();
   const ov = document.createElement("div");
-  ov.className = "pkb-ov";
+  ov.className = "pkb-ov pkb-dpov";
   ov.id = "purNgSheet";
-  ov.innerHTML = `<div class="pkb-sheet" role="dialog" aria-label="${esc(t("pkb_new_heroes"))}"><div class="pkb-sh-h"><button type="button" class="pkb-back" data-ngclose aria-label="${esc(t("close_button"))}">&#8249;</button><b class="ng-wt">${esc(t("pkb_new_heroes"))}</b></div><div class="pkb-sh-b"><div class="ng-body"><div class="empty">${esc(t("pur_loading"))}</div></div></div></div>`;
+  ov.innerHTML = `<div class="pkb-sheet pkb-dps" role="dialog" aria-label="${esc(t("pkb_new_heroes"))}"><div class="pkb-dpgr" aria-hidden="true"></div><div class="pkb-sh-h"><b class="ng-wt">${esc(t("pkb_new_heroes"))}</b>${closeXHtml("data-ngclose", "pkb-dpx")}</div><div class="pkb-sh-b"><div class="ng-body"><div class="empty">${esc(t("pur_loading"))}</div></div></div></div>`;
   document.body.appendChild(ov);
   ngTitleInfo(ov.querySelector(".ng-wt"));
   let changed = false;
@@ -757,7 +757,7 @@ async function renderPurchasesPageMain() {
     const nx = purNextNewGen();
     const face = nx && nx.hall ? HERO_IMG_BY_NAME[nx.hall] : "";
     const txt = !nx ? t("pur_a2_gen_set") : (nx.gen ? t("pur_a2_gen").replace("{gen}", nx.gen) : t("pur_a2_gen_nogen")).replace("{date}", shortDay(packDayKey(nx.date)));
-    return `<button type="button" class="pur-a2-ng" data-purngopen><span class="pur-a2-ngpic">${face ? `<img src="${esc(face)}" alt="" loading="lazy" />` : "&#11088;"}</span><span class="pur-a2-ngt"><b>${esc(txt)}</b>${nx ? ` <span class="meta">· ${esc(t("pur_a2_gen_moves"))}</span>` : ""}</span><span class="pur-a2-lk">${esc(t("pur_a2_change"))} &#8250;</span></button>`;
+    return `<button type="button" class="pur-a2-ng" data-purngopen><span class="pur-a2-ngpic">${face ? `<img src="${esc(face)}" alt="" loading="lazy" />` : "&#11088;"}</span><span class="pur-a2-ngt"><b>${esc(txt)}</b>${nx ? ` <span class="meta">· ${esc(t("pur_a2_gen_moves"))}</span>` : ""}</span><span class="pur-a2-lk">${esc(t("pur_a2_timeline"))} &#8250;</span></button>`;
   })();
 
   // O1: one switch under the checklist, the chosen list on the
@@ -2668,7 +2668,7 @@ async function renderPurchasesPageMain() {
     b.setAttribute("aria-expanded", String(!f));
   }));
   // "Gen 15 heroes Dec 21 · change ›": the New heroes window over this page (Packs page's same content).
-  content.querySelectorAll("[data-purngopen]").forEach((b) => b.addEventListener("click", () => openNewHeroesWindow((changed) => { if (changed) redraw(); })));
+  content.querySelectorAll("[data-purngopen]").forEach((b) => b.addEventListener("click", () => goToTab("statetimeline")));
 }
 // − n + stepper. `attr` names the buttons' data attribute.
 function purStepHtml(attr, n, max, min = 1) {

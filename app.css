@@ -893,6 +893,9 @@
   .pur-ng-own summary{ cursor:pointer; }
   /* State Timeline page (answer card + vertical timeline) */
   .tl-top{ position:relative; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:12px 14px; margin-bottom:12px; }
+  .tl-srcl{ display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; margin:8px 0 2px; padding:7px 10px; border-radius:9px; border:1px solid var(--line); background:rgba(255,255,255,.03); color:var(--muted); font:inherit; font-size:12.5px; text-align:start; cursor:pointer; }
+  .tl-srcl b{ color:var(--ice, #9fd3ff); white-space:nowrap; font-weight:700; }
+  .tl-srcl.own{ background:rgba(60,170,100,.12); border-color:rgba(80,190,120,.45); color:#9fe0b4; }
   .tl-k{ display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:11.5px; font-weight:800; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); }
   .tl-edit{ flex:0 0 auto; width:38px; height:38px; margin:-6px 0; border-radius:10px; border:1px solid var(--line); background:var(--panel-2); color:var(--muted); font-size:15px; cursor:pointer; }
   .tl-v{ font-size:26px; font-weight:800; margin:2px 0 6px; line-height:1.15; }
@@ -7709,7 +7712,9 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 .mpn-stw .pwn-ch.chk{ border-color:#e0b25a; border-style:solid; }
 .mpn-chk{ display:block; font-style:normal; font-size:9.5px; font-weight:800; color:#e0b25a; white-space:nowrap; }
 .mpn-chkl{ margin:0 0 8px; padding:6px 10px; border-radius:9px; background:rgba(224,178,90,.12); color:#e0b25a; font-size:12px; }
-.mpn-ppl.multi .mpn-pp{ gap:10px; justify-content:flex-start; }
+.mpn-ppl.multi{ display:grid; grid-template-columns:1fr 1fr; gap:6px; border:0; border-radius:0; overflow:visible; }
+.mpn-ppl.multi .mpn-pp{ gap:8px; justify-content:flex-start; block-size:40px; padding:0 10px; border:1px solid var(--line); border-radius:10px; font-size:14px; }
+.mpn-ppl.multi .mpn-pp small{ font-size:11.5px; }
 .mpn-tick{ flex:0 0 18px; inline-size:18px; block-size:18px; border:2px solid #7d8a9c; border-radius:5px; box-sizing:border-box; display:grid; place-items:center; font-style:normal; }
 .mpn-pp.on .mpn-tick{ border-color:var(--good); background:var(--good); }
 .mpn-pp.on .mpn-tick::after{ content:"\2713"; color:#0b1a10; font-size:12px; font-weight:900; line-height:1; }
@@ -8197,3 +8202,19 @@ img.hpo{ border-radius:0 !important; object-fit:contain !important; background:n
    square filled vs ~93% for the others; Islands = the Mythic Island Shards, ~85%). */
 .ic img[src$="item_icon_500220.png"], .qk-chip img[src$="item_icon_500220.png"]{ transform:scale(1.45); }
 .ic img[src$="island-shard.png"], .qk-chip img[src$="island-shard.png"]{ transform:scale(1.1); }
+/* Pack starts with a State Timeline stop (owner, 8 Dec 2026) */
+.pksw-on [data-pkresetrow], .pksw-on [data-pkanchorrow], .pksw-on [data-pkwindowrow]{ display:none !important; }
+.pksw-seg{ display:inline-flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; }
+.pksw-seg button{ min-height:0; block-size:32px; margin:0; padding:0 10px; border:0; border-radius:0; background:transparent; color:var(--muted); font:inherit; font-size:12.5px; cursor:pointer; }
+.pksw-seg button.on{ background:rgba(110,190,255,.2); color:var(--frost); font-weight:700; }
+.pksw-stop{ display:flex; align-items:center; gap:10px; inline-size:100%; margin:4px 0 8px; padding:8px 10px; min-height:0; border:1px solid rgba(110,170,230,.55); border-radius:11px; background:rgba(110,170,230,.08); color:var(--frost); font:inherit; text-align:start; cursor:pointer; }
+.pksw-stop img, .pksw-it img{ inline-size:34px; block-size:34px; border-radius:8px; object-fit:contain; background:var(--panel-2); }
+.pksw-ic{ inline-size:34px; block-size:34px; border-radius:8px; display:grid; place-items:center; background:var(--panel-2); font-size:17px; flex:0 0 auto; }
+.pksw-t{ display:flex; flex-direction:column; min-inline-size:0; flex:1 1 auto; }
+.pksw-t small{ color:var(--muted); font-size:12px; }
+.pksw-ch{ color:var(--ice); font-weight:700; white-space:nowrap; font-size:13px; }
+.pksw-q{ inline-size:100%; box-sizing:border-box; margin:4px 0 6px; }
+.pksw-gh{ font-size:11.5px; font-weight:800; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); margin:10px 0 6px; }
+.pksw-it{ display:flex; align-items:center; gap:10px; inline-size:100%; min-height:0; margin:0 0 6px; padding:6px 8px; border:1px solid var(--line); border-radius:10px; background:transparent; color:var(--frost); font:inherit; text-align:start; cursor:pointer; }
+.pksw-it.on{ border-color:var(--ice); background:rgba(110,190,255,.1); }
+.pksw-d{ margin-inline-start:auto; color:var(--muted); font-size:12.5px; white-space:nowrap; }

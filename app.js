@@ -2413,6 +2413,27 @@ const T = {
   tl_today: { en: "today" },
   tl_open_n: { en: "{n} things already open" },
   tl_open_sub: { en: "Day 0 – {d} · tap to see them" },
+  pur_a2_timeline: { en: "State Timeline" },
+  pksw_starts: { en: "Starts" },
+  pksw_starts_sub: { en: "How the first day is set" },
+  pksw_date: { en: "A date" },
+  pksw_tl: { en: "State Timeline" },
+  pksw_day: { en: "state day {d} · each state's own date" },
+  pksw_change: { en: "Change" },
+  pksw_lasts: { en: "Lasts" },
+  pksw_until: { en: "Until bought" },
+  pksw_days: { en: "Days" },
+  pksw_pick: { en: "Starts with…" },
+  pksw_search: { en: "Search the timeline" },
+  pksw_g_unl: { en: "Unlocks" },
+  pksw_g_gen: { en: "New heroes" },
+  pksw_g_pets: { en: "Pets" },
+  pksw_g_experts: { en: "Experts" },
+  pksw_with: { en: "With {s}" },
+  tl_src_own: { en: "From your new heroes date ({date} · Gen {g})" },
+  tl_src_change: { en: "Change" },
+  tl_src_state: { en: "From your state timeline" },
+  tl_src_set: { en: "Different in your state? Set the date" },
   tl_all_open: { en: "Everything in the timeline is open in your state." },
   tl_no_age: { en: "Set your state age to see what is already open and when the rest comes." },
   tl_set_age: { en: "Set state age" },
@@ -14306,9 +14327,9 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=898bdaa845",
   scan: "scan.min.js?v=2c2e8167f1",
-  packs: "packs.min.js?v=da39b4471a",
+  packs: "packs.min.js?v=d56ff05f12",
   gallery: "gallery.min.js?v=28a7717641",
-  purchases: "purchases.min.js?v=6f37d750e2",
+  purchases: "purchases.min.js?v=820ca7c03a",
   budgets: "budgets.min.js?v=71cc768224",
 };
 const CODE_P = {}, CODE_OK = {};
@@ -15499,19 +15520,38 @@ function stateDateOfDay(day) {
 // Wheels and 3 SvS, then the first Monday) on this state's own calendar, starting
 // from the Monday of Gen 14's saved day (owner, 8 Dec 2026). No day = the saved list.
 const NEW_GEN_RULE_FROM = 15;
+// { last: "yyyy-mm-dd", gen } typed in the New heroes window, or null.
+function stateGenOwn() {
+  const ng = (typeof PACK_PURCHASES !== "undefined" && PACK_PURCHASES && PACK_PURCHASES.newGen) || {};
+  const last = packValidDay(ng.last), gen = Math.floor(Number(ng.gen) || 0);
+  return last && gen >= NEW_GEN_RULE_FROM ? { last, gen } : null;
+}
 let STATE_GEN_DAYS_MEMO = null;
 function stateGenDaysFor(d) {
   if (d == null || !(d >= 0)) return STATE_GEN_DAYS.slice();
   const day0 = packStartOfToday().getTime() - Math.floor(d) * 86400000;
   const ai = NEW_GEN_RULE_FROM - 2, len = STATE_GEN_DAYS.length;
   if (ai < 0 || ai >= len - 1) return STATE_GEN_DAYS.slice();
-  const key = [day0, STATE_GEN_DAYS.join(","), NEW_GEN_MIN_DAYS, NEW_GEN_WHEELS, NEW_GEN_SVS, ...GAME_EVENTS.map(gameEventAnchor)].join("|");
+  const own = stateGenOwn();
+  const key = [day0, STATE_GEN_DAYS.join(","), NEW_GEN_MIN_DAYS, NEW_GEN_WHEELS, NEW_GEN_SVS, own ? own.last + ":" + own.gen : "", ...GAME_EVENTS.map(gameEventAnchor)].join("|");
   if (STATE_GEN_DAYS_MEMO && STATE_GEN_DAYS_MEMO.key === key) return STATE_GEN_DAYS_MEMO.v.slice();
   const st = new Date(day0 + STATE_GEN_DAYS[ai] * 86400000);
   const mon = new Date(st.getTime() - ((st.getUTCDay() + 6) % 7) * 86400000);
   const dates = newGenStarts(packDayKey(mon), len - ai);
   const v = STATE_GEN_DAYS.slice();
   for (let i = ai + 1; i < len; i++) { const dt = dates[i - ai]; if (dt) v[i] = Math.round((dt.getTime() - day0) / 86400000); }
+  // The person's own "last new heroes" date + Gen (New heroes window) wins: that Gen
+  // is on that day, later Gens follow the rule from it, earlier ones (from Gen 15)
+  // are 84 days apart going back (owner, 8 Dec 2026).
+  if (own) {
+    const gi = own.gen - 1, od = Math.round((packParseDay(own.last).getTime() - day0) / 86400000);
+    const fwd = newGenStarts(own.last, 3);
+    while (v.length < gi + fwd.length) v.push(v[v.length - 1] + 84);
+    v[gi] = od;
+    for (let k = 1; k < fwd.length; k++) if (fwd[k]) v[gi + k] = Math.round((fwd[k].getTime() - day0) / 86400000);
+    for (let i = gi - 1; i >= NEW_GEN_RULE_FROM - 1; i--) v[i] = v[i + 1] - 84;
+    for (let i = gi + fwd.length; i < v.length; i++) if (v[i] <= v[i - 1]) v[i] = v[i - 1] + 84;
+  }
   STATE_GEN_DAYS_MEMO = { key, v };
   return v.slice();
 }
@@ -15768,11 +15808,21 @@ function packStateGenOf(d) {
   const i = ds.findIndex((x) => x.getTime() === d.getTime()), past = ds.filter((x) => x <= t0).length;
   return i < 0 ? null : cur + i - (past - 1);
 }
+// Where the timeline's Gen days come from: the person's own new heroes date
+// (green, "Change ›") or the state age (grey, "Set your new heroes date ›").
+function tlSrcHtml() {
+  const own = stateGenOwn();
+  if (own) {
+    let d; try { d = packParseDay(own.last).toLocaleDateString(LANG === "en" ? undefined : LANG, { day: "numeric", month: "short", timeZone: "UTC" }); } catch (e) { d = own.last; }
+    return `<button type="button" class="tl-srcl own" data-tlngopen><span>✓ ${esc(t("tl_src_own").replace("{date}", d).replace("{g}", own.gen))}</span><b>${esc(t("tl_src_change"))} &rsaquo;</b></button>`;
+  }
+  return `<button type="button" class="tl-srcl" data-tlngopen><span>${esc(t("tl_src_state"))}</span><b>${esc(t("tl_src_set"))} &rsaquo;</b></button>`;
+}
 async function renderStateTimelinePage() {
   const seq = RENDER_SEQ;
   const [heroes] = await Promise.all([
     dashCached("heroes", () => sb(`heroes?select=id,name,image_url,troop_type,generation,rarity,exp_attack,exp_defense,widget_lethality,widget_health&order=generation.desc.nullslast,name.asc`)).catch(() => []),
-    ensureStateAge(), ensureExpertsRosterGlobal().catch(() => {}),
+    ensureStateAge(), ensureExpertsRosterGlobal().catch(() => {}), ensurePackLinks().catch(() => {}),
   ]);
   if (seq !== RENDER_SEQ) return;
   const now = stateAgeDay();
@@ -15815,6 +15865,14 @@ async function renderStateTimelinePage() {
     list.forEach((h) => items.push({ day: gd, name: h.name, img: h.image_url || "", kind: "hero", star: h.name === hall, gen: g, src: heroSource(h.name, g), troop: h.troop_type || "" }));
     if (hall && !names.has(hall)) items.push({ day: gd, name: hall, img: "", kind: "hero", star: true, gen: g, src: heroSource(hall, g) });
   });
+  // Coming Gens with no heroes in the table yet (e.g. Gen 20 from the person's own
+  // new heroes date): a "Gen N heroes" stop on its day.
+  GDS.forEach((gd, i) => {
+    const g = i + 1;
+    if (now == null || gd <= now || items.some((x) => x.kind === "hero" && x.gen === g)) return;
+    genAt.set(gd, g);
+    items.push({ day: gd, name: t("tl_gen_heroes").replace("{g}", g), img: materialIconSrc("Mythic General Hero Shard") || "", kind: "hero", gen: g, src: "", troop: "" });
+  });
   const order = { hero: 0, gear: 1, page: 2, lab: 3, level: 4, pets: 5, experts: 6 };
   // Heroes of a day always Infantry, Lancer, Marksman (owner, 17 Nov 2026)
   const troopRank = (x) => { const k = String(x.troop || "").toLowerCase(); return /^inf/.test(k) ? 0 : /^lan/.test(k) ? 1 : /^mark/.test(k) ? 2 : 3; };
@@ -15853,7 +15911,7 @@ async function renderStateTimelinePage() {
   if (now == null) {
     top = `<div class="tl-top"><div class="tl-k">${esc(t("tl_your_state"))}</div><p class="desc" style="margin:4px 0 8px;">${esc(t("tl_no_age"))}</p><button type="button" class="btn small" data-saopen>${esc(t("tl_set_age"))}</button></div>`;
   } else {
-    const g = genOf(now), ng = g < STATE_GEN_DAYS.length ? genDay(g + 1) : null;
+    const g = genOf(now), ng = g < GDS.length ? GDS[g] : null;
     const nd = comingDays[0];
     const nextNames = nd != null ? byDay.get(nd).filter((x) => x.kind !== "hero").map((x) => x.name) : [];
     const nextTxt = nd == null ? "" : [byDay.get(nd).some((x) => x.kind === "hero") ? t("tl_gen_heroes").replace("{g}", genAt.get(nd) || genOf(nd)) : "", ...nextNames].filter(Boolean).join(" + ");
@@ -15870,6 +15928,7 @@ async function renderStateTimelinePage() {
       <div class="tl-v">${dgCut > 0 ? `${dg.slice(0, dgCut)} <span class="tl-vg">${dg.slice(dgCut + 1)}</span>` : dg}</div>
       ${nd != null ? `<div class="tl-nx"><span class="tl-nxk">${esc(t("tl_next"))}</span> ${esc(nextTxt)}</div>
       <div class="tl-cd">${esc(t("tl_cd_days")).replace("{n}", `<b>${Math.max(0, nd - now).toLocaleString()}</b>`)} <span class="tl-dt">· ≈ ${esc([wd(ndDate), fmt(ndDate)].filter(Boolean).join(" "))}</span></div>` : `<div class="tl-nx">${esc(t("tl_all_open"))}</div>`}
+      ${tlSrcHtml()}
       ${pct != null ? `<div class="tl-bar"><i style="width:${pct}%"></i></div>
       <div class="tl-bl"><span>${esc(t("tl_gen_day").replace("{g}", g).replace("{d}", gs.toLocaleString()))}</span><span>${esc(t("tl_gen_day").replace("{g}", g + 1).replace("{d}", ng.toLocaleString()))}</span></div>` : ""}</div>`;
   }
@@ -15886,6 +15945,7 @@ async function renderStateTimelinePage() {
     ${IS_OWNER ? `<p style="margin:12px 0 0;"><button type="button" class="btn small ghost" data-tladmin>${esc(t("tl_admin_edit"))} &rsaquo;</button></p>` : ""}`; });
   content.onclick = (e) => {
     if (e.target.closest("[data-saopen]")) { openStateAgeModal(() => keepPlace(() => renderStateTimelinePage())); return; }
+    if (e.target.closest("[data-tlngopen]")) { loadCode("purchases").then(() => openNewHeroesWindow((ch) => { if (ch) keepPlace(() => renderStateTimelinePage()); })).catch(() => toast(t("no_connection_retry"))); return; }
     if (e.target.closest("[data-tladmin]")) { ADMIN_ACTIVE_TABLE = "rules"; ADMIN_RULE_VIEW = null; goToTab("adminpage"); }
   };
 }
@@ -17539,6 +17599,29 @@ function packDisplayTitle(fullTitle, name) {
   const tb = tables.find((x) => { const g = String(packLinkFor(x.id).group || ""), tt = String(x.title || ""); return (g && g !== tt ? g + " · " + tt : tt) === full; });
   return tb ? packDisplayName(tb, name) : String(name || "");
 }
+// Packs that start with a State Timeline stop (owner, 8 Dec 2026; e.g. the Refined FC
+// Leap Value Pack comes with T12): link.startWith = "u:<unlock key or name>" | "g:<Gen>",
+// link.untilBought (default true) = on sale from that day until bought; else `window` days.
+// Each state gets the pack on its own day (its state age); no state age = today.
+function packStartStops() {
+  const now = stateAgeDay(), out = [];
+  (STATE_UNLOCKS || []).forEach((u) => {
+    if (!(u.day >= 0) || u.auto) return;
+    const k = u.kind === "pets" ? "pets" : u.kind === "experts" ? "experts" : "unl";
+    const img = u.kind === "pets" ? (petImage(u.name) || "") : (typeof TL_ICONS !== "undefined" && TL_ICONS[String(u.key || u.name).toLowerCase()]) || "";
+    out.push({ id: "u:" + (u.key || u.name), label: u.kind === "pets" || u.kind === "experts" ? dataName(u.name) : (u.label || u.name), day: Number(u.day), grp: k, img });
+  });
+  // New heroes: only the next new Gen (owner, 8 Dec 2026).
+  const gds = stateGenDaysFor(now), sg = stateGenInfo(), ng = sg ? sg.gen + 1 : null;
+  if (ng && gds[ng - 1] != null) out.push({ id: "g:" + ng, label: t("tl_gen_heroes").replace("{g}", ng), day: gds[ng - 1], grp: "gen", img: "" });
+  return out.sort((a, b) => a.day - b.day);
+}
+function packStartStop(id) { return packStartStops().find((x) => x.id === id) || null; }
+function packStartDate(id) {
+  const st = packStartStop(id);
+  if (!st || stateAgeDay() == null) return null;
+  return stateDateOfDay(st.day);
+}
 function packLinkForBase(tableId, own) {
   const { mine, l } = packLinkRaw(tableId);
   // Templates are only there to be copied: never used by Budgets or Pack cost.
@@ -17626,6 +17709,15 @@ function packLinkForBase(tableId, own) {
     // Admin: table not shown to (or planned for) visitors.
     hideVisitors: l.hideVisitors === true,
   };
+  // Starts with a State Timeline stop: one run from that day (this state's own day).
+  if (!trig && !template && !out.wheel && !out.newGen && typeof l.startWith === "string" && l.startWith) {
+    const sd = packStartDate(l.startWith);
+    out.startWith = l.startWith;
+    out.untilBought = l.untilBought !== false;
+    out.reset = 3000;
+    out.resetDay = packDayKey(sd || packStartOfToday());
+    out.window = out.untilBought ? 2000 : Math.max(1, out.window || 14);
+  }
   // Lucky Wheel packs: every wheel (days 2–4 of each SvS / KOI), from the running or next one.
   if (out.wheel && !template) {
     out.reset = lwGapDays();
