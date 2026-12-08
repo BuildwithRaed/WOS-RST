@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "d56ff05f12";
+window.PACKS_BUILD = "e0b1478901";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -655,10 +655,17 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
       // one pack with options (Scan, 7 Dec 2026): one draft per option, one Settings page for all
       const set = dr.set.map((o) => ({ opt: o.opt, d: { items: o.items.map((x) => x.name), rows: [{ p: sp.p, chk: !sp.sure, g: o.gems || 0, a: o.items.map((x) => x.n) }], gems: true, picks: 3, reset: 7, buys: [], bud: true, start: "", win: "", fromScan: true, unknown: dr.unknown || 0 } }));
       MP_NEW = { page: 1, kind: kd.k, tpl: String(tb.id), title: dr.title || "", named: !!dr.title, groups: [], sel: 0, it: null, set, setI: 0, d: set[0].d };
+    } else if (tb && Array.isArray(dr.steps) && dr.steps.length > 1) {
+      // one pack read as several steps (Scan, 8 Dec 2026): one row per step, in price order
+      const items = [];
+      dr.steps.forEach((st) => st.items.forEach((x) => { if (!items.includes(x.name)) items.push(x.name); }));
+      const rows = dr.steps.map((st) => { const q = mpnScanPrice(st); return { p: q.p, chk: !q.sure, g: st.gems || 0, a: items.map((n) => { const f = st.items.find((x) => x.name === n); return f ? f.n : 0; }) }; });
+      MP_NEW = { page: 1, kind: kd.k, tpl: String(tb.id), title: dr.title || "", named: !!dr.title, groups: [], sel: 0, it: null,
+        d: { items, rows, gems: true, picks: 3, reset: dr.once ? "once" : 7, buys: [], bud: true, start: "", win: "", fromScan: true, unknown: dr.unknown || 0 } };
     } else if (tb) {
       const items = dr.items.map((x) => x.name);
       MP_NEW = { page: 1, kind: kd.k, tpl: String(tb.id), title: dr.title || "", named: !!dr.title, groups: [], sel: 0, it: null,
-        d: { items, rows: [{ p: sp.p, chk: !sp.sure, g: dr.gems || 0, a: dr.items.map((x) => x.n) }], gems: true, picks: 3, reset: 7, buys: [], bud: true, start: "", win: "", fromScan: true, unknown: dr.unknown || 0 } };
+        d: { items, rows: [{ p: sp.p, chk: !sp.sure, g: dr.gems || 0, a: dr.items.map((x) => x.n) }], gems: true, picks: 3, reset: dr.once ? "once" : 7, buys: [], bud: true, start: "", win: "", fromScan: true, unknown: dr.unknown || 0 } };
     }
   }
   drawNew();
