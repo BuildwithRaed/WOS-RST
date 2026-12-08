@@ -4471,12 +4471,19 @@ const T = {
   adv_t_skills: { en: "Experts Skills" },
   adv_t_light: { en: "Lighthouses" },
   adv_t_shining: { en: "Shining City skins" },
-  adv_types: { en: "Price by upgrade type \u00b7 reference" },
+  adv_types_t: { en: "Price by upgrade type" },
+  adv_types_sub2: { en: "$ per 1% \u00b7 cheapest first" },
+  adv_tt_per1: { en: "per 1%" },
+  adv_t_isl: { en: "Island building" },
+  adv_t_hero_s: { en: "Hero stars" },
+  adv_t_refine: { en: "Pet Refine" },
+  adv_t_prestige: { en: "Prestige Appearance" },
+  adv_t_hero_w: { en: "Hero widgets" },
+  adv_r_hero_s: { en: "a Gen {g} hero's whole star table, its own shards; ATK · DEF of its troop" },
+  adv_r_hero_w: { en: "a Gen {g} hero's whole widget table, its own widgets; LETH · HP of its troop" },
+  adv_r_refine: { en: "average over every pet's stats, Common Marks per stage; refining is luck" },
   adv_types_desc: { en: "What 1% typically costs for each kind of upgrade: a reference for events and offers." },
-  adv_types_sub: { en: "Every step of each table, not only yours" },
   adv_path_all_pages: { en: "Your path · all pages" },
-  adv_r_range: { en: "{a}–{b} per 1%" },
-  adv_r_one: { en: "{a} per 1%" },
   adv_r_cg: { en: "each star step, all tiers; ATK + DEF of one troop" },
   adv_r_charm: { en: "each stage; LETH + HP of one troop" },
   adv_r_t12: { en: "each level of the stat nodes, research time included" },
@@ -9827,10 +9834,6 @@ function advPageHtml(steps) {
 }
 // "Price by upgrade type · reference": a slim button right under the title; the list opens in
 // its window (advOpenTypesSheet).
-function advTypesRowsHtml(list) {
-  const f = (v) => `$${v.toFixed(2)}`;
-  return list.map((x) => `<details class="pca-pk"><summary>${advPic(x.img)}<span class="pca-mid"><span class="pca-nm">${esc(x.name)}</span><span class="pca-sb">${esc(`${x.n > 1 && x.hi - x.lo > 0.005 ? t("adv_r_range").replace("{a}", f(x.lo)).replace("{b}", f(x.hi)) : t("adv_r_one").replace("{a}", f(x.lo))} · ${x.note}`)}</span></span><b class="pca-pr">${advPillHtml(x.mid)}</b></summary></details>`).join("");
-}
 function advTypesBtnHtml() {
   return `<button type="button" class="hd-btn adv-ty-hd" data-advtypesmore><span aria-hidden="true">&#128202;</span>${esc(t("adv_prices_btn"))} &#8250;</button>`;
 }
@@ -10327,8 +10330,50 @@ function advRefTypes() {
       // ($0); its gold item and chest aren't counted).
       const P = ADV_PRESTIGE, pack = P.price - P.gems * ADV_GEM_USD - P.speedH * 60 * advVal("Speedups (minutes)");
       const app = (kinds.get("Chief Appearance") || []).find((r) => r.name === P.appearance);
-      add("sk_prestige", "skingallery", t("adv_r_prestige_t"), t("adv_r_prestige").replace("{n}", P.packs), [{ usd: P.packs * pack, g: 3 * (P.leth * advWMaxAvg("Lethality") + P.hp * advWMaxAvg("Health")), wf: 1 }], { img: (app && app.image_url) || QUICK_ICONS.skingallery });
+      add("sk_prestige", "skingallery", t("adv_t_prestige"), `${t("adv_r_prestige_t")} · ${t("adv_r_prestige").replace("{n}", P.packs)}`, [{ usd: P.packs * pack, g: 3 * (P.leth * advWMaxAvg("Lethality") + P.hp * advWMaxAvg("Health")), wf: 1 }], { img: (app && app.image_url) || QUICK_ICONS.skingallery });
     });
+    // Heroes (owner, 8 Dec 2026): a typical hero = a Legendary hero of the newest Gen out (not
+    // Natalia / Jeronimo), its whole star table (ATK · DEF) and widget table (LETH · HP), from 0,
+    // priced with the hero value steps (its own shards / widgets); one troop each.
+    await safe(async () => {
+      const D = await heroValData();
+      const out0 = D.heroes.filter((h) => heroHasWidgets(h) && !vipPackHero(h.name) && !heroGenNotOut(h.generation) && Number(h.generation) > 0);
+      const gMax = Math.max(0, ...out0.map((h) => Number(h.generation) || 0)), h = out0.find((x) => (Number(x.generation) || 0) === gMax);
+      if (!h) return;
+      const steps = heroValueSteps(h, 0, 0, D);
+      const gOf = (gain) => Object.entries(gain || {}).reduce((a, [k, v]) => a + v * advWMaxAvg(k.split("|")[1]), 0);
+      const list = (part) => steps.filter((x) => x.part === part).map((x) => ({ usd: cost(x.items), g: gOf(x.gain), wf: 1 }));
+      add("hero_s", "heroespage", t("adv_t_hero_s"), t("adv_r_hero_s").replace("{g}", gMax), list("s"), { img: heroOwnShardIcon(`${h.name} Shards`) || h.image_url || "" });
+      add("hero_w", "heroespage", t("adv_t_hero_w"), t("adv_r_hero_w").replace("{g}", gMax), list("w"), { img: genWidgetIcon(gMax) || HERO_ITEM_ICON.widget });
+    });
+    // Pet Refine: every pet's six stats from 0 to the released top, marks per stage at the page's
+    // rates, priced as Common Marks: an average (refining is luck).
+    await safe(async () => {
+      await Promise.all([ensurePetsData(), ensurePetMarksState()]);
+      const pct1 = (raw) => Math.round(Number(raw) * 10000) / 100, rates = (PET_MARKS_STATE && PET_MARKS_STATE.rates) || PET_MARKS_DEFAULT_RATES;
+      const adj = 1 + ((PET_MARKS_STATE && PET_MARKS_STATE.adjust) || 0) / 100, list = [];
+      Object.keys(PET_REFINE_CACHE || {}).forEach((pet) => {
+        const rows = PET_REFINE_CACHE[pet] || [], top = rows[Math.max(0, releasedLastIdx("pet_refine_nodes", rows))];
+        if (!top) return;
+        ADV_REFINE_STATS.forEach(([, mk, , stat]) => {
+          let prev = 0, marks = 0;
+          rows.forEach((r) => { const sm = pct1(r[mk]); if (sm > prev && sm <= pct1(top[mk]) + 1e-9) { marks += (sm - prev) * (Number(rates[r.stage]) || 0); prev = sm; } });
+          if (prev > 0) list.push({ usd: cost({ "Common Marks": marks * adj }), g: prev * advWMaxAvg(stat), wf: 1 });
+        });
+      });
+      add("pet_refine", "refinepage", t("adv_t_refine"), t("adv_r_refine"), list);
+    });
+    // One tile per kind, the cheapest way (owner, 8 Dec 2026): island buildings (a copy at $10,
+    // shards, Mark shop, Shining City) and City Skins (bought or Shining City).
+    const keepCheapest = (keys, key, name) => {
+      const xs = out.filter((x) => keys.includes(x.key) && x.n && x.mid != null);
+      if (!xs.length) return;
+      const best = xs.reduce((a, x) => (x.mid < a.mid ? x : a));
+      for (let i = out.length - 1; i >= 0; i--) if (keys.includes(out[i].key) && out[i] !== best) out.splice(i, 1);
+      best.key = key; best.way = best.name; best.name = name;
+    };
+    keepCheapest(["isl_copy", "isl_shard", "isl_mark", "isl_tome"], "isl", t("adv_t_isl"));
+    keepCheapest(["sk_City Skin", "sk_shining"], "city_skin", dataName("City Skin"));
     return out.filter((x) => x.n).sort((x, y) => x.mid - y.mid);
   })();
   ADV_REF = { seq: CALC_SAVE_SEQ, p };
@@ -10336,15 +10381,42 @@ function advRefTypes() {
 }
 async function advOpenTypesSheet() {
   const m = gearSheetEl(), list = await advRefTypes();
-  m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw" role="dialog" aria-modal="true" aria-label="${esc(t("adv_types"))}">
+  // Two-column tiles, cheapest first (owner picked P3c, 8 Dec 2026): picture, short name, the
+  // coloured $ / 1% pill; tap (hover on PC) = a small bubble with the value and what it counts.
+  const tile = (x, i) => `<button type="button" class="adv-tt" data-advtt="${i}">${advPic(x.img)}<span class="adv-tt-t"><b>${esc(x.name)}</b>${x.mid != null ? advPillHtml(x.mid) : ""}</span></button>`;
+  m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw adv-tts" role="dialog" aria-modal="true" aria-label="${esc(t("adv_types_t"))}">
     <div class="cgw-top" data-cgwgrab><div class="cgw-grab"></div>
-    <div class="gs-head"><span class="pca-pic" style="font-size:22px;">${QUICK_EMOJI.bestupgrades}</span><div style="flex:1; min-width:0;"><b>${esc(t("adv_types"))}</b><div class="meta">${esc(t("adv_types_sub"))}</div></div>${closeXHtml("data-advclose")}</div></div>
-    <p class="pca-sb" style="margin:0 0 8px;">${esc(t("adv_types_desc"))}</p>
-    ${advTypesRowsHtml(list)}
-    <p class="pca-sb" style="margin:10px 0 0;">${esc(t("adv_ts_note"))}</p>
+    <div class="gs-head"><div style="flex:1; min-width:0;"><b>${esc(t("adv_types_t"))}</b><div class="meta">${esc(t("adv_types_sub2"))} <button type="button" class="hp-bpi adv-tt-i" data-advtti aria-label="${esc(t("info_more"))}">i</button></div></div>${closeXHtml("data-advclose")}</div></div>
+    <div class="adv-ttg">${list.map(tile).join("")}</div>
     <div style="display:flex; gap:8px; margin-top:14px;"><button type="button" class="btn ghost" style="flex:1;" data-advclose>${esc(t("close_button"))}</button></div>
   </div>`;
   advWireSheet(m);
+  const box = m.querySelector(".adv-tts");
+  let pop = null, at = null;
+  const close = () => { if (pop) { popForget(pop); pop.parentNode && pop.parentNode.removeChild(pop); } pop = null; if (at) at.classList.remove("on"); at = null; };
+  const open = (btn, html) => {
+    if (at === btn) return;
+    close();
+    pop = document.createElement("div"); pop.className = "cg-tip adv-ttp"; pop.innerHTML = html;
+    box.appendChild(pop); at = btn; btn.classList.add("on");
+    placePop(pop, btn, { away: close });
+    const a = btn.getBoundingClientRect(), r = pop.getBoundingClientRect();
+    pop.style.setProperty("--cg-tip-x", `${Math.max(10, Math.min(r.width - 20, a.left + a.width / 2 - r.left - 5))}px`);
+  };
+  const tipOf = (x) => `<b>${esc(x.name)}</b><div><b class="v">${esc(`$${x.mid.toFixed(2)}`)}</b> ${esc(t("adv_tt_per1"))}</div><small>${esc(x.way ? `${x.way} · ${x.note}` : x.note)}</small>`;
+  const prev = m.onclick;
+  m.onclick = (ev) => {
+    const b = ev.target.closest("[data-advtt]");
+    if (b) { const x = list[Number(b.dataset.advtt)]; if (at === b) close(); else if (x && x.mid != null) open(b, tipOf(x)); return; }
+    const ii = ev.target.closest("[data-advtti]");
+    if (ii) { if (at === ii) close(); else open(ii, `<small>${esc(t("adv_types_desc"))} ${esc(t("adv_ts_note"))}</small>`); return; }
+    if (pop && !ev.target.closest(".adv-ttp")) close();
+    if (prev) prev(ev);
+  };
+  if (window.matchMedia && window.matchMedia("(hover:hover) and (pointer:fine)").matches) {
+    box.querySelectorAll("[data-advtt]").forEach((b) => { b.onpointerenter = () => { const x = list[Number(b.dataset.advtt)]; if (x && x.mid != null) open(b, tipOf(x)); }; b.onpointerleave = () => { if (at === b) close(); }; });
+  }
+  box.addEventListener("scroll", close, { passive: true });
 }
 // ---- "Best next here" card on the planner pages (owner only) ----
 // Under the best next step, "Your path": every step to the page's targets in best order
