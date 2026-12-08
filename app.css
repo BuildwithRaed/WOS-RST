@@ -6255,11 +6255,11 @@ span.mk.mk svg{flex:none}
     :is(.g1-top, .cg-ans, .bn-card) .plx-stats.one .plx-stat span{ letter-spacing:0; }
   }
   @media (max-width: 900px){
-    :is(.g1-top .g1-bp, #cgBp, #islandShardPlan .isl-bp) .bs-foot{ display:flex !important; flex-wrap:nowrap !important; align-items:center; gap:5px; }
-    :is(.g1-top .g1-bp, #cgBp, #islandShardPlan .isl-bp) .bs-foot > span:first-child{ margin-inline-end:auto; min-width:0; white-space:nowrap; display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
-    :is(.g1-top .g1-bp, #cgBp, #islandShardPlan .isl-bp) .bs-foot .plx-bpb{ display:flex !important; flex:none !important; width:auto !important; margin:0 !important; gap:5px; flex-wrap:nowrap; }
-    :is(.g1-top .g1-bp, #cgBp, #islandShardPlan .isl-bp) .bs-foot .plx-bpb .cg-bpbtn{ width:auto !important; flex:none !important; padding:0 9px !important; height:32px !important; min-height:32px !important; font-size:12px; }
-    :is(.g1-top .g1-bp, #cgBp, #islandShardPlan .isl-bp) .bs-foot > .g1-sq{ width:32px; min-width:32px; height:32px; margin-inline-start:0; }
+    :is(.g1-top .g1-bp, #cgBp, #islandShardPlan .isl-bp, .hp-bpc) .bs-foot{ display:flex !important; flex-wrap:nowrap !important; align-items:center; gap:5px; }
+    :is(.g1-top .g1-bp, #cgBp, #islandShardPlan .isl-bp, .hp-bpc) .bs-foot > span:first-child{ margin-inline-end:auto; min-width:0; white-space:nowrap; display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+    :is(.g1-top .g1-bp, #cgBp, #islandShardPlan .isl-bp, .hp-bpc) .bs-foot .plx-bpb{ display:flex !important; flex:none !important; width:auto !important; margin:0 !important; gap:5px; flex-wrap:nowrap; }
+    :is(.g1-top .g1-bp, #cgBp, #islandShardPlan .isl-bp, .hp-bpc) .bs-foot .plx-bpb .cg-bpbtn{ width:auto !important; flex:none !important; padding:0 9px !important; height:32px !important; min-height:32px !important; font-size:12px; }
+    :is(.g1-top .g1-bp, #cgBp, #islandShardPlan .isl-bp, .hp-bpc) .bs-foot > .g1-sq{ width:32px; min-width:32px; height:32px; margin-inline-start:0; }
   }
   @media (max-width: 900px){
     :is(.g1-top .g1-bp, #cgBp) .bs-foot .plx-bpb.rf-bpb{ gap:4px; }
@@ -6269,8 +6269,8 @@ span.mk.mk svg{flex:none}
     :is(.g1-top .g1-bp, #cgBp) .bs-foot .plx-bpb.rf-bpb .rf-tw{ display:none; }
   }
   @media (max-width: 380px){
-    :is(.g1-top .g1-bp, #cgBp, #islandShardPlan .isl-bp) .bs-foot > span:first-child{ letter-spacing:.02em; }
-    :is(.g1-top .g1-bp, #cgBp, #islandShardPlan .isl-bp) .bs-foot .plx-bpb .cg-bpbtn{ padding:0 7px !important; font-size:11.5px; }
+    :is(.g1-top .g1-bp, #cgBp, #islandShardPlan .isl-bp, .hp-bpc) .bs-foot > span:first-child{ letter-spacing:.02em; }
+    :is(.g1-top .g1-bp, #cgBp, #islandShardPlan .isl-bp, .hp-bpc) .bs-foot .plx-bpb .cg-bpbtn{ padding:0 7px !important; font-size:11.5px; }
   }
   .g1-hd-t, .cg-kr .cg-k, .sg-k > span:first-child, .bn-k > span:first-child{ font-size:11.5px !important; }
   #islandShardPlan .isl-bp .bs-foot .plx-bpb{ display:flex; flex:none; width:auto; margin:0; margin-inline-start:auto; gap:6px; }
@@ -6935,6 +6935,45 @@ span.mk.mk svg{flex:none}
   .hpp-to b{ color:var(--frost); white-space:nowrap; }
   .hpp-done{ margin:8px 0 0; color:var(--good) !important; font-weight:700; }
   .hpp .hp-bnl{ margin:12px 0 0 !important; }
+  /* ---- Heroes page targets (step 175) ---- */
+  .hp-tg{ position:absolute; top:3px; inset-inline-end:3px; z-index:1; padding:0 4px; border:1px solid var(--ice); border-radius:6px; background:rgba(14,30,44,.85); color:var(--ice); font-size:10.5px; font-weight:700; line-height:1.3; }
+  .hp-wt{ font-style:normal; font-size:11px; font-weight:700; color:var(--ice); }
+  .hp-fs em.i{ color:var(--ice); }
+  .hp-t.t12x{ display:block; margin:0 0 10px; }
+  .hp-t .hp-bpc{ padding:10px 12px; }
+  .hp-bpc .bs-foot{ margin-bottom:8px; }
+  .hp-bpc .bs-foot > span:first-child{ flex:1 1 auto; font-size:11px; font-weight:800; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); }
+  .hp-bpc .g1-fold.g1-sq{ flex:0 0 auto; }
+  .hp-bpc.g1-folded .bs-tiles{ display:none; }
+  .hp-bpc.g1-folded .bs-foot{ margin-bottom:0; }
+  .hp-t .t12x-buy{ margin-top:10px; }
+  @media (min-width: 901px){ .hp-t .t12x-buy:has(#hpBp_trades:empty):has(#hpBp_packs:empty){ display:none; } }
+  .hpp-h b i{ font-style:normal; color:var(--ice); }
+  .hpp-r{ display:flex; align-items:center; gap:6px; margin-top:6px; }
+  .hpp-k{ flex:0 0 54px; font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); }
+  .hpp-r.tg .hpp-k{ color:var(--ice); }
+  .hpp .hpp-r .hd-btn{ flex:0 0 38px; height:36px; font-size:17px; }
+  .hpp-p{ flex:1; display:flex; justify-content:center; gap:2px; min-width:0; }
+  .hpp-r.tg .hpp-p{ filter:hue-rotate(15deg) saturate(1.3) brightness(1.15); }
+  .hpp-bar i.tg{ background:#7cc4f0; }
+  .hpp-sl{ display:flex; align-items:baseline; gap:6px; flex-wrap:wrap; margin-top:8px; font-size:12.5px; color:var(--muted); }
+  .hpp-sl span{ font-weight:700; letter-spacing:.03em; }
+  .hpp-sl b{ color:var(--frost); }
+  .hpp-sl i{ font-style:normal; font-weight:700; color:var(--ice); }
+  .hpp-sl small{ margin-inline-start:auto; font-size:12px; }
+  .hpp-nx2{ display:flex; align-items:center; gap:8px; width:100%; margin:8px 0 0; padding:6px 8px; border:1px solid var(--line); border-radius:10px; background:rgba(255,255,255,.03); color:var(--frost); font:inherit; font-size:13px; text-align:start; cursor:pointer; }
+  .hpp-nx2 > img, .hpp-nx2 > span:first-child{ width:26px; height:26px; flex:none; object-fit:contain; }
+  .hpp-nx2 > span{ flex:1; min-width:0; }
+  .hpp-nx2 em{ font-style:normal; font-size:12px; font-weight:700; padding:2px 6px; border-radius:6px; }
+  .hpp-nx2 em.g{ color:#7ad98f; background:rgba(91,201,138,.14); }
+  .hpp-nx2 em.a{ color:var(--amber); background:rgba(232,162,60,.14); }
+  .hpp-nx2 em.r{ color:#ef8a8a; background:rgba(239,138,138,.14); }
+  .hpp-to2{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:10px; padding:9px 12px; border:1px solid rgba(111,211,242,.45); border-radius:12px; background:rgba(111,211,242,.07); font-size:13px; color:var(--muted); }
+  .hpp-to2 span b{ color:var(--ice); margin-inline-end:4px; }
+  .hpp-to2 > b{ color:var(--frost); font-size:16px; white-space:nowrap; }
+  .hpp-to2.ok{ border-color:var(--line); background:none; }
+  button.bw-hpt{ display:flex !important; flex-direction:row !important; justify-content:flex-start !important; min-height:0 !important; height:auto !important; align-items:center; gap:8px; width:100%; margin:8px 0 0; padding:9px 12px; border:1px solid rgba(111,211,242,.45); border-radius:12px; background:rgba(111,211,242,.07); color:var(--ice); font:inherit; font-size:13.5px; font-weight:600; text-align:start; cursor:pointer; }
+  button.bw-hpt > span:first-of-type{ flex:1; text-align:start; }
   /* ---- Lucky Wheel (step 147): Budgets card, pack window box ---- */
   .lw-card{ margin-top:10px; padding:10px 12px; border:1px solid var(--line); border-radius:14px; background:var(--panel-2); }
   .lw-h{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
