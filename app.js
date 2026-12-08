@@ -2433,7 +2433,7 @@ const T = {
   pksw_new_heroes: { en: "Every new heroes unlock" },
   pksw_new_pets: { en: "Every new pet unlock" },
   pksw_next_is: { en: "next: {x}" },
-  pksw_g_next: { en: "Coming next" },
+  pksw_g_next: { en: "Every unlock" },
   pksw_with: { en: "With {s}" },
   tl_src_own: { en: "From your new heroes date ({date} · Gen {g})" },
   tl_src_change: { en: "Change" },
@@ -14332,7 +14332,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=898bdaa845",
   scan: "scan.min.js?v=2c2e8167f1",
-  packs: "packs.min.js?v=b7a6f23286",
+  packs: "packs.min.js?v=7799047194",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=820ca7c03a",
   budgets: "budgets.min.js?v=71cc768224",
@@ -17638,9 +17638,17 @@ function packStartStops() {
 // "n:pet"), so a pack on them moves on to the next Gen / pet by itself.
 function packStartChoices() {
   const all = packStartStops(), g = all.find((x) => x.grp === "gen"), pt = all.find((x) => x.grp === "pets");
+  // Every expert stop is offered (owner, 8 Dec 2026), not only the new ones.
+  const now = stateAgeDay(), expImg = {}; (EXPERTS_LIST || []).forEach((e) => { expImg[e.key] = e.img; });
   const out = all.filter((x) => x.grp === "unl");
-  out.push({ id: "n:gen", label: t("pksw_new_heroes"), sub: g ? t("pksw_next_is").replace("{x}", g.label) : "", day: g ? g.day : null, grp: "next", img: "" });
-  out.push({ id: "n:pet", label: t("pksw_new_pets"), sub: pt ? t("pksw_next_is").replace("{x}", pt.label) : "", day: pt ? pt.day : null, grp: "next", img: pt ? pt.img : "" });
+  (STATE_UNLOCKS || []).forEach((u) => {
+    if (u.kind !== "experts" || u.auto || u.day == null || u.day === "" || !(Number(u.day) >= 0)) return;
+    const id = "u:" + (u.key || u.name);
+    if (!out.some((x) => x.id === id)) out.push({ id, label: dataName(u.name), day: Number(u.day), grp: "experts", img: expImg[u.name] || "" });
+  });
+  out.push({ id: "n:gen", label: t("pksw_new_heroes"), sub: "", day: null, grp: "next", img: "", every: true });
+  out.push({ id: "n:pet", label: t("pksw_new_pets"), sub: "", day: null, grp: "next", img: "", every: true });
+  void g; void pt; void now;
   return out;
 }
 // "New heroes unlock" / "New pets unlock" mean EVERY unlock (owner, 8 Dec 2026): the pack

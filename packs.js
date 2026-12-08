@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "b7a6f23286";
+window.PACKS_BUILD = "7799047194";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -6306,7 +6306,7 @@ function pkswHtml(id) {
   const seg = (a, b, on, attr) => `<span class="pksw-seg"><button type="button" ${attr}="a" class="${on === "a" ? "on" : ""}">${a}</button><button type="button" ${attr}="b" class="${on === "b" ? "on" : ""}">${b}</button></span>`;
   let h = `<div class="bset-row"><span class="bset-l">${esc(t("pksw_starts"))}<small>${esc(t("pksw_starts_sub"))}</small></span><span class="bset-c">${seg(esc(t("pksw_date")), esc(t("pksw_tl")), sw ? "b" : "a", "data-pksw")}</span></div>`;
   if (sw) {
-    h += `<button type="button" class="pksw-stop" data-pkswpick>${st && st.img ? `<img src="${esc(st.img)}" alt="" />` : `<span class="pksw-ic">&#128275;</span>`}<span class="pksw-t"><b>${esc(st ? st.label : sw)}</b><small>${esc(st ? [st.sub, st.day == null ? t("pksw_later") : t("pksw_day").replace("{d}", st.day.toLocaleString())].filter(Boolean).join(" · ") : "")}</small></span><span class="pksw-ch">${esc(t("pksw_change"))} &rsaquo;</span></button>`;
+    h += `<button type="button" class="pksw-stop" data-pkswpick>${st && st.img ? `<img src="${esc(st.img)}" alt="" />` : `<span class="pksw-ic">&#128275;</span>`}<span class="pksw-t"><b>${esc(st ? st.label : sw)}</b><small>${esc(st ? (st.every ? "" : st.day == null ? t("pksw_later") : t("pksw_day").replace("{d}", st.day.toLocaleString())) : "")}</small></span><span class="pksw-ch">${esc(t("pksw_change"))} &rsaquo;</span></button>`;
     h += `<div class="bset-row"><span class="bset-l">${esc(t("pksw_lasts"))}</span><span class="bset-c">${seg(esc(t("pksw_until")), esc(t("pksw_days")), ub ? "a" : "b", "data-pkswub")}${ub ? "" : `<input type="number" min="1" step="1" class="keep-w" data-pkswdays value="${esc(String(Math.max(1, Math.round(Number(l.window) || 14))))}" style="width:60px;margin-inline-start:6px;" />`}</span></div>`;
   }
   return h;
@@ -6316,10 +6316,10 @@ function pkswPickOpen(id, done, cur0) {
   const stops = packStartChoices(), cur = cur0 !== undefined ? cur0 : ((PACK_LINKS || {})[String(id)] || {}).startWith;
   const ov = document.createElement("div");
   ov.className = "pkb-ov pkb-dpov"; ov.id = "pkswSheet";
-  const grpT = { next: "pksw_g_next", unl: "pksw_g_unl" };
-  const list = (q) => ["next", "unl"].map((g) => {
+  const grpT = { next: "pksw_g_next", unl: "pksw_g_unl", experts: "pksw_g_experts" };
+  const list = (q) => ["next", "unl", "experts"].map((g) => {
     const xs = stops.filter((x) => x.grp === g && (!q || x.label.toLowerCase().includes(q)));
-    return xs.length ? `<div class="pksw-gh">${esc(t(grpT[g]))}</div>${xs.map((x) => `<button type="button" class="pksw-it${x.id === cur ? " on" : ""}" data-pkswit="${esc(x.id)}">${x.img ? `<img src="${esc(x.img)}" alt="" />` : `<span class="pksw-ic">${x.id === "n:gen" ? "&#11088;" : x.id === "n:pet" ? "&#128062;" : "&#128275;"}</span>`}<span class="pksw-t"><b>${esc(x.label)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span><span class="pksw-d">${esc(x.day == null ? t("pksw_later") : t("tl_day").replace("{d}", x.day.toLocaleString()))}${x.id === cur ? " ✓" : ""}</span></button>`).join("")}` : "";
+    return xs.length ? `<div class="pksw-gh">${esc(t(grpT[g]))}</div>${xs.map((x) => `<button type="button" class="pksw-it${x.id === cur ? " on" : ""}" data-pkswit="${esc(x.id)}">${x.img ? `<img src="${esc(x.img)}" alt="" />` : `<span class="pksw-ic">${x.id === "n:gen" ? "&#11088;" : x.id === "n:pet" ? "&#128062;" : "&#128275;"}</span>`}<span class="pksw-t"><b>${esc(x.label)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span><span class="pksw-d">${esc(x.every ? "" : x.day == null ? t("pksw_later") : t("tl_day").replace("{d}", x.day.toLocaleString()))}${x.id === cur ? " ✓" : ""}</span></button>`).join("")}` : "";
   }).join("");
   ov.innerHTML = `<div class="pkb-sheet pkb-dps" role="dialog" aria-label="${esc(t("pksw_pick"))}"><div class="pkb-dpgr" aria-hidden="true"></div><div class="pkb-sh-h"><b>${esc(t("pksw_pick"))}</b>${closeXHtml("data-pkswx", "pkb-dpx")}</div><div class="pkb-sh-b"><input type="search" class="pksw-q" placeholder="${esc(t("pksw_search"))}" /><div class="pksw-l">${list("")}</div></div></div>`;
   document.body.appendChild(ov);
