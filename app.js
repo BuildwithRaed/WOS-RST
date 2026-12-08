@@ -2430,6 +2430,9 @@ const T = {
   pksw_g_pets: { en: "Pets" },
   pksw_g_experts: { en: "Experts" },
   pksw_later: { en: "coming later" },
+  pksw_new_heroes: { en: "New heroes unlock" },
+  pksw_new_pets: { en: "New pets unlock" },
+  pksw_g_next: { en: "Coming next" },
   pksw_with: { en: "With {s}" },
   tl_src_own: { en: "From your new heroes date ({date} · Gen {g})" },
   tl_src_change: { en: "Change" },
@@ -14328,7 +14331,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=898bdaa845",
   scan: "scan.min.js?v=2c2e8167f1",
-  packs: "packs.min.js?v=3cc2da0f16",
+  packs: "packs.min.js?v=b7a6f23286",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=820ca7c03a",
   budgets: "budgets.min.js?v=71cc768224",
@@ -17627,11 +17630,19 @@ function packStartStops() {
   const gds = stateGenDaysFor(now), sg = stateGenInfo(), ng = sg ? sg.gen + 1 : null;
   if (ng && gds[ng - 1] != null) out.push({ id: "g:" + ng, label: t("tl_gen_heroes").replace("{g}", ng), day: gds[ng - 1], grp: "gen", img: "" });
   out.sort((a, b) => (a.day == null ? 1e9 : a.day) - (b.day == null ? 1e9 : b.day));
-  // Pets: only the next new pet, like the next new Gen (owner, 8 Dec 2026).
-  const firstPet = out.find((x) => x.grp === "pets");
-  return out.filter((x) => x.grp !== "pets" || x === firstPet);
+  return out;
 }
-function packStartStop(id) { return packStartStops().find((x) => x.id === id) || null; }
+// What the picker offers (owner, 8 Dec 2026): the unlocks, then "New heroes unlock"
+// and "New pets unlock". The last two follow whatever comes next (ids "n:gen" /
+// "n:pet"), so a pack on them moves on to the next Gen / pet by itself.
+function packStartChoices() {
+  const all = packStartStops(), g = all.find((x) => x.grp === "gen"), pt = all.find((x) => x.grp === "pets");
+  const out = all.filter((x) => x.grp === "unl");
+  out.push({ id: "n:gen", label: t("pksw_new_heroes"), sub: g ? g.label : "", day: g ? g.day : null, grp: "next", img: "" });
+  out.push({ id: "n:pet", label: t("pksw_new_pets"), sub: pt ? pt.label : "", day: pt ? pt.day : null, grp: "next", img: pt ? pt.img : "" });
+  return out;
+}
+function packStartStop(id) { return packStartChoices().find((x) => x.id === id) || packStartStops().find((x) => x.id === id) || null; }
 function packStartDate(id) {
   const st = packStartStop(id);
   if (!st || stateAgeDay() == null) return null;
