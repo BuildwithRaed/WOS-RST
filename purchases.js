@@ -5,7 +5,7 @@
 // live here; anything another page (Budgets, the Menu, the Dashboard, admin.js /
 // scan.js / the planner worker) uses stays in app.js. The site loads the packed copy
 // purchases.min.js (tools/stamp.js).
-window.PURCHASES_BUILD = "f58534b703";
+window.PURCHASES_BUILD = "820ca7c03a";
 
 function packOpenSettingsOnPacks(id) {
   PACK_SETTINGS_FOCUS = String(id);
@@ -283,9 +283,9 @@ let PUR_CHK_ALL = false; // My Purchases: this week's list shows all packs (for 
 function openNewHeroesWindow(onClose) {
   document.getElementById("purNgSheet")?.remove();
   const ov = document.createElement("div");
-  ov.className = "pkb-ov";
+  ov.className = "pkb-ov pkb-dpov";
   ov.id = "purNgSheet";
-  ov.innerHTML = `<div class="pkb-sheet" role="dialog" aria-label="${esc(t("pkb_new_heroes"))}"><div class="pkb-sh-h"><button type="button" class="pkb-back" data-ngclose aria-label="${esc(t("close_button"))}">&#8249;</button><b class="ng-wt">${esc(t("pkb_new_heroes"))}</b></div><div class="pkb-sh-b"><div class="ng-body"><div class="empty">${esc(t("pur_loading"))}</div></div></div></div>`;
+  ov.innerHTML = `<div class="pkb-sheet pkb-dps" role="dialog" aria-label="${esc(t("pkb_new_heroes"))}"><div class="pkb-dpgr" aria-hidden="true"></div><div class="pkb-sh-h"><b class="ng-wt">${esc(t("pkb_new_heroes"))}</b>${closeXHtml("data-ngclose", "pkb-dpx")}</div><div class="pkb-sh-b"><div class="ng-body"><div class="empty">${esc(t("pur_loading"))}</div></div></div></div>`;
   document.body.appendChild(ov);
   ngTitleInfo(ov.querySelector(".ng-wt"));
   let changed = false;

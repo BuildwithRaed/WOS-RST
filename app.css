@@ -7712,7 +7712,9 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 .mpn-stw .pwn-ch.chk{ border-color:#e0b25a; border-style:solid; }
 .mpn-chk{ display:block; font-style:normal; font-size:9.5px; font-weight:800; color:#e0b25a; white-space:nowrap; }
 .mpn-chkl{ margin:0 0 8px; padding:6px 10px; border-radius:9px; background:rgba(224,178,90,.12); color:#e0b25a; font-size:12px; }
-.mpn-ppl.multi .mpn-pp{ gap:10px; justify-content:flex-start; }
+.mpn-ppl.multi{ display:grid; grid-template-columns:1fr 1fr; gap:6px; border:0; border-radius:0; overflow:visible; }
+.mpn-ppl.multi .mpn-pp{ gap:8px; justify-content:flex-start; block-size:40px; padding:0 10px; border:1px solid var(--line); border-radius:10px; font-size:14px; }
+.mpn-ppl.multi .mpn-pp small{ font-size:11.5px; }
 .mpn-tick{ flex:0 0 18px; inline-size:18px; block-size:18px; border:2px solid #7d8a9c; border-radius:5px; box-sizing:border-box; display:grid; place-items:center; font-style:normal; }
 .mpn-pp.on .mpn-tick{ border-color:var(--good); background:var(--good); }
 .mpn-pp.on .mpn-tick::after{ content:"\2713"; color:#0b1a10; font-size:12px; font-weight:900; line-height:1; }
