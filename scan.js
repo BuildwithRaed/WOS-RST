@@ -5,7 +5,7 @@
 // openBackpackScanMain()). Keep it that way: anything another page uses belongs in
 // app.js (SCAN_SIZE_COLORS, bpItemTab, SCAN_LEARNED, scanLearnedLoad …).
 // Build id: checked by loadScanCode() (written by tools/stamp.js, don't edit).
-window.SCAN_BUILD = "0f31a34755";
+window.SCAN_BUILD = "2c2e8167f1";
 
 
 // ---- Backpack: read game screenshots ----
@@ -129,14 +129,14 @@ function scanMarkData() {
 
 // White game text with a dark outline, as black on white for the reader.
 // `digits` keeps only the characters sitting on the number's baseline.
-function scanTextMask(td, x0, y0, x1, y1, digits) {
+function scanTextMask(td, x0, y0, x1, y1, digits, keepCut) {
   const w = x1 - x0, h = y1 - y0, mask = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = ((y0 + y) * 140 + x0 + x) * 4, r = td[i], g = td[i + 1], b = td[i + 2];
     // Near-white: bright, not bluish (ice arrows) and not orange (tile colour).
     mask[y * w + x] = (r + g + b) / 3 > 175 && r >= b - 8 && g >= b - 15 && Math.max(r, g, b) - Math.min(r, g, b) < 55 ? 1 : 0;
   }
-  let blobs = scanBlobs(mask, w, h, true).filter((b) => b.n > 2);
+  let blobs = scanBlobs(mask, w, h, true).filter((b) => b.n > 2), cutDrop = false;
   if (digits) {
     const big = blobs.filter((b) => b.h >= 12 && b.h <= 34 && b.w < 28);
     if (!big.length) return null;
@@ -148,6 +148,14 @@ function scanTextMask(td, x0, y0, x1, y1, digits) {
     if (blobs.some((b) => b.y < top && b.y + b.h > top)) {
       for (let y = 0; y < Math.max(0, top); y++) for (let x = 0; x < w; x++) mask[y * w + x] = 0;
       blobs = scanBlobs(mask, w, h, true).filter((b) => b.n > 2);
+      // A light streak of the picture cut off at that line is not a digit: a piece that
+      // starts on the cut and doesn't end on the digits' line, or that stands over a
+      // digit below the cut ("50,481": the comma joined to the arrows, a bar beside the
+      // "1", read as 501287). A digit the shield touched starts on the cut too, but ends
+      // on the line and has no other digit under it.
+      const cut = Math.max(0, top), free = blobs.filter((b) => b.y > cut), n0 = blobs.length;
+      if (!keepCut) blobs = blobs.filter((b) => b.y > cut || (Math.abs(b.y + b.h - base) <= 2 && !free.some((d) => d.h >= 12 && d.x < b.x + b.w && d.x + d.w > b.x)));
+      cutDrop = blobs.length < n0;
     }
     const onLine = blobs.filter((b) => b.h >= 12 && b.h <= 34 && b.w < 28 && Math.abs(b.y + b.h - base) < 7).sort((a, b) => a.x - b.x);
     // Near the tile's left edge (left of x = 21) only a digit right next to the
@@ -174,24 +182,34 @@ function scanTextMask(td, x0, y0, x1, y1, digits) {
     c.tight = draw(ox, oy, Math.max(...blobs.map((b) => b.x + b.w)) - ox, Math.max(...blobs.map((b) => b.y + b.h)) - oy, 4, 20);
   }
   c.ones = ones;
+  c.cutDrop = cutDrop;
   // How many digits the number has (commas are shorter), to catch a digit the reader lost.
   if (digits) {
     // Digits stand on one line; a mark that ends higher (a badge's edge) is not a digit.
     const tall = Math.max(...blobs.map((b) => b.h)), foot = Math.max(...blobs.filter((b) => b.h >= tall * 0.6).map((b) => b.y + b.h));
     const shapes = blobs.filter((b) => b.h >= tall * 0.6 && b.y + b.h >= foot - 3).sort((a, b) => a.x - b.x);
-    c.count = shapes.length;
+    // Two digits that touch make one wide shape ("44" in "50,442"): it counts as the
+    // digits that fit in it (digit width from the other shapes, else from the height).
+    const plain = shapes.filter((b) => b.w >= b.h * 0.45 && b.w <= b.h).map((b) => b.w).sort((a, z) => a - z);
+    const dw = plain.length ? plain[plain.length >> 1] : tall * 0.75;
+    const units = shapes.map((b) => (b.w > dw * 1.6 ? Math.max(1, Math.round((b.w + 2) / (dw + 2))) : 1));
+    const before = (k) => units.slice(0, k).reduce((a, u) => a + u, 0);
+    c.units = units;
+    c.count = before(shapes.length);
     // Each digit shape on its own, drawn big (read one by one when the whole
     // number reads with more digits than there are shapes: "50,442" → 5044472).
     c.shapeCanvas = (k) => { const b = shapes[k]; if (!b) return null; const z = 4, pad = 24, cv = scanCanvas(b.w * z + pad * 2, b.h * z + pad * 2), g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = "#000"; b.px.forEach((p) => { const x = p % w; g.fillRect(pad + (x - b.x) * z, pad + ((p - x) / w - b.y) * z, z, z); }); return cv; };
     // Which digit shapes are thin "1"s, left to right (the reader can lose them: "171" → "7").
-    c.thin = shapes.map((b) => b.w < b.h * 0.45);
+    c.thin = shapes.flatMap((b, k) => Array(units[k]).fill(b.w < b.h * 0.45));
     // A digit cut by the strip's left edge: the number may go on further left.
     c.edge = shapes.some((b) => b.x <= 0);
+    c.shapes = shapes.length;
     // Commas between the digits (short marks on the digits' line): how many digit shapes
     // stand before each one. The reader can take a comma for a digit ("50,279" → 504279).
     const mid = (b) => b.x + b.w / 2;
-    c.commas = blobs.filter((b) => !shapes.includes(b) && !shapes.some((d) => b.x >= d.x && b.x + b.w <= d.x + d.w) && b.h < tall * 0.7 && b.w <= tall * 0.8 && b.y >= foot - tall - 2 && b.y + b.h >= foot - 8 && b.y + b.h <= foot + 8 && shapes.some((d) => mid(d) < mid(b)) && shapes.some((d) => mid(d) > mid(b)))
-      .map((b) => shapes.filter((d) => mid(d) < mid(b)).length).sort((a, z) => a - z);
+    // (A mark over a digit's own columns is a bit of that digit or of the picture, not a comma.)
+    c.commas = blobs.filter((b) => !shapes.includes(b) && !shapes.some((d) => Math.min(b.x + b.w, d.x + d.w) - Math.max(b.x, d.x) > 2) && b.h < tall * 0.7 && b.w <= tall * 0.8 && b.y >= foot - tall - 2 && b.y + b.h >= foot - 8 && b.y + b.h <= foot + 8 && shapes.some((d) => mid(d) < mid(b)) && shapes.some((d) => mid(d) > mid(b)))
+      .map((b) => before(shapes.filter((d) => mid(d) < mid(b)).length)).sort((a, z) => a - z);
   }
   return c;
 }
@@ -650,9 +668,9 @@ function scanCleanGenBox(td) {
   return o.toDataURL("image/png");
 }
 // The amount at a tile's bottom right, and whether it can be trusted.
-async function scanTileAmount(worker, td) {
+async function scanTileAmount(worker, td, keepCut) {
   // From near the left edge: 7-digit amounts ("1,305,730") start at x ≈ 16.
-  const num = scanTextMask(td, 4, 87, 136, 136, true);
+  const num = scanTextMask(td, 4, 87, 136, 136, true, keepCut);
   if (!num) return { value: null, sure: false };
   const read = (c, mode) => scanRead(worker, c, { tessedit_pageseg_mode: mode, tessedit_char_whitelist: "0123456789,." });
   const got = (r) => r.text.replace(/\D/g, "").length;
@@ -692,7 +710,7 @@ async function scanTileAmount(worker, td) {
   // More digits than there are digit shapes (a comma or a bit of the edge read as one or
   // two digits: "50,442" → 5044472): look for a reading with exactly one digit a shape,
   // from the tight cuts (commas taken out the same way) or each shape read on its own.
-  let shapeFix = false;
+  let shapeFix = false, cands = [];
   if (!num.ones && num.count && digits.length > num.count) {
     const dropCommas = (txt) => {
       const d = txt.replace(/\D/g, "");
@@ -702,20 +720,31 @@ async function scanTileAmount(worker, td) {
       return o;
     };
     let one = "";
-    for (let k = 0; k < num.count; k++) {
-      const sc = num.shapeCanvas(k);
-      const r = sc && (await scanRead(worker, sc, { tessedit_pageseg_mode: "10", tessedit_char_whitelist: "0123456789" })).text.replace(/\D/g, "");
-      if (!r || r.length !== 1) { one = ""; break; }
+    for (let k = 0; k < (num.shapes || num.count); k++) {
+      const sc = num.shapeCanvas(k), u = num.units ? num.units[k] : 1;
+      const r = sc && (await scanRead(worker, sc, { tessedit_pageseg_mode: u > 1 ? "8" : "10", tessedit_char_whitelist: "0123456789" })).text.replace(/\D/g, "");
+      if (!r || r.length !== u) { one = ""; break; }
       one += r;
     }
-    const cands = [];
     for (const mode of ["7", "8"]) cands.push(dropCommas((await read(num.tight, mode)).text));
     // A tight reading that agrees with the shapes read one by one wins; else the shapes.
     const pick = one ? (cands.find((d) => d === one) || one) : cands.find((d) => d.length === num.count);
     if (pick) { digits = pick; shapeFix = true; }
+    // Still one digit too many, a comma not seen ("50,279" → 504279, "2,935" → 24935): when
+    // every reading agrees on all digits but the one where the comma stands (3 from the
+    // end), that one is the comma (please check).
+    const at = num.count - 3;
+    if (!shapeFix && num.count >= 4 && digits.length === num.count + 1 && [digits, ...cands].every((d) => d.length === num.count + 1 && d.slice(0, at) === digits.slice(0, at) && d.slice(at + 1) === digits.slice(at + 1))) {
+      digits = digits.slice(0, at) + digits.slice(at + 1); shapeFix = true;
+    }
   }
+  // Nothing read once the cut-off pieces were left out (a lone "4" the reader can't
+  // see on its own): read it as before, with them (never sure then).
+  if (!digits && num.cutDrop && !keepCut) { const r = await scanTileAmount(worker, td, true); return { ...r, sure: false }; }
   if (!digits) return { value: null, sure: false };
-  return { value: Number(digits), sure: !rebuilt && !commaFix && !shapeFix && !num.edge && /^\d{1,3}(,\d{3})*$/.test(raw) && res.conf >= 70 && (num.ones || digits.length >= num.count) };
+  // Sure only with exactly one digit a digit shape (a reading with more digits than
+  // shapes is never trusted: a 10× number must not be saved as sure).
+  return { value: Number(digits), count: num.count, sure: !rebuilt && !commaFix && !shapeFix && !num.edge && /^\d{1,3}(,\d{3})*$/.test(raw) && res.conf >= 70 && (num.ones || digits.length === num.count) };
 }
 // Other Backpack tabs: tiles that match a learned item, with their amounts.
 async function scanItemTiles(worker, src, tiles, refs, marks) {
@@ -840,7 +869,7 @@ async function scanSpeedTile(worker, t, td, marks, strict) {
   const amount = await scanTileAmount(worker, td);
   const value = amount.value;
   if (!amount.sure) sure = false;
-  return { name: `${kind ? kind + " " : ""}Speedup ${size}`, kind, value, sure, score: Math.round(best) };
+  return { name: `${kind ? kind + " " : ""}Speedup ${size}`, kind, value, count: amount.count || null, sure, score: Math.round(best) };
 }
 
 async function scanSpeedTiles(worker, src, tiles, marks) {
@@ -1491,7 +1520,7 @@ function openBackpackScanMain(groups, bp, done, more) {
   const seen = new Set();
   let sawItems = false, sawSpeed = false;
   // Summary Speedup totals { type: minutes } and every speedup tile read { name: amount }.
-  const speedSum = {}, speedRaw = new Map();
+  const speedSum = {}, speedRaw = new Map(), speedCnt = new Map();
   let unknownTiles = 0;
   const unknownList = []; // tiles Scan didn't know: { td, feat, rarity, after, img, tab, pick, amount }
   // Mythic Gear = boxes (Other tab) + orange hero gear pieces (Gear tab).
@@ -1633,7 +1662,7 @@ function openBackpackScanMain(groups, bp, done, more) {
       }
       shot.items.forEach((it) => seen.add(it.name));
       // Every speedup tile read (also types not in the Backpack), for the Summary check.
-      shot.items.forEach((it) => { if (/Speedup \d+[mh]$/.test(it.name) && (!speedRaw.has(it.name) || it.value !== null)) speedRaw.set(it.name, it.value); });
+      shot.items.forEach((it) => { if (/Speedup \d+[mh]$/.test(it.name) && (!speedRaw.has(it.name) || it.value !== null)) { speedRaw.set(it.name, it.value); speedCnt.set(it.name, it.count || null); } });
       if (shot.unknown) unknownTiles += shot.unknown;
       else if (shot.kind === "unknown") notes.add(t("scan_unknown"));
       else if (shot.kind === "summary") notes.add(t("scan_rounded"));
@@ -1687,12 +1716,25 @@ function openBackpackScanMain(groups, bp, done, more) {
       const tot = tiles.reduce((a, [n, v]) => a + (v || 0) * sizeMin(n), 0);
       // Adds up to the minute: the Summary confirms every size of that type.
       if (tot === sumMin) { if (tiles.every(([, v]) => v !== null)) tiles.forEach(([n]) => { const r = results.get(n); if (r) r.sure = true; }); return; }
-      const fixes = tiles.map(([n, v]) => {
+      let fixes = tiles.map(([n, v]) => {
         const mins = sizeMin(n), rest = sumMin - (tot - (v || 0) * mins);
         if (!mins || rest < 0 || rest % mins) return null;
         const nv = rest / mins;
         return v === null || fromDrop(String(v), String(nv)) ? [n, v, nv] : null;
       }).filter(Boolean);
+      // No exact fix: the two screenshots can be a few minutes apart (speedups used or
+      // collected in between). One tile far off (not read, or 3× too big / small) whose
+      // value, with as many digits as its digit shapes (or one fewer: a stray shape), brings the type within 4 hours
+      // of the Summary takes that value (please check).
+      if (!fixes.length) {
+        fixes = tiles.map(([n, v]) => {
+          const mins = sizeMin(n), rest = sumMin - (tot - (v || 0) * mins), nv = Math.round(rest / mins), cnt = speedCnt.get(n);
+          if (!mins || nv < 0 || Math.abs(rest - nv * mins) > 240) return null;
+          if (v !== null && v <= nv * 3 && v * 3 >= nv) return null;
+          if (cnt && String(nv).length !== cnt && String(nv).length !== cnt - 1) return null;
+          return [n, v, nv];
+        }).filter(Boolean);
+      }
       const label = kind || "General";
       if (fixes.length === 1) {
         const [n, v, nv] = fixes[0];
