@@ -15660,7 +15660,13 @@ const STATE_UNLOCKS = [
   // the day and label, not the key, so renaming never switches them off).
   { kind: "page", key: "t11", name: "t11", tabs: ["t11helios"], day: 220, label: "War Academy (T11)" },
   { kind: "page", key: "t12", name: "t12", tabs: ["t12research"], day: 700, label: "Flame Tech (T12)" },
-  { kind: "lab", key: "crystal lab", name: "crystal lab", tabs: ["rfclab"], day: 315, label: "Crystal Lab" }, // RFC Lab calculator
+  { kind: "lab", key: "crystal lab", name: "crystal lab", tabs: ["rfclab"], day: 315, label: "Refined Fire Crystal" }, // RFC Lab calculator: refining starts with FC 6
+  // Fire Crystal stops (owner's timeline picture, 8 Dec 2026): shown on the State Timeline only (no page locks).
+  { kind: "furnace", key: "fc 1 3", name: "fc 1 3", tabs: [], day: 60, label: "FC 1 – 3" },
+  { kind: "furnace", key: "fc 4 5", name: "fc 4 5", tabs: [], day: 150, label: "FC 4 – 5" },
+  { kind: "furnace", key: "crystal lab building", name: "crystal lab building", tabs: [], day: 150, label: "Crystal Lab (building)" },
+  { kind: "furnace", key: "fc 6 8", name: "fc 6 8", tabs: [], day: 315, label: "FC 6 – 8" },
+  { kind: "furnace", key: "fc 9 10", name: "fc 9 10", tabs: [], day: 500, label: "FC 9 – 10" },
   { kind: "gear", key: "legendary chief gear", name: "legendary chief gear", tabs: ["chiefgear"], day: 180, label: "Legendary Chief Gear" },
   { kind: "gear", key: "chief gear t5 t6", name: "chief gear t5 t6", tabs: ["chiefgear"], day: 195, label: "Chief Gear Legendary T5 – T6" }, // with Gen 4 heroes (owner, Aug 17 update)
   { kind: "gear", key: "charm 11.1 16", name: "charm 11.1 16", tabs: ["charmscalc"], day: 440, label: "Chief Charm Lv 12 – 16" }, // with Gen 7 heroes
@@ -15742,7 +15748,9 @@ function stateAgeCardHtml() {
 // the admin can change: Rules & Timeline (Unlocks, Gen start days, Hall of
 // Heroes hero) and Admin → Heroes (each hero's Gen). Things already open in
 // the person's state fold into one green row; the next day glows.
-const TL_ICONS = { t11: "icons/item_icon_100081.png", t12: "icons/item_icon_100082.png", "crystal lab": "icons/item_icon_100082.png",
+const TL_ICONS = { t11: "icons/furnace/war-academy.png", "fc 1 3": ["icons/furnace/fc1.png", "icons/furnace/fc2.png", "icons/furnace/fc3.png"],
+  "fc 4 5": ["icons/furnace/fc4.png", "icons/furnace/fc5.png"], "fc 6 8": ["icons/furnace/fc6.png", "icons/furnace/fc7.png", "icons/furnace/fc8.png"],
+  "fc 9 10": ["icons/furnace/fc9.png", "icons/furnace/fc10.png"], "crystal lab building": "icons/furnace/crystal-lab.png", t12: "icons/item_icon_100082.png", "crystal lab": "icons/item_icon_100082.png",
   "legendary chief gear": "icons/chief-gear/helmet-legendary.webp", "chief gear t5 t6": "icons/chief-gear/jacket-t5.webp",
   "charm 11.1 16": "icons/charms/charm-infantry-12.webp", "charm 16.1 18": "icons/charms/charm-infantry-17.webp" };
 // Where a hero comes from: Admin → Heroes "How to get" (site_config
@@ -15902,7 +15910,7 @@ async function renderStateTimelinePage() {
   // Troop badge on a hero's picture (owner's own symbols, design A, 17 Nov 2026)
   const troopKey = (x) => { const k = String(x.troop || "").toLowerCase(); return /^inf/.test(k) ? "infantry" : /^lan/.test(k) ? "lancer" : /^mark/.test(k) ? "marksman" : ""; };
   const troopBadge = (x) => { const k = x.kind === "hero" ? troopKey(x) : ""; return k ? `<img class="tl-tr" src="icons/troop-${k}.png" alt="${esc(t(k === "lancer" ? "troop_lancers" : "troop_" + k))}" title="${esc(t(k === "lancer" ? "troop_lancers" : "troop_" + k))}" />` : ""; };
-  const chip = (x) => `<span class="tl-chip${x.kind === "hero" ? "" : " u"}" title="${esc(x.star ? `${x.name} · ${t("tl_hall")}` : x.name)}"><span class="tl-pic">${x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy" />` : `<b>${esc((x.name || "?")[0])}</b>`}${x.star ? `<i>★</i>` : ""}${troopBadge(x)}</span><span class="tl-cw"><span class="tl-cn">${esc(x.name)}</span>${x.kind !== "hero" ? unlockTag(x) : x.src ? `<span class="tl-src ${esc(x.src)}">${HERO_SOURCE_ICON[x.src] || ""} ${esc(heroSourceLabel(x.src))}</span>` : ""}</span></span>`;
+  const chip = (x) => `<span class="tl-chip${x.kind === "hero" ? "" : " u"}" title="${esc(x.star ? `${x.name} · ${t("tl_hall")}` : x.name)}"><span class="tl-pic${Array.isArray(x.img) ? " multi" : ""}">${Array.isArray(x.img) ? x.img.map((src) => `<img src="${esc(src)}" alt="" loading="lazy" />`).join("") : x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy" />` : `<b>${esc((x.name || "?")[0])}</b>`}${x.star ? `<i>★</i>` : ""}${troopBadge(x)}</span><span class="tl-cw"><span class="tl-cn">${esc(x.name)}</span>${x.kind !== "hero" ? unlockTag(x) : x.src ? `<span class="tl-src ${esc(x.src)}">${HERO_SOURCE_ICON[x.src] || ""} ${esc(heroSourceLabel(x.src))}</span>` : ""}</span></span>`;
   const byDay = new Map();
   items.forEach((x) => { if (!byDay.has(x.day)) byDay.set(x.day, []); byDay.get(x.day).push(x); });
   const days = [...byDay.keys()].sort((a, b) => a - b);
@@ -17615,7 +17623,7 @@ function packDisplayTitle(fullTitle, name) {
 function packStartStops() {
   const now = stateAgeDay(), out = [], seen = new Set();
   const expImg = {}; (EXPERTS_LIST || []).forEach((e) => { expImg[e.key] = e.img; });
-  const imgOf = (kind, name, key) => kind === "pets" ? (petImage(name) || petImage(String(name).replace(/-/g, "")) || "") : kind === "experts" ? (expImg[name] || "") : (typeof TL_ICONS !== "undefined" && TL_ICONS[String(key || name).toLowerCase()]) || "";
+  const imgOf = (kind, name, key) => kind === "pets" ? (petImage(name) || petImage(String(name).replace(/-/g, "")) || "") : kind === "experts" ? (expImg[name] || "") : [].concat((typeof TL_ICONS !== "undefined" && TL_ICONS[String(key || name).toLowerCase()]) || "")[0];
   const upOf = (kind, name) => kind === "pets" ? petIsUpcoming(name) : kind === "experts" ? !!EXPERT_UPCOMING_GLOBAL[name] : false;
   (STATE_UNLOCKS || []).forEach((u) => {
     const k = u.kind === "pets" ? "pets" : u.kind === "experts" ? "experts" : "unl";
@@ -32690,7 +32698,7 @@ function gameRules() {
     { key: "unlocks", group: "timeline", label: "Unlocks by state age", help: "What opens on which state day (pets, experts, T11 / T12, Crystal Lab, Legendary Chief Gear…). Pages show a 🔒 note before that day and leave it out of the totals until it opens. Kind \"level\": pick a page's levels and the first one not open yet; until that day Max and the default My max stop just below it (like Upcoming).",
       prepare: () => Promise.all([loadLevelLockChoices(), loadUnlockNameChoices()]),
       cols: [{ key: "label", label: "Shown as", type: "text" },
-        { key: "kind", label: "Kind", type: "select", options: ["pets", "experts", "page", "lab", "gear", "level"], redraw: true, locked: (row) => !!row.key,
+        { key: "kind", label: "Kind", type: "select", options: ["pets", "experts", "page", "lab", "gear", "furnace", "level"], redraw: true, locked: (row) => !!row.key,
           after: (row) => { if (row.kind === "level" && !LEVEL_LOCK_TARGETS[row.table]) { row.table = Object.keys(LEVEL_LOCK_TARGETS)[0]; row.level = (LEVEL_LOCK_CHOICES[row.table] || [""])[0]; } } },
         { key: "name", label: "Name (pet / expert / id)", type: "pick", options: (row) => unlockNameChoices(row.kind), locked: (row) => !!row.key, when: (row) => row.kind !== "level" },
         { key: "tab", label: "Page", type: "page", when: (row) => row.kind !== "level" },
