@@ -15894,7 +15894,7 @@ async function renderStateTimelinePage() {
       ${pct != null ? `<div class="tl-bar"><i style="width:${pct}%"></i></div>
       <div class="tl-bl"><span>${esc(t("tl_gen_day").replace("{g}", g).replace("{d}", gs.toLocaleString()))}</span><span>${esc(t("tl_gen_day").replace("{g}", g + 1).replace("{d}", ng.toLocaleString()))}</span></div>` : ""}</div>`;
   }
-  const openHtml = open.length ? `<details class="tl-open"><summary><span class="tl-dot g">✓</span><span class="tl-ok">✓ ${esc(t("tl_open_n").replace("{n}", open.length))}</span><span class="tl-stack">${open.slice(-5).map((x) => x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy" />` : "").join("")}</span><span class="tl-os">${esc(t("tl_open_sub").replace("{d}", now.toLocaleString()))}</span></summary>
+  const openHtml = open.length ? `<details class="tl-open"><summary><span class="tl-dot g">✓</span><span class="tl-ok">✓ ${esc(t("tl_open_n").replace("{n}", open.length))}</span><span class="tl-stack">${open.slice(-5).map((x) => { const src = [].concat(x.img || "")[0]; return src ? `<img src="${esc(src)}" alt="" loading="lazy" />` : ""; }).join("")}</span><span class="tl-os">${esc(t("tl_open_sub").replace("{d}", now.toLocaleString()))}</span></summary>
       <div class="tl-open-l">${days.filter((d) => d <= now).map((d) => dayCard(d, false, true)).join("")}</div></details>` : "";
   // Every coming day is shown (owner, 17 Nov 2026: no fold for far days).
   keepFolds(content, () => { content.innerHTML = `
