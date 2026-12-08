@@ -9364,7 +9364,7 @@ function heroValueSteps(h, step, wLevel, D) {
       name: `${dataName(nm)} ${heroStepText(k - 1)} → ${heroStepText(k)}`, img, items: { [`${nm} Shards`]: cost }, gain: g, kind: "buy", note: vn && vn > vipTierNow() ? t("hv_needs_vip").replace("{n}", vn) : "", vip: vn });
   }
   const wt = D.wid[gen] || {}, le = (l) => (l <= 0 ? 0 : Number((wt[l] || {}).leth_pct) || 0), hp = (l) => (l <= 0 ? 0 : Number((wt[l] || {}).hp_pct) || 0);
-  const wBox = genWidgetIcon(gen) || HERO_ITEM_ICON.widget, wOwn = HERO_SHARD_OWN_ICON[nm];
+  const wBox = genWidgetIcon(gen) || HERO_ITEM_ICON.widget, wOwn = heroShardPicOf(nm);
   const wImg = wOwn ? `${wBox}#hc=${encodeURIComponent(wOwn)}` : wBox;
   for (let l = wLevel + 1; l <= widgetMaxLevel(); l++) {
     const g = advGain({}, troop, ["Lethality"], le(l) - le(l - 1));
@@ -13878,9 +13878,9 @@ async function renderInventory() {
           <button type="button" class="bpw-x" data-bpwrm="${esc(r)}" aria-label="${esc(t("backpack_remove_hero"))}">&times;</button>
         </div>`;
       }
-      const h = byName(r), hBox = HERO_SHARD_OWN_ICON[h.name] ? genWidgetIcon(h.generation) : "";
+      const h = byName(r), hBox = heroShardPicOf(h.name) ? genWidgetIcon(h.generation) : "";
       return `<div class="bpw-row">
-          ${hBox ? `<span class="bpw-pic"><img src="${esc(hBox)}" alt="" loading="lazy" /><img class="hc-own" src="${esc(HERO_SHARD_OWN_ICON[h.name])}" alt="" loading="lazy" /></span>` : `<span class="bpw-face">${h.image_url ? `<img src="${esc(h.image_url)}" alt="" loading="lazy" />` : ""}</span>`}
+          ${hBox ? `<span class="bpw-pic"><img src="${esc(hBox)}" alt="" loading="lazy" /><img class="hc-own" src="${esc(heroShardPicOf(h.name))}" alt="" loading="lazy" /></span>` : `<span class="bpw-face">${h.image_url ? `<img src="${esc(h.image_url)}" alt="" loading="lazy" />` : ""}</span>`}
           <span class="bpw-name"><b>${esc(dataName(r))}</b>${h.generation ? `<span class="meta">${esc(t("gen_prefix"))} ${h.generation} · ${esc(t("bpw_one_hero"))}</span>` : ""}</span>
           <input type="number" min="0" inputmode="numeric" data-bpwqty="${esc(r)}" value="${draft[r] || ""}" placeholder="0" />
           <button type="button" class="bpw-x" data-bpwrm="${esc(r)}" aria-label="${esc(t("backpack_remove_hero"))}">&times;</button>
@@ -14304,7 +14304,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 // running mismatched code; if it still doesn't match, the promise fails with
 // err.stale and the caller says so.
 const CODE_FILES = {
-  admin: "admin.min.js?v=4f23b6a471",
+  admin: "admin.min.js?v=898bdaa845",
   scan: "scan.min.js?v=2c2e8167f1",
   packs: "packs.min.js?v=da39b4471a",
   gallery: "gallery.min.js?v=28a7717641",
@@ -16279,7 +16279,7 @@ function heroPicImg(name, img) {
 // The hero's widget picture: its Gen box with its own shard picture small in the corner
 // (the plain widget box when the Gen has no box yet; no corner without a shard picture).
 function heroWidgetPicHtml(h, cls) {
-  const box = genWidgetIcon(h.generation) || HERO_ITEM_ICON.widget, own = HERO_SHARD_OWN_ICON[h.name];
+  const box = genWidgetIcon(h.generation) || HERO_ITEM_ICON.widget, own = heroShardPicOf(h.name);
   return `<span class="hp-wpic${cls ? ` ${cls}` : ""}"><img src="${esc(box)}" alt="" loading="lazy" />${own ? `<img class="hc-own" src="${esc(own)}" alt="" loading="lazy" />` : ""}</span>`;
 }
 // The hero's own shard picture, else its face.
@@ -25464,9 +25464,14 @@ function noteHeroImages(heroes) { (heroes || []).forEach((h) => { if (h && h.nam
 // The owner's game pictures (icons/heroes/<name, lower case, spaces as "-">-shards.png).
 const HERO_SHARD_OWN_NAMES = ["Natalia", "Jeronimo", "Jasser", "Bahiti", "Seo-yoon", "Patrick", "Charlie", "Eugene", "Smith", "Lumak Bokan", "Jessie", "Gina", "Sergey", "Ling Xue", "Cloris", "Zinman", "Molly", "Flint", "Alonso", "Philly", "Greg", "Mia", "Logan", "Lynn", "Reina", "Ahmose", "Gwen", "Hector", "Norah", "Renee", "Wu Ming", "Wayne", "Bradley", "Edith", "Gordon", "Hendrik", "Sonya", "Gatot", "Xura", "Fred", "Magnus", "Blanchette", "Freya", "Gregory", "Lloyd", "Eleonora", "Rufus", "Hervor", "Ligeia", "Karol", "Vulcanus", "Flora", "Gisela", "Cara", "Elif", "Dominic"];
 const HERO_SHARD_OWN_ICON = Object.fromEntries(HERO_SHARD_OWN_NAMES.map((n) => [n, `icons/heroes/${n.toLowerCase().replace(/\s+/g, "-")}-shards.png`]));
+// A hero's own shard picture (owner, 8 Dec 2026): the one uploaded in Admin → Heroes / Pictures
+// (site_config "hero_shard_pics" = { hero name: url }), then the built-in file, else "" (callers
+// fall back to the portrait).
+function heroShardPicSaved(name) { const m = (typeof siteConfig === "function" ? siteConfig("hero_shard_pics", null) : null) || {}; return safeImgUrl(m[name]); }
+function heroShardPicOf(name) { return heroShardPicSaved(name) || HERO_SHARD_OWN_ICON[name] || ""; }
 function heroOwnShardIcon(name) {
   const hm = /^(.+) Shards$/.exec(String(name || ""));
-  return (hm && HERO_SHARD_OWN_ICON[hm[1]]) || "";
+  return (hm && heroShardPicOf(hm[1])) || "";
 }
 // A Gen's widget box (the game's S2 … S14 boxes; Gen 1 = the plain widget box);
 // "" for a Gen with no picture yet.
@@ -25474,12 +25479,14 @@ function heroOwnShardIcon(name) {
 // { "<Gen>": "data:image/png;base64,…" }, cleaned on the phone, owner only; in the bulk
 // settings read: one small picture a new Gen).
 function genWidgetFileIcon(g) { g = Number(g) || 0; return g === 1 ? "icons/hero-widgets.png" : g >= 2 && g <= 14 ? `icons/widgets/gen${g}.png` : ""; }
-function genWidgetIcon(g) {
-  const f = genWidgetFileIcon(g);
-  if (f) return f;
-  const u = (siteConfig("gen_widget_pics", null) || {})[String(Number(g) || 0)];
-  return typeof u === "string" && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(u) ? u : "";
+// The saved picture comes first (uploaded in Admin → Heroes / Pictures: a Storage link, or a
+// Scan picture as a data URL), then the built-in file.
+function genWidgetPicSaved(g) {
+  const u = ((typeof siteConfig === "function" ? siteConfig("gen_widget_pics", null) : null) || {})[String(Number(g) || 0)];
+  if (typeof u !== "string") return "";
+  return /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(u) ? u : safeImgUrl(u);
 }
+function genWidgetIcon(g) { return genWidgetPicSaved(g) || genWidgetFileIcon(g); }
 // "Gen 14 Widgets" → its box; the generic "Gen Widgets" pack item → the current Gen's box.
 function genBoxIcon(name) {
   const m = /^Gen (\d+) Widgets$/i.exec(String(name || "").trim()) || /^Gen (\d+) Widgets$/i.exec(genBoxIs(name) ? String(genBoxNow()) : "");
@@ -25489,7 +25496,7 @@ function genBoxIcon(name) {
 // heroCornerPic); "" when the hero has no shard picture or no Gen box (old look).
 function heroWidgetIcon(name) {
   const hm = /^(.+) Widgets$/.exec(String(name || ""));
-  return hm && HERO_SHARD_OWN_ICON[hm[1]] ? genWidgetIcon(HERO_GEN_BY_NAME[hm[1]]) : "";
+  return hm && heroShardPicOf(hm[1]) ? genWidgetIcon(HERO_GEN_BY_NAME[hm[1]]) : "";
 }
 // The small picture in the corner of a hero's shards / widgets item: none for shards with
 // their own picture, the hero's shard picture on a Gen widget box, else the round face.
@@ -25500,7 +25507,7 @@ function heroCornerHtml(name, cls) {
 function heroCornerPic(name) {
   const hm = /^(.+) (Shards|Widgets)$/.exec(String(name || ""));
   if (!hm || heroOwnShardIcon(name)) return null;
-  if (hm[2] === "Widgets" && heroWidgetIcon(name)) return { src: HERO_SHARD_OWN_ICON[hm[1]], own: true };
+  if (hm[2] === "Widgets" && heroWidgetIcon(name)) return { src: heroShardPicOf(hm[1]), own: true };
   return HERO_IMG_BY_NAME[hm[1]] ? { src: HERO_IMG_BY_NAME[hm[1]], own: false } : null;
 }
 const HERO_ITEM_ICON = {

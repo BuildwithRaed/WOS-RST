@@ -4,7 +4,7 @@
 // renderAdminPage() (the stub there calls renderAdminPageMain()).
 // Keep it that way: a function other pages call belongs in app.js.
 // Build id: checked by loadAdminCode() (written by tools/stamp.js, don't edit).
-window.ADMIN_BUILD = "4f23b6a471";
+window.ADMIN_BUILD = "898bdaa845";
 
 // ============================================================
 // ADMIN PAGE
@@ -48,6 +48,7 @@ const ADMIN_TABLES = {
   packs: { label: "Packs", group: "packs", icon: "📦", desc: "Pack tables (opens the page)", tab: "packs", words: "pack" },
   packres: { label: "Pack Resources", group: "packs", icon: "🧺", desc: "Columns used in packs", words: "resource column chest" },
   backpackitems: { label: "Backpack Items", group: "packs", icon: "🎒", desc: "Items in the Backpack", words: "backpack item" },
+  pictures: { label: "Pictures", group: "game", icon: "🖼", desc: "Hero shard and Gen widget box pictures", words: "picture image shard widget box upload missing gen hero" },
   items: { label: "Items", group: "packs", icon: "🏷", desc: "Pictures, short names, pages, speedup minutes", words: "item picture icon short name page link speedup minutes chest counts gives sigils" },
   budgets: { label: "Budgets", group: "packs", icon: "💰", desc: "Opens the page", tab: "budgets", words: "budget" },
   backpack: { label: "Backpack", group: "packs", icon: "🎒", desc: "Opens the page", tab: "backpack", words: "inventory" },
@@ -86,7 +87,7 @@ const ADMIN_SHORT = {
   visibility: "Pages, experts, pets", backup: "Download · restore", languages: "Texts · CSV", menu: "Names · order · notes", contact: "Email · message", currencies: "Rates · store prices",
   experts: "Roster · skills · research", pets: "Pets · refine · marks", chiefgears: "Tiers · set bonus", charm: "Charm levels", herogearprog: "Mastery · Enhance",
   heroes: "Gen · shards · stars", herostars: "Skill bonuses", dashsources: "What it adds up", vip: "VIP tiers", alliance: "Facility · tech", centerresearch: "RC · T11 · T12",
-  skins: "Gallery · islands", globe: "Globe skins", rules: "State days · trades", reslocks: "Research needs", packres: "Pack columns", backpackitems: "Backpack list", items: "Pictures · minutes",
+  skins: "Gallery · islands", globe: "Globe skins", rules: "State days · trades", reslocks: "Research needs", packres: "Pack columns", backpackitems: "Backpack list", items: "Pictures · minutes", pictures: "Shards · Gen boxes",
 };
 // Sections whose level tables can have "Upcoming" rows (site_config upcoming_levels).
 const ADMIN_UP_MATCH = { charm: /^charm/, pets: /^pet/, experts: /expert/, chiefgears: /chief/, herogearprog: /hero_gear|progression/, vip: /vip/, centerresearch: /research|t11|t12/ };
@@ -269,6 +270,7 @@ async function drawAdminSection(key, body) {
   else if (key === "packres") await renderAdminPackResources(body);
   else if (key === "backpackitems") await renderAdminBackpackItems(body);
   else if (key === "items") await renderAdminItems(body);
+  else if (key === "pictures") await renderAdminPictures(body);
   else if (key === "contact") await renderAdminContact(body);
   else if (key === "currencies") await renderAdminCurrencies(body);
   else if (key === "skins") await renderAdminSkinsGroup(body);
@@ -3830,6 +3832,9 @@ function openAdmSheet(o) {
       return `<label class="admf${x.cls ? " " + x.cls : ""}"><span>${esc(x.label)}</span><select id="${id}" data-admpick>${x.options.map((op) => { const [val, lab] = Array.isArray(op) ? op : [op, op || "—"]; return `<option value="${esc(String(val))}" ${!custom && String(val) === String(v) ? "selected" : ""}>${esc(lab)}</option>`; }).join("")}<option value="${ADM_PICK_CUSTOM}" ${custom ? "selected" : ""}>Custom…</option></select><input type="text" id="${id}_c" class="admf-custom" value="${esc(custom ? String(v) : "")}" placeholder="Type the word" ${custom ? "" : "hidden"} /></label>`;
     }
     if (x.type === "note") return `<div class="admf meta" style="font-size:11.5px;">${esc(x.label)}</div>`;
+    // A picture with a status (owner, 8 Dec 2026): uploaded / built-in / portrait used / missing,
+    // Upload (the site's upload) and Remove (back to the built-in one).
+    if (x.type === "shardpic") return `<div class="admf adm-spic" data-spic="${esc(x.key)}"><span class="admc-pic big" data-spicprev></span><div class="adm-spic-b"><span class="adm-spic-l">${esc(x.label)}</span><div class="adm-spic-st"><b data-spictag></b><small data-spicst></small></div><span class="admf-line"><input type="hidden" id="${id}" value="${esc(v)}" />${uploadBtnHtml()}<button type="button" class="btn ghost small adm-spic-rm" data-spicrm>Remove</button></span>${x.note ? `<small class="meta adm-spic-n">${esc(x.note)}</small>` : ""}</div></div>`;
     if (x.type === "select") return `<label class="admf${x.cls ? " " + x.cls : ""}"><span>${esc(x.label)}</span><select id="${id}">${x.options.map((op) => { const [val, lab] = Array.isArray(op) ? op : [op, op || "—"]; return `<option value="${esc(String(val))}" ${String(val) === String(v) ? "selected" : ""}>${esc(lab)}</option>`; }).join("")}</select></label>`;
     if (x.type === "img") return `<div class="admf admf-img"><span class="admc-pic big" data-admimgprev>${v ? `<img src="${esc(v)}" alt="" />` : `<i>?</i>`}</span><label class="admf" style="flex:1; min-width:0;"><span>${esc(x.label)}</span><span class="admf-line"><input type="text" id="${id}" value="${esc(v)}" placeholder="link, or upload" />${uploadBtnHtml()}</span></label></div>`;
     if (x.type === "odds") return `<div class="admf adm-odds" id="${id}" data-oddsitem="${esc(x.item)}"><span>${esc(x.label)}</span><div class="adm-odds-h"><span>Amount</span><span>Chance %</span><span>gives</span><span></span></div><div data-oddsrows>${(x.value || []).map(admOddsRow).join("")}</div><button type="button" class="btn ghost small" data-oddsadd>+ Add a row</button><div class="adm-odds-avg" data-oddsavg></div></div>`;
@@ -3846,6 +3851,13 @@ function openAdmSheet(o) {
   m.onclick = (ev) => { if (ev.target === m || ev.target.closest("[data-admsclose]")) close(); };
   const img = o.fields.find((x) => x.type === "img");
   if (img) { const inp = m.querySelector(`#admf_${img.key}`), prev = m.querySelector("[data-admimgprev]"); inp.addEventListener("input", () => { prev.innerHTML = inp.value.trim() ? `<img src="${esc(inp.value.trim())}" alt="" />` : `<i>?</i>`; }); }
+  o.fields.filter((x) => x.type === "shardpic").forEach((x) => {
+    const box = m.querySelector(`[data-spic="${x.key}"]`), inp = m.querySelector(`#admf_${x.key}`);
+    const paint = () => admPicPaint(box, inp.value.trim(), x);
+    inp.addEventListener("input", paint);
+    box.querySelector("[data-spicrm]").addEventListener("click", () => { inp.value = ""; paint(); });
+    paint();
+  });
   m.querySelectorAll("select[data-admpick]").forEach((sel) => sel.addEventListener("change", () => { const c = m.querySelector(`#${sel.id}_c`); c.hidden = sel.value !== ADM_PICK_CUSTOM; if (!c.hidden) c.focus(); }));
   m.querySelectorAll(".adm-odds").forEach((box) => {
     const upd = () => admOddsAvg(box);
@@ -4322,6 +4334,108 @@ async function renderAdminResearch(body) {
   await loadRows();
 }
 
+// ---- Hero shard / Gen widget box pictures (owner, 8 Dec 2026) ----
+// Saved for everyone: site_config hero_shard_pics = { hero name: url } and gen_widget_pics =
+// { gen: url } (the existing key; Scan's data:image/png pictures still read). Readers in app.js
+// (heroShardPicOf, genWidgetIcon) use the saved picture first, then the built-in file.
+function admPicStatus(val, x) {
+  if (val) return { src: val, tag: "uploaded", cls: "up", st: x.upText || "your upload" + (x.builtin ? " · built-in file under it" : "") };
+  if (x.builtin) return { src: x.builtin, tag: "built-in", cls: "bi", st: x.builtin };
+  if (x.fallback) return { src: x.fallback, tag: x.fallbackTag || "portrait used", cls: "pu", st: x.fallbackText || "no shard picture yet · the portrait is shown" };
+  return { src: "", tag: "missing", cls: "mi", st: x.missingText || "no picture yet" };
+}
+function admPicPaint(box, val, x) {
+  const S = admPicStatus(val, x);
+  box.querySelector("[data-spicprev]").innerHTML = S.src ? `<img src="${esc(S.src)}" alt="" />` : `<i>?</i>`;
+  const tg = box.querySelector("[data-spictag]"); tg.textContent = S.tag; tg.className = `adm-ptag ${S.cls}`;
+  box.querySelector("[data-spicst]").textContent = S.st;
+  const rm = box.querySelector("[data-spicrm]"); if (rm) rm.hidden = !val;
+}
+function admShardPicField(r) {
+  const nm = (r && r.name) || "";
+  return { key: "shard_pic", label: "Shard picture", type: "shardpic", value: nm ? heroShardPicSaved(nm) : "", builtin: nm ? HERO_SHARD_OWN_ICON[nm] || "" : "", fallback: (r && r.image_url) || "",
+    note: `Shown on ${nm || "the hero's"} Shards everywhere. Upload replaces it; Remove goes back to the built-in file.` };
+}
+async function admSaveShardPic(name, url, oldName) {
+  const was = siteConfig("hero_shard_pics", {}) || {}, cur = { ...was };
+  if (oldName && oldName !== name) delete cur[oldName];
+  const u = safeImgUrl(url || "");
+  if (u) cur[name] = u; else delete cur[name];
+  if (JSON.stringify(cur) !== JSON.stringify(was)) await saveSiteConfig("hero_shard_pics", cur);
+}
+async function admSaveGenBoxPic(g, url) {
+  const was = siteConfig("gen_widget_pics", {}) || {}, cur = { ...was }, k = String(Number(g) || 0);
+  const u = /^data:image\//.test(url || "") ? url : safeImgUrl(url || "");
+  if (u) cur[k] = u; else delete cur[k];
+  if (JSON.stringify(cur) !== JSON.stringify(was)) await saveSiteConfig("gen_widget_pics", cur);
+}
+function admGenBoxField(g) {
+  const saved = (siteConfig("gen_widget_pics", {}) || {})[String(g)] || "";
+  return { key: "box_pic", label: `Gen ${g} widget box picture`, type: "shardpic", value: saved, builtin: genWidgetFileIcon(g), fallback: "",
+    upText: "your upload", missingText: "no picture yet · the plain widget box is shown", note: `Used for "Gen ${g} Widgets" and Gen ${g} heroes' widgets.` };
+}
+function admGenBoxCardHtml(g) {
+  const x = admGenBoxField(g);
+  return `<div class="adm-gbox${x.value || x.builtin ? "" : " miss"}" data-genbox="${g}"><div class="adm-spic" data-spic="box_pic"><span class="admc-pic big" data-spicprev></span><div class="adm-spic-b"><span class="adm-spic-l">${esc(x.label)}</span><div class="adm-spic-st"><b data-spictag></b><small data-spicst></small></div><span class="admf-line"><input type="hidden" id="admgb_${g}" value="${esc(x.value)}" />${uploadBtnHtml()}<button type="button" class="btn ghost small adm-spic-rm" data-spicrm>Remove</button></span><small class="meta adm-spic-n">${esc(x.note)}</small></div></div></div>`;
+}
+function admGenBoxCardWire(root, g, after) {
+  const card = root.querySelector(`[data-genbox="${g}"]`);
+  if (!card) return;
+  const x = admGenBoxField(g), inp = card.querySelector(`#admgb_${g}`), box = card.querySelector("[data-spic]");
+  admPicPaint(box, inp.value, x);
+  const save = async (v) => { try { await admSaveGenBoxPic(g, v); toast("Saved"); after && after(); } catch (e) { toast(e.message || "Couldn't save", true); } };
+  inp.addEventListener("change", () => save(inp.value.trim()));
+  card.querySelector("[data-spicrm]").addEventListener("click", () => { inp.value = ""; save(""); });
+}
+// The upload sheet for one picture (the Pictures screen): hero shards or a Gen box.
+function admPicSheet(item, after) {
+  if (item.kind === "hero") {
+    openAdmSheet({ title: `${item.h.name} Shards`, fields: [admShardPicField(item.h)], noFocus: true,
+      onSave: async (v) => { await admSaveShardPic(item.h.name, v.shard_pic); toast("Saved"); after(); } });
+  } else {
+    openAdmSheet({ title: `Gen ${item.g} Widgets`, fields: [admGenBoxField(item.g)], noFocus: true,
+      onSave: async (v) => { await admSaveGenBoxPic(item.g, v.box_pic); toast("Saved"); after(); } });
+  }
+}
+// Admin → Pictures: every hero's own shards and every Gen's widget box, missing first.
+let ADM_PICS_F = "missing", ADM_PICS_Q = "";
+async function renderAdminPictures(body) {
+  const heroes = await sb(`heroes?select=id,name,image_url,generation,rarity&order=generation.desc.nullslast,name.asc`).catch(() => []);
+  const items = [];
+  heroes.forEach((h) => {
+    const st = admPicStatus(heroShardPicSaved(h.name), admShardPicField(h));
+    items.push({ kind: "hero", h, name: `${h.name} Shards`, sub: `Gen ${Number(h.generation) || 0}`, st, gen: Number(h.generation) || 0 });
+  });
+  const maxG = Math.max(1, ...heroes.map((h) => Number(h.generation) || 0));
+  for (let g = maxG; g >= 1; g--) items.push({ kind: "gen", g, name: `Gen ${g} Widgets`, sub: "", st: admPicStatus((siteConfig("gen_widget_pics", {}) || {})[String(g)] || "", admGenBoxField(g)), gen: g });
+  const miss = (x) => x.st.cls === "mi" || x.st.cls === "pu";
+  const draw = () => {
+    const q = ADM_PICS_Q.trim().toLowerCase();
+    const shown = items.filter((x) => (q ? true : ADM_PICS_F === "missing" ? miss(x) : ADM_PICS_F === "shards" ? x.kind === "hero" : x.kind === "gen") && (!q || x.name.toLowerCase().includes(q)));
+    const nMiss = items.filter(miss).length, nSh = items.filter((x) => x.kind === "hero").length, nG = items.filter((x) => x.kind === "gen").length;
+    const row = (x) => `<button type="button" class="adm-prow" data-pici="${items.indexOf(x)}"><span class="admc-pic">${x.st.src ? `<img src="${esc(x.st.src)}" alt="" loading="lazy" />` : "<i>?</i>"}</span><span class="adm-prow-t"><b>${esc(x.name)}</b><small>${esc([x.sub, x.st.cls === "up" ? "your upload" : x.st.cls === "bi" ? "built-in file" : x.st.cls === "pu" ? "portrait used" : x.kind === "gen" ? "plain widget box shown" : "missing"].filter(Boolean).join(" · "))}</small></span><span class="adm-ptag ${x.st.cls}">${esc(x.st.tag)}</span><span class="adm-prow-go" aria-hidden="true">&#8250;</span></button>`;
+    const a = shown.filter(miss), b = shown.filter((x) => !miss(x));
+    body.innerHTML = `<div class="adm-pics"><input type="search" class="adm-pics-q" placeholder="Search pictures" value="${esc(ADM_PICS_Q)}" data-picq />
+      <div class="adm-chips"><div class="adm-chips-row">
+        <button type="button" class="adm-chip${ADM_PICS_F === "missing" ? " on" : ""}" data-picf="missing">Missing <span class="meta">${nMiss}</span></button>
+        <button type="button" class="adm-chip${ADM_PICS_F === "shards" ? " on" : ""}" data-picf="shards">Hero shards <span class="meta">${nSh}</span></button>
+        <button type="button" class="adm-chip${ADM_PICS_F === "gens" ? " on" : ""}" data-picf="gens">Gen boxes <span class="meta">${nG}</span></button>
+        <button type="button" class="adm-chip" data-picitems>Items &#8250;</button></div></div>
+      ${a.length ? `<div class="adm-pics-h">Missing · tap to upload</div>${a.map(row).join("")}` : ""}
+      ${b.length ? `<div class="adm-pics-h">Done</div>${b.map(row).join("")}` : ""}
+      ${!a.length && !b.length ? `<p class="meta">No match</p>` : ""}
+      <button type="button" class="adm-pics-items" data-picitems>Other items (Lucky Chip, sigils, chests …) have their picture in Admin › Items &#8250;</button></div>`;
+    const qi = body.querySelector("[data-picq]");
+    qi.addEventListener("input", () => { ADM_PICS_Q = qi.value; const pos = qi.selectionStart; draw(); const n = body.querySelector("[data-picq]"); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* search box */ } });
+  };
+  body.onclick = (e) => {
+    const f = e.target.closest("[data-picf]"); if (f) { ADM_PICS_F = f.dataset.picf; draw(); return; }
+    if (e.target.closest("[data-picitems]")) { if (!admConfirmLeave()) return; admPushSection("items"); ADMIN_ACTIVE_TABLE = "items"; ADMIN_RULE_VIEW = null; renderAdminPage(); window.scrollTo(0, 0); return; }
+    const r = e.target.closest("[data-pici]"); if (r) admPicSheet(items[Number(r.dataset.pici)], () => renderAdminPictures(body));
+  };
+  draw();
+}
+
 // ---- Heroes catalog editor ----
 async function renderAdminHeroes(body) {
   let selectedGen = 0;
@@ -4333,6 +4447,7 @@ async function renderAdminHeroes(body) {
   body.appendChild(listWrap);
   const fields = (r) => [
     { key: "image_url", label: "Picture", type: "img", value: r.image_url },
+    admShardPicField(r),
     { key: "name", label: "Name", value: r.name },
     { key: "generation", label: "Gen", type: "num", value: r.generation, half: true },
     { key: "troop_type", label: "Class", type: "select", options: [["", "—"], "Infantry", "Lancer", "Marksman"], value: r.troop_type || "", half: true },
@@ -4347,7 +4462,7 @@ async function renderAdminHeroes(body) {
     { key: "source", label: "How to get", type: "select", options: [["", `Auto (${heroSourceLabel(heroSourceAuto(r.name, r.generation)) || "none"})`], ["hall", heroSourceLabel("hall")], ["wheel", heroSourceLabel("wheel")], ["event", heroSourceLabel("event")], ["packs", heroSourceLabel("packs")], ["signin", heroSourceLabel("signin")], ["recruit", heroSourceLabel("recruit")], ["none", "No tag"]], value: (siteConfig("hero_sources", {}) || {})[r.name] || "", half: true },
   ];
   // ATK/DEF and widget LETH/HP are always equal - one box each.
-  const mirror = (v) => { const o = { ...v, exp_defense: v.exp_attack, widget_health: v.widget_lethality }; delete o.source; return o; };
+  const mirror = (v) => { const o = { ...v, exp_defense: v.exp_attack, widget_health: v.widget_lethality }; delete o.source; delete o.shard_pic; return o; };
   const saveSource = async (name, src, oldName) => {
     const cur = { ...(siteConfig("hero_sources", {}) || {}) };
     if (oldName && oldName !== name) delete cur[oldName];
@@ -4357,7 +4472,9 @@ async function renderAdminHeroes(body) {
   function drawHeroes() {
     const list = rows.filter((r) => (r.generation ?? -1) === ADMIN_HERO_GEN);
     listWrap.innerHTML = `<div class="adm-chips"><div class="adm-chips-row">${gens.map((g) => `<button type="button" class="adm-chip${g === ADMIN_HERO_GEN ? " on" : ""}" data-herogen="${g}">${g < 0 ? "No gen" : `Gen ${g}`} <span class="meta">(${rows.filter((r) => (r.generation ?? -1) === g).length})</span></button>`).join("")}</div></div>`
+      + (ADMIN_HERO_GEN >= 1 ? admGenBoxCardHtml(ADMIN_HERO_GEN) : "")
       + admListHtml(list, { title: ADMIN_HERO_GEN < 0 ? "No gen" : `Gen ${ADMIN_HERO_GEN} heroes`, attr: "data-herorow", img: (r) => r.image_url, name: (r) => r.name, sub: (r) => [r.troop_type, r.rarity === "Legendary" ? "Mythic" : r.rarity].filter(Boolean).join(" · ") });
+    if (ADMIN_HERO_GEN >= 1) admGenBoxCardWire(listWrap, ADMIN_HERO_GEN, () => keepBoxes(listWrap, drawHeroes));
     listWrap.querySelectorAll("[data-herogen]").forEach((b) => b.addEventListener("click", () => { ADMIN_HERO_GEN = Number(b.dataset.herogen); keepBoxes(listWrap, drawHeroes); }));
     wireAdmList(listWrap, {
       onEdit: (id) => {
@@ -4368,6 +4485,7 @@ async function renderAdminHeroes(body) {
             const patch = mirror(v);
             await sb(`heroes?id=eq.${r.id}`, { method: "PATCH", body: JSON.stringify(patch) });
             await saveSource(v.name, v.source, r.name);
+            await admSaveShardPic(v.name, v.shard_pic, r.name);
             Object.assign(r, patch); toast("Saved");
             if ((r.generation ?? -1) !== ADMIN_HERO_GEN) renderAdminHeroes(body); else drawHeroes();
           },
@@ -4380,6 +4498,7 @@ async function renderAdminHeroes(body) {
           if (rows.some((r) => r.name === v.name)) throw new Error("That hero already exists");
           await sb(`heroes`, { method: "POST", body: JSON.stringify({ ...mirror(v), max_level: v.max_level || 80, max_stars: v.max_stars || 5 }) });
           await saveSource(v.name, v.source);
+          await admSaveShardPic(v.name, v.shard_pic);
           toast("Hero added"); if (v.generation != null) ADMIN_HERO_GEN = v.generation; renderAdminHeroes(body);
         } }),
     });
