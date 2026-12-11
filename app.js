@@ -2833,6 +2833,15 @@ const T = {
   bw_count: { en: "Count in this budget" },
   bw_not_counted: { en: "Not in this budget" },
   bw_pack1: { en: "1 pack" },
+  bw_wb_line: { en: "{n} will-buys · {v}" },
+  bw_wb_line1: { en: "1 will-buy · {v}" },
+  bw_wb_inc: { en: "not bought yet · included" },
+  bw_wb_mat: { en: "will buy" },
+  bw_wb_h: { en: "Will buy · in My Purchases" },
+  bw_tb_h: { en: "To buy · not planned yet" },
+  bw_wb_row: { en: "{d} · not bought yet" },
+  bw_wb_go: { en: "Mark as bought in My Purchases" },
+  bw_wb_total: { en: "Total" },
   bw_packs: { en: "{n} packs" },
   bw_lw_sub: { en: "≈ {s} · {n} wheels" },
   bw_lw: { en: "Lucky Wheel" },
@@ -3026,6 +3035,9 @@ const T = {
   b3_follow_both: { en: "Pick the plan both pages follow" },
   b3_week_todo: { en: "This week · still to buy {v}" },
   b3_week_sub: { en: "{n} packs · bought {v}" },
+  b3_week_sub_wb: { en: "{n} packs · incl. {m} will-buys · {v}" },
+  b3_week_sub_wb1: { en: "{n} packs · incl. 1 will-buy · {v}" },
+  b3_wb_incl: { en: "incl. {v} will buy" },
   pur_a2_todo: { en: "Still to buy" },
   pur_a2_bought: { en: "Bought" },
   pur_a2_bought_n: { en: "{a} of {b} bought" },
@@ -14284,7 +14296,7 @@ const CODE_FILES = {
   packs: "packs.min.js?v=2e226c80f6",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=820ca7c03a",
-  budgets: "budgets.min.js?v=71cc768224",
+  budgets: "budgets.min.js?v=32c5b510e3",
 };
 const CODE_P = {}, CODE_OK = {};
 function loadCode(name) {
@@ -22652,6 +22664,9 @@ async function budgetForPage(calcKey, targetDays, opts = {}) {
   }
   if (!groups) return { calcKey, tables, missing: true };
   const cardSup = packActiveCardSupply(calcKey, tables).supply || {};
+  // This page's will-buys (My Purchases, not bought yet): the same purchases
+  // packActiveCardSupply counts as coming; the page window lists them and adds their price.
+  const willBuys = purListEff().filter((p) => !p.virtual && purPlannedCounts(p)).map((p) => ({ p, tb: tables.find((x) => String(x.id) === String(p.table)) })).filter((w) => w.tb);
   const giftSup = packFreeGiftSupply(calcKey, tables).supply || {};
   const ownBase = await budgetOwnedFor(calcKey);
   const owned = packMergeOwned(packMergeOwned(ownBase, cardSup), giftSup);
@@ -22675,7 +22690,7 @@ async function budgetForPage(calcKey, targetDays, opts = {}) {
   packSplitUncoverable(packGroups, viaTrades, calcKey);
   const need = viaTrades.need;
   const ownedParts = await budgetOwnedParts(calcKey, ownBase, income).catch(() => ({}));
-  const res = { calcKey, tables, live, groups, owned, ownedParts, income, vip: vipNote, sh: shInfo, needFull, needStill, need, packGroups, supplied, trades: traded ? traded.trades : [], hiddenTrades: traded ? traded.hidden || [] : [], viaTrades, earliest: null, fastest: null, byTarget: null, cheapest: null, chosen: null };
+  const res = { calcKey, tables, live, groups, owned, ownedParts, income, willBuys, vip: vipNote, sh: shInfo, needFull, needStill, need, packGroups, supplied, trades: traded ? traded.trades : [], hiddenTrades: traded ? traded.hidden || [] : [], viaTrades, earliest: null, fastest: null, byTarget: null, cheapest: null, chosen: null };
   if (!opts.noPlan && packGroups.length && Object.keys(need).length) {
     res.earliest = packEarliestDays(packGroups, need, calcKey);
     if (res.earliest != null) {
