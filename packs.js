@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "2e226c80f6";
+window.PACKS_BUILD = "1b06c2bd59";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -454,7 +454,12 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
           const x = lad.find((q) => Math.abs(q.n - pp) < 0.005);
           const ref = x && refs.length ? refs.slice().sort((a, b) => Math.abs(a.l.li - x.li) - Math.abs(b.l.li - x.li) || b.l.li - a.l.li)[0] : null;
           if (ref) d.rows.push({ p: pp, g: pkLadderAmt(ref.r.g, ref.l, x, true), a: ref.r.a.map((v) => pkLadderAmt(v, ref.l, x, false)), wk: true });
-          else d.rows.push({ p: pp, g: below.g || 0, a: below.a.slice() });
+          else if (s.fill && d.rows.length) {
+            // off the ladder (step 189): scaled from the step below it (none: the lowest step above)
+            const src = d.rows.filter((q) => q.p < pp).pop() || d.rows[0];
+            const fu = mpnUsdOf(src.p), tu = mpnUsdOf(pp);
+            d.rows.push({ p: pp, g: d.gems ? pkScaleAmt(src.g || 0, fu, tu, true) : src.g || 0, a: src.a.map((v) => pkScaleAmt(v, fu, tu, false)), wk: true });
+          } else d.rows.push({ p: pp, g: below.g || 0, a: below.a.slice() });
           if (Array.isArray(d.buys)) d.buys.push(1);
           last = pp;
         });
@@ -488,7 +493,7 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
     if (st) { s.sel = Number(st.dataset.mpnstep); s.it = null; snapRow(); s.sheet = "price"; s.pp = null; drawNew(); return; }
     if (e.target.closest("[data-mpnaddstep]")) {
       if (!mpnFreePP(d, -1).length) return;
-      s.it = null; s.snap = null; s.sheet = "addprice"; s.pp = null; s.pps = new Set(); s.fill = mpnLadderRefs(d).length > 0; drawNew(); return;
+      s.it = null; s.snap = null; s.sheet = "addprice"; s.pp = null; s.pps = new Set(); s.fill = d.rows.length > 0; drawNew(); return;
     }
     const it = e.target.closest("[data-mpnitem]");
     if (it) { s.it = Number(it.dataset.mpnitem); snapRow(); s.sheet = "item"; s.pick = null; s.q = ""; drawNew(); return; }
@@ -901,6 +906,15 @@ function pkLadderAmt(v, ref, x, gem) {
   const w = v * x.f / ref.f;
   return w >= 1 ? Math.round(w) : Math.max(1, Math.round(w));
 }
+// A price off the game ladder (step 189): an amount scaled from another step by the price
+// ratio (USD + 1 cent each, so $29.99 from $19.99 = ×1.5), whole numbers; Gems 500 a dollar
+// when the reference step follows that rule. 0 = leave the box empty.
+function pkScaleAmt(v, fromUsd, toUsd, gem) {
+  if (!(v > 0) || !(fromUsd > 0) || !(toUsd > 0)) return 0;
+  if (gem && Math.abs(v - Math.round(fromUsd) * 500) < 1) return Math.round(toUsd) * 500;
+  const w = v * (toUsd + 0.01) / (fromUsd + 0.01);
+  return w >= 1 ? Math.round(w) : Math.max(1, Math.round(w));
+}
 // New pack (step 164): the draft's steps at a ladder price (shown currency), as references.
 function mpnLadder() { const pps = mpnPP(); return PK_GAME_LADDER.map(([usd, f], li) => { const q = pps.find((x) => x.usd === usd); return q ? { usd, f, li, n: q.n } : null; }).filter(Boolean); }
 function mpnLadderRefs(d) {
@@ -969,10 +983,22 @@ function mpnDiagram(k) {
   return box(1);
 }
 // One price point list for the step price sheet: the game's USD prices in the shown currency.
+// The Packs page's Prices list (site_config pack_price_points, via currencyPriceSlots), else the built-in game prices.
 const MPN_USD = [0.99, 1.99, 2.99, 4.99, 9.99, 19.99, 49.99, 99.99];
-const mpnPP = () => MPN_USD.map((u) => { const c = packConvert(u, "USD"); return { usd: u, n: Math.round(Number(c.n) * 100) / 100 }; });
+function pkPricePointsUsd() {
+  const l = typeof currencyPriceSlots === "function" ? currencyPriceSlots().map(Number).filter((n) => n > 0) : [];
+  return l.length ? l : MPN_USD.slice();
+}
+const mpnPP = () => pkPricePointsUsd().map((u) => { const c = packConvert(u, "USD"); return { usd: u, n: Math.round(Number(c.n) * 100) / 100 }; });
 // The next game price above p (shown currency), or null once p is the top price.
 // Game prices not used by the draft's steps (skip = the step being changed).
+// A shown-currency price's USD (the game price it matches, else by the shown rate).
+function mpnUsdOf(p) {
+  const pps = mpnPP(), q = pps.find((x) => Math.abs(x.n - p) < 0.005);
+  if (q) return q.usd;
+  const r = pps.find((x) => x.n > 0);
+  return r ? p * r.usd / r.n : p;
+}
 const mpnFreePP = (d, skip) => mpnPP().filter((q) => !d.rows.some((r, i) => i !== skip && Math.abs(r.p - q.n) < 0.005));
 // Steps always in price order (lowest first); returns where row `keep` went.
 function mpnSortRows(d, keep) {
@@ -1018,8 +1044,8 @@ function mpnHtml(previewOf) {
       sheet = `<div class="mpn-sh"><div class="mpn-shh"><b>${esc(add ? t("mpn_add_step") : t("mpn_step_price").replace("{n}", sel + 1))}</b><small>${esc(t("mpn_cur_note").replace("{cur}", cur))}</small></div>
         ${!add && r.chk ? `<div class="mpn-chkl">&#9888; ${esc(t("mpn_check_price_l"))}</div>` : ""}<div class="mpn-ppl${add ? " multi" : ""}">${pps.map((p) => `<button type="button" class="mpn-pp${isOn(p) ? " on" : ""}" data-mpnpp="${p.usd}"${add ? ` role="checkbox" aria-checked="${isOn(p)}"` : ""}>${add ? '<i class="mpn-tick" aria-hidden="true"></i>' : ""}<span>${esc(packFmtMoney(p.n, cur))}${cur !== "USD" ? ` <small>&middot; $${p.usd.toFixed(2)}</small>` : ""}</span>${isOn(p) && !add ? "<b>&#10003;</b>" : ""}</button>`).join("")}</div>
         ${d.gems && !add ? `<div class="mpn-k">${esc(t("mpn_gems_step"))}</div><input class="mpn-in" inputmode="numeric" data-mpngemamt value="${esc(String(r.g || 0))}" />` : ""}
-        ${add && mpnLadderRefs(d).length && mpnLadder().some((x) => pps.some((q) => q.usd === x.usd)) ? (() => { const rf = mpnLadderRefs(d).sort((a, b) => b.l.li - a.l.li)[0]; return `<label class="pkoe-asf mpn-fill"><span><b>${esc(t("pkoe_as_fill"))}</b><small>&times;1 &times;2 &times;4 &times;10 &times;20 &middot; ${esc(t("pkoe_as_from").replace("{p}", packFmtMoney(rf.r.p, cur)))}</small></span><input type="checkbox" class="pkv-sw" data-mpnfill ${s.fill ? "checked" : ""} /></label>`; })() : ""}
-        ${add ? `<div class="mpn-cur">${esc(t(s.fill && mpnLadderRefs(d).length && mpnLadder().some((x) => pps.some((q) => q.usd === x.usd)) ? "mpn_add_fill_note" : "mpn_add_step_note"))}</div>` : ""}
+        ${add && d.rows.length && nAdd ? (() => { const rf = mpnLadder().some((x) => s.pps.has(x.n)) ? mpnLadderRefs(d).sort((a, b) => b.l.li - a.l.li)[0] : null; return `<label class="pkoe-asf mpn-fill"><span><b>${esc(t("pkoe_as_fill"))}</b><small>&times;1 &times;2 &times;4 &times;10 &times;20 &middot; ${esc(rf ? t("pkoe_as_from").replace("{p}", packFmtMoney(rf.r.p, cur)) + " · " + t("pkoe_as_scaled") : t("pkoe_as_scaled"))}</small></span><input type="checkbox" class="pkv-sw" data-mpnfill ${s.fill ? "checked" : ""} /></label>`; })() : ""}
+        ${add ? `<div class="mpn-cur">${esc(t(s.fill && d.rows.length && nAdd ? "mpn_add_fill_note" : "mpn_add_step_note"))}</div>` : ""}
         ${!add && d.rows.length > 1 && !kind.card ? `<button type="button" class="mpn-rm" data-mpnrmstep="${sel}">&times; ${esc(t("mpn_rm_step"))}</button>` : ""}
         <div class="mpn-shf"><button type="button" class="mpn-cx" data-mpnshx>${esc(t("cancel"))}</button><button type="button" class="mpn-ok" data-mpnshok${add && !nAdd ? " disabled" : ""}>${esc(add ? (nAdd > 1 ? t("mpn_add_n_steps").replace("{n}", nAdd) : t("mpn_add_step_ok")) : t("mpn_done"))}</button></div></div>`;
     } else if (s.sheet === "item" && s.it != null && d.items[s.it] != null) {
@@ -3328,22 +3354,29 @@ async function renderPacksPageMain() {
     const o = PKB_OE, lk = PACK_LINKS[o.id] || {}, cur = lk.currency || "USD", pc = lk.priceCol || 0;
     const num = (v) => { const n = parseFloat(String(v ?? "").replace(/[^0-9.]/g, "")); return Number.isFinite(n) ? n : 0; };
     const ladder = PKB_LADDER.map(([usd, f], li) => ({ usd, f, li, v: pkbUsdIn(usd, cur) })).filter((x) => x.v > 0);
-    const at = (p) => ladder.find((x) => Math.abs(x.v - p) <= Math.max(0.011, x.v * 0.015));
+    const near = (a, p) => Math.abs(a - p) <= Math.max(0.011, a * 0.015);
+    const at = (p) => ladder.find((x) => near(x.v, p));
+    // every price of the Packs page's Prices list (step 189); ladder prices keep their factor
+    const pts = pkPricePointsUsd().map((usd, k) => { const l = ladder.find((x) => Math.abs(x.usd - usd) < 0.005); return { usd, k, v: pkbUsdIn(usd, cur), l: l || null }; }).filter((x) => x.v > 0);
     const have = tb.rows.map((r, ri) => ({ ri, p: num((r.cells || [])[pc]) })).filter((x) => x.p > 0);
-    const used = new Set(have.map((x) => (at(x.p) || {}).li).filter((x) => x != null));
+    const used = new Set(pts.filter((x) => have.some((h) => near(x.v, h.p))).map((x) => x.k));
     const refs = have.map((x) => ({ ...x, l: at(x.p) })).filter((x) => x.l);
-    const sel = new Set(ladder.filter((x) => !used.has(x.li)).map((x) => x.li));
-    let fill = refs.length > 0;
+    const sel = new Set(pts.filter((x) => x.l && !used.has(x.k)).map((x) => x.k));
+    // the switch shows while a price is ticked and the pack has a step to work from (step 189)
+    const fillApplies = () => have.length > 0 && sel.size > 0;
+    let fill = have.length > 0;
+    const usdOf = (p) => { const q = pts.find((x) => near(x.v, p)); return q ? q.usd : pts.length ? p * pts[0].usd / pts[0].v : p; };
     const ov = document.createElement("div");
     ov.className = "modal-overlay pkx-ov pkvp-ov pkoe-asov";
     const nearest = (li) => refs.slice().sort((a, b) => Math.abs(a.l.li - li) - Math.abs(b.l.li - li) || b.l.li - a.l.li)[0];
     const refTxt = () => { const r = refs.slice().sort((a, b) => b.l.li - a.l.li)[0]; return r ? packFmtMoney(packConvert(r.p, cur).n, packConvert(r.p, cur).code, false, true) : ""; };
+    const fillSub = () => (refs.length && pts.some((x) => x.l && sel.has(x.k)) ? t("pkoe_as_from").replace("{p}", refTxt()) + " · " : "") + t("pkoe_as_scaled");
     const draw = () => {
       const n = sel.size;
       ov.innerHTML = `<div class="modal-box pkx-sh pkvp-sh" role="dialog" aria-label="${esc(t("pkoe_as_t"))}"><div class="pkx-gr"></div><div class="pkx-h"><span class="pkoe-ash"><b>${esc(t("pkoe_as_t"))}</b><small>${esc(t("pkoe_as_sub"))}</small></span>${closeXHtml("data-pkoeasx", "pkx-x")}</div>
-        <div class="pkoe-asb"><div class="mpn-ppl multi">${ladder.map((x) => { const on = sel.has(x.li), dis = used.has(x.li), c = packConvert(x.usd, "USD");
-          return `<button type="button" class="mpn-pp${on ? " on" : ""}${dis ? " pkoe-asd" : ""}" data-pkoeasp="${x.li}" role="checkbox" aria-checked="${on}" ${dis ? "disabled" : ""}><i class="mpn-tick" aria-hidden="true"></i><span>${esc(packFmtMoney(c.n, c.code, false, true))}${c.code !== "USD" ? ` <small>&middot; $${x.usd.toFixed(2)}</small>` : ""}</span>${dis ? `<em class="pkoe-asa">${esc(t("pkoe_as_already"))}</em>` : ""}</button>`; }).join("")}</div>
-        ${refs.length ? `<label class="pkoe-asf"><span><b>${esc(t("pkoe_as_fill"))}</b><small>&times;1 &times;2 &times;4 &times;10 &times;20 &middot; ${esc(t("pkoe_as_from").replace("{p}", refTxt()))}</small></span><input type="checkbox" class="pkv-sw" data-pkoeasfill ${fill ? "checked" : ""} /></label>` : ""}</div>
+        <div class="pkoe-asb"><div class="mpn-ppl multi">${pts.map((x) => { const on = sel.has(x.k), dis = used.has(x.k), c = packConvert(x.usd, "USD");
+          return `<button type="button" class="mpn-pp${on ? " on" : ""}${dis ? " pkoe-asd" : ""}" data-pkoeasp="${x.k}" role="checkbox" aria-checked="${on}" ${dis ? "disabled" : ""}><i class="mpn-tick" aria-hidden="true"></i><span>${esc(packFmtMoney(c.n, c.code, false, true))}${c.code !== "USD" ? ` <small>&middot; $${x.usd.toFixed(2)}</small>` : ""}</span>${dis ? `<em class="pkoe-asa">${esc(t("pkoe_as_already"))}</em>` : ""}</button>`; }).join("")}</div>
+        ${fillApplies() ? `<label class="pkoe-asf"><span><b>${esc(t("pkoe_as_fill"))}</b><small>&times;1 &times;2 &times;4 &times;10 &times;20 &middot; ${esc(fillSub())}</small></span><input type="checkbox" class="pkv-sw" data-pkoeasfill ${fill ? "checked" : ""} /></label>` : ""}</div>
         <button type="button" class="btn pkoe-asgo" data-pkoeasgo ${n ? "" : "disabled"}>${esc(n === 1 ? t("pkoe_as_add1") : t("pkoe_as_add").replace("{n}", n))}</button></div>`;
     };
     draw();
@@ -3353,10 +3386,10 @@ async function renderPacksPageMain() {
     ov.addEventListener("click", (e) => {
       if (e.target === ov || e.target.closest("[data-pkoeasx]")) { close(); return; }
       const b = e.target.closest("[data-pkoeasp]");
-      if (b && !b.disabled) { const li = Number(b.dataset.pkoeasp); if (sel.has(li)) sel.delete(li); else sel.add(li); draw(); return; }
+      if (b && !b.disabled) { const k = Number(b.dataset.pkoeasp); if (sel.has(k)) sel.delete(k); else sel.add(k); draw(); return; }
       if (!e.target.closest("[data-pkoeasgo]") || !sel.size) return;
       close();
-      const add = ladder.filter((x) => sel.has(x.li)).sort((a, b) => a.v - b.v);
+      const add = pts.filter((x) => sel.has(x.k)).sort((a, b) => a.v - b.v);
       const isGem = (ci) => ci !== pc && /gem/i.test(String(tb.columns[ci] || ""));
       o.wk = o.wk || new WeakSet();
       let nW = 0, from = null;
@@ -3364,11 +3397,20 @@ async function renderPacksPageMain() {
         // place: after the last step with a lower price
         let ri = 0; tb.rows.forEach((r, k) => { const p = num((r.cells || [])[pc]); if (p > 0 && p < x.v) ri = k + 1; });
         const below = tb.rows[Math.max(0, ri - 1)] || tb.rows[0];
-        const ref = fill ? nearest(x.li) : null;
+        // ladder price: from the nearest ladder step; other prices (step 189): scaled from the
+        // step below by the price ratio (none below: the lowest step above); switch off: a copy
+        const ref = fill && x.l && refs.length ? nearest(x.l.li) : null;
+        let src = null;
+        if (fill && !ref) {
+          const priced = tb.rows.filter((r) => num((r.cells || [])[pc]) > 0);
+          src = priced.filter((r) => num((r.cells || [])[pc]) < x.v).pop() || priced[0] || null;
+        }
+        const fu = src ? usdOf(num((src.cells || [])[pc])) : 0;
         const cells = tb.columns.map((_, ci) => {
           if (ci === pc) return String(x.v);
+          if (src) { const w = pkScaleAmt(num((src.cells || [])[ci]), fu, x.usd, isGem(ci)); return w > 0 ? String(w) : ""; }
           if (!ref) return below ? String((below.cells || [])[ci] ?? "") : "";
-          const w = pkLadderAmt(num((tb.rows[ref.ri].cells || [])[ci]), ref.l, x, isGem(ci));
+          const w = pkLadderAmt(num((tb.rows[ref.ri].cells || [])[ci]), ref.l, x.l, isGem(ci));
           return w > 0 ? String(w) : "";
         });
         const row = { cells, is_total: false };
@@ -3376,6 +3418,7 @@ async function renderPacksPageMain() {
         // the reference row moves down when a step goes before it
         refs.forEach((r) => { if (r.ri >= ri) r.ri++; });
         if (ref) { o.wk.add(row); nW++; from = from || ref; }
+        else if (src) { o.wk.add(row); nW++; from = from || { p: num((src.cells || [])[pc]) }; }
       });
       o.wkN = (o.wkN || 0) + nW;
       if (from) o.wkFrom = packFmtMoney(packConvert(from.p, cur).n, packConvert(from.p, cur).code, false, true);
@@ -3596,8 +3639,33 @@ async function renderPacksPageMain() {
     return `<div class="pwn-trig">&#128276; ${t("pkd_trig_note").replace("{e}", `<b>${esc(dataName(trig.expert))}</b>`).replace("{list}", `<b>${esc(list)}</b>`)}</div>`;
   }
   // Draws (or removes) the window at the end of the list; its scroll is kept.
+  // Sideways rows of the window (step chips, option / event tabs, the owner's grid): their
+  // scroll is kept across a redraw, matched by class and place among rows of that class.
+  const PKB_XROWS = ".pwn-chs, .pwn-tabs, .pwn-seg, .pwn-evt, .pkoe-gw";
+  function pkbXScrollSave(root) {
+    const out = [];
+    if (!root) return out;
+    const seen = {};
+    root.querySelectorAll(PKB_XROWS).forEach((el) => { const k = el.className; const i = seen[k] = (seen[k] || 0) + 1; if (el.scrollLeft) out.push({ k, i, x: el.scrollLeft }); });
+    return out;
+  }
+  function pkbXScrollPut(root, saved) {
+    if (!root) return;
+    const seen = {};
+    root.querySelectorAll(PKB_XROWS).forEach((el) => {
+      const k = el.className, i = seen[k] = (seen[k] || 0) + 1, s = saved.find((v) => v.k === k && v.i === i);
+      if (s) el.scrollLeft = s.x;
+      // the picked chip / tab fully in view, scrolling the least needed (works in RTL too)
+      const on = el.scrollWidth > el.clientWidth + 1 && el.querySelector(":scope > .on");
+      if (!on) return;
+      const a = on.getBoundingClientRect(), r = el.getBoundingClientRect(), pad = 12;
+      if (a.left < r.left) el.scrollLeft += a.left - r.left - (a.width + pad <= r.width ? pad : 0);
+      else if (a.right > r.right) el.scrollLeft += a.right - r.right + (a.width + pad <= r.width ? pad : 0);
+    });
+  }
   function pkbInfoDraw() {
     const old = listEl.querySelector("[data-pkbinfoov]"), y = old ? (old.querySelector(".pkd-b") || {}).scrollTop || 0 : 0;
+    const xs = pkbXScrollSave(old);
     if (old) { old.querySelectorAll(".pwn-pop, .pkoe-pop").forEach((pop) => popForget(pop)); old.remove(); }
     if (!PKB_INFO) return;
     const html = pkbWinHtml(PKB_INFO);
@@ -3606,12 +3674,7 @@ async function renderPacksPageMain() {
     if (IS_OWNER && PKB_W.edit) pkbOEWire();
     const b = listEl.querySelector("[data-pkbinfoov] .pkd-b");
     if (b && y) b.scrollTop = y;
-    // option tabs that don't fit (Benefit Card): the picked one scrolled into the row's view
-    const tr = listEl.querySelector("[data-pkbinfoov] .pwn-tabs"), on = tr && tr.querySelector(".pwn-tab.on");
-    if (tr && on && tr.scrollWidth > tr.clientWidth + 1) {
-      const a = on.getBoundingClientRect(), r = tr.getBoundingClientRect();
-      if (a.left < r.left) tr.scrollLeft += a.left - r.left - 12; else if (a.right > r.right) tr.scrollLeft += a.right - r.right + 12;
-    }
+    pkbXScrollPut(listEl.querySelector("[data-pkbinfoov]"), xs);
   }
   // "✎ Fix" from another page: the window of that table (its option tab), in edit mode, on the plan's step.
   function pkbFixHere(f) {
