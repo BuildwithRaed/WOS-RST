@@ -5,7 +5,7 @@
 // code and the Budgets state other pages read (My Purchases, the Menu, the Dashboard,
 // recordBudgetNeeds / budgetInvalidate, admin.js / scan.js / the planner worker) stay
 // in app.js. The site loads the packed copy budgets.min.js (tools/stamp.js).
-window.BUDGETS_BUILD = "6d0c56a5e2";
+window.BUDGETS_BUILD = "93ac1fcb19";
 
 // Order of the Budgets page tiles (owner picked A, 22 Nov 2026): per person in
 // calc_state budget_page_order = { order: [calcKeys] }; display only. Pages
@@ -266,6 +266,7 @@ function budgetForceRecalc() {
   BUDGET_NEEDS_SNAPSHOT = null;
   BUDGET_PLAN_RUNNING = null;
   BUDGET_PLAN_FAILED = null;
+  BUDGET_DATED_FAILED = null;
   budgetInvalidate();
   dashDataChanged();
 }
@@ -1831,7 +1832,14 @@ async function renderBudgetsPageMain(opts = {}) {
     return `<div class="meta b3-vs">${esc(targetDays != null ? t("bud_dates_vs").replace("{date}", dShort(targetDays)) : t("bud_dates_vs_none"))} <b>${money(v.total + wbAllSum)}</b> \u00b7 ${esc(t(diff > 0.5 ? "bud_dates_more" : diff < -0.5 ? "bud_dates_less" : "bud_dates_same").replace("{d}", money(Math.abs(diff))))}</div>`;
   };
   // (the goals' dated plan is still being worked out: the plain plan shows until it is in)
-  const datedWaitHtml = BUDGET_VIEW === "main" && !planPending && datedSetup && !dl ? `<div class="meta b3-vs"><span class="bud-pending small">${esc(t("bud_dates_wait"))}</span></div>` : "";
+  // Step 194 (owner): the dated plan is still being worked out → a slim box on the open part of
+  // the total card (under the big total, above the plan switch); once it is in, "✓ By your dates ·
+  // updated" for this visit only (not when it opens straight from the kept copy). A failed one: nothing.
+  const datedWaiting = BUDGET_VIEW === "main" && !planPending && !!datedSetup && !dl;
+  if (datedWaiting) BUDGET_DATED_WAITED = true;
+  const datedNoteHtml = datedWaiting
+    ? `<div class="b3-dw" role="status"><i class="b3-dw-sp" aria-hidden="true"></i><span><b>${esc(t("bud_dw_title"))}</b><small>${esc(t("bud_dw_sub"))}</small></span></div>`
+    : datedLead && BUDGET_DATED_WAITED ? `<div class="b3-dw-ok" role="status">&#10003; ${esc(t("bud_dw_done"))}</div>` : "";
   if (BUDGET_VIEW === "budget") { if (spendBest && spendBest.ok) b3Lines = spendHtml(); else b3After = spendHtml(); }
   else if (datedLead) {
     // Goals / pages with their own dates: one line per date (its packs inside),
@@ -1864,7 +1872,7 @@ async function renderBudgetsPageMain(opts = {}) {
     b3Split = `<div class="b3-split"><i style="width:${gw.toFixed(1)}%; background:var(--good);"></i><i style="flex:1; background:var(--danger);"></i></div>`;
     b3Lines = b3Line("var(--good)", `<b>${esc(t("bud_line_by").replace("{date}", fmtDate(targetDays)))}</b>${tp.days ? ` <span class="meta">· ${tp.days} ${esc(t("pack_days_short_long"))}</span>` : ""}`, plainNames(split.target.keys), tp)
       + b3Line("var(--danger)", `<b>${esc(t("bud_line_after"))}</b>`, `${plainNames(split.late.keys)} · ${t("bud_line_by").replace("{date}", fmtDate(lp.days))}`, lp);
-    b3After = droppedHtml + datedWaitHtml;
+    b3After = droppedHtml;
   } else if (planPending && BUDGET_VIEW === "main" && combinedRaw.split && combinedRaw.split.target && combinedRaw.split.target.plan) {
     // Only the by-target part of the split is in: its line now; the pages after the target are still being worked out.
     const tg = combinedRaw.split.target, tp = tg.plan;
@@ -1873,7 +1881,7 @@ async function renderBudgetsPageMain(opts = {}) {
   } else if (combined.inc.length) {
     if (combined.chosen) b3Lines = b3Line(lateAll ? "var(--danger)" : "var(--good)", `<b>${esc(t("bud_line_all"))}</b>`, plainNames(combined.inc), combined.chosen);
     else b3After = `<div class="meta" style="font-size:11px; margin-top:8px; color:var(--danger);">${esc(t("pack_cant_cover"))}</div>`;
-    b3After += droppedHtml + datedWaitHtml;
+    b3After += droppedHtml;
   }
   // Hide / Show for the plan's lines, the same choice in every view (owner, 26 Nov 2026; was the
   // dated list's only, 11 Nov): the site's usual button at the end of the coloured bar, or at the right
@@ -1897,6 +1905,7 @@ async function renderBudgetsPageMain(opts = {}) {
       <div class="b3-hd-l"><span>${esc(t("b3_total_ticked").replace("{n}", ticked.length))}</span>${matsN ? `<button type="button" class="b3-a" data-b3sheet="mats">${esc(t("b3_materials").replace("{n}", matsN))} &#8250;</button>` : ""}${grandDeltas.length ? `<button type="button" class="b3-a" data-b3sheet="stats">${esc(t("b3_stat_gain"))} &#8250;</button>` : ""}</div>
       <div class="b3-hd-t b3-hd-t1"><b>${planPending ? workHtml("span") : anyPlan ? packFmtLocal(Math.ceil(grandTotal), grandCurrency, true) : "—"}</b>${anyPlan && !planPending ? `<div><span class="${lateAll ? "rd" : "ok"}">${grandDays === 0 ? esc(t("pack_ready_now")) : `${esc(t("bud_done_by"))} ${esc(fmtDate(grandDays))}`}</span>${grandDays ? `<small>${grandDays} ${esc(t("pack_days_short_long"))}</small>` : ""}</div>` : ""}</div>
       ${partialHtml}
+      ${datedNoteHtml}
       ${viewCardsHtml}
       ${b3FolHtml || b3FoldBtn ? `<div class="b3-hd-f"><span class="b3-hd-fr">${b3FolHtml}${b3FoldBtn}</span></div>` : ""}
       ${b3Lines ? `<div class="b3-fx">${b3Split}${b3Lines}${b3After}</div>` : `${b3Split}${b3After}`}

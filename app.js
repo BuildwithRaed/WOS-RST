@@ -2994,6 +2994,9 @@ const T = {
   bud_dates_less: { en: "{d} less" },
   bud_dates_same: { en: "the same" },
   bud_dates_wait: { en: "With your dates: working out…" },
+  bud_dw_title: { en: "Working out your dates…" },
+  bud_dw_sub: { en: "Prices update when it's done" },
+  bud_dw_done: { en: "By your dates · updated" },
   bud_dates_cant: { en: "⚠ done {date}" },
   budgets_view_fastest: { en: "Fastest" },
   budgets_view_cheapest: { en: "Cheapest" },
@@ -5404,6 +5407,7 @@ function goToTab(tab, opts = {}) {
   if (TAB === "adminpage" && tab !== "adminpage" && typeof dropKeptGameData === "function") dropKeptGameData();
   if (tab !== "budgets") { BUDGET_FOCUS_SPEND = false; BUDGET_FOCUS_VIEW = false; }
   BUDGET_SHEET = null;
+  BUDGET_DATED_WAITED = false;
   TAB = tab;
   localStorage.setItem("last_tab", TAB);
   document.querySelectorAll("button[data-tab]").forEach((x) => x.classList.toggle("active", x.dataset.tab === TAB));
@@ -14321,7 +14325,7 @@ const CODE_FILES = {
   packs: "packs.min.js?v=1b06c2bd59",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=a097497b2b",
-  budgets: "budgets.min.js?v=6d0c56a5e2",
+  budgets: "budgets.min.js?v=93ac1fcb19",
 };
 const CODE_P = {}, CODE_OK = {};
 function loadCode(name) {
@@ -24619,6 +24623,12 @@ function budgetDeadlineKeep(key, res) {
   catch (e) { try { localStorage.setItem(BUDGET_DEADLINE_STORE, JSON.stringify({ list: list.slice(0, 1) })); } catch (e2) { /* too big or blocked */ } }
 }
 let BUDGET_DEADLINE = { key: null, res: null, running: null, req: null, onReady: null };
+// A dated plan whose planner run threw: not asked again for the same key (the
+// page stops showing "Working out your dates…"); ↻ Recalculate clears it.
+let BUDGET_DATED_FAILED = null;
+// Budgets showed "Working out your dates…" in this visit to the page (cleared
+// by goToTab): the plan that then comes in gets "✓ By your dates · updated".
+let BUDGET_DATED_WAITED = false;
 // A dated plan still being worked out that nobody waits for any more (a new
 // plan started, other goals or dates): dropped, so it doesn't hold a planner.
 function budgetDeadlineDrop() {
@@ -24654,6 +24664,7 @@ function budgetDeadlineForRaw(pages, selected, goals, due, mainDay, keys, onRead
   const inp = budgetCombinedInput(pages, selected);
   const payload = plannerPayloadEncode({ pages: [], selected: {}, allGroups: inp.allGroups, stages, homes, mainDay, calcKey: "__budget:" + keys.join(",") });
   const key = budgetPlanFingerprint({ deadline: 4, payload });
+  if (BUDGET_DATED_FAILED === key) return { failed: true };
   if (BUDGET_DEADLINE.key === key) return BUDGET_DEADLINE.res;
   // (Being worked out for someone else: this caller is told too when it is in.)
   if (BUDGET_DEADLINE.running === key) { if (onReady) BUDGET_DEADLINE.onReady = onReady; return null; }
@@ -24671,7 +24682,15 @@ function budgetDeadlineForRaw(pages, selected, goals, due, mainDay, keys, onRead
     BUDGET_DEADLINE = { key, res, running: null, req: null, onReady: null };
     if (res && !res.failed) budgetDeadlineKeep(key, res);
     if (cb) cb();
-  }).catch((e) => { if (BUDGET_DEADLINE.running === key) BUDGET_DEADLINE = { key: null, res: null, running: null, req: null, onReady: null }; if (!(e && e.superseded)) console.error("deadline plan failed", e); });
+  }).catch((e) => {
+    if (BUDGET_DEADLINE.running !== key) return;
+    const cb = BUDGET_DEADLINE.onReady;
+    BUDGET_DEADLINE = { key: null, res: null, running: null, req: null, onReady: null };
+    if (e && e.superseded) return;
+    console.error("deadline plan failed", e);
+    BUDGET_DATED_FAILED = key;
+    if (cb) cb();
+  });
   return null;
 }
 // What the dated plan is made from, for a plan that is in: the goals in order

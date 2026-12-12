@@ -1859,6 +1859,13 @@
   /* Under the lines: the plain plan beside the dated one ("Everything by Dec 5 instead: …"). */
   .b3-vs{ margin-top:8px; font-size:11.5px; line-height:1.4; }
   .b3-vs b{ color:var(--frost); font-weight:600; }
+  .b3-dw{ display:flex; align-items:center; gap:10px; margin-top:10px; padding:8px 12px; border:1.5px dashed rgba(125,211,252,.45); border-radius:10px; background:rgba(125,211,252,.06); }
+  .b3-dw > span{ display:flex; flex-direction:column; min-width:0; line-height:1.3; }
+  .b3-dw b{ color:var(--ice); font-weight:700; font-size:13.5px; }
+  .b3-dw small{ color:var(--muted); font-size:12px; }
+  .b3-dw-sp{ flex:0 0 auto; inline-size:18px; block-size:18px; border-radius:50%; border:2.5px solid rgba(125,211,252,.25); border-top-color:var(--ice); animation:scanspin .9s linear infinite; }
+  @media (prefers-reduced-motion: reduce){ .b3-dw-sp{ animation:none; } }
+  .b3-dw-ok{ margin-top:8px; color:var(--good); font-size:12.5px; font-weight:600; }
   .b3-hd .bud-line{ border-top:0; }
   .b3-hd .bud-line:first-of-type{ margin-top:4px; }
   .b3-sl > summary{ gap:7px; min-height:32px; padding:3px 0; }
