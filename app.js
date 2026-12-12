@@ -1321,7 +1321,7 @@ let LANG = localStorage.getItem("lang") || "en";
 // "ui:<text>", "w:<word>", "p:<pattern>") plus the admin's changes in
 // site_config "lang_<code>" (Admin → Languages & Texts). Missing texts show
 // in English.
-const LANG_FILES_VERSION = 154; // bump when a lang/*.json file changes (the offline cache keeps old links)
+const LANG_FILES_VERSION = 155; // bump when a lang/*.json file changes (the offline cache keeps old links)
 // The game's other languages start hidden;
 // the admin shows each one in Admin → Languages & Texts once checked.
 const LANG_BUILTIN = [
@@ -2855,7 +2855,6 @@ const T = {
   bw_have_need: { en: "have {h} · need {n}" },
   bw_pk_more: { en: "{n} packs \u00b7 scroll for more \u2193" },
   bw_bp_counted: { en: "Still short after Backpack & trades" },
-  bw_you_have: { en: "You have" },
   bw_src_typed: { en: "Typed on the page" },
   bw_src_counted: { en: "counted as {item}" },
   bw_src_vip: { en: "VIP {tier} daily shards" },
@@ -2866,7 +2865,6 @@ const T = {
   bw_src_gift: { en: "Free gifts" },
   bw_src_gift_sub: { en: "from packs, without buying" },
   bw_src_coming_sub: { en: "My Purchases · running cards" },
-  bw_src_trade: { en: "{from} (trade)" },
   bw_src_trade_sub: { en: "{n} {from} traded" },
   bw_src_trade_hv: { en: "{from} ({src}) → {item}" },
   bw_src_trade_hv2: { en: "{from} → {item}" },
@@ -2877,8 +2875,6 @@ const T = {
   bw_wb_steps: { en: "steps {a}–{b}" },
   bw_src_other: { en: "Other counted" },
   bw_src_other_sub: { en: "counted by the plan" },
-  bw_src_trade_from: { en: "from {s}" },
-  bw_src_trade_of: { en: "{n} of your {p} {from} traded here" },
   bw_src_none: { en: "Backpack 0 · Will buy 0" },
   bw_src_typed_s: { en: "Typed" },
   bw_src_vip_s: { en: "VIP daily" },
@@ -3006,7 +3002,6 @@ const T = {
   bpk_line_sub: { en: "Fewer packs = faster, more personal plan" },
   bpk_choose: { en: "Choose" },
   b3_follow_short: { en: "My Purchases follows" },
-  b3_coming_short: { en: "{n} coming packs" },
   b3t_packs: { en: "Packs" },
   b3t_counted: { en: "counted" },
   b3t_goals: { en: "Goals" },
@@ -4922,7 +4917,6 @@ const T = {
   ng_next_in: { en: "next · {n} days" },
   pur_gen: { en: "Gen {n}" },
   pur_now: { en: "now" },
-  pur_budget_line: { en: "My Purchases: {n} coming packs counted" },
   pk_arrives_on: { en: "Arrives on" },
   pk_your_date: { en: "Your date" },
   pk_reset_one: { en: "Reset" },
