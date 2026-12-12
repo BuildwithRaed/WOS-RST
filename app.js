@@ -14328,7 +14328,7 @@ const CODE_FILES = {
   scan: "scan.min.js?v=2bc1111cc2",
   packs: "packs.min.js?v=1b06c2bd59",
   gallery: "gallery.min.js?v=28a7717641",
-  purchases: "purchases.min.js?v=79bc72120c",
+  purchases: "purchases.min.js?v=ebaf9f4435",
   budgets: "budgets.min.js?v=93ac1fcb19",
 };
 const CODE_P = {}, CODE_OK = {};
