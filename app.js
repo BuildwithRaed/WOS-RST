@@ -12673,8 +12673,13 @@ function packPurchaseUse(groups) {
     // only counts for the row it bought (a Benefit Card
     // bought at $4.99 used up the $9.99 one too).
     const rows = new Set(g.offers.map((o) => o.row));
+    // An option ladder of a linked set (Myriad Bazzar) built with only one of
+    // its tables (only pages using that side ticked): a purchase on the other
+    // side still buys the same steps of the same run.
+    const sets = isOpt ? new Set((g.tables || []).map(packLinkSetOf).filter(Boolean)) : null;
+    const inGroup = (p) => (g.tables || []).includes(String(p.table)) || !!(sets && sets.size && sets.has(packLinkSetOf(p.table)));
     list.forEach((p) => {
-      if (!(g.tables || []).includes(String(p.table))) return;
+      if (!inGroup(p)) return;
       // A pack split at a new Gen's day (Gen widget box): each part counts only its own days' buys.
       if ((g.dayFrom && String(p.date || "") < g.dayFrom) || (g.dayTo && String(p.date || "") >= g.dayTo)) return;
       const n = Math.max(1, Math.floor(Number(p.count) || 1));
@@ -14323,7 +14328,7 @@ const CODE_FILES = {
   scan: "scan.min.js?v=2bc1111cc2",
   packs: "packs.min.js?v=1b06c2bd59",
   gallery: "gallery.min.js?v=28a7717641",
-  purchases: "purchases.min.js?v=a097497b2b",
+  purchases: "purchases.min.js?v=79bc72120c",
   budgets: "budgets.min.js?v=93ac1fcb19",
 };
 const CODE_P = {}, CODE_OK = {};

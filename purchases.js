@@ -5,7 +5,7 @@
 // live here; anything another page (Budgets, the Menu, the Dashboard, admin.js /
 // scan.js / the planner worker) uses stays in app.js. The site loads the packed copy
 // purchases.min.js (tools/stamp.js).
-window.PURCHASES_BUILD = "a097497b2b";
+window.PURCHASES_BUILD = "79bc72120c";
 
 function packOpenSettingsOnPacks(id) {
   PACK_SETTINGS_FOCUS = String(id);
@@ -1578,10 +1578,13 @@ async function renderPurchasesPageMain() {
         if (Array.isArray(r.steps) && r.steps.length && tbs.length > 1) {
           const perTable = tbs.map((x) => packOffersFor(x, true)), tags = tagsOf();
           const tiers = Math.min(...perTable.map((o) => o.length));
-          if (!tiers || r.steps.length > tiers) return null;
+          // A "rest of the run" row (steps 5–8 left after steps 1–4 were
+          // bought, `from` 4): its ladder starts at its own first step.
+          const f = Math.max(0, Math.floor(Number(r.from) || 0));
+          if (!tiers || f + r.steps.length > tiers) return null;
           const steps = [];
-          for (let k = 0; k < tiers; k++) steps.push({ price: perTable[0][k].price, opts: perTable.map((offs, j) => ({ tag: tags[j], gives: offs[k].gives || {} })) });
-          return { kind: "opt", steps, planK: r.steps.length, planPick: steps.map((st, k) => (k < r.steps.length ? pickOf(st.opts, r.steps[k].gives) : 0)) };
+          for (let k = f; k < tiers; k++) steps.push({ price: perTable[0][k].price, opts: perTable.map((offs, j) => ({ tag: tags[j], gives: offs[k].gives || {} })) });
+          return { kind: "opt", steps, base: f, planK: r.steps.length, planPick: steps.map((st, k) => (k < r.steps.length ? pickOf(st.opts, r.steps[k].gives) : 0)) };
         }
         if (!r.steps && tbs.length > 1 && r.row != null) {
           const tags = tagsOf(), opts = tbs.map((x, j) => { const o = packOffersFor(x, true)[r.row]; return o ? { tag: tags[j], gives: o.gives || {} } : null; });
@@ -1619,6 +1622,8 @@ async function renderPurchasesPageMain() {
         }
       }
       const isPick = !!M && M.kind === "pick", isCards = !!M && M.kind === "cards";
+      // Step numbers of an option ladder that starts part way (rest of a run).
+      const B = (M && M.base) || 0;
       const ordered = !!M && (M.kind === "opt" || M.kind === "plain" || M.kind === "pickladder");
       const isPL = !!M && M.kind === "pickladder";
       // Top list = "Set all dates": kk steps (in order) or a set of prices (any price).
@@ -1655,15 +1660,15 @@ async function renderPurchasesPageMain() {
           const ex = M.steps.slice(M.planK, m).map((st, k0) => { const k = M.planK + k0; return { price: st.price, row: st.row, tag: isPL ? "" : st.opts[pick[k]].tag, gives: isPL ? plGives(k) : st.opts[pick[k]].gives }; });
           const g = {}; ex.forEach((st) => Object.entries(st.gives).forEach(([n, v]) => { g[n] = (g[n] || 0) + v; }));
           const label = M.kind === "plain" ? ex.map((st) => packFmtMoney(st.price, r.currency)).join(" · ") : isPL ? `${ex.map((st) => packFmtMoney(st.price, r.currency)).join(" · ")} · ${t("pk_each_step")}: ${plText()}` : ex.map((st) => `${packFmtMoney(st.price, r.currency)} ${st.tag}`).join(" · ");
-          const part = { row: M.kind === "plain" ? ex[ex.length - 1].row : m - 1, from: M.kind === "plain" ? ex[0].row : M.planK, label, price: Math.round(ex.reduce((a, st) => a + st.price, 0) * 100) / 100, local: ex.reduce((a, st) => a + local(st.price), 0), gives: g, plain: M.kind === "plain", isExtra: true };
+          const part = { row: M.kind === "plain" ? ex[ex.length - 1].row : B + m - 1, from: M.kind === "plain" ? ex[0].row : B + M.planK, label, price: Math.round(ex.reduce((a, st) => a + st.price, 0) * 100) / 100, local: ex.reduce((a, st) => a + local(st.price), 0), gives: g, plain: M.kind === "plain", isExtra: true };
           return partsOf(M.planK).concat([part]);
         }
         const same = m === M.planK && (isPL ? pp0.join() === M.planPP.join() : pick.slice(0, m).every((j, k) => j === M.planPick[k]));
         const ch = M.steps.slice(0, m).map((st, k) => ({ price: st.price, row: st.row, tag: isPL ? "" : st.opts[pick[k]].tag, gives: isPL ? plGives(k) : st.opts[pick[k]].gives }));
         const g = {}; ch.forEach((st) => Object.entries(st.gives).forEach(([n, v]) => { g[n] = (g[n] || 0) + v; }));
         const label = same ? r.label : isPL ? `${m === 1 ? "" : t("pack_up_to") + " "}${packFmtMoney(M.steps[m - 1].price, r.currency)}${M.steps.length > 1 ? ` (${t("pack_steps_of").replace("{k}", m).replace("{n}", M.steps.length)})` : ""} · ${t("pk_each_step")}: ${plText()}` : M.kind === "plain" ? ch.map((st) => packFmtMoney(st.price, r.currency)).join(" · ") : M.kind === "card" ? ch.map((st) => `${packFmtMoney(st.price, r.currency)} · ${st.tag}`).join("") : ch.map((st) => `${packFmtMoney(st.price, r.currency)} ${st.tag}`).join(" · ");
-        const row = same ? (r.row != null ? r.row : 0) : M.kind === "plain" ? ch[m - 1].row : M.kind === "card" ? r.row : m - 1;
-        return [{ row, label, price: same ? r.price : Math.round(ch.reduce((a, st) => a + st.price, 0) * 100) / 100, local: ch.reduce((a, st) => a + local(st.price), 0), gives: same ? r.gives : g, plain: M.kind === "plain" }];
+        const row = same ? (r.row != null ? r.row : 0) : M.kind === "plain" ? ch[m - 1].row : M.kind === "card" ? r.row : B + m - 1;
+        return [{ row, ...(B > 0 ? { from: B } : {}), label, price: same ? r.price : Math.round(ch.reduce((a, st) => a + st.price, 0) * 100) / 100, local: ch.reduce((a, st) => a + local(st.price), 0), gives: same ? r.gives : g, plain: M.kind === "plain" }];
       };
       const topSel = isPick || isCards ? tset : kk;
       const selOf = (d) => (dsel[d] !== undefined ? dsel[d] : topSel);
@@ -1686,7 +1691,7 @@ async function renderPurchasesPageMain() {
       const opHead = (k) => {
         if (isCards) return k === 0 ? `<div class="pur-op-h ice"><span>${esc(t("pur_op_plan_prices"))}</span></div>` : "";
         if (!M || isPick) return "";
-        if (k === 0) return `<div class="pur-op-h ice"><span>${esc(M.kind === "card" ? t("pur_op_plan_card") : t("pur_op_plan_steps").replace("{n}", M.planK === 1 ? "1" : `1–${M.planK}`))}</span></div>`;
+        if (k === 0) return `<div class="pur-op-h ice"><span>${esc(M.kind === "card" ? t("pur_op_plan_card") : t("pur_op_plan_steps").replace("{n}", M.planK === 1 ? String(B + 1) : `${B + 1}–${B + M.planK}`))}</span></div>`;
         return ordered && k === M.planK ? `<div class="pur-op-h gold"><span>${esc(t("pur_op_next"))}</span></div><div class="meta pur-op-d">${esc(t("pur_op_next_d"))}</div>` : "";
       };
       const stepsHtml = M ? `${plHtml}${s0.length > 1 && M.kind !== "card" && !isCards ? `<div class="pur-ms-head"><span class="meta">${esc(t("pur_ms_setall"))}</span>${differ ? `<span class="pur-ms-differ">${esc(t("pur_ms_differ"))}</span>` : ""}</div>` : ""}<div class="pur-ms">${M.steps.map((st, k) => {
@@ -1697,7 +1702,7 @@ async function renderPurchasesPageMain() {
           : `<div class="pur-ms-g">${givesHtml(st.opts[j].gives)}${swt ? tag : ""}</div>`;
         return `${opHead(k)}<div class="pur-ms-row${on ? " on" : ""}${M.kind === "card" || isCards ? " card" : ""}${isPlanK(k) ? " op-plan" : on ? " op-extra" : ""}"><div class="pur-ms-l">
           <button type="button" class="pur-ms-tick" data-pmtick="${k}" aria-pressed="${on}">${on ? "&#10003;" : ""}</button>
-          ${M.kind === "card" || isPick || isCards ? "" : `<b class="pur-ms-n">${k + 1}</b>`}<b class="pur-ms-pr">${esc(fmtL(local(st.price)))}</b>
+          ${M.kind === "card" || isPick || isCards ? "" : `<b class="pur-ms-n">${B + k + 1}</b>`}<b class="pur-ms-pr">${esc(fmtL(local(st.price)))}</b>
           ${swt ? `<span class="pur-ms-sw">${st.opts.map((o, oj) => `<button type="button" data-pmopt="${k}|${oj}" class="${oj === j ? "on" : ""}">${esc(o.tag)}</button>`).join("")}</span>` : ""}
           ${isPick && !on ? `<span class="meta pur-ms-pickn">${esc(t("pur_ms_pickn").replace("{n}", M.n))}</span>` : ""}${isPick && on ? slotsHtml(String(k), st.opts, pp[k]) : ""}${swt || isPL ? "" : tag}</div>
           ${items}</div>`;
@@ -1705,9 +1710,9 @@ async function renderPurchasesPageMain() {
       const notes = [];
       const range = (a, b) => (a === b ? String(a) : `${a}–${b}`);
       if (isCards && (tset.join() !== M.planSet.join() || tset.some((on, k) => on && pick[k] !== M.planPick[k]))) notes.push(t("pur_ms_pick_changed"));
-      if (M && !isPick && !isCards && kk < M.planK) notes.push(t("pur_ms_left").replace("{a}–{b}", range(kk + 1, M.planK)));
-      if (M && !isPick && !isCards && kk > M.planK) notes.push(t("pur_ms_added").replace("{a}–{b}", range(M.planK + 1, kk)));
-      if (M && !isPick && !isCards) pick.slice(0, Math.min(kk, M.planK)).forEach((j, k) => { if (j !== M.planPick[k]) notes.push(t(M.kind === "card" ? "pur_ms_card" : "pur_ms_step").replace("{k}", k + 1).replace("{tag}", M.steps[k].opts[j].tag)); });
+      if (M && !isPick && !isCards && kk < M.planK) notes.push(t("pur_ms_left").replace("{a}–{b}", range(B + kk + 1, B + M.planK)));
+      if (M && !isPick && !isCards && kk > M.planK) notes.push(t("pur_ms_added").replace("{a}–{b}", range(B + M.planK + 1, B + kk)));
+      if (M && !isPick && !isCards) pick.slice(0, Math.min(kk, M.planK)).forEach((j, k) => { if (j !== M.planPick[k]) notes.push(t(M.kind === "card" ? "pur_ms_card" : "pur_ms_step").replace("{k}", B + k + 1).replace("{tag}", M.steps[k].opts[j].tag)); });
       if (isPL && pp0.join() !== M.planPP.join()) notes.push(t("pur_ms_pick_changed"));
       if (isPick && (tset.join() !== M.planSet.join() || tset.some((on, k) => on && pp[k].join() !== M.planPicks[k].join()))) notes.push(t("pur_ms_pick_changed"));
       if (differ) notes.push(t(isPick ? "pur_ms_dates_differ_p" : "pur_ms_dates_differ"));
@@ -1720,7 +1725,7 @@ async function renderPurchasesPageMain() {
       const dayCtl = (d) => {
         if (!M || M.kind === "card" || isCards || s0.length < 2) return "";
         const sel = selOf(d);
-        if (ordered) return `<select class="pur-dsel${dsel[d] !== undefined ? " on" : ""}" data-pmdk="${d}" aria-label="${esc(t("pur_ms_upto_n").replace("{n}", ""))}">${M.steps.map((st, k) => `<option value="${k + 1}" ${k + 1 === sel ? "selected" : ""}>${esc(t("pur_ms_upto_n").replace("{n}", k + 1))} · ${esc(priceShort2(M.steps.slice(0, k + 1).reduce((a, x) => a + local(x.price), 0)))}</option>`).join("")}</select>`;
+        if (ordered) return `<select class="pur-dsel${dsel[d] !== undefined ? " on" : ""}" data-pmdk="${d}" aria-label="${esc(t("pur_ms_upto_n").replace("{n}", ""))}">${M.steps.map((st, k) => `<option value="${k + 1}" ${k + 1 === sel ? "selected" : ""}>${esc(t("pur_ms_upto_n").replace("{n}", B + k + 1))} · ${esc(priceShort2(M.steps.slice(0, k + 1).reduce((a, x) => a + local(x.price), 0)))}</option>`).join("")}</select>`;
         const ks = sel.map((on, k) => (on ? k : -1)).filter((k) => k >= 0);
         return `<button type="button" class="pur-dsel${dsel[d] !== undefined ? " on" : ""}" data-pmdopen="${d}">${esc(ks.length ? ks.map((k) => priceShort(M.steps[k].price)).join(" + ") : "—")} &#9662;</button>`;
       };
@@ -2431,6 +2436,47 @@ async function renderPurchasesPageMain() {
     const first = Math.max(0, opts.findIndex((o) => o.q > 0));
     return Array(n).fill(first);
   };
+  // An option ladder purchase's picks from its label, one per step (k steps):
+  // "QAR 3.99 (1 of 9 steps) · all Chief & Charms · QAR 10.99 Chief & Charms"
+  // = [0, 0]; "all <tag>" fills the steps its "(k of n steps)" / "steps a–b"
+  // covers; a part with no tag is a step not known (null).
+  const editOptPicks = (parts, tags, k) => {
+    const reEsc = (x) => String(x).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const ofRe = new RegExp("\\(" + reEsc(t("pack_steps_of")).replace("\\{k\\}", "(\\d+)").replace("\\{n\\}", "\\d+") + "\\)");
+    const rgRe = new RegExp(reEsc(t("pack_steps_range")).replace("\\{a\\}", "(\\d+)").replace("\\{b\\}", "(\\d+)"));
+    const allPre = t("pack_all_option") + " ";
+    const tagOf = (s) => { let best = -1, bl = -1; tags.forEach((tg, j) => { if (tg && s.endsWith(tg) && tg.length > bl) { best = j; bl = tg.length; } }); return best; };
+    const out = [];
+    let pend = 0;
+    const flush = () => { for (let i = 0; i < pend; i++) out.push(null); pend = 0; };
+    parts.forEach((pt) => {
+      const s = String(pt || "").trim(), j = tagOf(s);
+      if (j < 0) {
+        const m = ofRe.exec(s), m2 = m ? null : rgRe.exec(s);
+        flush();
+        if (m) pend = Number(m[1]);
+        else if (m2) pend = Math.max(1, Number(m2[2]) - Number(m2[1]) + 1);
+        else if (s) out.push(null);
+        return;
+      }
+      if (s.startsWith(allPre)) { const n = pend || 1; for (let i = 0; i < n; i++) out.push(j); pend = 0; return; }
+      pend = 0;
+      out.push(j);
+    });
+    flush();
+    const res = out.slice(0, k);
+    while (res.length < k) res.push(null);
+    return res;
+  };
+  // The shown plan's option for each step of an option ladder from step `base`
+  // (null where the plan has no row for it).
+  const editPlanPick = (tb, steps, base) => {
+    const plan = PUR_SUG_SHOWN && PUR_SUG_SHOWN.plan;
+    const rows = plan && plan.rows ? plan.rows : [];
+    const r = rows.find((x) => Array.isArray(x.steps) && (x.tables || []).map(String).includes(String(tb.id)));
+    const near = (opts, gives) => { let best = 0, bd = Infinity; opts.forEach((o, j) => { const ks = new Set([...Object.keys(o.gives || {}), ...Object.keys(gives || {})].filter((n) => n !== "Gems")); let d = 0; ks.forEach((n) => { const a = (o.gives || {})[n] || 0, b = (gives || {})[n] || 0; d += Math.abs(a - b) / Math.max(1, a, b); }); if (d < bd) { bd = d; best = j; } }); return best; };
+    return steps.map((st, i) => { if (!r) return null; const at = base + i - (Number(r.from) || 0); return at >= 0 && at < r.steps.length ? near(st.opts, r.steps[at].gives) : null; });
+  };
   // What can change for this pack: { kind, steps, ... } built from its table(s).
   const editModel = (p, tb) => {
     const lk = packLinkFor(tb.id), lab = String((p.choice && p.choice.label) || "");
@@ -2456,10 +2502,25 @@ async function renderPurchasesPageMain() {
         if (lk.sequential) {
           const tiers = Math.min(...perTable.map((o) => o.length));
           if (!tiers) return null;
+          // The purchase's own steps: from its first step (`from`, a rest of
+          // a run) to its last (`row`); a joined plan + extra purchase has more
+          // label parts than steps, so the count comes from the record.
+          const base = Math.max(0, Math.min(tiers - 1, Math.floor(Number(p.from) || 0)));
           const steps = [];
-          for (let k = 0; k < tiers; k++) steps.push({ price: perTable[0][k].price, opts: perTable.map((offs, j) => ({ tag: tags[j], gives: offs[k].gives || {} })) });
-          const k = Math.max(1, Math.min(tiers, p.choice ? parts.length : (Number(p.row) || 0) + 1));
-          return { kind: "opt", steps, k, pick: steps.map((st, i) => (i < parts.length ? tagIdx(parts[i]) : 0)) };
+          for (let k = base; k < tiers; k++) steps.push({ price: perTable[0][k].price, opts: perTable.map((offs, j) => ({ tag: tags[j], gives: offs[k].gives || {} })) });
+          const k = Math.max(1, Math.min(steps.length, (Number(p.row) || 0) + 1 - base));
+          const pick = editOptPicks(parts, tags, k);
+          if (pick.some((j) => j == null)) {
+            // Nothing in the label for a step: the step next to it, else the shown plan's pick, else option 0.
+            const kn = pick.filter((j) => j != null);
+            const planOf = editPlanPick(tb, steps, base);
+            for (let i = 0; i < k; i++) if (pick[i] == null) {
+              let j = null;
+              for (let d = 1; d < k && j == null; d++) j = pick[i - d] != null ? pick[i - d] : pick[i + d] != null ? pick[i + d] : null;
+              pick[i] = kn.length && j != null ? j : planOf[i] != null ? planOf[i] : 0;
+            }
+          }
+          return { kind: "opt", steps, base, k, pick: steps.map((st, i) => (i < k ? pick[i] : 0)) };
         }
         const rows0 = perTable[0];
         if (!rows0.length) return null;
@@ -2490,7 +2551,7 @@ async function renderPurchasesPageMain() {
     }
     if (M.kind === "opt") {
       const ch = M.steps.slice(0, E.k).map((st, i) => ({ price: st.price, tag: st.opts[E.pick[i]].tag, gives: st.opts[E.pick[i]].gives }));
-      return { row: E.k - 1, choice: { name, label: ch.map((st) => `${packFmtMoney(st.price, cur)} ${st.tag}`).join(" · "), price: Math.round(ch.reduce((a, st) => a + st.price, 0) * 100) / 100, gives: sumGives(ch.map((st) => st.gives)) } };
+      return { row: (M.base || 0) + E.k - 1, choice: { name, label: ch.map((st) => `${packFmtMoney(st.price, cur)} ${st.tag}`).join(" · "), price: Math.round(ch.reduce((a, st) => a + st.price, 0) * 100) / 100, gives: sumGives(ch.map((st) => st.gives)) } };
     }
     const o = M.perTable[E.card][E.k] || M.perTable[0][E.k];
     return { row: o.row, choice: { name, label: `${packFmtMoney(o.price, cur)} · ${M.tags[E.card]}`, price: o.price, gives: o.gives || {} } };
@@ -2539,8 +2600,8 @@ async function renderPurchasesPageMain() {
     const upTo = (steps, k) => steps.slice(0, k).reduce((a, st) => a + packConvert(st.price, cur).n, 0);
     let stepHtml = "";
     if (M && (M.kind === "plain" || M.kind === "opt" || M.kind === "pickladder")) {
-      stepHtml = row(t("pur_ed_step"), `<select class="pur-ed-sel" data-edk aria-label="${esc(t("pur_ed_step"))}">${M.steps.map((st, i) => `<option value="${i + 1}"${i + 1 === E.k ? " selected" : ""}>${esc(t("pur_ed_upto").replace("{n}", i + 1).replace("{v}", packFmtLocal(upTo(M.steps, i + 1), cur)))}${i + 1 === E.k0 && E.k !== E.k0 ? ` · ${esc(t("pur_ed_was"))}` : ""}</option>`).join("")}</select>`);
-      if (M.kind === "opt") stepHtml += `<div class="pur-ed-opts">${M.steps.slice(0, E.k).map((st, i) => `<div class="pur-ed-ov"><span class="meta">${bidiNum(String(i + 1))} · ${esc(packFmtMoney(st.price, cur))}</span><span class="pur-ed-chips">${st.opts.map((o, j) => `<button type="button" class="pur-ed-chip${j === E.pick[i] ? " on" : ""}" data-edopt="${i}|${j}">${esc(o.tag)}</button>`).join("")}</span></div>`).join("")}</div>`;
+      stepHtml = row(t("pur_ed_step"), `<select class="pur-ed-sel" data-edk aria-label="${esc(t("pur_ed_step"))}">${M.steps.map((st, i) => `<option value="${i + 1}"${i + 1 === E.k ? " selected" : ""}>${esc(t("pur_ed_upto").replace("{n}", (M.base || 0) + i + 1).replace("{v}", packFmtLocal(upTo(M.steps, i + 1), cur)))}${i + 1 === E.k0 && E.k !== E.k0 ? ` · ${esc(t("pur_ed_was"))}` : ""}</option>`).join("")}</select>`);
+      if (M.kind === "opt") stepHtml += `<div class="pur-ed-opts">${M.steps.slice(0, E.k).map((st, i) => `<div class="pur-ed-ov"><span class="meta">${bidiNum(String((M.base || 0) + i + 1))} · ${esc(packFmtMoney(st.price, cur))}</span><span class="pur-ed-chips">${st.opts.map((o, j) => `<button type="button" class="pur-ed-chip${j === E.pick[i] ? " on" : ""}" data-edopt="${i}|${j}">${esc(o.tag)}</button>`).join("")}</span></div>`).join("")}</div>`;
       if (M.kind === "pickladder") stepHtml += row(t("pur_ed_items_each"), slots(M.steps[0].opts), "pur-ed-slots") + strip(M.steps[0].opts);
     } else if (M && M.kind === "pick") {
       stepHtml = row(t("pur_ed_price"), `<select class="pur-ed-sel" data-edprice aria-label="${esc(t("pur_ed_price"))}">${M.steps.map((st, i) => `<option value="${i}"${i === E.k ? " selected" : ""}>${esc(packFmtMoney(st.price, cur))}</option>`).join("")}</select>`)
