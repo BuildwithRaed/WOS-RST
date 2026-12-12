@@ -5,7 +5,7 @@
 // live here; anything another page (Budgets, the Menu, the Dashboard, admin.js /
 // scan.js / the planner worker) uses stays in app.js. The site loads the packed copy
 // purchases.min.js (tools/stamp.js).
-window.PURCHASES_BUILD = "79bc72120c";
+window.PURCHASES_BUILD = "ebaf9f4435";
 
 function packOpenSettingsOnPacks(id) {
   PACK_SETTINGS_FOCUS = String(id);
@@ -1550,12 +1550,14 @@ async function renderPurchasesPageMain() {
         // "Pick N items" packs in order (Mix & Match): every step takes the
         // same items, picked once.
         if (lk.pickCols > 0 && lk.pickOrder && Array.isArray(r.steps) && tbs.length <= 1) {
-          const steps = pickRows(tb, lk);
-          if (steps.length < 2 || r.steps.length > steps.length) return null;
+          // A "rest of the run" row (`from`, steps 3–5 after 1–2): its ladder starts at its own first step.
+          const all = pickRows(tb, lk), f = Math.max(0, Math.floor(Number(r.from) || 0));
+          const steps = all.filter((st) => st.row >= f);
+          if (all.length < 2 || !steps.length || r.steps.length > steps.length) return null;
           const each = String(r.label || "").split(`${t("pk_each_step")}: `)[1] || "";
           const want = [];
           each.split(" + ").forEach((part) => { const m = /^(\d+)× (.+)$/.exec(part.trim()); if (!m) return; const j = steps[0].opts.findIndex((o) => o.tag === m[2]); if (j >= 0) for (let i = 0; i < Number(m[1]); i++) want.push(j); });
-          return { kind: "pickladder", n: lk.pickCols, steps, planK: r.steps.length, planPick: steps.map(() => 0), planPP: want.length === lk.pickCols ? want : Array(lk.pickCols).fill(0) };
+          return { kind: "pickladder", n: lk.pickCols, steps, base: all.length - steps.length, planK: r.steps.length, planPick: steps.map(() => 0), planPP: want.length === lk.pickCols ? want : Array(lk.pickCols).fill(0) };
         }
         if (lk.pickCols > 0 && !lk.pickOrder && !r.steps && r.row != null) {
           // Every price of the table, each with `pickCols` item picks.
@@ -1592,8 +1594,9 @@ async function renderPurchasesPageMain() {
           return { kind: "card", steps: [{ price: r.price, opts }], planK: 1, planPick: [pickOf(opts, r.gives)] };
         }
         if (!r.steps && lk.sequential && r.row != null) {
-          const offs = packOffersFor(tb, true).filter((o) => o.row >= (r.from || 0));
-          if (offs.length > 1) return { kind: "plain", steps: offs.map((o) => ({ price: o.price, row: o.row, opts: [{ tag: "", gives: o.gives || {} }] })), planK: Math.max(1, offs.filter((o) => o.row <= r.row).length), planPick: offs.map(() => 0) };
+          // A "rest of the run" row (`from`): numbered from its own first step.
+          const all = packOffersFor(tb, true), offs = all.filter((o) => o.row >= (r.from || 0));
+          if (offs.length > 1) return { kind: "plain", steps: offs.map((o) => ({ price: o.price, row: o.row, opts: [{ tag: "", gives: o.gives || {} }] })), base: all.length - offs.length, planK: Math.max(1, offs.filter((o) => o.row <= r.row).length), planPick: offs.map(() => 0) };
         }
         return null;
       };
@@ -1660,15 +1663,15 @@ async function renderPurchasesPageMain() {
           const ex = M.steps.slice(M.planK, m).map((st, k0) => { const k = M.planK + k0; return { price: st.price, row: st.row, tag: isPL ? "" : st.opts[pick[k]].tag, gives: isPL ? plGives(k) : st.opts[pick[k]].gives }; });
           const g = {}; ex.forEach((st) => Object.entries(st.gives).forEach(([n, v]) => { g[n] = (g[n] || 0) + v; }));
           const label = M.kind === "plain" ? ex.map((st) => packFmtMoney(st.price, r.currency)).join(" · ") : isPL ? `${ex.map((st) => packFmtMoney(st.price, r.currency)).join(" · ")} · ${t("pk_each_step")}: ${plText()}` : ex.map((st) => `${packFmtMoney(st.price, r.currency)} ${st.tag}`).join(" · ");
-          const part = { row: M.kind === "plain" ? ex[ex.length - 1].row : B + m - 1, from: M.kind === "plain" ? ex[0].row : B + M.planK, label, price: Math.round(ex.reduce((a, st) => a + st.price, 0) * 100) / 100, local: ex.reduce((a, st) => a + local(st.price), 0), gives: g, plain: M.kind === "plain", isExtra: true };
+          const part = { row: M.kind === "plain" || isPL ? ex[ex.length - 1].row : B + m - 1, from: M.kind === "plain" || isPL ? ex[0].row : B + M.planK, label, price: Math.round(ex.reduce((a, st) => a + st.price, 0) * 100) / 100, local: ex.reduce((a, st) => a + local(st.price), 0), gives: g, plain: M.kind === "plain", isExtra: true };
           return partsOf(M.planK).concat([part]);
         }
         const same = m === M.planK && (isPL ? pp0.join() === M.planPP.join() : pick.slice(0, m).every((j, k) => j === M.planPick[k]));
         const ch = M.steps.slice(0, m).map((st, k) => ({ price: st.price, row: st.row, tag: isPL ? "" : st.opts[pick[k]].tag, gives: isPL ? plGives(k) : st.opts[pick[k]].gives }));
         const g = {}; ch.forEach((st) => Object.entries(st.gives).forEach(([n, v]) => { g[n] = (g[n] || 0) + v; }));
-        const label = same ? r.label : isPL ? `${m === 1 ? "" : t("pack_up_to") + " "}${packFmtMoney(M.steps[m - 1].price, r.currency)}${M.steps.length > 1 ? ` (${t("pack_steps_of").replace("{k}", m).replace("{n}", M.steps.length)})` : ""} · ${t("pk_each_step")}: ${plText()}` : M.kind === "plain" ? ch.map((st) => packFmtMoney(st.price, r.currency)).join(" · ") : M.kind === "card" ? ch.map((st) => `${packFmtMoney(st.price, r.currency)} · ${st.tag}`).join("") : ch.map((st) => `${packFmtMoney(st.price, r.currency)} ${st.tag}`).join(" · ");
-        const row = same ? (r.row != null ? r.row : 0) : M.kind === "plain" ? ch[m - 1].row : M.kind === "card" ? r.row : B + m - 1;
-        return [{ row, ...(B > 0 ? { from: B } : {}), label, price: same ? r.price : Math.round(ch.reduce((a, st) => a + st.price, 0) * 100) / 100, local: ch.reduce((a, st) => a + local(st.price), 0), gives: same ? r.gives : g, plain: M.kind === "plain" }];
+        const label = same ? r.label : isPL ? `${B > 0 ? (m === 1 ? `${packFmtMoney(M.steps[0].price, r.currency)} (${t("pack_steps_of").replace("{k}", B + 1).replace("{n}", B + M.steps.length)})` : t("pack_steps_range").replace("{a}", B + 1).replace("{b}", B + m)) : `${m === 1 ? "" : t("pack_up_to") + " "}${packFmtMoney(M.steps[m - 1].price, r.currency)}${M.steps.length > 1 ? ` (${t("pack_steps_of").replace("{k}", m).replace("{n}", M.steps.length)})` : ""}`} · ${t("pk_each_step")}: ${plText()}` : M.kind === "plain" ? ch.map((st) => packFmtMoney(st.price, r.currency)).join(" · ") : M.kind === "card" ? ch.map((st) => `${packFmtMoney(st.price, r.currency)} · ${st.tag}`).join("") : ch.map((st) => `${packFmtMoney(st.price, r.currency)} ${st.tag}`).join(" · ");
+        const row = same ? (r.row != null ? r.row : 0) : M.kind === "plain" || isPL ? ch[m - 1].row : M.kind === "card" ? r.row : B + m - 1;
+        return [{ row, ...(B > 0 && M.kind !== "plain" ? { from: isPL ? M.steps[0].row : B } : {}), label, price: same ? r.price : Math.round(ch.reduce((a, st) => a + st.price, 0) * 100) / 100, local: ch.reduce((a, st) => a + local(st.price), 0), gives: same ? r.gives : g, plain: M.kind === "plain" }];
       };
       const topSel = isPick || isCards ? tset : kk;
       const selOf = (d) => (dsel[d] !== undefined ? dsel[d] : topSel);
@@ -2486,8 +2489,12 @@ async function renderPurchasesPageMain() {
       const at = Math.max(0, steps.findIndex((st) => st.row === Number(p.row)));
       if (lk.pickOrder && steps.length > 1) {
         const each = lab.split(`${t("pk_each_step")}: `)[1] || "";
-        const k = steps.findIndex((st) => st.row === Number(p.row)) >= 0 ? at + 1 : Math.min(steps.length, (Number(p.row) || 0) + 1);
-        return { kind: "pickladder", n: lk.pickCols, steps, k, pp: parsePicks(each, steps[0].opts, lk.pickCols) };
+        // The purchase's own steps start at its first step (`from`, a rest of a run).
+        const f = Math.max(0, Math.floor(Number(p.from) || 0)), own = steps.filter((st) => st.row >= f);
+        if (!own.length) return null;
+        const ko = own.findIndex((st) => st.row === Number(p.row));
+        const k = ko >= 0 ? ko + 1 : Math.max(1, Math.min(own.length, (Number(p.row) || 0) + 1 - f));
+        return { kind: "pickladder", n: lk.pickCols, steps: own, base: steps.length - own.length, k, pp: parsePicks(each, steps[0].opts, lk.pickCols) };
       }
       return { kind: "pick", n: lk.pickCols, steps, k: at, pp: parsePicks(lab.split(" · ").slice(1).join(" · "), steps[at].opts, lk.pickCols) };
     }
@@ -2529,8 +2536,8 @@ async function renderPurchasesPageMain() {
       }
     }
     if (lk.sequential && !lk.option && !lk.colOptions) {
-      const offs = packOffersFor(tb, true).filter((o) => o.row >= (Number(p.from) || 0));
-      if (offs.length > 1) return { kind: "plain", steps: offs, k: Math.max(1, offs.filter((o) => o.row <= Number(p.row)).length) };
+      const all = packOffersFor(tb, true), offs = all.filter((o) => o.row >= (Number(p.from) || 0));
+      if (offs.length > 1) return { kind: "plain", steps: offs, base: all.length - offs.length, k: Math.max(1, offs.filter((o) => o.row <= Number(p.row)).length) };
     }
     return null;
   };
@@ -2542,7 +2549,8 @@ async function renderPurchasesPageMain() {
     if (M.kind === "pickladder") {
       const ch = M.steps.slice(0, E.k);
       const gives = sumGives(ch.map((st) => sumGives(E.pp.map((j) => st.opts[j].gives))));
-      const label = `${E.k === 1 ? "" : t("pack_up_to") + " "}${packFmtMoney(M.steps[E.k - 1].price, cur)}${M.steps.length > 1 ? ` (${t("pack_steps_of").replace("{k}", E.k).replace("{n}", M.steps.length)})` : ""} · ${t("pk_each_step")}: ${picksText(M.steps[0].opts, E.pp)}`;
+      const B = M.base || 0;
+      const label = `${B > 0 ? (E.k === 1 ? `${packFmtMoney(M.steps[0].price, cur)} (${t("pack_steps_of").replace("{k}", B + 1).replace("{n}", B + M.steps.length)})` : t("pack_steps_range").replace("{a}", B + 1).replace("{b}", B + E.k)) : `${E.k === 1 ? "" : t("pack_up_to") + " "}${packFmtMoney(M.steps[E.k - 1].price, cur)}${M.steps.length > 1 ? ` (${t("pack_steps_of").replace("{k}", E.k).replace("{n}", M.steps.length)})` : ""}`} · ${t("pk_each_step")}: ${picksText(M.steps[0].opts, E.pp)}`;
       return { row: ch[ch.length - 1].row, choice: { name, label, price: Math.round(ch.reduce((a, st) => a + st.price, 0) * 100) / 100, gives } };
     }
     if (M.kind === "pick") {
