@@ -5,7 +5,7 @@
 // live here; anything another page (Budgets, the Menu, the Dashboard, admin.js /
 // scan.js / the planner worker) uses stays in app.js. The site loads the packed copy
 // purchases.min.js (tools/stamp.js).
-window.PURCHASES_BUILD = "820ca7c03a";
+window.PURCHASES_BUILD = "a097497b2b";
 
 function packOpenSettingsOnPacks(id) {
   PACK_SETTINGS_FOCUS = String(id);
@@ -355,8 +355,8 @@ async function renderPurchasesPageMain() {
     const link = packLinkFor(tb.id), o = packOffersFor(tb, true).find((x) => x.row === row);
     if (!o) return `#${row + 1}`;
     // The rest of a ladder bought part way: only those steps.
-    if (link.sequential && from > 0) return `${t("pur_tier")} ${from === row ? row + 1 : `${from + 1}–${row + 1}`} (${packFmtMoney(packPurchasePrice(tb, row, from), link.currency)})`;
-    return link.sequential ? t("pur_upto").replace("{tier}", row + 1).replace("{price}", packFmtMoney(packPurchasePrice(tb, row), link.currency)) : packFmtMoney(o.price, link.currency);
+    if (link.sequential && from > 0) return `${t("pur_tier")} ${from === row ? row + 1 : `${from + 1}–${row + 1}`} (${packFmtLocal(purchaseLocal({ row, from }, tb), link.currency)})`;
+    return link.sequential ? t("pur_upto").replace("{tier}", row + 1).replace("{price}", packFmtLocal(purchaseLocal({ row }, tb), link.currency)) : packFmtMoney(o.price, link.currency);
   };
   // The same without money:
   // "Tiers 1–3", "Tier 4", or the choice's label without its price.
@@ -484,8 +484,8 @@ async function renderPurchasesPageMain() {
   const list = (PACK_PURCHASES.list || []).filter((p) => byId.has(String(p.table)) && (p.status !== "bought" || boughtShown(p)));
   const coming = list.filter((p) => p.status !== "bought").sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const bought = list.filter((p) => p.status === "bought").sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  const cost = (p) => { const tb = byId.get(String(p.table)); return purchasePrice(p, tb) * Math.max(1, Math.floor(Number(p.count) || 1)); };
-  const sumCost = (arr) => arr.reduce((a, p) => a + packConvert(cost(p), packLinkFor(p.table).currency || "USD").n, 0);
+  const cost = (p) => purchaseLocal(p, byId.get(String(p.table))) * Math.max(1, Math.floor(Number(p.count) || 1)); // shown currency, store prices
+  const sumCost = (arr) => arr.reduce((a, p) => a + cost(p), 0);
   const sample = list[0] ? packLinkFor(list[0].table).currency : "USD";
   const chipsFor = (gives, n, max) => Object.keys(gives).filter((k) => k !== "Gems" && Math.round(gives[k] * n) > 0).slice(0, max || 99).map((k) => {
     const v = gives[k] * n, icon = bpIcon({ name: k.replace(/ \(minutes\)$/, "") });
@@ -592,7 +592,7 @@ async function renderPurchasesPageMain() {
     return `<div class="pur-a2-it pur-o1-ln" data-purgrp="${esc(id)}" role="button" tabindex="0">
       <span class="pur-pic">${I.ic ? `<img src="${esc(I.ic)}" alt="" loading="lazy" />` : `<i>${esc(I.name.charAt(0))}</i>`}</span>
       <span class="pur-a2-tx"><b>${esc(I.name)}${I.n > 1 ? ` <span class="pur-a2-x">${bidiNum("×" + I.n)}</span>` : ""}</b><small>${sub}</small></span>
-      <span class="pur-o1-r"><b class="pur-a2-pr">${esc(packFmtMoney(I.total, I.link.currency))}</b>${kind === "b" ? untilShort(g) : ""}</span>
+      <span class="pur-o1-r"><b class="pur-a2-pr">${esc(packFmtLocal(I.total, I.link.currency))}</b>${kind === "b" ? untilShort(g) : ""}</span>
       ${kind === "c" ? `<button type="button" class="pur-a2-ck" data-purgmove="bought" title="${esc(allBought)}" aria-label="${esc(allBought)}">&#10003;</button>` : ""}
     </div>`;
   };
@@ -611,14 +611,14 @@ async function renderPurchasesPageMain() {
     if (!G) return "";
     const { g, kind } = G, I = grpInfo(g, kind);
     const names = packUsedForNames(I.tb);
-    const tierOf = (p) => { const tb1 = byId.get(String(p.table)) || I.tb; return purTierText(tb1, p.row, Number(p.from) || 0, p.choice, p.extra) || (I.nPrices > 1 ? packFmtMoney(purchasePrice(p, tb1), I.link.currency) : ""); };
+    const tierOf = (p) => { const tb1 = byId.get(String(p.table)) || I.tb; return purTierText(tb1, p.row, Number(p.from) || 0, p.choice, p.extra) || (I.nPrices > 1 ? packFmtLocal(purchaseLocal(p, tb1), I.link.currency) : ""); };
     const tier = I.nPrices > 1 ? t("pur_a2_n_prices").replace("{n}", I.nPrices) : purTierText(I.tb, g.row, Number(g.first.from) || 0, g.first.choice, g.first.extra);
-    const dateRow = (p) => `<div class="pur-o1-dt" data-purid="${esc(p.id)}"><span class="pur-o1-dtt"><b>${esc(shortDay(p.date))}${p.date < today && kind === "c" && !purTriggerWaiting(p) ? " &#9888;" : ""}</b><small class="meta">${esc(I.nPrices > 1 ? tierOf(p) + " · " : "")}${bidiNum("× " + cntNow(p))} · ${esc(packFmtMoney(cost(p), I.link.currency))}</small></span><button type="button" class="pur-o1-b ed" data-puredit="${esc(p.id)}" title="${esc(t("pur_ed_date_tip"))}" aria-label="${esc(t("pur_ed_date_tip"))}">&#9998;</button>${kind === "c"
+    const dateRow = (p) => `<div class="pur-o1-dt" data-purid="${esc(p.id)}"><span class="pur-o1-dtt"><b>${esc(shortDay(p.date))}${p.date < today && kind === "c" && !purTriggerWaiting(p) ? " &#9888;" : ""}</b><small class="meta">${esc(I.nPrices > 1 ? tierOf(p) + " · " : "")}${bidiNum("× " + cntNow(p))} · ${esc(packFmtLocal(cost(p), I.link.currency))}</small></span><button type="button" class="pur-o1-b ed" data-puredit="${esc(p.id)}" title="${esc(t("pur_ed_date_tip"))}" aria-label="${esc(t("pur_ed_date_tip"))}">&#9998;</button>${kind === "c"
       ? `<button type="button" class="pur-o1-b ok" data-purmove="bought" title="${esc(t("pur_mark_bought"))}" aria-label="${esc(t("pur_mark_bought"))}">&#10003;</button>`
       : `<button type="button" class="pur-o1-b" data-purmove="planned" title="${esc(t("pur_mark_planned"))}" aria-label="${esc(t("pur_mark_planned"))}">&#8634;</button>`}<button type="button" class="pur-o1-b" data-purdel title="${esc(t("pur_remove"))}" aria-label="${esc(t("pur_remove"))}">&times;</button></div>`;
     return `<div class="modal-box adm-sheet gs-box pur-o1-sh" role="dialog" aria-modal="true" aria-label="${esc(I.name)}">
       <div class="pur-o1-shh"><span class="pur-pic">${I.ic ? `<img src="${esc(I.ic)}" alt="" />` : `<i>${esc(I.name.charAt(0))}</i>`}</span>
-        <span class="pur-o1-sht"><b>${esc(I.name)}${I.n > 1 ? ` <span class="pur-a2-x">${bidiNum("×" + I.n)}</span>` : ""}</b><small>${tagChip(I.tag, I.star)}<span class="meta">${esc([packFmtMoney(I.total, I.link.currency), tier].filter(Boolean).join(" · "))}</span></small>${kind === "b" ? untilHtml(g) : ""}</span>
+        <span class="pur-o1-sht"><b>${esc(I.name)}${I.n > 1 ? ` <span class="pur-a2-x">${bidiNum("×" + I.n)}</span>` : ""}</b><small>${tagChip(I.tag, I.star)}<span class="meta">${esc([packFmtLocal(I.total, I.link.currency), tier].filter(Boolean).join(" · "))}</span></small>${kind === "b" ? untilHtml(g) : ""}</span>
         <button type="button" class="pur-o1-edit" data-puredit="" title="${esc(t("pur_ed_tip"))}">&#9998; ${esc(t("pur_ed_btn"))}</button>
         ${closeXHtml("data-gsx")}</div>
       <div class="pur-ed" data-pureditor hidden></div>
@@ -866,7 +866,7 @@ async function renderPurchasesPageMain() {
     const cur0 = P && P.rows && P.rows[0] ? P.rows[0].currency : sample, smp = P && P.rows && P.rows[0] ? P.rows[0].price : undefined;
     const fmt = (v) => packFmtLocal(v, cur0, false, smp);
     const items = []; // { done, tb, name, pic, n, local, tag, step, when, coming: [p], sugg: [{ i, r, xs }], day }
-    const pLocal = (p) => packConvert(cost(p), packLinkFor(p.table).currency || "USD").n;
+    const pLocal = (p) => cost(p);
     // "for: <goal>" (owner): what each line gives, matched to the Order of goals.
     const gm = purGoalMatch();
     const addGv = (it, gives, n) => { if (!gm) return; it.gv = it.gv || {}; Object.entries(gives || {}).forEach(([k, v]) => { it.gv[k] = (it.gv[k] || 0) + (Number(v) || 0) * (n || 1); }); };
@@ -1406,7 +1406,7 @@ async function renderPurchasesPageMain() {
           const chip = `<span class="bud-mat${tagged || k === first ? ` pur-${role}` : ""}" title="${esc(materialDisplayName(k))}">${ic ? `<img src="${esc(ic)}" alt="" loading="lazy" />` : `<i>${esc(materialDisplayName(k).charAt(0))}</i>`}<b>${esc(sh)}</b></span>`;
           return tagged ? `<span class="pur-tagc">${chip}<small class="pur-tag-${role}">${esc(t("pur_role_" + role))}</small></span>` : chip;
         }).join("");
-        const localSum = kidsR.reduce((a, k) => a + packRowLocalUnits(k.vr.r).reduce((x, y) => x + y, 0) * k.vr.n, 0) + u.coming.reduce((a, p) => a + packConvert(cost(p), packLinkFor(p.table).currency || "USD").n, 0);
+        const localSum = kidsR.reduce((a, k) => a + packRowLocalUnits(k.vr.r).reduce((x, y) => x + y, 0) * k.vr.n, 0) + u.coming.reduce((a, p) => a + cost(p), 0);
         const r0 = kidsR.length ? kidsR[0].vr.r : rows[0];
         const willTag = `<span class="pur-op-tag plan">${esc(t("pur_tag_willbuy"))}</span>`;
         const cOffs = [...new Set(u.coming.map((p) => Math.max(0, dOff(p.date))))].sort((a, b) => a - b);
@@ -1423,7 +1423,7 @@ async function renderPurchasesPageMain() {
           <span class="pur-cl-n"><b>${esc(name)} <span class="pur-a2-x">${bidiNum("×" + n)}</span></b><small>${kind ? `<span class="pur-cmp pur-cmp-${kind}">${esc(tagTxt(kind))}${star}</span> ` : ""}${nPr}${[whenC, whenS].filter(Boolean).join(" · ")}</small>${othNote ? `<small>${othNote}</small>` : ""}${gm ? purGoalTagHtml(gm, gives, Math.floor((Math.max(0, firstOff) + dowG) / 7)) : ""}</span>
           <span class="pur-cl-p">${esc(packFmtLocal(localSum, r0.currency, false, r0.price))}</span>
           ${plus}
-        </div>${open ? `<div class="pur-cl-ex">${chips ? `<div class="bud-mats pur-chips">${chips}</div>` : ""}${kidsR.map((k) => `<div>${esc(whenShort(k.vr.xs))} · ${esc(k.vr.r.label)}${cmp ? ` ${tagHtml(k.i, k.n)}` : ""}</div>`).join("")}${u.coming.map((p) => `<div>${willTag} ${esc(whenTxt(Math.max(0, dOff(p.date))))} · ${esc(purTierText(byId.get(String(p.table)) || tb0, p.row, Number(p.from) || 0, p.choice, p.extra) || packFmtMoney(purchasePrice(p, byId.get(String(p.table)) || tb0), packLinkFor(p.table).currency))} ${bidiNum("× " + cntNow(p))}</div>`).join("")}${u.oth.map(([j, xs]) => `<div>${esc(whenShort(xs))} · ${esc(rows[j].label)} <span class="pur-cmp pur-cmp-${otherName}">${esc(tagTxt(otherName))}</span></div>`).join("")}</div>` : ""}`;
+        </div>${open ? `<div class="pur-cl-ex">${chips ? `<div class="bud-mats pur-chips">${chips}</div>` : ""}${kidsR.map((k) => `<div>${esc(whenShort(k.vr.xs))} · ${esc(k.vr.r.label)}${cmp ? ` ${tagHtml(k.i, k.n)}` : ""}</div>`).join("")}${u.coming.map((p) => `<div>${willTag} ${esc(whenTxt(Math.max(0, dOff(p.date))))} · ${esc(purTierText(byId.get(String(p.table)) || tb0, p.row, Number(p.from) || 0, p.choice, p.extra) || packFmtLocal(purchaseLocal(p, byId.get(String(p.table)) || tb0), packLinkFor(p.table).currency))} ${bidiNum("× " + cntNow(p))}</div>`).join("")}${u.oth.map(([j, xs]) => `<div>${esc(whenShort(xs))} · ${esc(rows[j].label)} <span class="pur-cmp pur-cmp-${otherName}">${esc(tagTxt(otherName))}</span></div>`).join("")}</div>` : ""}`;
       };
       // Week strip (box 1, Option 1): This week · Next week · Week 3 … This week = the ✓ checklist below.
       // (This week: still to buy, the same number as the answer card and Budgets' This week tile)
@@ -1826,7 +1826,7 @@ async function renderPurchasesPageMain() {
       const willRows = coming.filter((p) => !purTriggerWaiting(p) && purGroupKey(p) === purPackKeyOf(tb.id) && bucketOf(dOff(p.date)) === wkOpen).map((p) => {
         const tb1 = byId.get(String(p.table)) || tb, off = Math.max(0, dOff(p.date));
         const lb = purTierText(tb1, p.row, Number(p.from) || 0, p.choice, p.extra);
-        return { off, html: `<label class="pur-m-row"><input type="checkbox" checked disabled aria-label="${esc(t("pur_tag_willbuy"))}" /><span>${esc(whenTxt(off))} <span class="pur-op-tag plan">${esc(t("pur_tag_willbuy"))}</span>${lb ? ` <small class="meta">${esc(lb)}</small>` : ""}</span><span class="meta">${bidiNum("× " + cntNow(p))}</span><b>${esc(packFmtMoney(cost(p), packLinkFor(p.table).currency))}</b></label>` };
+        return { off, html: `<label class="pur-m-row"><input type="checkbox" checked disabled aria-label="${esc(t("pur_tag_willbuy"))}" /><span>${esc(whenTxt(off))} <span class="pur-op-tag plan">${esc(t("pur_tag_willbuy"))}</span>${lb ? ` <small class="meta">${esc(lb)}</small>` : ""}</span><span class="meta">${bidiNum("× " + cntNow(p))}</span><b>${esc(packFmtLocal(cost(p), packLinkFor(p.table).currency))}</b></label>` };
       });
       // A ticked date of today: "Already bought" saves it as bought (owner, 25 Nov 2026).
       const bt = keep && keep.bt ? keep.bt : {};
@@ -2291,7 +2291,7 @@ async function renderPurchasesPageMain() {
     m.innerHTML = `<div class="modal-box adm-sheet gs-box pur-rm" role="dialog" aria-modal="true">
       <div class="gs-head"><b style="flex:1;">${esc(t("pur_rm_title"))}</b>${closeXHtml("data-rmx")}</div>
       ${old && addable.length ? `<div class="pur-rm-warn">&#9888; ${esc(bpAt ? t("pur_rm_old").replace("{date}", shortDay(bpAt)) : t("pur_rm_never"))}</div>` : ""}
-      <div class="pur-rm-pk"><span class="pur-pic">${ic ? `<img src="${esc(ic)}" alt="" />` : `<i>${esc(name.charAt(0))}</i>`}</span><span><b>${esc(name)} ${bidiNum("×" + n)}</b><span class="meta">${esc(packFmtMoney(total, packLinkFor(tb.id).currency))} · ${esc(t("pur_rm_bought").replace("{date}", shortDay(lastBuy)))}</span></span></div>
+      <div class="pur-rm-pk"><span class="pur-pic">${ic ? `<img src="${esc(ic)}" alt="" />` : `<i>${esc(name.charAt(0))}</i>`}</span><span><b>${esc(name)} ${bidiNum("×" + n)}</b><span class="meta">${esc(packFmtLocal(total, packLinkFor(tb.id).currency))} · ${esc(t("pur_rm_bought").replace("{date}", shortDay(lastBuy)))}</span></span></div>
       <div class="bud-mats pur-chips">${chipsFor(gives, 1, 8)}</div>
       <div class="pur-rm-q">${esc(t("pur_rm_q"))}</div>
       ${addable.length ? `<button type="button" class="pur-rm-b add" data-rm="add"><b>${esc(t("pur_rm_add"))}</b><span>${esc(t("pur_rm_add_d"))}</span></button>` : ""}
@@ -2329,15 +2329,15 @@ async function renderPurchasesPageMain() {
   const openBoughtSheet = (p0, onOk) => {
     const tb = byId.get(String(p0.table));
     if (!tb) return;
-    const cur = packLinkFor(tb.id).currency, each = purchasePrice(p0, tb), max = cntNow(p0);
+    const cur = packLinkFor(tb.id).currency, each = purchaseLocal(p0, tb), max = cntNow(p0);
     const name = purNameOf(p0, tb), ic = mainIcon(purchaseGives(p0, tb));
     let n = max;
     let m = document.getElementById("purBsSheet");
     if (!m) { m = document.createElement("div"); m.id = "purBsSheet"; m.className = "modal-overlay adm-sheet-wrap gs-wrap"; document.body.appendChild(m); }
-    const btnText = () => t("pur_bs_btn").replace("{n}", n).replace("{price}", packFmtMoney(each * n, cur));
+    const btnText = () => t("pur_bs_btn").replace("{n}", n).replace("{price}", packFmtLocal(each * n, cur));
     m.innerHTML = `<div class="modal-box adm-sheet gs-box pur-rm" role="dialog" aria-modal="true">
       <div class="gs-head"><b style="flex:1;">${esc(t("pur_bs_title"))}</b>${closeXHtml("data-bsx")}</div>
-      <div class="pur-rm-pk"><span class="pur-pic">${ic ? `<img src="${esc(ic)}" alt="" />` : `<i>${esc(name.charAt(0))}</i>`}</span><span><b>${esc(name)}</b><span class="meta">${esc(t("pur_bs_planned").replace("{n}", max).replace("{price}", packFmtMoney(each, cur)))}</span></span></div>
+      <div class="pur-rm-pk"><span class="pur-pic">${ic ? `<img src="${esc(ic)}" alt="" />` : `<i>${esc(name.charAt(0))}</i>`}</span><span><b>${esc(name)}</b><span class="meta">${esc(t("pur_bs_planned").replace("{n}", max).replace("{price}", packFmtLocal(each, cur)))}</span></span></div>
       <div class="pur-bs-row"><span>${esc(t("pur_bs_how"))}</span>${purStepHtml("bsstep", n, max)}</div>
       <div class="pur-bs-row"><span>${esc(t("pur_bs_on"))}</span><input type="date" data-bsday value="${esc(p0.date > today ? today : p0.date)}" max="${esc(today)}" /></div>
       <div class="pur-bs-note">${esc(t("pur_bs_note"))}</div>
@@ -2525,7 +2525,7 @@ async function renderPurchasesPageMain() {
     E.count = Math.max(1, Math.min(max, E.count));
     const buys = editBuys(E, tb);
     const stepChanged = !!M && (E.k !== E.k0 || E.pick.join() !== E.pick0 || E.pp.join() !== E.pp0 || E.card !== E.card0);
-    const unit = purchasePrice({ row: buys.row, from: E.p.from, ...(!stepChanged && E.p.extra > 0 ? { extra: E.p.extra } : {}), ...(buys.choice ? { choice: buys.choice } : {}) }, tb);
+    const unit = purchaseLocal({ row: buys.row, from: E.p.from, ...(!stepChanged && E.p.extra > 0 ? { extra: E.p.extra } : {}), ...(buys.choice ? { choice: buys.choice } : {}) }, tb);
     const oldV = target.reduce((a, p) => a + cost(p), 0), newV = unit * E.count * target.length;
     const changed = stepChanged || target.some((p) => cntNow(p) !== E.count) || (E.scope === "one" && E.date !== E.p.date) || (E.scope === "all" && !!E.dateAll && target.some((p) => p.date !== E.dateAll));
     // Date box(es): the whole pack can move to one date too; amber when that day isn't a sale day.
@@ -2536,10 +2536,10 @@ async function renderPurchasesPageMain() {
     const picOf = (o) => { const ic = itemIc(o.name || "") || itemIc(Object.keys(o.gives || {})[0] || ""); return ic ? `<img src="${esc(ic)}" alt="" loading="lazy" />` : `<i>${esc(String(o.tag || "").slice(0, 2))}</i>`; };
     const slots = (opts) => `<span class="pur-slots">${E.pp.map((sj, i) => { const o = opts[sj] || opts[0]; return `<button type="button" class="pur-slot${E.slot === String(i) ? " open" : ""}" data-edslot="${i}" title="${esc(o.tag)}">${picOf(o)}<small>${esc(shortAmount(o.q))}</small></button>`; }).join("")}</span>`;
     const strip = (opts) => (E.slot === "" ? "" : `<div class="pur-slot-strip">${opts.map((o, oj) => (o.q > 0 ? `<button type="button" class="pur-slot${oj === E.pp[Number(E.slot)] ? " on" : ""}" data-edslotopt="${oj}" title="${esc(o.tag)}">${picOf(o)}<small>${esc(shortAmount(o.q))}</small></button>` : "")).join("")}</div>`);
-    const upTo = (steps, k) => steps.slice(0, k).reduce((a, st) => a + st.price, 0);
+    const upTo = (steps, k) => steps.slice(0, k).reduce((a, st) => a + packConvert(st.price, cur).n, 0);
     let stepHtml = "";
     if (M && (M.kind === "plain" || M.kind === "opt" || M.kind === "pickladder")) {
-      stepHtml = row(t("pur_ed_step"), `<select class="pur-ed-sel" data-edk aria-label="${esc(t("pur_ed_step"))}">${M.steps.map((st, i) => `<option value="${i + 1}"${i + 1 === E.k ? " selected" : ""}>${esc(t("pur_ed_upto").replace("{n}", i + 1).replace("{v}", packFmtMoney(upTo(M.steps, i + 1), cur)))}${i + 1 === E.k0 && E.k !== E.k0 ? ` · ${esc(t("pur_ed_was"))}` : ""}</option>`).join("")}</select>`);
+      stepHtml = row(t("pur_ed_step"), `<select class="pur-ed-sel" data-edk aria-label="${esc(t("pur_ed_step"))}">${M.steps.map((st, i) => `<option value="${i + 1}"${i + 1 === E.k ? " selected" : ""}>${esc(t("pur_ed_upto").replace("{n}", i + 1).replace("{v}", packFmtLocal(upTo(M.steps, i + 1), cur)))}${i + 1 === E.k0 && E.k !== E.k0 ? ` · ${esc(t("pur_ed_was"))}` : ""}</option>`).join("")}</select>`);
       if (M.kind === "opt") stepHtml += `<div class="pur-ed-opts">${M.steps.slice(0, E.k).map((st, i) => `<div class="pur-ed-ov"><span class="meta">${bidiNum(String(i + 1))} · ${esc(packFmtMoney(st.price, cur))}</span><span class="pur-ed-chips">${st.opts.map((o, j) => `<button type="button" class="pur-ed-chip${j === E.pick[i] ? " on" : ""}" data-edopt="${i}|${j}">${esc(o.tag)}</button>`).join("")}</span></div>`).join("")}</div>`;
       if (M.kind === "pickladder") stepHtml += row(t("pur_ed_items_each"), slots(M.steps[0].opts), "pur-ed-slots") + strip(M.steps[0].opts);
     } else if (M && M.kind === "pick") {
@@ -2558,7 +2558,7 @@ async function renderPurchasesPageMain() {
       ${row(t("pur_ed_count"), `${purStepHtml("edcnt", E.count, max)}${max > 1 ? ` <small class="meta">${esc(t("pur_ed_max").replace("{n}", max))}</small>` : ""}`)}
       ${stepHtml}
       ${row(t("pur_ed_status"), `<span class="pur-seg pur-ed-st">${["planned", "bought"].map((s) => `<button type="button" data-edstatus="${s}" class="${E.status === s ? "on" : ""}">${s === "bought" ? "&#10003; " : ""}${esc(t(s === "planned" ? "pur_o1_coming" : "pur_bought_list"))}</button>`).join("")}</span>`)}
-      <div class="pur-ed-tot">${Math.abs(newV - oldV) > 0.004 ? `<s class="meta">${esc(packFmtMoney(oldV, cur))}</s> &rarr; ` : ""}<b>${esc(packFmtMoney(newV, cur))}</b><small class="meta">${esc(t(E.scope === "all" && its.length > 1 ? "pur_ed_whole" : "pur_ed_this"))}</small></div>
+      <div class="pur-ed-tot">${Math.abs(newV - oldV) > 0.004 ? `<s class="meta">${esc(packFmtLocal(oldV, cur))}</s> &rarr; ` : ""}<b>${esc(packFmtLocal(newV, cur))}</b><small class="meta">${esc(t(E.scope === "all" && its.length > 1 ? "pur_ed_whole" : "pur_ed_this"))}</small></div>
       ${changed ? `<div class="pur-o1-warn">${esc(t("pur_ed_replan"))}</div>` : ""}
       <div class="pur-ed-foot"><button type="button" class="btn ghost pur-ed-del" data-eddel>${esc(t(E.scope === "one" && its.length > 1 ? "pur_ed_del_date" : "pur_ed_delete"))}</button><button type="button" class="btn ghost" data-edcancel>${esc(t("pur_rm_cancel"))}</button><button type="button" class="btn" data-edsave>${esc(t("pur_ed_save"))}</button></div>`;
     host.onclick = (e) => {
