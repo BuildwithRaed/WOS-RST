@@ -5,7 +5,7 @@
 // code and the Budgets state other pages read (My Purchases, the Menu, the Dashboard,
 // recordBudgetNeeds / budgetInvalidate, admin.js / scan.js / the planner worker) stay
 // in app.js. The site loads the packed copy budgets.min.js (tools/stamp.js).
-window.BUDGETS_BUILD = "8058db73f5";
+window.BUDGETS_BUILD = "6d0c56a5e2";
 
 // Order of the Budgets page tiles (owner picked A, 22 Nov 2026): per person in
 // calc_state budget_page_order = { order: [calcKeys] }; display only. Pages
@@ -1326,12 +1326,6 @@ async function renderBudgetsPageMain(opts = {}) {
     return [...m.values()].sort((a, b) => String(a.p.date).localeCompare(String(b.p.date)));
   };
   const wbDayOf = (p) => Math.round(((packParseDay(p.date) || packStartOfToday()) - packStartOfToday()) / 86400000);
-  const wbRowHtml = (w, money) => {
-    const full = String(w.tb.title || ""), name = packDisplayTitle(full, purShortName(purPackName(full, PACK_TABLES_CACHE))) || full;
-    const hero = /^ng-[sw]-/.test(String(w.tb.id)) ? full.split(" · ").pop() : "", face = hero && HERO_IMG_BY_NAME[hero];
-    const item = Object.keys(purchaseGives(w.p, w.tb)).find((it) => it !== "Gems" && icOf(it)), pic = face || (item ? icOf(item) : "");
-    return `<div class="bw-wbr">${pic ? `<img class="${face ? "face" : ""}" src="${esc(pic)}" alt="" loading="lazy" />` : `<span class="bw-wbi"></span>`}<span class="bw-wbn"><b title="${esc(full)}">${esc(name)}${w.n > 1 ? ` &times;${w.n}` : ""}</b><small>${esc(t("bw_wb_row").replace("{d}", shDay(wbDayOf(w.p))))}</small></span><b class="bw-wbv">${money(w.v)}</b></div>`;
-  };
   // Every will-buy of the ticked pages, each counted once (the big total, its line and bar).
   const wbAll = (() => {
     const seen = new Set(), out = [];
@@ -2097,7 +2091,7 @@ async function renderBudgetsPageMain(opts = {}) {
     const vipShort = pg.vip ? `<div class="bw-vip">&#127873; ${esc(t("bw_vip").replace("{tier}", pg.vip.tier).replace("{n}", qty(pg.vip.total)).replace("{d}", shortDay(pg.vip.days)))}</div>` : "";
     // Where "have" comes from (tap a material): every source Budgets counted, by name.
     const owned = pg.owned || {};
-    const srcOf = (m) => { const bp = Math.max(0, Math.min(m.have, Number(owned[m.n]) || 0)); return { bp, tr: Math.max(0, m.have - bp) }; };
+    const srcOf = (m) => { const bp = Math.max(0, Math.min(m.have, (Number(owned[m.n]) || 0) - ((pg.planSup || {})[m.n] || 0))); return { bp, tr: Math.max(0, m.have - bp) }; };
     const plain = (n) => String(n).replace(/\s*\((minutes|min)\)$/, "");
     const matPop = (m) => {
       const fmt = (v) => (/\(minutes\)$/.test(m.n) ? bwMatFmt(m.n, v) : bsNbNum(v)), rows = [];
@@ -2123,9 +2117,8 @@ async function renderBudgetsPageMain(opts = {}) {
       const tin = {};
       (pg.shortTrades || [...(pg.trades || []), ...(pg.hiddenTrades || [])]).filter((x) => x.to === m.n && x.getQty > 0).forEach((x) => { const e = tin[x.from] = tin[x.from] || { give: 0, get: 0 }; e.give += x.giveQty; e.get += x.getQty; });
       // Where the traded item came from (owner, 3 Dec 2026): its own sources (Backpack, typed,
-      // chests, items counted as it, VIP / daily / wheel / free gifts / Will buy) and, when this
-      // trade used only part of that pool, how much of it went here.
-      const allTr = pg.shortTrades || [...(pg.trades || []), ...(pg.hiddenTrades || [])];
+      // chests, items counted as it, VIP / daily / wheel / free gifts, running cards); will-buys
+      // are never among them (their part of a trade is listed under Will buy, step 188).
       const srcTxt = (from) => {
         const parts = [], lbl = { bp: t("bs_hv_backpack"), typed: t("bw_src_typed_s"), chest: t("bs_hv_chest"), vip: t("bw_src_vip_s"), daily: t("bw_src_daily"), wheel: t("bw_src_wheel_s"), gift: t("bw_src_gift"), coming: t("bw_src_coming") };
         const addP = (l, v) => { v = Number(v) || 0; if (v <= 0) return; const e = parts.find((q) => q.l === l); if (e) e.v += v; else parts.push({ l, v }); };
@@ -2134,13 +2127,14 @@ async function renderBudgetsPageMain(opts = {}) {
         const pool = Math.max(0, (Number(owned[from]) || 0) - ((pg.planSup || {})[from] || 0)), psum = parts.reduce((a, q) => a + q.v, 0);
         if (pool - psum > Math.max(1, pool * 0.005)) addP(t("bw_src_other_s"), pool - psum);
         const txt = parts.length ? parts.map((q) => `${q.l} ${bwMatFmt(from, q.v)}`).join(" + ") : t("bw_src_none");
-        return { txt, pool: Math.max(pool, psum) };
+        return { txt, parts };
       };
+      // Trades paid from what you have (step 188 fix 3): "<item> (Backpack) → <need>", N traded.
       Object.entries(tin).forEach(([from, e]) => {
-        const s0 = srcTxt(from), giveAll = allTr.filter((x) => x.from === from && x.giveQty > 0).reduce((a, x) => a + x.giveQty, 0);
-        const part = s0.pool > 0 && Math.max(e.give, giveAll) < s0.pool * 0.995;
-        const sub = (part ? t("bw_src_trade_of").replace("{p}", bwMatFmt(from, s0.pool)) : t("bw_src_trade_sub")).replace("{n}", bwMatFmt(from, e.give)).replace("{from}", bwMatName(from)) + " · " + (part ? `(${s0.txt})` : t("bw_src_trade_from").replace("{s}", s0.txt));
-        html += row(icn(from), t("bw_src_trade").replace("{from}", bwMatName(from)), sub, e.get, true);
+        const s0 = srcTxt(from), one = s0.parts.length === 1;
+        const title = (one ? t("bw_src_trade_hv").replace("{src}", s0.parts[0].l) : t("bw_src_trade_hv2")).replace("{from}", bwMatName(from)).replace("{item}", bwMatName(m.n));
+        const sub = t("bw_src_trade_sub").replace("{n}", bwMatFmt(from, e.give)).replace("{from}", bwMatName(from)) + (one || !s0.parts.length ? "" : ` · ${s0.txt}`);
+        html += row(icn(from), title, sub, e.get, true);
       });
       // Own amounts already taken off this need (e.g. Gareth's own sigils): shown, not counted again.
       const pre = ((pg.ownedParts || {})[m.n] || []).filter((x) => x.k === "pre");
@@ -2150,20 +2144,46 @@ async function renderBudgetsPageMain(opts = {}) {
       const preHtml = pre.map((x) => `<div class="meta bw-yh-n">&#127890; ${esc(t(x.sub || "bw_src_pre").replace("{n}", fmt(x.n)).replace("{item}", bwMatName(x.name)))}</div>`).join("");
       const none = !html && m.full > 0 ? `<div class="meta bw-yh-n">${esc(t("bw_src_none"))}</div>` : "";
       // Will-buys that give this item (amber), then what the plan still buys (blue) (step 188, design q3).
-      const wbL = m.still > 0 ? wbs.map((w) => ({ w, v: (Number(purchaseGives(w.p, w.tb)[m.n]) || 0) * w.n })).filter((x) => x.v > 0) : [];
+      // A will-buy whose item is traded into this one shows that trade's will-buy part: the trades with
+      // the will-buys minus the trades without them, given out over the will-buys in date order.
+      const wbL = [];
+      if (m.still > 0) {
+        wbs.forEach((w) => { const v = (Number(purchaseGives(w.p, w.tb)[m.n]) || 0) * w.n; if (v > 0) wbL.push({ w, v, from: "" }); });
+        const fullTr = [...(pg.trades || []), ...(pg.hiddenTrades || [])], shortTr = pg.shortTrades || fullTr;
+        const sumTr = (L, from) => L.filter((x) => x.to === m.n && x.from === from && x.getQty > 0).reduce((a, x) => ({ give: a.give + x.giveQty, get: a.get + x.getQty }), { give: 0, get: 0 });
+        [...new Set(fullTr.filter((x) => x.to === m.n && x.getQty > 0).map((x) => x.from))].forEach((from) => {
+          const f = sumTr(fullTr, from), s1 = sumTr(shortTr, from);
+          let left = Math.max(0, f.give - s1.give);
+          if (!(left > 0) || !(f.give > 0)) return;
+          const rate = f.get / f.give;
+          wbs.forEach((w) => {
+            if (!(left > 0)) return;
+            const sup = (Number(purchaseGives(w.p, w.tb)[from]) || 0) * w.n, use = Math.min(sup, left);
+            if (!(use > 0)) return;
+            left -= use;
+            wbL.push({ w, v: use * rate, from, give: use });
+          });
+        });
+        wbL.sort((a, b) => wbDayOf(a.w.p) - wbDayOf(b.w.p));
+      }
       const wbTot = wbL.reduce((a, x) => a + x.v, 0);
       const rest = m.still > 0 ? Math.min(m.still, Math.max(Number((pg.needStill || {})[m.n]) || 0, m.still - wbTot)) : 0;
       const wbPart = Math.max(0, m.still - rest);
-      const base = Math.max(1, have + wbPart + rest);
+      // The bar and the three heads add up to the need: Have = need − short.
+      const haveH = m.still > 0 ? counted : have;
+      { let cap = wbPart; wbL.forEach((x) => { x.v = Math.min(x.v, cap); cap -= x.v; }); }
+      const wbShow = wbL.filter((x) => x.v > 0.5);
+      const base = Math.max(1, haveH + wbPart + rest);
       const seg = (v, c) => (v > 0 ? `<i style="width:${((v / base) * 100).toFixed(2)}%; background:${c};"></i>` : "");
-      const bar = m.full > 0 ? `<div class="bw-mpb">${seg(have, "var(--good)")}${seg(wbPart, "var(--amber)")}${seg(rest, "var(--ice)")}</div>` : "";
+      const bar = m.full > 0 ? `<div class="bw-mpb">${seg(haveH, "var(--good)")}${seg(wbPart, "var(--amber)")}${seg(rest, "var(--ice)")}</div>` : "";
       const head = (cls, label, v) => `<div class="bw-wbh ${cls}"><span class="bw-wbd" aria-hidden="true"></span><span>${esc(label)}</span><b>${esc(fmt(v))}</b></div>`;
-      const hvHtml = html || none ? `${head("hv", t("bw_mp_have"), have)}${html ? `<div class="bs-hv">${html}</div>` : ""}${none}` : "";
-      const wbHtml = wbL.length ? `${head("wb", t(wbTot >= m.still ? "bw_mp_wb_all" : "bw_mp_wb"), wbTot)}<div class="bs-hv">${wbL.map(({ w, v }) => {
+      const hvHtml = html || none ? `${head("hv", t("bw_mp_have"), haveH)}${html ? `<div class="bs-hv">${html}</div>` : ""}${none}` : "";
+      const wbHtml = wbShow.length && wbPart > 0.5 ? `${head("wb", t(rest <= 0.5 ? "bw_mp_wb_all" : "bw_mp_wb"), wbPart)}<div class="bs-hv">${wbShow.map(({ w, v, from, give }) => {
         const full0 = String(w.tb.title || ""), name = packDisplayTitle(full0, purShortName(purPackName(full0, PACK_TABLES_CACHE))) || full0;
         const hero = /^ng-[sw]-/.test(String(w.tb.id)) ? full0.split(" · ").pop() : "", face = hero && HERO_IMG_BY_NAME[hero];
-        const it = Object.keys(purchaseGives(w.p, w.tb)).find((q) => q !== "Gems" && icOf(q)), pic = face || (it ? icOf(it) : "");
-        return `<div class="bs-hv-r">${pic ? `<img src="${esc(pic)}" alt="" loading="lazy" />` : '<span class="bs-hv-i"></span>'}<span class="bs-hv-n">${esc(name)}${w.n > 1 ? ` &times;${w.n}` : ""}<small>${esc(shDay(wbDayOf(w.p)))}</small></span><b>${esc(fmt(v))}</b></div>`;
+        const it = from || Object.keys(purchaseGives(w.p, w.tb)).find((q) => q !== "Gems" && icOf(q)), pic = from ? icOf(from) : face || (it ? icOf(it) : "");
+        const sub = from ? t("bw_wb_trade_sub").replace("{n}", bwMatFmt(from, give)).replace("{from}", bwMatName(from)).replace("{item}", bwMatName(m.n)) : "";
+        return `<div class="bs-hv-r">${pic ? `<img src="${esc(pic)}" alt="" loading="lazy" />` : '<span class="bs-hv-i"></span>'}<span class="bs-hv-n">${esc(name)}${w.n > 1 ? ` &times;${w.n}` : ""} \u00b7 ${esc(shDay(wbDayOf(w.p)))}${sub ? `<small>${esc(sub)}</small>` : ""}</span><b class="a">+${esc(fmt(v))}</b></div>`;
       }).join("")}</div>` : "";
       const srcItems = new Set([m.n, ...(TRADE_RATES_CACHE ? tradeRatesFor(k) : []).filter((r) => r.to === m.n).map((r) => r.from)]);
       const planRows = (shareOf ? shareOf.rows : pg.chosen ? pg.chosen.rows : []).filter((r) => Object.keys(r.gives || {}).some((q) => srcItems.has(q) && Number(r.gives[q]) > 0));
@@ -2189,12 +2209,26 @@ async function renderBudgetsPageMain(opts = {}) {
         const g = grp(kind);
         if (!g.length) return;
         const full = g.reduce((a, m) => a + m.full, 0), still = g.reduce((a, m) => a + m.still, 0);
-        const src = g.map((m) => ({ m, ...srcOf(m) }));
+        // What each hero's own will-buys give (Value Hero Pack shards, Forge widgets; step 188 fix 3).
+        const wbGive = (it) => wbs.reduce((a, w) => a + (Number(purchaseGives(w.p, w.tb)[it]) || 0) * w.n, 0);
+        const src = g.map((m) => ({ m, ...srcOf(m), wb: wbGive(m.n) }));
+        // Will-buys giving the shared items: one amber line per pack and item, its dates in brackets.
+        const shIt = kind === "Shards" ? (n) => ["Mythic General Hero Shard", "Mythic General Hero Lucky Box", "Marks of Valor", MOV_OLD, "Lucky Chip"].includes(n) : (n) => ["Mystery Points", "Widget Chest"].includes(n) || /^Gen( \d+)? Widgets$/.test(n);
+        const shWb = new Map();
+        wbs.forEach((w) => Object.entries(purchaseGives(w.p, w.tb)).forEach(([it, v]) => {
+          if (!shIt(it) || !(Number(v) > 0)) return;
+          const full0 = String(w.tb.title || ""), name = packDisplayTitle(full0, purShortName(purPackName(full0, PACK_TABLES_CACHE))) || full0;
+          const key = name + "|" + it, e = shWb.get(key) || { name, it, n: 0, v: 0, days: [] };
+          e.n += w.n; e.v += Number(v) * w.n;
+          const d = wbDayOf(w.p); if (!e.days.includes(d)) e.days.push(d);
+          shWb.set(key, e);
+        }));
+        const shWbHtml = [...shWb.values()].map((e) => `<div class="wb"><span>${esc(t("bw_sh_wb").replace("{p}", e.name + (e.n > 1 ? ` \u00d7${e.n}` : "")).replace("{d}", e.days.sort((a, b) => a - b).map(shDay).join(", ")).replace("{item}", bwMatName(e.it)))}</span><b>${esc(qty(e.v))}</b></div>`).join("");
         if (still > 0) nShort++;
         const shared = (kind === "Shards" ? [["Mythic General Hero Shard", Math.max(0, (Number(owned["Mythic General Hero Shard"]) || 0) - (pg.vip ? pg.vip.total : 0)), "bw_sh_gen_bp"], ["vip", pg.vip ? pg.vip.total : 0, "bw_sh_vip"], [MOV_OLD, Number(owned[MOV_OLD]) || 0, "bw_sh_marks"], ["Lucky Chip", Number(owned["Lucky Chip"]) || 0, "bw_sh_chips"]]
           : [["Mystery Points", Number(owned["Mystery Points"]) || 0, "bw_sh_mp"], ["Widget Chest", Number(owned["Widget Chest"]) || 0, "bw_sh_wc"], ...Object.keys(owned).filter((n) => /^Gen \d+ Widgets$/.test(n)).map((n) => [n, Number(owned[n]) || 0, "bw_sh_genw"])]).filter((x) => x[1] > 0);
-        const rows = src.map((x) => `<div class="bw-hpr">${bwMatPic(x.m.n)}<div class="bw-hpt"><b>${esc(String(x.m.n).replace(/ (Shards|Widgets)$/, ""))}</b><small>${esc(t(kind === "Shards" ? "bw_own_sh" : "bw_own_wd"))} <span class="bw-tg">&#127890; ${esc(qty(x.bp))}</span> · ${esc(t("bw_from_shared"))} <span class="bw-tg tr">&#8644; ${esc(qty(x.tr))}</span></small></div><span class="bw-hpv">${x.m.still > 0 ? `<b class="bad">${esc(qty(x.m.still))}</b>` : `<b class="good">&#10003;</b>`} <span class="meta">/ ${esc(qty(x.m.full))}</span></span></div>`).join("");
-        const shBox = shared.length ? `<div class="bw-hps"><div class="bw-hpsh">${esc(t("bw_shared_all").replace("{n}", g.length))}</div>${shared.map(([n, v, lk]) => `<div><span>${esc(t(lk).replace("{g}", n.replace(/ Widgets$/, "")).replace("{tier}", pg.vip ? pg.vip.tier : "").replace("{d}", pg.vip ? shortDay(pg.vip.days) : ""))}</span><b>${esc(qty(v))}</b></div>`).join("")}</div>` : "";
+        const rows = src.map((x) => `<div class="bw-hpr">${bwMatPic(x.m.n)}<div class="bw-hpt"><b>${esc(String(x.m.n).replace(/ (Shards|Widgets)$/, ""))}</b><small>${esc(t(kind === "Shards" ? "bw_own_sh" : "bw_own_wd"))} <span class="bw-tg">&#127890; ${esc(qty(x.bp))}</span>${x.wb > 0.5 ? ` <span class="bw-tg wb">${esc(t("bw_hp_wb").replace("{n}", qty(x.wb)))}</span>` : ""} · ${esc(t("bw_from_shared"))} <span class="bw-tg tr">&#8644; ${esc(qty(x.tr))}</span></small></div><span class="bw-hpv">${x.m.still > 0 ? `<b class="bad">${esc(qty(x.m.still))}</b>` : `<b class="good">&#10003;</b>`} <span class="meta">/ ${esc(qty(x.m.full))}</span></span></div>`).join("");
+        const shBox = shared.length || shWbHtml ? `<div class="bw-hps"><div class="bw-hpsh">${esc(t("bw_shared_all").replace("{n}", g.length))}</div>${shared.map(([n, v, lk]) => `<div><span>${esc(t(lk).replace("{g}", n.replace(/ Widgets$/, "")).replace("{tier}", pg.vip ? pg.vip.tier : "").replace("{d}", pg.vip ? shortDay(pg.vip.days) : ""))}</span><b>${esc(qty(v))}</b></div>`).join("")}${shWbHtml}</div>` : "";
         BW_SUB["h" + kind] = { title: t("bw_hp_title").replace("{k}", t(key)).replace("{n}", g.length), html: `<div class="meta bw-hpsub">${esc(t("bw_hp_sub"))}</div>${rows}${shBox}` };
         lines.push(`<button type="button" class="bw-hg" data-bwsub="h${kind}"><span class="bw-ust bw-fan">${fan(g)}</span><span class="bw-hgt"><b>${esc(t(key))}</b></span><span class="bw-hgv">${still > 0 ? `<b class="bad">${esc(qty(still))}</b>` : `<b class="good">&#10003;</b>`} <span class="meta">/ ${esc(qty(full))}</span></span><span class="bw-ar">&#8250;</span></button>`);
       });
@@ -2216,10 +2250,35 @@ async function renderBudgetsPageMain(opts = {}) {
     const vl = BUDGET_VIEW === "budget" ? t("budgets_view_budget") : BUDGET_VIEW === "fastest" ? t("budgets_view_fastest") : BUDGET_VIEW === "cheapest" ? t("budgets_view_cheapest") : datedLead ? t("budgets_view_dates") : t("budgets_view_target");
     const planList = `<div class="bw-sh"><span>${esc(t("bw_share_view").replace("{v}", vl))}</span></div>${(k === "hero_shards" && bw.pkList ? bw.pkList.replace('<div class="bw-pkl">', `<div class="bw-pkl"><div class="bw-pkng">${ngFirstNoteHtml()}</div>`) : bw.pkList) || `<div class="bw-pk${shareOf || pg.chosen ? " cut" : ""}">${String(bw.costHtml || "").replace(/<details style/g, "<details open style")}</div>`}`;
     // Will-buys first (amber), then the plan's packs (blue), then the total (step 188).
-    const wbRow = (w) => wbRowHtml(w, wbMoney);
+    // Will-buys drawn like the "To buy" list (step 188 fix 3): one entry per pack (its dates and
+    // heroes together), the total on the right, a small line per date under the name; no pictures.
+    const wbListHtml = () => {
+      const byName = new Map();
+      wbs.forEach((w) => {
+        const full0 = String(w.tb.title || ""), ng = /^ng-[sw]-/.test(String(w.tb.id));
+        const name0 = packDisplayTitle(full0, purShortName(purPackName(full0, PACK_TABLES_CACHE))) || full0;
+        const name = ng ? name0.split(" \u00b7 ").slice(0, -1).join(" \u00b7 ") || name0 : name0;
+        const e = byName.get(name) || { name, title: full0, n: 0, v: 0, days: new Map() };
+        e.n += w.n; e.v += w.v;
+        const d = wbDayOf(w.p), de = e.days.get(d) || { d, n: 0, v: 0, heroes: [], steps: [] };
+        de.n += w.n; de.v += w.v;
+        if (ng) { const h = full0.split(" \u00b7 ").pop(); if (h && !de.heroes.includes(h)) de.heroes.push(h); }
+        if (w.p.from != null && Number(w.p.row) !== Number(w.p.from)) { const st = t("bw_wb_steps").replace("{a}", Number(w.p.from) + 1).replace("{b}", Number(w.p.row) + 1); if (!de.steps.includes(st)) de.steps.push(st); }
+        e.days.set(d, de);
+        byName.set(name, e);
+      });
+      return [...byName.values()].map((e) => {
+        const ds = [...e.days.values()].sort((a, b) => a.d - b.d), one = ds.length === 1;
+        const subs = ds.map((de) => {
+          const notes = de.heroes.length ? [...de.heroes, ...de.steps] : [t("bw_wb_nb"), ...de.steps];
+          return `<div class="bw-pks">${one ? "" : `<span class="bw-pkc">${qty(de.n)}&times;</span>`}<div class="bw-pkt"><div class="bw-pkd"><b>${esc(shDay(de.d))}</b> · ${esc(notes.join(" · "))}</div></div>${one ? "" : `<b class="bw-pkv">${wbMoney(de.v)}</b>`}</div>`;
+        }).join("");
+        return `<div class="bw-pkw"><div class="bw-pkr"><span class="bw-pkc">${qty(e.n)}&times;</span><span class="bw-pkn2" title="${esc(e.title)}">${esc(e.name)}</span><b>${wbMoney(e.v)}</b></div>${subs}</div>`;
+      }).join("");
+    };
     const wbHead = (cls, label, v) => `<div class="bw-wbh ${cls}"><span class="bw-wbd" aria-hidden="true"></span><span>${esc(label)}</span><b>${v}</b></div>`;
     const pkBody = wbs.length
-      ? `${wbHead("wb", t("bw_wb_h"), wbMoney(wbSum))}<div class="bw-wbc wb">${wbs.map(wbRow).join("")}<button type="button" class="bw-wbgo" data-gototab="purchases">${esc(t("bw_wb_go"))} &#8250;</button></div>
+      ? `${wbHead("wb", t("bw_wb_h"), wbMoney(wbSum))}<div class="bw-wbc wb"><div class="bw-wbl2">${wbListHtml()}</div><button type="button" class="bw-wbgo" data-gototab="purchases">${esc(t("bw_wb_go"))} &#8250;</button></div>
         ${wbHead("tb", t("bw_tb_h"), wbMoney(planLoc))}<div class="bw-wbc tb">${planList}</div>
         <div class="bw-wbt"><span>${esc(t("bw_wb_total"))}</span><b>${wbMoney(planLoc + wbSum)}</b></div>`
       : planList;

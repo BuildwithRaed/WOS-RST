@@ -7330,6 +7330,12 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 .bw-wbn small{ font-size:11.5px; color:var(--muted); }
 .bw-wbv{ white-space:nowrap; font-size:13.5px; }
 .bw-wbgo{ min-height:40px; border-radius:10px; border:1px solid var(--line); background:none; color:var(--ice); font:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+.bs-hv-r b.a{ color:var(--amber); }
+.bw-tg.wb{ border-color:rgba(232,162,60,.55); color:var(--amber); background:rgba(232,162,60,.08); }
+.bw-hps > div.wb{ color:var(--amber); border-top:1px solid var(--line); margin-top:2px; padding-top:4px; }
+.bw-hps > div.wb b{ color:var(--amber); }
+.bw-wbl2{ display:flex; flex-direction:column; }
+.bw-wbl2 .bw-pkw:last-child{ border-bottom:none; }
 .bw-wbt{ display:flex; justify-content:space-between; align-items:baseline; font-weight:800; font-size:14.5px; padding-top:8px; border-top:1px solid var(--line); }
 .bw-pkv{ font-size:12px; white-space:nowrap; }
 .bw-pks .bw-pkc{ font-size:12px; }

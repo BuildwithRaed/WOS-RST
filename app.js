@@ -2846,7 +2846,6 @@ const T = {
   bw_src_cards_sub: { en: "Weekly cards already active" },
   bw_wb_h: { en: "Will buy · in My Purchases" },
   bw_tb_h: { en: "To buy · not planned yet" },
-  bw_wb_row: { en: "{d} · not bought yet" },
   bw_wb_go: { en: "Mark as bought in My Purchases" },
   bw_wb_total: { en: "Total" },
   bw_packs: { en: "{n} packs" },
@@ -2869,6 +2868,13 @@ const T = {
   bw_src_coming_sub: { en: "My Purchases · running cards" },
   bw_src_trade: { en: "{from} (trade)" },
   bw_src_trade_sub: { en: "{n} {from} traded" },
+  bw_src_trade_hv: { en: "{from} ({src}) → {item}" },
+  bw_src_trade_hv2: { en: "{from} → {item}" },
+  bw_wb_trade_sub: { en: "{n} {from} → {item}" },
+  bw_hp_wb: { en: "will buy +{n}" },
+  bw_sh_wb: { en: "Will buy · {p} ({d}) · {item}" },
+  bw_wb_nb: { en: "not bought yet" },
+  bw_wb_steps: { en: "steps {a}–{b}" },
   bw_src_other: { en: "Other counted" },
   bw_src_other_sub: { en: "counted by the plan" },
   bw_src_trade_from: { en: "from {s}" },
@@ -14300,7 +14306,7 @@ const CODE_FILES = {
   packs: "packs.min.js?v=2e226c80f6",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=820ca7c03a",
-  budgets: "budgets.min.js?v=8058db73f5",
+  budgets: "budgets.min.js?v=6d0c56a5e2",
 };
 const CODE_P = {}, CODE_OK = {};
 function loadCode(name) {
