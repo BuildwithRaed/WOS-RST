@@ -12547,6 +12547,26 @@ let PACK_SETTINGS_FOCUS = null;
 // are saved on the purchase line (choice: { label, price, gives }).
 function purchaseGives(p, tb) { return genBoxRename(p.choice && p.choice.gives ? p.choice.gives : packPurchaseGives(tb, p.row, p.from, p.extra), p.date); }
 function purchasePrice(p, tb) { return p.choice && Number.isFinite(Number(p.choice.price)) ? Number(p.choice.price) : packPurchasePrice(tb, p.row, p.from, p.extra); }
+// One purchase (count 1) in the shown currency, added up step by step in
+// store prices (QAR 3.99 + 10.99 + 17.99), like the Will buy pop-up; never the
+// whole USD price converted at the exchange rate. A saved choice is split into
+// the table's own steps only when they add up to its saved price.
+function purchaseLocal(p, tb) {
+  if (!p || !tb) return 0;
+  const link = packLinkFor(tb.id), cur = link.currency || "USD", price = purchasePrice(p, tb);
+  const byRow = new Map();
+  packOffersFor(tb, true).forEach((o) => { if (!byRow.has(o.row) && Number.isFinite(o.price)) byRow.set(o.row, o.price); });
+  const row = Number(p.row) || 0, lo = Number(p.from) || 0;
+  const tries = [[...byRow.keys()].filter((r) => r >= lo && r <= row).sort((a, b) => a - b), [row]];
+  const offers = packOffersFor(tb, true), x = packPurchaseExtra(link, offers, row, p.extra);
+  for (const rows of tries) {
+    if (!rows.length || !rows.every((r) => byRow.has(r))) continue;
+    const steps = rows.map((r) => byRow.get(r));
+    if (x && !p.choice) for (let i = 0; i < x.k; i++) steps.push(x.last.price);
+    if (Math.abs(steps.reduce((a, v) => a + v, 0) - price) < 0.011) return steps.reduce((a, v) => a + packConvert(v, cur).n, 0);
+  }
+  return packConvert(price, cur).n;
+}
 // `from`: a buy-in-order pack bought from that step on (the rest of a ladder
 // already partly bought); missing = from the first step.
 // `extra`: a ladder whose last step can be bought more times (row Max on
@@ -14306,7 +14326,7 @@ const CODE_FILES = {
   scan: "scan.min.js?v=2bc1111cc2",
   packs: "packs.min.js?v=1b06c2bd59",
   gallery: "gallery.min.js?v=28a7717641",
-  purchases: "purchases.min.js?v=820ca7c03a",
+  purchases: "purchases.min.js?v=a097497b2b",
   budgets: "budgets.min.js?v=6d0c56a5e2",
 };
 const CODE_P = {}, CODE_OK = {};
@@ -23714,7 +23734,7 @@ function budgetSpendFixed() {
     if (pu.status !== "bought" && off < 0) return;
     const tb = tables.find((x) => String(x.id) === String(pu.table));
     if (!tb) return;
-    const v = packConvert(purchasePrice(pu, tb), packLinkFor(tb.id).currency).n * (Number(pu.count) || 1);
+    const v = purchaseLocal(pu, tb) * (Number(pu.count) || 1);
     if (v > 0) out.push({ off, amount: v });
   });
   return out;
@@ -23912,7 +23932,7 @@ function budgetWeekSums(plan, rows, sched) {
   const keyOf = (tid) => { const tb = byId.get(String(tid)); if (!tb) return "id:" + tid; const l = packLinkFor(tb.id); return l.option && l.linkSet ? "set:" + l.linkSet : "id:" + tb.id; };
   const out = { todo: 0, bought: 0, todoN: 0, boughtN: 0 };
   const todoK = new Set(), boughtK = new Set();
-  const pLocal = (p) => { const tb = byId.get(String(p.table)); return packConvert(purchasePrice(p, tb) * Math.max(1, Math.floor(Number(p.count) || 1)), packLinkFor(p.table).currency || "USD").n; };
+  const pLocal = (p) => purchaseLocal(p, byId.get(String(p.table))) * Math.max(1, Math.floor(Number(p.count) || 1));
   (PACK_PURCHASES.list || []).forEach((p) => {
     if (!byId.has(String(p.table))) return;
     if (p.status === "bought") {
