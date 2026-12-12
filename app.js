@@ -3933,7 +3933,7 @@ const T = {
   pks1_site_has: { en: "The site has {n}" },
   pks1_use_site: { en: "Use site {n}" },
   pkoe_as_t: { en: "Add steps" },
-  pkoe_as_sub: { en: "Prices from the game ladder" },
+  pkoe_as_sub: { en: "Prices from your Pack prices list" },
   pkoe_as_already: { en: "already a step" },
   pkoe_as_fill: { en: "Fill items from the game ladder" },
   pkoe_as_from: { en: "worked out from Step {p}" },
@@ -14281,7 +14281,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=898bdaa845",
   scan: "scan.min.js?v=2bc1111cc2",
-  packs: "packs.min.js?v=2e226c80f6",
+  packs: "packs.min.js?v=2cb4463e24",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=820ca7c03a",
   budgets: "budgets.min.js?v=71cc768224",
