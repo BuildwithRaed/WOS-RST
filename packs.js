@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "2e226c80f6";
+window.PACKS_BUILD = "f4d541ed88";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -3596,8 +3596,33 @@ async function renderPacksPageMain() {
     return `<div class="pwn-trig">&#128276; ${t("pkd_trig_note").replace("{e}", `<b>${esc(dataName(trig.expert))}</b>`).replace("{list}", `<b>${esc(list)}</b>`)}</div>`;
   }
   // Draws (or removes) the window at the end of the list; its scroll is kept.
+  // Sideways rows of the window (step chips, option / event tabs, the owner's grid): their
+  // scroll is kept across a redraw, matched by class and place among rows of that class.
+  const PKB_XROWS = ".pwn-chs, .pwn-tabs, .pwn-seg, .pwn-evt, .pkoe-gw";
+  function pkbXScrollSave(root) {
+    const out = [];
+    if (!root) return out;
+    const seen = {};
+    root.querySelectorAll(PKB_XROWS).forEach((el) => { const k = el.className; const i = seen[k] = (seen[k] || 0) + 1; if (el.scrollLeft) out.push({ k, i, x: el.scrollLeft }); });
+    return out;
+  }
+  function pkbXScrollPut(root, saved) {
+    if (!root) return;
+    const seen = {};
+    root.querySelectorAll(PKB_XROWS).forEach((el) => {
+      const k = el.className, i = seen[k] = (seen[k] || 0) + 1, s = saved.find((v) => v.k === k && v.i === i);
+      if (s) el.scrollLeft = s.x;
+      // the picked chip / tab fully in view, scrolling the least needed (works in RTL too)
+      const on = el.scrollWidth > el.clientWidth + 1 && el.querySelector(":scope > .on");
+      if (!on) return;
+      const a = on.getBoundingClientRect(), r = el.getBoundingClientRect(), pad = 12;
+      if (a.left < r.left) el.scrollLeft += a.left - r.left - (a.width + pad <= r.width ? pad : 0);
+      else if (a.right > r.right) el.scrollLeft += a.right - r.right + (a.width + pad <= r.width ? pad : 0);
+    });
+  }
   function pkbInfoDraw() {
     const old = listEl.querySelector("[data-pkbinfoov]"), y = old ? (old.querySelector(".pkd-b") || {}).scrollTop || 0 : 0;
+    const xs = pkbXScrollSave(old);
     if (old) { old.querySelectorAll(".pwn-pop, .pkoe-pop").forEach((pop) => popForget(pop)); old.remove(); }
     if (!PKB_INFO) return;
     const html = pkbWinHtml(PKB_INFO);
@@ -3606,12 +3631,7 @@ async function renderPacksPageMain() {
     if (IS_OWNER && PKB_W.edit) pkbOEWire();
     const b = listEl.querySelector("[data-pkbinfoov] .pkd-b");
     if (b && y) b.scrollTop = y;
-    // option tabs that don't fit (Benefit Card): the picked one scrolled into the row's view
-    const tr = listEl.querySelector("[data-pkbinfoov] .pwn-tabs"), on = tr && tr.querySelector(".pwn-tab.on");
-    if (tr && on && tr.scrollWidth > tr.clientWidth + 1) {
-      const a = on.getBoundingClientRect(), r = tr.getBoundingClientRect();
-      if (a.left < r.left) tr.scrollLeft += a.left - r.left - 12; else if (a.right > r.right) tr.scrollLeft += a.right - r.right + 12;
-    }
+    pkbXScrollPut(listEl.querySelector("[data-pkbinfoov]"), xs);
   }
   // "✎ Fix" from another page: the window of that table (its option tab), in edit mode, on the plan's step.
   function pkbFixHere(f) {
