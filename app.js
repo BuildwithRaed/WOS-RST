@@ -1321,7 +1321,7 @@ let LANG = localStorage.getItem("lang") || "en";
 // "ui:<text>", "w:<word>", "p:<pattern>") plus the admin's changes in
 // site_config "lang_<code>" (Admin → Languages & Texts). Missing texts show
 // in English.
-const LANG_FILES_VERSION = 155; // bump when a lang/*.json file changes (the offline cache keeps old links)
+const LANG_FILES_VERSION = 156; // bump when a lang/*.json file changes (the offline cache keeps old links)
 // The game's other languages start hidden;
 // the admin shows each one in Admin → Languages & Texts once checked.
 const LANG_BUILTIN = [
@@ -2993,7 +2993,6 @@ const T = {
   bud_dates_more: { en: "{d} more" },
   bud_dates_less: { en: "{d} less" },
   bud_dates_same: { en: "the same" },
-  bud_dates_wait: { en: "With your dates: working out…" },
   bud_dw_title: { en: "Working out your dates…" },
   bud_dw_sub: { en: "Prices update when it's done" },
   bud_dw_done: { en: "By your dates · updated" },
