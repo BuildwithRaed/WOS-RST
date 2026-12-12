@@ -7302,6 +7302,41 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 .bw-pkd{ font-size:12px; color:var(--muted); line-height:1.35; }
 .bw-pkd b{ color:var(--frost); font-weight:600; }
 .bw-pkst{ font-size:11.5px; color:var(--muted); line-height:1.35; }
+/* Will-buys in a page window (step 188, quiet version): only the packs view and a material's pop-up show them.
+   amber = in My Purchases, not bought yet; blue = still to buy; green = have. */
+.bw-mps{ font-size:12.5px; color:var(--muted); font-weight:500; line-height:1.3; }
+.bw-mps b.bad{ display:block; font-size:17px; font-weight:800; color:var(--danger); }
+.bw-mps b.good{ color:var(--good); }
+.bw-mpb{ display:flex; height:8px; border-radius:6px; overflow:hidden; background:rgba(255,255,255,.08); margin:4px 0 12px; }
+.bw-mpb i{ display:block; height:100%; }
+.bw-wbh.hv .bw-wbd{ background:var(--good); } .bw-wbh.hv b{ color:var(--good); }
+.bw-subb .bw-wbh{ margin:12px 0 0; }
+.bw-subb .bw-wbh:first-of-type{ margin-top:2px; }
+.bw-mpt{ font-size:12.5px; margin-top:4px; line-height:1.35; }
+.bw-wbh{ display:flex; align-items:center; gap:7px; font-size:12px; font-weight:800; letter-spacing:.03em; text-transform:uppercase; margin:2px 0 -2px; }
+.bw-wbh > span:nth-child(2){ flex:1; min-width:0; }
+.bw-wbd{ width:10px; height:10px; border-radius:3px; flex:none; }
+.bw-wbh.wb .bw-wbd{ background:var(--amber); } .bw-wbh.wb b{ color:var(--amber); }
+.bw-wbh.tb .bw-wbd{ background:var(--ice); } .bw-wbh.tb b{ color:var(--ice); }
+.bw-wbc{ background:var(--panel-2); border:1px solid var(--line); border-radius:12px; padding:4px 10px 8px; display:flex; flex-direction:column; gap:6px; }
+.bw-wbc.wb{ border-inline-start:3px solid var(--amber); }
+.bw-wbc.tb{ border-inline-start:3px solid var(--ice); padding-top:8px; }
+.bw-wbc.tb .bw-pkl{ height:auto; max-height:348px; }
+.bw-wbr{ display:flex; align-items:center; gap:9px; padding:6px 0; border-bottom:1px solid var(--line); }
+.bw-wbr img, .bw-wbi{ width:34px; height:34px; object-fit:contain; flex:none; border-radius:8px; background:var(--panel); }
+.bw-wbr img.face{ border-radius:50%; object-fit:cover; }
+.bw-wbn{ flex:1; min-width:0; display:flex; flex-direction:column; }
+.bw-wbn b{ font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bw-wbn small{ font-size:11.5px; color:var(--muted); }
+.bw-wbv{ white-space:nowrap; font-size:13.5px; }
+.bw-wbgo{ min-height:40px; border-radius:10px; border:1px solid var(--line); background:none; color:var(--ice); font:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+.bs-hv-r b.a{ color:var(--amber); }
+.bw-tg.wb{ border-color:rgba(232,162,60,.55); color:var(--amber); background:rgba(232,162,60,.08); }
+.bw-hps > div.wb{ color:var(--amber); border-top:1px solid var(--line); margin-top:2px; padding-top:4px; }
+.bw-hps > div.wb b{ color:var(--amber); }
+.bw-wbl2{ display:flex; flex-direction:column; }
+.bw-wbl2 .bw-pkw:last-child{ border-bottom:none; }
+.bw-wbt{ display:flex; justify-content:space-between; align-items:baseline; font-weight:800; font-size:14.5px; padding-top:8px; border-top:1px solid var(--line); }
 .bw-pkv{ font-size:12px; white-space:nowrap; }
 .bw-pks .bw-pkc{ font-size:12px; }
 .bw-pkng{ flex:none; font-size:12px; }

@@ -2833,6 +2833,21 @@ const T = {
   bw_count: { en: "Count in this budget" },
   bw_not_counted: { en: "Not in this budget" },
   bw_pack1: { en: "1 pack" },
+  bw_mp_need: { en: "Need {n} ·" },
+  bw_mp_short: { en: "{n} short" },
+  bw_mp_have: { en: "Have" },
+  bw_mp_wb: { en: "Will buy · covers part of the short" },
+  bw_mp_wb_all: { en: "Will buy · covers the short" },
+  bw_mp_tb: { en: "To buy · the rest" },
+  bw_mp_tb_from: { en: "From {n} packs in \"To buy\": {names}." },
+  bw_mp_tb_from1: { en: "From 1 pack in \"To buy\": {names}." },
+  bw_mp_tb_none: { en: "No pack in the plan gives it yet." },
+  bw_src_cards: { en: "Running cards" },
+  bw_src_cards_sub: { en: "Weekly cards already active" },
+  bw_wb_h: { en: "Will buy · in My Purchases" },
+  bw_tb_h: { en: "To buy · not planned yet" },
+  bw_wb_go: { en: "Mark as bought in My Purchases" },
+  bw_wb_total: { en: "Total" },
   bw_packs: { en: "{n} packs" },
   bw_lw_sub: { en: "≈ {s} · {n} wheels" },
   bw_lw: { en: "Lucky Wheel" },
@@ -2853,6 +2868,13 @@ const T = {
   bw_src_coming_sub: { en: "My Purchases · running cards" },
   bw_src_trade: { en: "{from} (trade)" },
   bw_src_trade_sub: { en: "{n} {from} traded" },
+  bw_src_trade_hv: { en: "{from} ({src}) → {item}" },
+  bw_src_trade_hv2: { en: "{from} → {item}" },
+  bw_wb_trade_sub: { en: "{n} {from} → {item}" },
+  bw_hp_wb: { en: "will buy +{n}" },
+  bw_sh_wb: { en: "Will buy · {p} ({d}) · {item}" },
+  bw_wb_nb: { en: "not bought yet" },
+  bw_wb_steps: { en: "steps {a}–{b}" },
   bw_src_other: { en: "Other counted" },
   bw_src_other_sub: { en: "counted by the plan" },
   bw_src_trade_from: { en: "from {s}" },
@@ -14284,7 +14306,7 @@ const CODE_FILES = {
   packs: "packs.min.js?v=f4d541ed88",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=820ca7c03a",
-  budgets: "budgets.min.js?v=71cc768224",
+  budgets: "budgets.min.js?v=6d0c56a5e2",
 };
 const CODE_P = {}, CODE_OK = {};
 function loadCode(name) {
@@ -22652,6 +22674,9 @@ async function budgetForPage(calcKey, targetDays, opts = {}) {
   }
   if (!groups) return { calcKey, tables, missing: true };
   const cardSup = packActiveCardSupply(calcKey, tables).supply || {};
+  // This page's will-buys (My Purchases, not bought yet): the same purchases
+  // packActiveCardSupply counts as coming; the page window lists them and adds their price.
+  const willBuys = purListEff().filter((p) => !p.virtual && purPlannedCounts(p)).map((p) => ({ p, tb: tables.find((x) => String(x.id) === String(p.table)) })).filter((w) => w.tb);
   const giftSup = packFreeGiftSupply(calcKey, tables).supply || {};
   const ownBase = await budgetOwnedFor(calcKey);
   const owned = packMergeOwned(packMergeOwned(ownBase, cardSup), giftSup);
@@ -22660,6 +22685,18 @@ async function budgetForPage(calcKey, targetDays, opts = {}) {
   Object.entries(cardSup).forEach(([n, v]) => { if (Number(v) > 0) (income[n] = income[n] || []).push({ k: "coming", n: Number(v) }); });
   const needFull = {};
   groups.forEach((g) => Object.entries(g.totals || {}).forEach(([n, q]) => { needFull[n] = (needFull[n] || 0) + (Number(q) || 0); }));
+  // What the planned purchases (My Purchases' will-buys, "New hero packs first" too) give:
+  // the planner counts them as coming, but the page window's short numbers don't (display only, step 188).
+  const planSup = {};
+  purListEff().forEach((p) => {
+    if (!purPlannedCounts(p)) return;
+    const tb = tables.find((x) => String(x.id) === String(p.table));
+    if (!tb || !packTableServesPage(tb, calcKey)) return;
+    const n = Math.max(1, Math.floor(Number(p.count) || 1));
+    Object.entries(purchaseGives(p, tb)).forEach(([k, v]) => { planSup[k] = (planSup[k] || 0) + v * n; });
+  });
+  const ownedNoPlan = { ...owned };
+  Object.entries(planSup).forEach(([k, v]) => { if (k in ownedNoPlan) ownedNoPlan[k] = Math.max(0, (Number(ownedNoPlan[k]) || 0) - v); });
   const needStill = {};
   Object.keys(needFull).forEach((n) => { needStill[n] = Math.max(0, needFull[n] - (Number(owned[n]) || 0)); });
   await ensureTradeRates();
@@ -22667,6 +22704,11 @@ async function budgetForPage(calcKey, targetDays, opts = {}) {
   // week's lot here too made the plan count the same week twice (a week early on T12).
   const traded = tradeAdjustedStill(calcKey, needFull, owned, targetDays, true);
   if (traded) Object.keys(needStill).forEach((n) => { needStill[n] = traded.still[n] || 0; });
+  // Short without the will-buys (the page window's material chips and their pop-ups).
+  const needShort = {};
+  Object.keys(needFull).forEach((n) => { needShort[n] = Math.max(0, needFull[n] - (Number(ownedNoPlan[n]) || 0)); });
+  const tradedShort = Object.keys(planSup).length ? tradeAdjustedStill(calcKey, needFull, ownedNoPlan, targetDays, true) : traded;
+  if (tradedShort) Object.keys(needShort).forEach((n) => { needShort[n] = tradedShort.still[n] || 0; });
   await ensurePetMarksState();
   const packGroups = packGroupsFor(tables, calcKey);
   const supplied = new Set();
@@ -22675,7 +22717,7 @@ async function budgetForPage(calcKey, targetDays, opts = {}) {
   packSplitUncoverable(packGroups, viaTrades, calcKey);
   const need = viaTrades.need;
   const ownedParts = await budgetOwnedParts(calcKey, ownBase, income).catch(() => ({}));
-  const res = { calcKey, tables, live, groups, owned, ownedParts, income, vip: vipNote, sh: shInfo, needFull, needStill, need, packGroups, supplied, trades: traded ? traded.trades : [], hiddenTrades: traded ? traded.hidden || [] : [], viaTrades, earliest: null, fastest: null, byTarget: null, cheapest: null, chosen: null };
+  const res = { calcKey, tables, live, groups, owned, ownedParts, income, willBuys, planSup, needShort, shortTrades: tradedShort ? [...tradedShort.trades, ...(tradedShort.hidden || [])] : [], vip: vipNote, sh: shInfo, needFull, needStill, need, packGroups, supplied, trades: traded ? traded.trades : [], hiddenTrades: traded ? traded.hidden || [] : [], viaTrades, earliest: null, fastest: null, byTarget: null, cheapest: null, chosen: null };
   if (!opts.noPlan && packGroups.length && Object.keys(need).length) {
     res.earliest = packEarliestDays(packGroups, need, calcKey);
     if (res.earliest != null) {
