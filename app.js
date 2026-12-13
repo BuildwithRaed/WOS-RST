@@ -4747,6 +4747,9 @@ const T = {
   pur_wb_reset: { en: "Reset" },
   pur_wb_show: { en: "Show" },
   pur_wb_none: { en: "Nothing to buy in these dates." },
+  pur_wb_before: { en: "Before" },
+  pur_wb_now: { en: "Now" },
+  pur_wb_note: { en: "The From day sets where each month starts (weeks run Mon – Sun). Nothing is hidden: packs before it are under Before." },
   pur_pk_group_month: { en: "Month" },
   pur_pk_week_n: { en: "Week {n}" },
   pur_pk_1pack: { en: "1 pack" },
@@ -14328,7 +14331,7 @@ const CODE_FILES = {
   scan: "scan.min.js?v=2bc1111cc2",
   packs: "packs.min.js?v=1b06c2bd59",
   gallery: "gallery.min.js?v=28a7717641",
-  purchases: "purchases.min.js?v=ebaf9f4435",
+  purchases: "purchases.min.js?v=e2542000c5",
   budgets: "budgets.min.js?v=93ac1fcb19",
 };
 const CODE_P = {}, CODE_OK = {};
