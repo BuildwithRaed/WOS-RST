@@ -5,7 +5,7 @@
 // live here; anything another page (Budgets, the Menu, the Dashboard, admin.js /
 // scan.js / the planner worker) uses stays in app.js. The site loads the packed copy
 // purchases.min.js (tools/stamp.js).
-window.PURCHASES_BUILD = "ebaf9f4435";
+window.PURCHASES_BUILD = "be9c00d13a";
 
 function packOpenSettingsOnPacks(id) {
   PACK_SETTINGS_FOCUS = String(id);
@@ -236,7 +236,7 @@ let PUR_PICK_GROUP = (() => { try { const v = localStorage.getItem("pur_pick_gro
 // Your packs → Will buy (R3): which dates show and how ({ by: "month" | "week",
 // preset: "all" | "this" | "next" | "target" | "custom", from, to }), for the
 // visit and in this browser.
-let PUR_WB = (() => { try { const v = JSON.parse(localStorage.getItem("pur_wb_range") || "null"); if (v && typeof v === "object") return { by: v.by === "week" ? "week" : "month", preset: ["all", "this", "next", "target", "custom"].includes(v.preset) ? v.preset : "all", from: v.from || "", to: v.to || "" }; } catch { /* none */ } return { by: "month", preset: "all", from: "", to: "" }; })();
+let PUR_WB = (() => { try { const v = JSON.parse(localStorage.getItem("pur_wb_range") || "null"); if (v && typeof v === "object") return { by: v.by === "week" ? "week" : "custom", preset: ["all", "this", "next", "target", "custom"].includes(v.preset) ? v.preset : "all", from: v.from || "", to: v.to || "" }; } catch { /* none */ } return { by: "custom", preset: "all", from: "", to: "" }; })();
 let PUR_PICK_MON = 0; // pack picker's Month view: months from this one (for the visit)
 // A ladder bought as the plan's steps plus the next steps ("extra") on the
 // same date is ONE purchase (owner, 26 Nov 2026): records of the same pack,
@@ -686,30 +686,116 @@ async function renderPurchasesPageMain() {
     if (st.preset === "custom" && packValidDay(st.from) && packValidDay(st.to)) return { from: st.from, to: st.to };
     return { from: lo < today ? lo : today, to: hi > today ? hi : today };
   };
-  const wbIn = (x, r) => purTriggerWaiting(x) || (x.date >= r.from && x.date <= r.to);
   const wbRangeTxt = (r) => `${shortDay(r.from)} – ${shortDay(r.to)}`;
+  // Step 197 / 198: the picked range only sets where the periods start; nothing is hidden.
+  // Week = the game week Mon – Sun (a mid-week start gives a short first week).
+  // Custom = the picked From – To repeats: by month when it is exactly one month
+  // (To = the day before From's day next month: 26th – 25th, or 1st – last day), else
+  // by its length in days (Dec 26 – Jan 4 = 10 days). Packs before From go in "Before".
+  const wbDk = (d) => packDayKey(d);
+  const wbAdd = (k, n) => wbDk(new Date(packParseDay(k).getTime() + n * 86400000));
+  const wbMonStart = (y, m, day) => { const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); return new Date(Date.UTC(y, m, Math.min(day, last))); };
+  const wbIsMonth = (from, to) => {
+    const a = packParseDay(from), n = packParseDay(wbAdd(to, 1));
+    return n.getUTCDate() === a.getUTCDate() && (n.getUTCFullYear() * 12 + n.getUTCMonth()) - (a.getUTCFullYear() * 12 + a.getUTCMonth()) === 1;
+  };
+  // mode: "week" | "month" | a number of days.
+  const wbPeriods = (start, mode, untilKey) => {
+    const out = [];
+    if (mode === "month") {
+      const d0 = packParseDay(start), day = d0.getUTCDate();
+      let y = d0.getUTCFullYear(), m = d0.getUTCMonth();
+      for (let i = 0; i < 400; i++) {
+        const from = wbDk(wbMonStart(y, m, day)), to = wbAdd(wbDk(wbMonStart(y, m + 1, day)), -1);
+        out.push({ from, to });
+        if (to >= untilKey) break;
+        m++; if (m > 11) { m = 0; y++; }
+      }
+    } else if (mode === "week") {
+      let from = start;
+      for (let i = 0; i < 400; i++) {
+        const dw = (packParseDay(from).getUTCDay() + 6) % 7, to = wbAdd(from, 6 - dw);
+        out.push({ from, to });
+        if (to >= untilKey) break;
+        from = wbAdd(to, 1);
+      }
+    } else {
+      const len = Math.max(1, mode);
+      let from = start;
+      for (let i = 0; i < 2000; i++) {
+        const to = wbAdd(from, len - 1);
+        out.push({ from, to });
+        if (to >= untilKey) break;
+        from = wbAdd(to, 1);
+      }
+    }
+    return out;
+  };
+  // ✓ / × of a period line find its dates by the period ("q<from>~<to>").
   const wbHtml = (arr) => {
-    const r = wbRange(PUR_WB, arr), list = arr.filter((x) => wbIn(x, r));
-    const bar = `<div class="pur-wb-bar"><button type="button" class="pur-wb-btn" data-purwbopen aria-haspopup="dialog">&#128197; ${esc(wbRangeTxt(r))} &#9662;</button><span class="pur-pk-seg pur-wb-seg" role="group">${["week", "month"].map((k) => `<button type="button" data-purwbby="${k}" class="${PUR_WB.by === k ? "on" : ""}" aria-pressed="${PUR_WB.by === k}">${esc(t("pur_wb_" + k))}</button>`).join("")}</span></div>
-      <div class="pur-wb-tot"><span><b>${esc(wbRangeTxt(r))}</b>${PUR_WB.preset === "all" ? ` · ${esc(t("pur_wb_p_all"))}` : ""} <span class="meta">${esc(nPacks(list) === 1 ? t("pur_1_pack") : t("pur_pk_npacks").replace("{n}", nPacks(list)))}</span></span><b>${esc(packFmtLocal(sumCost(list), sample, false))}</b></div>`;
-    if (!list.length) return bar + `<div class="meta pur-a2-none">${esc(t("pur_wb_none"))}</div>`;
-    if (PUR_WB.by === "week") return bar + listHtml("c", list);
-    // Months that fold (this month / the first one open), the weeks inside as small headings.
-    const months = [], byM = new Map();
-    list.forEach((x) => { const mk = purTriggerWaiting(x) ? "wait" : x.date.slice(0, 7); if (!byM.has(mk)) { byM.set(mk, []); months.push(mk); } byM.get(mk).push(x); });
-    months.sort((a, b) => (a === "wait" ? -1 : b === "wait" ? 1 : a.localeCompare(b)));
-    const firstM = months.find((mk) => mk !== "wait");
-    const body = months.map((mk) => {
-      const part = byM.get(mk), key = "c:" + mk, on = PUR_MON.has(key) ? PUR_MON.get(key) : mk === "wait" || mk === firstM;
-      let name = mk === "wait" ? t("pur_wk_waiting") : mk;
-      if (mk !== "wait") { try { name = packParseDay(mk + "-01").toLocaleDateString(LANG === "en" ? undefined : LANG, { month: "long", year: "numeric", timeZone: "UTC" }); } catch (e) { /* keep */ } }
+    const r = wbRange(PUR_WB, arr), isWeek = PUR_WB.by === "week", isAll = PUR_WB.preset === "all", calM = isAll && !isWeek;
+    const mode = isWeek ? "week" : isAll || wbIsMonth(r.from, r.to) ? "month" : Math.round((packParseDay(r.to) - packParseDay(r.from)) / 86400000) + 1;
+    const bar = `<div class="pur-wb-bar"><button type="button" class="pur-wb-btn" data-purwbopen aria-haspopup="dialog">&#128197; ${esc(isAll ? t("pur_wb_p_all") : wbRangeTxt(r))} &#9662;</button><span class="pur-pk-seg pur-wb-seg" role="group">${["week", "custom"].map((k) => `<button type="button" data-purwbby="${k}" class="${PUR_WB.by === k ? "on" : ""}" aria-pressed="${PUR_WB.by === k}">${esc(t("pur_wb_" + k))}</button>`).join("")}</span></div>`;
+    if (!arr.length) return bar + `<div class="meta pur-a2-none">${esc(t("pur_wb_none"))}</div>`;
+    // All: calendar months / Mon – Sun weeks from this month / week.
+    const start = isAll ? (isWeek ? wbAdd(today, -monIdx) : today.slice(0, 7) + "-01") : r.from;
+    const waiting = arr.filter((x) => purTriggerWaiting(x));
+    const dated = arr.filter((x) => !purTriggerWaiting(x)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const before = dated.filter((x) => x.date < start);
+    const later = dated.filter((x) => x.date >= start);
+    const lastKey = later.length ? later[later.length - 1].date : start;
+    const pers = wbPeriods(start, mode, lastKey > today ? lastKey : today).map((q) => ({ ...q, items: later.filter((x) => x.date >= q.from && x.date <= q.to) })).filter((q) => q.items.length);
+    let hot = pers.find((q) => q.from <= today && q.to >= today);
+    if (!hot && !isAll && pers.length) hot = pers[0];
+    const nTxt = (part) => esc(nPacks(part) === 1 ? t("pur_1_pack") : t("pur_pk_npacks").replace("{n}", nPacks(part)));
+    const totTxt = (part) => esc(packFmtLocal(sumCost(part), sample, false));
+    const reg = (bk, part) => { const gs = groupBy(part); gs.forEach((g) => GROUPS.set(`c|${bk}|${g.key}`, { g, kind: "c", bk })); return gs; };
+    const monthName = (k) => { try { return packParseDay(k).toLocaleDateString(LANG === "en" ? undefined : LANG, { month: "long", ...(k.slice(0, 4) !== today.slice(0, 4) ? { year: "numeric" } : {}), timeZone: "UTC" }); } catch (e) { return k.slice(0, 7); } };
+    const labelOf = (q) => (calM ? monthName(q.from) : wbRangeTxt(q));
+    // All · Custom (calendar months) keeps the week headings inside each month.
+    const linesOf = (bk, part, q) => {
+      if (!calM) return reg(bk, part).map((g) => lineHtml(g, "c", bk));
       const wks = [], byW = new Map();
-      part.forEach((x) => { const bk = bucketFor("c", x); if (!byW.has(bk)) { byW.set(bk, []); wks.push(bk); } byW.get(bk).push(x); });
+      part.forEach((x) => { const wk = bucketFor("c", x); if (!byW.has(wk)) { byW.set(wk, []); wks.push(wk); } byW.get(wk).push(x); });
       wks.sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
-      const inner = wks.map((bk) => { const wp = byW.get(bk), gs = groupBy(wp); gs.forEach((g) => GROUPS.set(`c|${bk}|${g.key}`, { g, kind: "c", bk })); return (mk === "wait" ? "" : bucketHead("c", bk, wp).replace('class="pur-bh', 'class="pur-bh pur-wb-wk')) + gs.map((g) => lineHtml(g, "c", bk)).join(""); }).join("");
-      return `<details class="pur-mon pur-wb-mon" data-purmon="${esc(key)}" ${on ? "open" : ""}><summary class="pur-bh"><b>${esc(name)}</b> <span class="meta">${esc(nPacks(part) === 1 ? t("pur_1_pack") : t("pur_pk_npacks").replace("{n}", nPacks(part)))}</span><b class="pur-bh-t">${esc(packFmtLocal(sumCost(part), sample, false))}</b></summary>${inner}</details>`;
-    }).join("");
-    return bar + `<div class="pur-o1-list" data-purscroll="c">${body}</div>`;
+      const out = [];
+      wks.forEach((wk) => {
+        // The lines are keyed by this week's part of the month (a week can sit in two months).
+        const wp = byW.get(wk), d = wp[0].date, ws = wbAdd(d, -((packParseDay(d).getUTCDay() + 6) % 7)), we = wbAdd(ws, 6);
+        const sb = `q${ws > q.from ? ws : q.from}~${we < q.to ? we : q.to}`;
+        out.push(bucketHead("c", wk, wp).replace('class="pur-bh', 'class="pur-bh pur-wb-wk'));
+        reg(sb, wp).forEach((g) => out.push(lineHtml(g, "c", sb)));
+      });
+      return out;
+    };
+    const fold = (key, cls, sumHtml, body, on) => `<details class="pur-mon pur-wb-mon${cls}" data-purmon="${esc(key)}" ${on ? "open" : ""}><summary class="pur-bh">${sumHtml}</summary>${body}</details>`;
+    const parts = [];
+    if (waiting.length) {
+      const key = "c:wait", on = PUR_MON.has(key) ? PUR_MON.get(key) : true;
+      parts.push(fold(key, "", `<b>${esc(t("pur_wk_waiting"))}</b> <span class="meta">· ${nTxt(waiting)}</span><b class="pur-bh-t">${totTxt(waiting)}</b>`, reg("w-2", waiting).map((g) => lineHtml(g, "c", "w-2")).join(""), on));
+    }
+    if (before.length) {
+      const q = { from: before[0].date, to: wbAdd(start, -1) }, bk = `q${q.from}~${q.to}`, key = "c:before:" + start, on = PUR_MON.has(key) ? PUR_MON.get(key) : false;
+      parts.push(fold(key, " pur-wb-bef", `<b>${esc(t("pur_wb_before"))} · ${esc(wbRangeTxt(q))}</b> <span class="meta">· ${nTxt(before)}</span><b class="pur-bh-t">${totTxt(before)}</b>`, reg(bk, before).map((g) => lineHtml(g, "c", bk)).join(""), on));
+    }
+    const allC = PUR_LIST_ALL.has("c");
+    pers.forEach((q, i) => {
+      const bk = `q${q.from}~${q.to}`, key = `c:p:${isWeek ? "w" : "m"}:${q.from}`;
+      const isHot = q === hot, now = q.from <= today && q.to >= today;
+      const on = PUR_MON.has(key) ? PUR_MON.get(key) : isHot || (!hot && i === 0);
+      let lines = linesOf(bk, q.items, q), more = "";
+      if (isHot && !allC) {
+        // First 5 pack lines, then "Show N more".
+        const isLine = (h) => h.indexOf("data-purgrp=") >= 0;
+        const nL = lines.filter(isLine).length;
+        if (nL > LIST_N) { let seen = 0; lines = lines.filter((h) => !isLine(h) || ++seen <= LIST_N); more = purMoreBtnHtml('data-purlmore="c"', false, nL - LIST_N); }
+      } else if (isHot && lines.filter((h) => h.indexOf("data-purgrp=") >= 0).length > LIST_N) more = purMoreBtnHtml('data-purlmore="c"', true, 0);
+      const sum = isHot
+        ? `<b>&#128197; ${esc(labelOf(q))}${now ? ` · ${esc(t("pur_wb_now"))}` : ""} · ${nTxt(q.items)}</b><b class="pur-bh-t">${totTxt(q.items)}</b>`
+        : `<b>${esc(labelOf(q))}</b> <span class="meta">· ${nTxt(q.items)}</span><b class="pur-bh-t">${totTxt(q.items)}</b>`;
+      parts.push(fold(key, isHot ? " pur-wb-hot" : "", sum, lines.join("") + more, on));
+    });
+    return bar + `<div class="pur-o1-list" data-purscroll="c">${parts.join("")}</div>`;
   };
   const listBody = (k, arr) => (k === "c"
     ? (arr.length ? wbHtml(arr) + `<div class="meta pur-o1-hint">${esc(t("pur_o1_c_hint"))}</div>` : `<div class="meta pur-a2-none">${esc(t(coming.length ? "pur_o1_none_later" : "pur_none_coming"))}</div>`)
@@ -775,6 +861,10 @@ async function renderPurchasesPageMain() {
     const byB = new Map();
     coming.filter((p) => !comingLater.includes(p)).forEach((p) => { const bk = bucketFor("c", p); if (!byB.has(bk)) byB.set(bk, []); byB.get(bk).push(p); });
     byB.forEach((part, bk) => groupBy(part).forEach((g) => GROUPS.set(`c|${bk}|${g.key}`, { g, kind: "c", bk })));
+    // Later weeks too, by week: the Next weeks list opens a pack's sheet by its week.
+    const byW = new Map();
+    comingLater.forEach((p) => { const bk = bucketFor("c", p); if (!byW.has(bk)) byW.set(bk, []); byW.get(bk).push(p); });
+    byW.forEach((part, bk) => groupBy(part).forEach((g) => GROUPS.set(`c|${bk}|${g.key}`, { g, kind: "c", bk })));
   }
   const nPacks = (arr) => arr.reduce((a, p) => a + cntNow(p), 0);
   const sheetHtml = (k, title, body) => `<div class="modal-overlay adm-sheet-wrap gs-wrap pur-shw" data-pursh="${k}"${PUR_SHEET === k ? "" : ` style="display:none;"`}><div class="modal-box adm-sheet gs-box pur-sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="gs-head"><b style="flex:1;">${esc(title)}</b>${closeXHtml("data-purshx")}</div>${body}</div></div>`;
@@ -2233,11 +2323,10 @@ async function renderPurchasesPageMain() {
     { const r0 = wbRange(st, comingLater); st.from = st.from || r0.from; st.to = st.to || r0.to; }
     const close = () => { ov.remove(); };
     const draw = () => {
-      const r = st.preset === "custom" ? { from: st.from, to: st.to } : wbRange(st, comingLater);
-      const list = comingLater.filter((x) => wbIn(x, r));
-      const presets = ["this", "next", ...(packValidDay(BUDGET_TARGET) ? ["target"] : []), "custom", "all"];
+      const isAll = st.preset === "all";
+      const r = isAll ? wbRange(st, comingLater) : { from: st.from, to: st.to };
+      const list = isAll ? comingLater : comingLater.filter((x) => !purTriggerWaiting(x) && x.date >= r.from && x.date <= r.to);
       ov.innerHTML = `<div class="modal-box adm-sheet gs-box pur-wb-sh" role="dialog" aria-modal="true" aria-label="${esc(t("pur_wb_title"))}"><div class="gs-head"><b style="flex:1;">${esc(t("pur_wb_title"))}</b>${closeXHtml("data-purwbx")}</div>
-        <div class="pur-wb-chips">${presets.map((k) => `<button type="button" class="pur-wb-chip${st.preset === k ? " on" : ""}" data-purwbp="${k}">${esc(t("pur_wb_p_" + k))}</button>`).join("")}</div>
         <div class="pur-wb-dates"><label><small class="meta">${esc(t("pur_wb_from"))}</small><input type="date" class="pur-ed-date" data-purwbf value="${esc(r.from)}" /></label><label><small class="meta">${esc(t("pur_wb_to"))}</small><input type="date" class="pur-ed-date" data-purwbt value="${esc(r.to)}" /></label></div>
         <div class="meta pur-wb-live">${esc(t("pur_wb_live").replace("{n}", nPacks(list)).replace("{v}", packFmtLocal(sumCost(list), sample, false)))}</div>
         <div class="pur-wb-foot"><button type="button" class="btn ghost" data-purwbreset>${esc(t("pur_wb_reset"))}</button><button type="button" class="btn" data-purwbshow>${esc(t("pur_wb_show"))}</button></div></div>`;
@@ -2248,8 +2337,6 @@ async function renderPurchasesPageMain() {
     };
     ov.onclick = (e) => {
       if (e.target === ov || e.target.closest("[data-purwbx]")) { close(); return; }
-      const c = e.target.closest("[data-purwbp]");
-      if (c) { const k = c.dataset.purwbp; st = { ...st, preset: k }; if (k !== "custom") { const r = wbRange(st, comingLater); st.from = r.from; st.to = r.to; } draw(); return; }
       if (e.target.closest("[data-purwbreset]")) { st = { ...st, preset: "all", from: "", to: "" }; const r = wbRange(st, comingLater); st.from = r.from; st.to = r.to; draw(); return; }
       if (e.target.closest("[data-purwbshow]")) { PUR_WB = { by: PUR_WB.by, preset: st.preset, from: st.preset === "custom" ? st.from : "", to: st.preset === "custom" ? st.to : "" }; wbSave(); close(); redraw(); }
     };
@@ -2382,7 +2469,7 @@ async function renderPurchasesPageMain() {
   const grpParts = (id) => { const kind = id.slice(0, 1), rest = id.slice(2), bk = rest.slice(0, rest.indexOf("|")), gkey = rest.slice(rest.indexOf("|") + 1); return { kind, bk, gkey }; };
   const grpItems = (id) => {
     const { kind, bk, gkey } = grpParts(id);
-    return (PACK_PURCHASES.list || []).filter((p) => purGroupKey(p) === gkey && (kind === "c" ? p.status !== "bought" : p.status === "bought" && boughtShown(p)) && bucketFor(kind, p) === bk);
+    return (PACK_PURCHASES.list || []).filter((p) => purGroupKey(p) === gkey && (kind === "c" ? p.status !== "bought" : p.status === "bought" && boughtShown(p)) && (bk[0] === "q" ? !purTriggerWaiting(p) && p.date >= bk.slice(1, 11) && p.date <= bk.slice(12) : bucketFor(kind, p) === bk));
   };
   // ✓ on a Coming line / "All bought": one "will buy" of several asks how many (and the day).
   const grpAllBought = (id) => {
