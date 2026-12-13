@@ -4736,10 +4736,6 @@ const T = {
   pur_wb_week: { en: "Week" },
   pur_wb_custom: { en: "Custom" },
   pur_wb_title: { en: "Dates to show" },
-  pur_wb_p_this: { en: "This month" },
-  pur_wb_p_next: { en: "Next month" },
-  pur_wb_p_target: { en: "Until target" },
-  pur_wb_p_custom: { en: "Custom" },
   pur_wb_p_all: { en: "All" },
   pur_wb_from: { en: "From" },
   pur_wb_to: { en: "To" },
@@ -14330,7 +14326,7 @@ const CODE_FILES = {
   scan: "scan.min.js?v=2bc1111cc2",
   packs: "packs.min.js?v=1b06c2bd59",
   gallery: "gallery.min.js?v=28a7717641",
-  purchases: "purchases.min.js?v=4e71795002",
+  purchases: "purchases.min.js?v=be9c00d13a",
   budgets: "budgets.min.js?v=93ac1fcb19",
 };
 const CODE_P = {}, CODE_OK = {};

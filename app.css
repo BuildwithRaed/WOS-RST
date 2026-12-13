@@ -6495,9 +6495,6 @@ span.mk.mk svg{flex:none}
   .pur-o1-list details.pur-wb-hot > summary.pur-bh::before{ content:none; }
   .pur-o1-list details.pur-wb-hot > summary .pur-bh-t{ font-size:13px; }
   .pur-bh.pur-wb-wk{ font-size:11px; padding-top:6px; padding-bottom:2px; opacity:.85; }
-  .pur-wb-chips{ display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 10px; }
-  .pur-wb-chip{ height:32px; padding:0 12px; border:1px solid var(--line); border-radius:999px; background:var(--panel-2); color:var(--frost); font:inherit; font-size:12.5px; cursor:pointer; }
-  .pur-wb-chip.on{ background:#2f5e86; border-color:var(--ice); color:#fff; }
   .pur-wb-dates{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
   .pur-wb-dates label{ display:flex; flex-direction:column; gap:3px; }
   .pur-wb-dates .pur-ed-date{ max-width:none; width:100%; }

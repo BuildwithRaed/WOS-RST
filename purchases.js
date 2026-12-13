@@ -5,7 +5,7 @@
 // live here; anything another page (Budgets, the Menu, the Dashboard, admin.js /
 // scan.js / the planner worker) uses stays in app.js. The site loads the packed copy
 // purchases.min.js (tools/stamp.js).
-window.PURCHASES_BUILD = "4e71795002";
+window.PURCHASES_BUILD = "be9c00d13a";
 
 function packOpenSettingsOnPacks(id) {
   PACK_SETTINGS_FOCUS = String(id);
@@ -686,7 +686,6 @@ async function renderPurchasesPageMain() {
     if (st.preset === "custom" && packValidDay(st.from) && packValidDay(st.to)) return { from: st.from, to: st.to };
     return { from: lo < today ? lo : today, to: hi > today ? hi : today };
   };
-  const wbIn = (x, r) => purTriggerWaiting(x) || (x.date >= r.from && x.date <= r.to);
   const wbRangeTxt = (r) => `${shortDay(r.from)} – ${shortDay(r.to)}`;
   // Step 197 / 198: the picked range only sets where the periods start; nothing is hidden.
   // Week = the game week Mon – Sun (a mid-week start gives a short first week).
@@ -2324,11 +2323,10 @@ async function renderPurchasesPageMain() {
     { const r0 = wbRange(st, comingLater); st.from = st.from || r0.from; st.to = st.to || r0.to; }
     const close = () => { ov.remove(); };
     const draw = () => {
-      const r = st.preset === "custom" ? { from: st.from, to: st.to } : wbRange(st, comingLater);
-      const list = comingLater.filter((x) => wbIn(x, r));
-      const presets = ["this", "next", ...(packValidDay(BUDGET_TARGET) ? ["target"] : []), "custom", "all"];
+      const isAll = st.preset === "all";
+      const r = isAll ? wbRange(st, comingLater) : { from: st.from, to: st.to };
+      const list = isAll ? comingLater : comingLater.filter((x) => !purTriggerWaiting(x) && x.date >= r.from && x.date <= r.to);
       ov.innerHTML = `<div class="modal-box adm-sheet gs-box pur-wb-sh" role="dialog" aria-modal="true" aria-label="${esc(t("pur_wb_title"))}"><div class="gs-head"><b style="flex:1;">${esc(t("pur_wb_title"))}</b>${closeXHtml("data-purwbx")}</div>
-        <div class="pur-wb-chips">${presets.map((k) => `<button type="button" class="pur-wb-chip${st.preset === k ? " on" : ""}" data-purwbp="${k}">${esc(t("pur_wb_p_" + k))}</button>`).join("")}</div>
         <div class="pur-wb-dates"><label><small class="meta">${esc(t("pur_wb_from"))}</small><input type="date" class="pur-ed-date" data-purwbf value="${esc(r.from)}" /></label><label><small class="meta">${esc(t("pur_wb_to"))}</small><input type="date" class="pur-ed-date" data-purwbt value="${esc(r.to)}" /></label></div>
         <div class="meta pur-wb-live">${esc(t("pur_wb_live").replace("{n}", nPacks(list)).replace("{v}", packFmtLocal(sumCost(list), sample, false)))}</div>
         <div class="pur-wb-foot"><button type="button" class="btn ghost" data-purwbreset>${esc(t("pur_wb_reset"))}</button><button type="button" class="btn" data-purwbshow>${esc(t("pur_wb_show"))}</button></div></div>`;
@@ -2339,8 +2337,6 @@ async function renderPurchasesPageMain() {
     };
     ov.onclick = (e) => {
       if (e.target === ov || e.target.closest("[data-purwbx]")) { close(); return; }
-      const c = e.target.closest("[data-purwbp]");
-      if (c) { const k = c.dataset.purwbp; st = { ...st, preset: k }; if (k !== "custom") { const r = wbRange(st, comingLater); st.from = r.from; st.to = r.to; } draw(); return; }
       if (e.target.closest("[data-purwbreset]")) { st = { ...st, preset: "all", from: "", to: "" }; const r = wbRange(st, comingLater); st.from = r.from; st.to = r.to; draw(); return; }
       if (e.target.closest("[data-purwbshow]")) { PUR_WB = { by: PUR_WB.by, preset: st.preset, from: st.preset === "custom" ? st.from : "", to: st.preset === "custom" ? st.to : "" }; wbSave(); close(); redraw(); }
     };
