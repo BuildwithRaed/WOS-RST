@@ -6490,7 +6490,7 @@ span.mk.mk svg{flex:none}
   .pur-o1-list details.pur-wb-mon + details.pur-wb-mon{ border-top:1px dashed var(--line); }
   .pur-o1-list details.pur-wb-mon > summary.pur-bh{ text-transform:none; letter-spacing:0; font-size:13px; color:var(--frost); padding:9px 0; }
   .pur-o1-list details.pur-wb-mon > summary.pur-bh::before{ color:var(--ice); }
-  .pur-o1-list details.pur-wb-mon.pur-wb-hot{ border:1.5px solid var(--ice); background:var(--panel-2); }
+  .pur-o1-list details.pur-wb-mon.pur-wb-hot, .pur-o1-list details.pur-wb-mon + details.pur-wb-mon.pur-wb-hot{ border:1.5px solid var(--ice); background:var(--panel-2); }
   .pur-o1-list details.pur-wb-hot > summary.pur-bh{ text-transform:uppercase; letter-spacing:.04em; font-size:12px; color:var(--ice); border-bottom:1px solid var(--line); }
   .pur-o1-list details.pur-wb-hot > summary.pur-bh::before{ content:none; }
   .pur-o1-list details.pur-wb-hot > summary .pur-bh-t{ font-size:13px; }
