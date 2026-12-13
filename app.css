@@ -6494,7 +6494,6 @@ span.mk.mk svg{flex:none}
   .pur-o1-list details.pur-wb-hot > summary.pur-bh{ text-transform:uppercase; letter-spacing:.04em; font-size:12px; color:var(--ice); border-bottom:1px solid var(--line); }
   .pur-o1-list details.pur-wb-hot > summary.pur-bh::before{ content:none; }
   .pur-o1-list details.pur-wb-hot > summary .pur-bh-t{ font-size:13px; }
-  .pur-wb-note{ margin:8px 0 2px; font-size:12px; }
   .pur-bh.pur-wb-wk{ font-size:11px; padding-top:6px; padding-bottom:2px; opacity:.85; }
   .pur-wb-chips{ display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 10px; }
   .pur-wb-chip{ height:32px; padding:0 12px; border:1px solid var(--line); border-radius:999px; background:var(--panel-2); color:var(--frost); font:inherit; font-size:12.5px; cursor:pointer; }
