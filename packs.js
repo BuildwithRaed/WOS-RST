@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "1b06c2bd59";
+window.PACKS_BUILD = "e4c23afce7";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -675,11 +675,11 @@ function renderMyPacks(el, templates, rerenderPage, allTables) {
       dr.steps.forEach((st) => st.items.forEach((x) => { if (!items.includes(x.name)) items.push(x.name); }));
       const rows = dr.steps.map((st) => { const q = mpnScanPrice(st); return { p: q.p, chk: !q.sure, g: st.gems || 0, a: items.map((n) => { const f = st.items.find((x) => x.name === n); return f ? f.n : 0; }) }; });
       MP_NEW = { page: 1, kind: kd.k, tpl: String(tb.id), title: dr.title || "", named: !!dr.title, groups: [], sel: 0, it: null,
-        d: { items, rows, gems: true, picks: 3, reset: dr.once ? "once" : 7, buys: [], bud: true, start: "", win: "", fromScan: true, unknown: dr.unknown || 0 } };
+        d: { items, rows, gems: true, picks: 3, reset: dr.once ? "once" : 7, buys: dr.limit > 1 ? rows.map(() => dr.limit) : [], bud: true, start: "", win: "", fromScan: true, unknown: dr.unknown || 0 } };
     } else if (tb) {
       const items = dr.items.map((x) => x.name);
       MP_NEW = { page: 1, kind: kd.k, tpl: String(tb.id), title: dr.title || "", named: !!dr.title, groups: [], sel: 0, it: null,
-        d: { items, rows: [{ p: sp.p, chk: !sp.sure, g: dr.gems || 0, a: dr.items.map((x) => x.n) }], gems: true, picks: 3, reset: dr.once ? "once" : 7, buys: [], bud: true, start: "", win: "", fromScan: true, unknown: dr.unknown || 0 } };
+        d: { items, rows: [{ p: sp.p, chk: !sp.sure, g: dr.gems || 0, a: dr.items.map((x) => x.n) }], gems: true, picks: 3, reset: dr.once ? "once" : 7, buys: dr.limit > 1 ? [dr.limit] : [], bud: true, start: "", win: "", fromScan: true, unknown: dr.unknown || 0 } };
     }
   }
   drawNew();
@@ -1671,7 +1671,7 @@ function pkbByOrder(list, saved, idOf) {
   return known.concat(list.filter((x) => !pos.has(String(idOf(x)))));
 }
 // Pack tables in "⇅ Arrange" mode (a ⋮⋮ under each column to drag it), kept for the visit.
-let MP_SCAN_DRAFT = null; // "+ Create it" from Scan packs: { title, price, sure, items, gems, unknown, back }
+let MP_SCAN_DRAFT = null; // "+ Create it" from Scan packs: { title, price, sure, items, gems, unknown, back, once?, limit? (buys per run) }
 // While the New pack window made from a screenshot is open: brings Scan's check screen
 // back (✕, tapping outside, phone Back), like the owner's Edit pack step.
 let MP_SCAN_BACK = null;

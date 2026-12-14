@@ -5,7 +5,7 @@
 // openBackpackScanMain()). Keep it that way: anything another page uses belongs in
 // app.js (SCAN_SIZE_COLORS, bpItemTab, SCAN_LEARNED, scanLearnedLoad …).
 // Build id: checked by loadScanCode() (written by tools/stamp.js, don't edit).
-window.SCAN_BUILD = "2bc1111cc2";
+window.SCAN_BUILD = "571fa515c8";
 
 
 // ---- Backpack: read game screenshots ----
@@ -2103,7 +2103,7 @@ function scanPackRuns(sc, thr) {
 }
 // Item tiles in a part of the screenshot: same-size squares with a clear edge
 // on all four sides (found from the edges, whatever the panel's colour).
-function scanPackTiles(im, x0, y0, x1, y1, thr) {
+function scanPackTiles(im, x0, y0, x1, y1, thr, bands) {
   x0 = Math.max(0, Math.round(x0)); y0 = Math.max(0, Math.round(y0)); x1 = Math.min(im.w, Math.round(x1)); y1 = Math.min(im.h, Math.round(y1));
   const w = x1 - x0, h = y1 - y0, W = im.w, d = im.d;
   if (w < 20 || h < 20) return [];
@@ -2118,7 +2118,20 @@ function scanPackTiles(im, x0, y0, x1, y1, thr) {
   const eyd = dil(ey), exd = dil(ex);
   const rs = new Array(h).fill(0);
   for (let y = 0; y < h; y++) { let n = 0; for (let x = 0; x < w; x++) n += ey[y * w + x]; rs[y] = n; }
-  const tops = scanPackRuns(rs, Math.max(20, w * 0.06, Math.max(...rs) * 0.4));
+  let tops = scanPackRuns(rs, Math.max(20, w * 0.06, Math.max(...rs) * 0.4));
+  // bands: the bar is set per column band (a tile's width), so a wide strip or a panel edge in the
+  // same part of the screenshot doesn't hide the tiles' own edges (step 203)
+  if (bands) {
+    const bw = Math.max(30, Math.round(W * 0.16)), st = Math.max(15, bw >> 1), set = new Set(tops);
+    for (let bx = 0; bx < w; bx += st) {
+      const be = Math.min(w, bx + bw);
+      if (be - bx < bw * 0.6) break;
+      const bs = new Array(h).fill(0);
+      for (let y = 0; y < h; y++) { let n = 0; for (let x = bx; x < be; x++) n += ey[y * w + x]; bs[y] = n; }
+      scanPackRuns(bs, Math.max(12, (be - bx) * 0.3, Math.max(...bs) * 0.4)).forEach((y) => set.add(y));
+    }
+    tops = [...set].sort((p, q) => p - q).filter((y, k, a) => k === 0 || y - a[k - 1] > 3);
+  }
   const meanRow = (m, y, a, b) => { let n = 0; for (let x = a; x < b; x++) n += m[y * w + x]; return b > a ? n / (b - a) : 0; };
   const meanCol = (m, x, a, b) => { let n = 0; for (let y = a; y < b; y++) n += m[y * w + x]; return b > a ? n / (b - a) : 0; };
   const cands = [];
@@ -2405,27 +2418,46 @@ function scanPkNameItem(raw) {
   if (s.length < 3) return null;
   if (/\bvip\b/i.test(s) || /\b(meat|wood|coal|iron)\b/i.test(s) && s.split(" ").length <= 3) return { skip: true };
   // "1h General Speedup", "5m …" (the reader may give "Sm" for "5m", and bits of the picture before it)
-  const sp = /(?:^|\s)(\d{1,2}|[Ss])\s?(h|hr|hrs|hour|hours|m|min|mins|minute|minutes)\b\.?\s*([A-Za-z ]*?)\s*speed\s*-?\s*ups?$/i.exec(s);
+  const sp = /(?:^|\s)(\d{1,2}|[Ss]|[TIl](?=h))\s?(h|hr|hrs|hour|hours|m|min|mins|minute|minutes)\b\.?\s*([A-Za-z ]*?)\s*speed\s*-?\s*ups?$/i.exec(s);
   if (sp) {
     const u = /^h/i.test(sp[2]) ? "h" : "m", kind = (sp[3] || "").toLowerCase();
     if (/^s$/i.test(sp[1])) sp[1] = "5";
+    if (/^[TIl]$/.test(sp[1])) sp[1] = "1"; // "Th" read for "1h"
     const K = { research: "Research ", construction: "Construction ", troop: "Troop ", training: "Troop ", expert: "Expert " };
     const pre = Object.keys(K).find((k) => kind.includes(k));
     return { name: `${pre ? K[pre] : ""}Speedup ${sp[1]}${u}` };
   }
   const ok = (n) => (n && SCAN_PK_NEVER.test(n) ? { skip: true } : n ? { name: n } : null);
-  const exact = packResourceByName(s);
-  if (exact) return ok(exact);
-  const low = s.toLowerCase();
   const names = packAllResourceNames().concat(packHeroShardNames ? packHeroShardNames() : []);
-  let best = null;
-  names.forEach((n) => [n, materialDisplayName(n)].forEach((c) => {
-    const cl = String(c || "").toLowerCase();
-    if (cl.length < 4) return;
-    const d = scanPkLev(low, cl) / Math.max(low.length, cl.length);
-    if (!best || d < best.d) best = { d, n };
-  }));
-  return best && best.d <= 0.2 ? ok(best.n) : null;
+  const look = (s) => {
+    const exact = packResourceByName(s);
+    if (exact) return ok(exact);
+    const low = s.toLowerCase();
+    let best = null;
+    names.forEach((n) => [n, materialDisplayName(n)].forEach((c) => {
+      const cl = String(c || "").toLowerCase();
+      if (cl.length < 4) return;
+      const d = scanPkLev(low, cl) / Math.max(low.length, cl.length);
+      if (!best || d < best.d) best = { d, n };
+    }));
+    return best && best.d <= 0.2 ? ok(best.n) : null;
+  };
+  const r = look(s);
+  if (r) return r;
+  // bits of the picture read before the name ("5 Q Essence Stones"): short or letter-less words at the start go
+  const ws = s.split(" ");
+  let k = 0;
+  while (k < ws.length - 1 && (ws[k].length <= 2 || !/[A-Za-z]/.test(ws[k]))) k++;
+  return k ? look(ws.slice(k).join(" ")) : null;
+}
+// A name read cleanly (letters only, at least 2 real words, after the bits of the picture before it),
+// even when no site item has it ("Lucky Hero Gear Chest"): the cleaned name, else "".
+function scanPkCleanName(raw) {
+  const ws = String(raw || "").replace(/[^A-Za-z0-9’'. -]+/g, " ").replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+  let k = 0;
+  while (k < ws.length - 1 && (ws[k].length <= 2 || !/[A-Za-z]/.test(ws[k]))) k++;
+  const rest = ws.slice(k);
+  return rest.length >= 2 && rest.every((w) => /^[A-Za-z][A-Za-z’']*$/.test(w)) && rest.filter((w) => w.length >= 3).length >= 2 ? rest.join(" ") : "";
 }
 // Dark text on a light panel (a pack's item list: "Fire Crystal   x10"): lines with boxes.
 async function scanPackDarkLines(worker, im, x0, y0, x1, y1) {
@@ -2478,24 +2510,63 @@ async function scanPackLifetime(worker, im, b) {
   for (let i = 0; i < d.length; i += 4) { const v = d[i] > 200 && d[i + 1] > 170 ? 0 : 255; d[i] = d[i + 1] = d[i + 2] = v; }
   g.putImageData(id, 0, 0);
   const r = await scanRead(worker, c, { tessedit_pageseg_mode: "6" });
-  return /lifetime|life\s*time/i.test(r.text || "");
+  const tx = String(r.text || "");
+  return { once: /lifetime|life\s*time/i.test(tx), limit: tx.split(/\n+/).map(scanPackLimitOf).find((n) => n != null) || null };
 }
+// "Event Remaining: 1", "Daily Limit: 5", "Remaining: 3", "Limit: 2" → the number (not "Lifetime Limit").
+function scanPackLimitOf(text) {
+  const s = String(text || "");
+  if (/life\s*time/i.test(s)) return null;
+  const m = /\b(?:remaining|limit)\s*[:;.]?\s*([0-9OoIl]{1,3})\b/i.exec(s);
+  if (!m) return null;
+  const n = Number(m[1].replace(/[Oo]/g, "0").replace(/[Il]/g, "1"));
+  return n > 0 && n < 1000 ? n : null;
+}
+// Tiles found only with the per-column-band bar are used as tiles when no list is beside them and the
+// button has a price in a currency (a gold title banner read as a button has none; step 203).
+const SCAN_PK_WEAK = true;
 // A pack shown as a list (picture, the item's NAME, "x15"; the Legend Transcend Pack pop-up):
 // [{ name, value, box }] from the written names; unknown names are kept with their picture.
-async function scanPackListRows(worker, im, x0, y0, x1, y1) {
+async function scanPackListRows(worker, im, x0, y0, x1, y1, white) {
   const ls = await scanPackDarkLines(worker, im, x0, y0, x1, y1);
   const rows = [];
+  const num = (raw) => { raw = String(raw || "").replace(/[Oo]/g, "0").replace(/[Il]/g, "1").replace(/\s/g, ""); const u = /[Mm]$/.test(raw) ? 1e6 : /[Kk]$/.test(raw) ? 1e3 : 1; return { v: Math.round(Number(raw.replace(/[KkMm]$/, "").replace(/,/g, "")) * u), dg: raw.replace(/[^0-9]/g, "") }; };
   ls.forEach((l) => {
-    const m = /^(.*?[A-Za-z].*?)[\s|]+[x×X]\s*([0-9OoIl][0-9OoIl,.]*\s*[KkMm]?)\s*$/.exec(l.t);
+    // junk the reader puts around the "xN" ("Chest %x300 |", "Stones x40 |.") is left out (step 203)
+    const m = /^(.*?[A-Za-z].*?)(?:[^A-Za-z0-9]|\s)[x×X]\s*([0-9OoIl][0-9OoIl,.]*\s*[KkMm]?)[\s|.;:%,'"!_\-—)\]]*$/.exec(l.t);
     if (!m) return;
     const nm = m[1].replace(/^[^A-Za-z0-9]+/, "").trim();
-    const raw = m[2].replace(/[Oo]/g, "0").replace(/[Il]/g, "1").replace(/\s/g, ""), u = /[Mm]$/.test(raw) ? 1e6 : /[Kk]$/.test(raw) ? 1e3 : 1;
-    const v = Math.round(Number(raw.replace(/[KkMm]$/, "").replace(/,/g, "")) * u);
+    let { v, dg } = num(m[2]), sure = true;
     if (!(v > 0) || !nm) return;
     const h = l.y1 - l.y0, side = Math.round(h * 2.3), cy = (l.y0 + l.y1) / 2;
-    rows.push({ text: nm, value: v, box: { x: Math.max(0, Math.round(l.x0 - side - h * 0.3)), y: Math.max(0, Math.round(cy - side / 2)), w: side, h: side } });
+    // the white-text pass read the same row's "xN" too: when the two disagree, the one with as many
+    // digits as the number's own shapes, else the longer one when they share a start / end (x40 vs x440)
+    const wl = (white || []).find((q) => { const qy = (q.y0 + q.y1) / 2; return qy > l.y0 - h * 0.3 && qy < l.y1 + h * 0.3 && q.x0 > (l.x0 + l.x1) / 2 && /[x×X]\s*\d/.test(q.t); });
+    const wm = wl && /[x×X]\s*([0-9][0-9OoIl,.]*\s*[KkMm]?)/.exec(wl.t);
+    if (wm) {
+      const w2 = num(wm[1]);
+      if (w2.v > 0 && w2.v !== v) {
+        const n = scanPackDigitShapes(im, wl), sh = (a, b) => a.length < b.length && (b.startsWith(a) || b.endsWith(a));
+        if (n && w2.dg.length === n && dg.length !== n) v = w2.v;
+        else if (!(n && dg.length === n && w2.dg.length !== n) && (sh(dg, w2.dg) || !sh(w2.dg, dg))) v = w2.v;
+        sure = false;
+      }
+    }
+    rows.push({ text: nm, value: v, sure, x0: l.x0, x1: l.x1, y0: l.y0, y1: l.y1, box: { x: Math.max(0, Math.round(l.x0 - side - h * 0.3)), y: Math.max(0, Math.round(cy - side / 2)), w: side, h: side } });
   });
   return rows;
+}
+// How many digits a dark "x440" has: tall dark shapes in its box (the "x" is shorter). 0 when unsure.
+function scanPackDigitShapes(im, l) {
+  const x0 = Math.max(0, Math.floor(l.x0) - 2), x1 = Math.min(im.w, Math.ceil(l.x1) + 2), y0 = Math.max(0, Math.floor(l.y0) - 2), y1 = Math.min(im.h, Math.ceil(l.y1) + 2);
+  const w = x1 - x0, h = y1 - y0;
+  if (w < 6 || h < 6) return 0;
+  const m = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const q = ((y0 + y) * im.w + x0 + x) * 4, mx = Math.max(im.d[q], im.d[q + 1], im.d[q + 2]), mn = Math.min(im.d[q], im.d[q + 1], im.d[q + 2]); m[y * w + x] = mx < 150 && mx - mn < 90 ? 1 : 0; }
+  const bl = scanBlobs(m, w, h).filter((b) => b.n > 4);
+  if (!bl.length) return 0;
+  const hm = Math.max(...bl.map((b) => b.h));
+  return bl.filter((b) => b.h >= hm * 0.8).length;
 }
 // One screenshot: the packs it shows, each { box, price, title, bag, gems, tiles }.
 async function scanPackShot(worker, src, refs) {
@@ -2574,6 +2645,13 @@ async function scanPackShot(worker, src, refs) {
       });
       tiles.sort((p, q) => (Math.abs(p.y - q.y) < med / 2 ? p.x - q.x : p.y - q.y));
     }
+    // none found: the bar per column band (a wide strip in the same panel, step 203); such tiles are
+    // used for the pictures of a list's rows, else as tiles (SCAN_PK_WEAK)
+    let weak = false;
+    if (!card && !tiles.length) {
+      tiles = list ? scanPackTiles(im, W * 0.1, lTop, b.x, b.y + b.h + W * 0.06, 0.4, true) : scanPackTiles(im, W * 0.03, Math.max(prev, b.y - W * 0.5), W * 0.97, b.y - 5, 0.4, true);
+      weak = tiles.length > 0;
+    }
     if (card) tiles = cardTiles;
     // a tile cut by the screen's edge isn't read
     tiles = tiles.filter((t) => t.x > 4 && t.x + t.w < W - 4);
@@ -2604,7 +2682,7 @@ async function scanPackShot(worker, src, refs) {
       // the gift bubble on the button: the pack's gems when nothing else says so (owner, 8 Dec 2026)
       if (l.x0 > b.x - W * 0.02 && l.y1 < b.y + 4 && l.y0 > b.y - W * 0.09) { const bm = /(\d{1,3}(?:,\d{3})+)/.exec(l.t); if (bm) bubble = Number(bm[1].replace(/,/g, "")); return; }
       const m = /(^|[^\d])(\d{1,3}(?:,\d{3})+)(?![\d])/.exec(l.t);
-      if (m && !/:/.test(l.t)) { const n = Number(m[2].replace(/,/g, "")); if (n >= 100 && (gems == null || (l.y1 - l.y0) > gems.h)) gems = { n, h: l.y1 - l.y0 }; }
+      if (m && !/:/.test(l.t)) { const n = Number(m[2].replace(/,/g, "")); if (n >= 100 && (gems == null || (l.y1 - l.y0) > gems.h)) gems = { n, h: l.y1 - l.y0, l }; }
     });
     // the bubble can sit over the button's top corner (read as part of the button's box)
     if (bubble == null) lines.forEach((l) => { const cx = (l.x0 + l.x1) / 2, cy = (l.y0 + l.y1) / 2; if (cx > b.x + b.w * 0.6 && cx < b.x + b.w + W * 0.08 && cy > b.y - W * 0.09 && cy < b.y + b.h * 0.45) { const bm = /(\d{1,3}(?:,\d{3})+)/.exec(l.t); if (bm) bubble = Number(bm[1].replace(/,/g, "")); } });
@@ -2614,28 +2692,48 @@ async function scanPackShot(worker, src, refs) {
     prices.slice().forEach((q) => { if (q.alt) prices.push(q.alt); });
     const tl = scanCanvas(140, 140), tg = tl.getContext("2d", { willReadFrequently: true });
     const read = [];
-    // a pack shown as a list of written names (no tiles): read the names and "xN"
-    if (!card && !tiles.length) {
-      const rows = await scanPackListRows(worker, im, W * 0.03, Math.max(prev, b.y - W * 1.1), W * 0.97, b.y - 2);
-      if (rows.filter((r) => { const q = scanPkNameItem(r.text); return q && q.name; }).length >= 2) {
-        // a list pack's title is the line that names a pack (not an item row read as white text)
-        { const pw = titled.filter(pkw).sort((p, q) => (q.y1 - q.y0) - (p.y1 - p.y0))[0]; if (pw) titled = [pw].concat(titled.filter((l) => l !== pw)); }
+    // a pack shown as a list of written names (no tiles, or tiles found only per column band): read the names and "xN"
+    if (!card && (!tiles.length || weak)) {
+      const rows = await scanPackListRows(worker, im, W * 0.03, Math.max(prev, b.y - W * 1.1), W * 0.97, b.y - 2, lines);
+      // list rows: names the site knows, or names read cleanly (an item the site doesn't have yet, step 203)
+      if (rows.filter((r) => { const q = scanPkNameItem(r.text); return (q && q.name) || (!q && scanPkCleanName(r.text)); }).length >= 2) {
+        // a list pack's title: never a line on an item row; the line that names a pack, else the
+        // topmost big line above the items (step 203: "Hero Gear Mastery", not "Lucky Hero Gear Chest")
+        {
+          const rTop = Math.min(...rows.map((r) => r.y0)), onRow = (l) => l.y1 > rTop - 4 || rows.some((r) => l.y1 > r.y0 && l.y0 < r.y1) || tiles.some((t) => l.y1 > t.y && l.y0 < t.y + t.h);
+          const cand = titled.filter((l) => !onRow(l));
+          const pw = cand.filter(pkw).sort((p, q) => (q.y1 - q.y0) - (p.y1 - p.y0))[0];
+          const hm = cand.length ? Math.max(...cand.map((l) => l.y1 - l.y0)) : 0;
+          const tp = pw || cand.filter((l) => l.y1 - l.y0 >= hm * 0.8).sort((p, q) => p.y0 - q.y0)[0];
+          if (tp) titled = [tp].concat(titled.filter((l) => l !== tp));
+          else titled = titled.filter((l) => !onRow(l));
+          // the gems number is never a row's own number ("1,000 VIP XP"): the biggest one off the rows
+          if (gems && gems.l && onRow(gems.l)) {
+            gems = null;
+            above.forEach((l) => { if (l.y1 < im.h * 0.08 || onRow(l) || /:/.test(l.t) || (l.x0 > b.x - W * 0.02 && l.y1 < b.y + 4 && l.y0 > b.y - W * 0.09)) return; const m = /(^|[^\d])(\d{1,3}(?:,\d{3})+)(?![\d])/.exec(l.t); if (m) { const n = Number(m[2].replace(/,/g, "")); if (n >= 100 && (gems == null || (l.y1 - l.y0) > gems.h)) gems = { n, h: l.y1 - l.y0, l }; } });
+          }
+        }
         // the gems of a list pack: the white gift bubble on its button
         if (gems == null) { const bn = await scanPackBubble(worker, im, b); if (bn >= 100) gems = { n: bn, h: 0 }; }
+        const rowTiles = weak ? tiles : [];
         tiles = [];
         for (const r of rows) {
-          const q = scanPkNameItem(r.text);
+          const q = scanPkNameItem(r.text), clean = q ? "" : scanPkCleanName(r.text);
           if (q && q.skip) continue;
+          // the row's picture: a tile found beside it, else the square left of its name
+          const rt = rowTiles.find((t) => t.y < r.y1 && t.y + t.h > r.y0 && t.x < (r.x0 + r.x1) / 2);
+          const bx = rt ? { x: rt.x, y: rt.y, w: rt.w, h: rt.h } : r.box;
           tg.clearRect(0, 0, 140, 140);
-          tg.drawImage(im.c, r.box.x, r.box.y, r.box.w, r.box.h, 0, 0, 140, 140);
+          tg.drawImage(im.c, bx.x, bx.y, bx.w, bx.h, 0, 0, 140, 140);
           const td = tg.getImageData(0, 0, 140, 140).data, feat = scanTileFeature(td);
           let name = q && q.name, pic = null;
-          if (!name) { const g2 = await scanPicGuess(td, { noSkip: true }); if (g2 && g2.skip) continue; if (g2) { pic = g2; name = g2.name; } }
+          // a name written cleanly that no site item has is that item, not one that looks like it
+          if (!name && !clean) { const g2 = await scanPicGuess(td, { noSkip: true }); if (g2 && g2.skip) continue; if (g2) { pic = g2; name = g2.name; } }
           if (name && SCAN_PK_NEVER.test(name)) continue;
           const sm = scanCanvas(72, 72); sm.getContext("2d").drawImage(tl, 0, 0, 72, 72);
-          read.push({ name: name || r.text, part: null, dist: name ? (q ? 0 : 20) : 99, next: Infinity, top: false, label: "", count: null, value: r.value, sure: !!(q && q.name), ...(pic ? { pic: true } : {}), list: true, feat, pb: scanPicB64Of(td), img: sm.toDataURL("image/jpeg", 0.8), box: r.box });
+          read.push({ name: name || clean || r.text, part: null, dist: name ? (q ? 0 : 20) : 99, next: Infinity, top: false, label: "", count: null, value: r.value, sure: !!(q && q.name) && r.sure !== false, ...(pic ? { pic: true } : {}), list: true, feat, pb: scanPicB64Of(td), img: sm.toDataURL("image/jpeg", 0.8), box: bx });
         }
-      }
+      } else if (weak && !(SCAN_PK_WEAK && price && price.code && price.n > 0)) tiles = [];
     }
     const dropRows = [];
     for (const [ti, t] of tiles.entries()) {
@@ -2702,9 +2800,13 @@ async function scanPackShot(worker, src, refs) {
     // the rest of a row of resource bundles (one whose label wasn't read) goes too
     for (let k = read.length - 1; k >= 0; k--) { const x = read[k]; if (x.dist > 20 && !x.part && x.box && dropRows.some((u) => Math.abs(u.y - x.box.y) < u.h * 0.3)) read.splice(k, 1); }
     const btnText = lines.filter((l) => inBox(l, b)).map((l) => l.t).join(" ");
-    let once = reg.concat(lines.filter((l) => l.y0 > b.y && l.y0 < b.y + b.h + W * 0.08)).some((l) => /lifetime\s*limit/i.test(l.t));
-    if (!once && !card) once = await scanPackLifetime(worker, im, b);
-    packs.push({ box: b, card, price: prices[0] || null, prices, title: titled.length ? titled[0].t : "", titleH: titled.length ? titled[0].y1 - titled[0].y0 : 0, bag: above.map((l) => l.t).join(" "), gems: gems && !card ? gems.n : null, tiles: read, btnText, once });
+    const near = reg.concat(lines.filter((l) => l.y0 > b.y && l.y0 < b.y + b.h + W * 0.08));
+    let once = near.some((l) => /lifetime\s*limit/i.test(l.t));
+    // "Event Remaining: 1", "Daily Limit: 5" …: buys per run (only "Lifetime Limit" is one time; step 203)
+    let limit = null;
+    near.forEach((l) => { const n = scanPackLimitOf(l.t); if (n != null && limit == null) limit = n; });
+    if (!once && !card) { const lt = await scanPackLifetime(worker, im, b); once = lt.once; if (limit == null && lt.limit != null) limit = lt.limit; }
+    packs.push({ box: b, card, price: prices[0] || null, prices, title: titled.length ? titled[0].t : "", titleH: titled.length ? titled[0].y1 - titled[0].y0 : 0, bag: above.map((l) => l.t).join(" "), gems: gems && !card ? gems.n : null, tiles: read, btnText, once, ...(limit != null && !once ? { limit } : {}) });
     prev = bot;
   }
   // two orange blobs that overlap are one button (the gold banner behind Daily Deals' Buy all
@@ -2719,6 +2821,15 @@ async function scanPackShot(worker, src, refs) {
     keep.tiles = a.tiles.concat(q.tiles);
     if (keep.gems == null) keep.gems = other.gems;
     packs.splice(k - 1, 2, keep);
+  }
+  // an orange shape that isn't a price button (a banner above the items): no price in a currency, no items, a
+  // title naming a pack; the pack under it, whose own title doesn't name one, takes that title (step 203)
+  for (let k = packs.length - 2; k >= 0; k--) {
+    const a = packs[k], q = packs[k + 1], pk = /\b(pack|card|chest|set|trove|treasure|special|bundle)\b/i;
+    if (a.tiles.length || (a.price && a.price.code) || !q.price || !q.price.code || !pk.test(a.title || "") || (q.title && pk.test(q.title))) continue;
+    q.title = a.title; q.titleH = a.titleH;
+    if (q.gems == null && a.gems != null) q.gems = a.gems;
+    packs.splice(k, 1);
   }
   // a gold title banner read as a button ("Refined Fire Crystal Leap Value Pack 5"): no price, no
   // items; its text is the title of the pack under it (owner, 8 Dec 2026)
@@ -3028,9 +3139,10 @@ function openPackScanMain(opts) {
         if (!found && prevTb && scanPkPriceRows(prevTb, p.prices || []).length && !(p.title && looksPack(p.title) && scanPkTokens(p.title).length >= 2 && !overl)) found = { tb: prevTb };
         // a grade of the pack above whose price wasn't read ("Majestic Custom Chest"): its step is picked on the check screen
         if (!found && prevTb && overl && p.tiles.length) found = { tb: prevTb };
-        if (!found && !(p.title && looksPack(p.title) && p.tiles.length)) return; // not a pack (tabs, a card cut off)
+        // not a pack (tabs, a card cut off); a price read with its currency always is one (step 203: shown as "Pack not found")
+        if (!found && !(p.title && looksPack(p.title) && p.tiles.length) && !(p.price && p.price.code && p.price.n > 0 && !p.card)) return;
         const clean = (p.title || "").replace(/[^A-Za-z0-9'’ :&-]+/g, " ").replace(/\s+/g, " ").replace(/^[^A-Za-z]+/, "").trim(), cut = /^(.*?\b(?:pack|card|set|chest|trove|treasure|special|forging|blessing|bundle|deals?))\b/i.exec(clean);
-        const it = { shots: [shot], card: p.card || null, title: cut ? cut[1] : clean, prices: p.prices || [], price: p.price, gems: p.gems, tiles: p.tiles.map((x) => ({ ...x })), once: !!p.once };
+        const it = { shots: [shot], card: p.card || null, title: cut ? cut[1] : clean, prices: p.prices || [], price: p.price, gems: p.gems, tiles: p.tiles.map((x) => ({ ...x })), once: !!p.once, ...(p.limit ? { limit: p.limit } : {}) };
         // a pack not on the site with a grade line "Common Treasure: Might": "Might" is its option
         // (several screenshots of one title + price = one pack with options, owner 7 Dec 2026)
         if (!found) { const g = scanPkOptionOf(p.bag, it.title); if (g) it.opt = g; }
@@ -3051,6 +3163,7 @@ function openPackScanMain(opts) {
             else (host.more = host.more || []).push(it);
             if (!host.shots.includes(shot)) host.shots.push(shot);
             host.once = host.once || it.once;
+            if (!host.limit && it.limit) host.limit = it.limit;
             host.titles = (host.titles || [host.title]).concat(it.title);
             host.title = host.titles.reduce((a, x, k, arr) => (arr.filter((y) => y === x).length > arr.filter((y) => y === a).length ? x : a), host.title);
             return;
@@ -3066,6 +3179,7 @@ function openPackScanMain(opts) {
           else it.tiles.forEach((x) => { if (!same.tiles.some((y) => (y.pick || y.name) === (x.pick || x.name) && scanPkKnown(y) && scanPkKnown(x))) same.tiles.push(x); });
           if (!same.shots.includes(shot)) same.shots.push(shot);
           if (same.gems == null) same.gems = it.gems;
+          if (!same.limit && it.limit) same.limit = it.limit;
           if (!same.priceOk && it.priceOk) { same.price = it.price; same.prices = it.prices; same.priceOk = true; }
           remap(same);
           return;
@@ -3257,6 +3371,7 @@ function openPackScanMain(opts) {
       const tags = [];
       if (it.shots.length > 1) tags.push(t("pks_joined").replace("{n}", it.shots.length));
       if (g.kind === "noread") tags.push(t("pks_found_no_items"));
+      if (it.limit && !it.once) tags.push(t("pks1_limit_n").replace("{n}", it.limit));
       const edited = g.sibs.map(([o]) => o.edited).find(Boolean);
       const ext = extrasOf(tb), extHtml = ext.length ? `<div class="pks1-adds"><div class="pks1-addh">${esc(t("pks1_add_h"))}</div>${ext.map((e) => { const steps = Object.keys(e.cells).map((r) => t("pkd_step").replace("{n}", Number(r) + 1)); return `<label class="pks1-addr"><input type="checkbox" data-pks1addc="${esc(String(tb.id))}|${esc(e.name)}" ${e.on ? "checked" : ""} /><span class="pks1-addp">${pic(e.name)}</span><span class="pks1-addt"><b>${esc(t("pks1_add_col").replace("{item}", materialDisplayName(e.name) || e.name))}</b><small>&times;${esc(Object.values(e.cells).map((v) => Number(v).toLocaleString()).join(" / ") || String(e.tiles[0].value))}${steps.length ? ` &middot; ${esc(steps.join(", "))}` : ""}</small></span></label>`; }).join("")}<div class="meta">${esc(t("pks1_add_hint"))}</div></div>` : "";
       // under the step row, across the whole card: the "Add <item>?" box, tags, Edit pack + ✓ edited (the ✕ / price column stays beside the step's items)
@@ -3299,7 +3414,13 @@ function openPackScanMain(opts) {
     if (filt === "all" || filt === "new") nfSets.forEach((g) => needRows.push(setCard(g)));
     if (filt === "all" || filt === "new") nf.forEach(([it, i]) => {
       const lead = (it.tiles.find((x) => scanPkKnown(x)) || {}).name;
-      needRows.push(`<div class="pks1-need">${rmBtn(i).replace('class="pks-rm"', 'class="pks-rm pks1-nx"')}<span class="pkl-pic">${lead ? pic(lead) : "&#127873;"}</span><span class="pks1-nt"><b>${esc(it.title || "?")}</b><small>${esc(t("pks1_not_site"))}${it.more && it.more.length ? ` &middot; ${esc(t("pks1_n_steps").replace("{n}", it.more.length + 1))}` : ""} &middot; ${esc(t("pks_shot_n").replace("{n}", it.shots.map((x) => x + 1).join(", ")))}</small></span><span class="pks1-nb"><button type="button" class="cg-bpbtn pks1-pick" data-pksfind="${i}">${esc(t("pks1_pick"))} &#8250;</button><button type="button" class="cg-bpbtn pks-green" data-pksmake="${i}">+ ${esc(t("pks1_create"))}</button></span></div>`);
+      // what was read of it (step 203): price, gems, its limit, the items known
+      const price = it.price && it.price.n > 0 ? `${it.price.code ? it.price.code + " " : ""}${Number(it.price.n).toFixed(2)}` : t("pks_price_unread");
+      const info = [price, it.once ? t("pks1_lifetime") : it.limit ? t("pks1_limit_n").replace("{n}", it.limit) : ""].filter(Boolean);
+      const bx = [];
+      if (it.gems > 0) bx.push(box38("Gems", it.gems, " gm", `data-pks1box="${i}|g"`, null));
+      it.tiles.forEach((x, k) => { if (!x.skip && (x.pick || scanPkKnown(x)) && x.value > 0 && !SCAN_PK_NEVER.test(x.pick || x.name)) bx.push(box38(x.pick || packResourceByName(x.name) || x.name, x.value, x.sure === false ? " chk" : "", `data-pks1box="${i}|${k}"`, null)); });
+      needRows.push(`<div class="pks1-need pks1-nfc">${rmBtn(i).replace('class="pks-rm"', 'class="pks-rm pks1-nx"')}<span class="pkl-pic">${lead ? pic(lead) : "&#127873;"}</span><span class="pks1-nt"><b>${esc(it.title || "?")}</b><small>${esc(t("pks1_not_site"))}${it.more && it.more.length ? ` &middot; ${esc(t("pks1_n_steps").replace("{n}", it.more.length + 1))}` : ""} &middot; ${esc(t("pks_shot_n").replace("{n}", it.shots.map((x) => x + 1).join(", ")))}</small></span><span class="pks1-nb"><button type="button" class="cg-bpbtn pks1-pick" data-pksfind="${i}">${esc(t("pks1_pick"))} &#8250;</button><button type="button" class="cg-bpbtn pks-green" data-pksmake="${i}">+ ${esc(t("pks1_create"))}</button></span><div class="pks1-nfi"><div class="meta">${info.map(esc).join(" &middot; ")}</div>${bx.length ? `<div class="pkl-bxs pks1-bxs">${bx.join("")}</div>` : ""}</div></div>`);
     });
     if (filt === "all") unk.forEach(([i, k]) => {
       const x = items[i].tiles[k];
@@ -3544,7 +3665,7 @@ function openPackScanMain(opts) {
     const tt = (it.titles || [it.title]).reduce((a, x, k, arr) => (arr.filter((y) => y === x).length > arr.filter((y) => y === a).length ? x : a), it.title);
     const steps = it.more && it.more.length ? [it].concat(it.more).sort((a, b) => a.price.n - b.price.n).map((o) => ({ sure: !!(o.price && o.price.sure !== false), price: o.price.n, code: o.price.code || "", items: itemsOf(o), gems: o.gems || 0 })) : null;
     const unknown = [it].concat(it.more || []).reduce((a, o) => a + o.tiles.filter((x) => !scanPkKnown(x) && !x.pick && !x.resource && !x.skip).length, 0);
-    opts.create({ back, sure: !!(it.price && it.price.sure !== false), title: tt, price: it.price ? it.price.n : null, code: it.price ? it.price.code : "", items: list.filter((x) => !SCAN_PK_NEVER.test(x.name)), gems: it.gems || 0, ...(steps ? { steps } : {}), ...(it.once ? { once: true } : {}), unknown });
+    opts.create({ back, sure: !!(it.price && it.price.sure !== false), title: tt, price: it.price ? it.price.n : null, code: it.price ? it.price.code : "", items: list.filter((x) => !SCAN_PK_NEVER.test(x.name)), gems: it.gems || 0, ...(steps ? { steps } : {}), ...(it.once ? { once: true } : {}), ...(it.limit && !it.once ? { limit: it.limit } : {}), unknown });
   };
   // "+ Create as one pack (N options)": one table per option, linked as one pack with options.
   const makeSet = (g) => {

@@ -7824,6 +7824,10 @@ button.bw-mx{ background:none; border:0; padding:0; color:inherit; font:inherit;
 .pks1-sh i{ display:inline-block; inline-size:8px; block-size:8px; margin-inline-end:6px; border-radius:50%; background:#e0b25a; vertical-align:1px; }
 .pks1-sh.no i{ background:#7d8a9c; }
 .pks1-need{ position:relative; display:flex; align-items:center; gap:8px; margin-bottom:8px; padding:8px 10px; border:1px solid rgba(224,178,90,.55); border-radius:12px; background:var(--panel); }
+.pks1-need.pks1-nfc{ flex-wrap:wrap; }
+.pks1-nfi{ flex-basis:100%; min-width:0; }
+.pks1-nfi .pks1-bxs{ margin-top:6px; }
+.pks1-nfi .meta{ font-size:12px; }
 .pks1-nt{ flex:1 1 auto; min-inline-size:0; display:flex; flex-direction:column; } .pks1-nt b{ font-size:13.5px; } .pks1-nt small{ font-size:11.5px; color:var(--muted); }
 .pks1-nb{ flex:0 0 auto; display:flex; gap:6px; }
 .pks1-nb .cg-bpbtn{ min-height:32px; padding:0 10px; font-size:12.5px; }

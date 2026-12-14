@@ -3926,6 +3926,8 @@ const T = {
   pks1_n_differ: { en: "{n} differ" },
   pks1_n_steps: { en: "{n} steps" },
   pks1_not_site: { en: "Not on the site" },
+  pks1_limit_n: { en: "Buys per run: {n}" },
+  pks1_lifetime: { en: "One time (Lifetime Limit)" },
   pks1_pick: { en: "Pick" },
   pks1_create: { en: "Create" },
   pks1_set_n_opts: { en: "{n} options" },
@@ -14323,8 +14325,8 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 // err.stale and the caller says so.
 const CODE_FILES = {
   admin: "admin.min.js?v=898bdaa845",
-  scan: "scan.min.js?v=2bc1111cc2",
-  packs: "packs.min.js?v=1b06c2bd59",
+  scan: "scan.min.js?v=571fa515c8",
+  packs: "packs.min.js?v=e4c23afce7",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=be9c00d13a",
   budgets: "budgets.min.js?v=93ac1fcb19",
