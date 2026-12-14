@@ -4031,5 +4031,6 @@
 "t:pkoff_n":"{n} pacotes",
 "t:pkoff_n1":"1 pacote",
 "t:pkw_oe_name":"Nome do pacote",
-"t:pkw_oe_name_tab":"Nome deste pacote"
-}
+"t:pkw_oe_name_tab":"Nome deste pacote",
+"t:pks1_limit_n":"Compras por ciclo: {n}",
+"t:pks1_lifetime":"Uma vez (limite vitalício)"}

@@ -4031,5 +4031,6 @@
 "t:pkoff_n":"{n} paket",
 "t:pkoff_n1":"1 paket",
 "t:pkw_oe_name":"Nama paket",
-"t:pkw_oe_name_tab":"Nama paket ini"
-}
+"t:pkw_oe_name_tab":"Nama paket ini",
+"t:pks1_limit_n":"Pembelian per putaran: {n}",
+"t:pks1_lifetime":"Sekali (Batas seumur hidup)"}

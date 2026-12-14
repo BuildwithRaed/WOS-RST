@@ -4031,5 +4031,6 @@
 "t:pkoff_n":"팩 {n}개",
 "t:pkoff_n1":"팩 1개",
 "t:pkw_oe_name":"팩 이름",
-"t:pkw_oe_name_tab":"이 팩의 이름"
-}
+"t:pkw_oe_name_tab":"이 팩의 이름",
+"t:pks1_limit_n":"회차당 구매: {n}",
+"t:pks1_lifetime":"1회 한정 (평생 한도)"}

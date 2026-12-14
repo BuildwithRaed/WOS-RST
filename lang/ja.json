@@ -4033,5 +4033,6 @@
 "t:pkoff_n":"{n}パック",
 "t:pkoff_n1":"1パック",
 "t:pkw_oe_name":"パック名",
-"t:pkw_oe_name_tab":"このパックの名前"
-}
+"t:pkw_oe_name_tab":"このパックの名前",
+"t:pks1_limit_n":"1回あたりの購入数: {n}",
+"t:pks1_lifetime":"1回限り（生涯制限）"}

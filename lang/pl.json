@@ -4033,5 +4033,6 @@
 "t:pkoff_n":"{n} pakietów",
 "t:pkoff_n1":"1 pakiet",
 "t:pkw_oe_name":"Nazwa paczki",
-"t:pkw_oe_name_tab":"Nazwa tej paczki"
-}
+"t:pkw_oe_name_tab":"Nazwa tej paczki",
+"t:pks1_limit_n":"Zakupy na cykl: {n}",
+"t:pks1_lifetime":"Jednorazowo (limit dożywotni)"}

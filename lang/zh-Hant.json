@@ -4031,5 +4031,6 @@
 "t:pkoff_n":"{n} 個禮包",
 "t:pkoff_n1":"1 個禮包",
 "t:pkw_oe_name":"禮包名稱",
-"t:pkw_oe_name_tab":"此禮包的名稱"
-}
+"t:pkw_oe_name_tab":"此禮包的名稱",
+"t:pks1_limit_n":"每輪可購買：{n}",
+"t:pks1_lifetime":"僅一次（終身限購）"}
