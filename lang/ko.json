@@ -4027,5 +4027,9 @@
 "t:bw_sh_wb":"구매 예정 · {p} ({d}) · {item}",
 "t:bw_wb_nb":"아직 구매 안 함",
 "t:bw_wb_steps":"{a}–{b}단계",
-"t:pkoe_as_scaled":"다른 가격은 이전 단계에서 비례 계산"
+"t:pkoe_as_scaled":"다른 가격은 이전 단계에서 비례 계산",
+"t:pkoff_n":"팩 {n}개",
+"t:pkoff_n1":"팩 1개",
+"t:pkw_oe_name":"팩 이름",
+"t:pkw_oe_name_tab":"이 팩의 이름"
 }

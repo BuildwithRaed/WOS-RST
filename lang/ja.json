@@ -4029,5 +4029,9 @@
  "t:bw_sh_wb": "購入予定 · {p} ({d}) · {item}",
  "t:bw_wb_nb": "まだ購入していない",
  "t:bw_wb_steps": "段階{a}–{b}",
- "t:pkoe_as_scaled": "他の価格は前の段階から比例計算"
+ "t:pkoe_as_scaled": "他の価格は前の段階から比例計算",
+"t:pkoff_n":"{n}パック",
+"t:pkoff_n1":"1パック",
+"t:pkw_oe_name":"パック名",
+"t:pkw_oe_name_tab":"このパックの名前"
 }

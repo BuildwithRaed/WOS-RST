@@ -4027,5 +4027,9 @@
 "t:bw_sh_wb":"Sẽ mua · {p} ({d}) · {item}",
 "t:bw_wb_nb":"chưa mua",
 "t:bw_wb_steps":"bậc {a}–{b}",
-"t:pkoe_as_scaled":"giá khác tính theo tỉ lệ từ bậc trước"
+"t:pkoe_as_scaled":"giá khác tính theo tỉ lệ từ bậc trước",
+"t:pkoff_n":"{n} gói",
+"t:pkoff_n1":"1 gói",
+"t:pkw_oe_name":"Tên gói",
+"t:pkw_oe_name_tab":"Tên của gói này"
 }
