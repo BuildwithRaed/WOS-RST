@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "b6b4562cf8";
+window.PACKS_BUILD = "5b3804bd33";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -1886,7 +1886,8 @@ async function renderPacksPageMain() {
         if (!pkbDirtyOk(id)) return;
         PACKS_OPEN.clear();
         PKB_INFO = "t:" + id; PKB_W = { ...PKB_W0(), edit: true }; PKB_OE = null;
-        history.replaceState({ tab: "packs", pkbi: PKB_INFO }, "", location.pathname + location.search);
+        const st0 = history.state || {};
+        history.replaceState({ tab: "packs", pkbi: PKB_INFO, ...(st0.d ? { d: st0.d, o: st0.o } : {}) }, "", location.pathname + location.search);
         renderAll();
         if (!listEl.querySelector("[data-pkbinfoov]")) pkbInfoDraw();
         return;
@@ -1949,15 +1950,9 @@ async function renderPacksPageMain() {
     if (wev) { PKB_W = { ...PKB_W0(), ev: Number(wev.dataset.pkwev) || 0 }; pkbInfoDraw(); return; }
     const wgo = e.target.closest("[data-pkwgo]");
     if (wgo) { pkbInfoSwap("t:" + wgo.dataset.pkwgo); return; }
-    if (e.target.closest("[data-pkbiclose]") || (e.target.matches && e.target.matches("[data-pkbinfoov]"))) {
-      if (IS_OWNER && PKB_W.edit && PKB_OE && PKB_OE.dirty) { if (!confirm(t("pkv_unsaved_leave"))) return; pkbOEUndo(); }
-      if (pkbScanBack("edited")) return;
-      PKB_OE = null; PKB_W.edit = false;
-      if (pkbFixBack()) return;
-      pkbInfoClose(false); return;
-    }
+    if (e.target.closest("[data-pkbiclose]") || (e.target.matches && e.target.matches("[data-pkbinfoov]"))) { pkbInfoX(); return; }
     if (e.target.closest("[data-pkwedit]")) {
-      if (IS_OWNER && PKB_W.edit && PKB_OE && PKB_OE.dirty) { if (!confirm(t("pkv_unsaved_leave"))) return; pkbOEUndo(); }
+      if (IS_OWNER && PKB_W.edit && PKB_OE && PKB_OE.dirty) { if (!confirm(pkbOELeaveMsg())) return; pkbOEUndo(); }
       if (PKB_W.edit && pkbScanBack("edited")) return;
       PKB_W.edit = !PKB_W.edit;
       if (!PKB_W.edit) PKB_OE = null;
@@ -2868,6 +2863,7 @@ async function renderPacksPageMain() {
   let PKB_CHG = new Set(); // item names a visitor changed in the view shown (gold boxes)
   // Back to the page "✎ Fix" came from (its two history steps: the Packs page and the window).
   // The owner editing a pack from Scan's check screen: ✓ / ✕ / Save / Back return to Scan.
+  let PKB_DEEP = null; // { d, o } while the window's history step is marked (opened from a card, then ⚙)
   let PKB_SCAN_RET = null; // { done(kind), was, w } while that edit is open
   const pkbScanBack = (kind, fromHist) => {
     const r = PKB_SCAN_RET;
@@ -3492,6 +3488,7 @@ async function renderPacksPageMain() {
       <div class="pkd-b pwn-b">${body}</div><div class="pwn-f">${foot}</div></div></div>`;
   }
   // How many cells / settings differ from the last save (null = rows or items moved).
+  const pkbOELeaveMsg = () => t("pkv_unsaved_leave").replace("{n}", pkbOECount() || 1);
   function pkbOECount() {
     const o = PKB_OE, tb = pkbOETable();
     if (!o || !tb || o.struct) return null;
@@ -3640,7 +3637,7 @@ async function renderPacksPageMain() {
     if (e.target.closest("[data-pkoeundo]")) { pkbOEUndo(); pkbInfoDraw(); return true; }
     if (e.target.closest("[data-pkoesave]")) { pkbOESave().then((relist) => { if (relist) renderAll(); pkbInfoDraw(); }); return true; }
     const opn = e.target.closest("[data-pkbopen]");
-    if (opn && o.dirty) { if (!confirm(t("pkv_unsaved_leave"))) return true; pkbOEUndo(); PKB_OE = null; PKB_W.edit = false; return false; }
+    if (opn && o.dirty) { if (!confirm(pkbOELeaveMsg())) return true; pkbOEUndo(); PKB_OE = null; PKB_W.edit = false; return false; }
     if (opn) { PKB_OE = null; PKB_W.edit = false; return false; }
     return false;
   }
@@ -3733,13 +3730,24 @@ async function renderPacksPageMain() {
   function pkbInfoSwap(key) {
     PKB_INFO = key;
     PKB_W = PKB_W0();
-    if (history.state && history.state.tab === "packs" && history.state.pkbi) history.replaceState({ tab: "packs", pkbi: key }, "", location.pathname + location.search);
+    if (history.state && history.state.tab === "packs" && history.state.pkbi) history.replaceState({ tab: "packs", pkbi: key, ...(history.state.d ? { d: history.state.d, o: history.state.o } : {}) }, "", location.pathname + location.search);
     pkbInfoDraw();
   }
+  // A window opened from a card and then ⚙ has two history steps (card + ⚙, marked d: 2);
+  // closing goes back over all of them, so the card's step (another pack after a
+  // Duplicate) never shows again.
   function pkbInfoClose(fromHistory) {
-    if (!fromHistory && history.state && history.state.tab === "packs" && history.state.pkbi) { history.back(); return; }
-    PKB_INFO = null;
+    if (!fromHistory && history.state && history.state.tab === "packs" && history.state.pkbi) { history.go(-(history.state.d || 1)); return; }
+    PKB_INFO = null; PKB_DEEP = null;
     pkbInfoDraw();
+  }
+  // ✕ / Esc on the pack window: unsaved grid edits ask first.
+  function pkbInfoX() {
+    if (IS_OWNER && PKB_W.edit && PKB_OE && PKB_OE.dirty) { if (!confirm(pkbOELeaveMsg())) return; pkbOEUndo(); }
+    if (pkbScanBack("edited")) return;
+    PKB_OE = null; PKB_W.edit = false;
+    if (pkbFixBack()) return;
+    pkbInfoClose(false);
   }
   function pkbCatSub(list, key) {
     if (key === PACK_TEMPLATE_GROUP) return t("mp_template_note");
@@ -5005,9 +5013,15 @@ async function renderPacksPageMain() {
   }
   function pkbOpen(id) {
     id = String(id);
+    const wasInfo = PKB_INFO;
     PKB_INFO = null;
     PACKS_OPEN.clear(); PACKS_OPEN.add(id);
-    if (!(history.state && history.state.tab === "packs" && history.state.pkb === id)) history.pushState({ tab: "packs", pkb: id }, "", location.pathname + location.search);
+    if (!(history.state && history.state.tab === "packs" && history.state.pkb === id)) {
+      // ⚙ from an open pack window: one more step that belongs to the same window
+      const st0 = history.state, deep = !!(wasInfo && st0 && st0.tab === "packs" && st0.pkbi === wasInfo);
+      PKB_DEEP = deep ? { d: (st0.d || 1) + 1, o: id } : null;
+      history.pushState({ tab: "packs", pkb: id, ...(PKB_DEEP || {}) }, "", location.pathname + location.search);
+    }
     renderAll();
     const b = listEl.querySelector(".pkb-panel > .pk-body");
     if (b) b.scrollTop = 0;
@@ -5016,8 +5030,13 @@ async function renderPacksPageMain() {
   // its own entry (so the phone's Back closes it too).
   function pkbClose(fromHistory) {
     if (!fromHistory && !pkbDirtyOk([...PACKS_OPEN][0])) return;
-    if (!fromHistory && history.state && history.state.tab === "packs" && history.state.pkb) { history.back(); return; }
-    PACKS_OPEN.clear();
+    const st = history.state;
+    if (!fromHistory && st && st.tab === "packs" && st.pkb) {
+      // after a Duplicate the window shows another pack: close it whole; else back to the pack's own window
+      if (st.d && String(st.pkb) !== String(st.o)) history.go(-st.d); else history.back();
+      return;
+    }
+    PACKS_OPEN.clear(); PKB_DEEP = null;
     renderAll();
   }
   // Scan packs (step 159): the page's tables, visitors' amounts saved, the owner's edit mode filled.
@@ -5073,6 +5092,25 @@ async function renderPacksPageMain() {
     closeUi: () => pkbClose(false),
     history: (id, info) => {
       if (PKB_SCAN_RET && !(history.state && history.state.pks)) { if (PKB_OE && PKB_OE.dirty) pkbOEUndo(); pkbScanBack("edited", true); return; }
+      const deep = PKB_DEEP, now = history.state || {};
+      PKB_DEEP = now.d ? { d: now.d, o: now.o } : null;
+      // leaving the grid with unsaved edits: ask like ✕ (Cancel puts the step back)
+      if (IS_OWNER && PKB_INFO && !PACKS_OPEN.size && PKB_W.edit && PKB_OE && PKB_OE.dirty) {
+        if (!confirm(pkbOELeaveMsg())) { PKB_DEEP = deep; history.pushState({ tab: "packs", pkbi: PKB_INFO, ...(deep || {}) }, "", location.pathname + location.search); return; }
+        pkbOEUndo();
+      }
+      // Back from a window that has the card's step under it (d: 2): close the whole window,
+      // except from Pack settings of the pack itself (back to its own window, like ✕).
+      if (deep && info && !id) {
+        const was = PACKS_OPEN.size ? [...PACKS_OPEN][0] : null;
+        if (was && !pkbDirtyOk(was)) { PKB_DEEP = deep; history.pushState({ tab: "packs", pkb: was, ...deep }, "", location.pathname + location.search); return; }
+        if (!(was && was === String(deep.o) && deep.d === 2)) {
+          PKB_OE = null; PKB_W.edit = false;
+          history.go(-(deep.d - 1));
+          return;
+        }
+      }
+      if (PKB_W.edit && IS_OWNER && !info) { PKB_OE = null; PKB_W.edit = false; }
       if (id) { PKB_INFO = null; if (![...PACKS_OPEN].includes(String(id))) { PACKS_OPEN.clear(); PACKS_OPEN.add(String(id)); renderAll(); } return; }
       if (PACKS_OPEN.size) {
         const was = [...PACKS_OPEN][0];
@@ -5082,7 +5120,7 @@ async function renderPacksPageMain() {
       if (info) { if (PKB_INFO !== info) { PKB_INFO = info; PKB_W = PKB_W0(); pkbInfoDraw(); } } else if (PKB_INFO) pkbInfoClose(true);
     },
     infoOpen: () => !!PKB_INFO,
-    closeInfo: () => pkbInfoClose(false),
+    closeInfo: pkbInfoX,
     sheetOpen: pkxOpen,
     closeSheet: pkxCloseAll,
   };
