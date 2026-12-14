@@ -4033,5 +4033,6 @@
 "t:pkoff_n":"{n} packs",
 "t:pkoff_n1":"1 pack",
 "t:pkw_oe_name":"Nombre del paquete",
-"t:pkw_oe_name_tab":"Nombre de este paquete"
-}
+"t:pkw_oe_name_tab":"Nombre de este paquete",
+"t:pks1_limit_n":"Compras por ronda: {n}",
+"t:pks1_lifetime":"Una vez (límite de por vida)"}

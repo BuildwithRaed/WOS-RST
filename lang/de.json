@@ -4033,5 +4033,6 @@
 "t:pkoff_n":"{n} Pakete",
 "t:pkoff_n1":"1 Paket",
 "t:pkw_oe_name":"Paketname",
-"t:pkw_oe_name_tab":"Name dieses Pakets"
-}
+"t:pkw_oe_name_tab":"Name dieses Pakets",
+"t:pks1_limit_n":"Käufe pro Runde: {n}",
+"t:pks1_lifetime":"Einmalig (Lebenslanges Limit)"}

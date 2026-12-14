@@ -4031,5 +4031,6 @@
 "t:pkoff_n":"{n} gói",
 "t:pkoff_n1":"1 gói",
 "t:pkw_oe_name":"Tên gói",
-"t:pkw_oe_name_tab":"Tên của gói này"
-}
+"t:pkw_oe_name_tab":"Tên của gói này",
+"t:pks1_limit_n":"Lượt mua mỗi vòng: {n}",
+"t:pks1_lifetime":"Một lần (Giới hạn trọn đời)"}
