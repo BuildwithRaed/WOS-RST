@@ -4027,5 +4027,9 @@
 "t:bw_sh_wb":"Vou comprar · {p} ({d}) · {item}",
 "t:bw_wb_nb":"ainda não comprado",
 "t:bw_wb_steps":"etapas {a}–{b}",
-"t:pkoe_as_scaled":"outros preços escalados a partir da etapa anterior"
+"t:pkoe_as_scaled":"outros preços escalados a partir da etapa anterior",
+"t:pkoff_n":"{n} pacotes",
+"t:pkoff_n1":"1 pacote",
+"t:pkw_oe_name":"Nome do pacote",
+"t:pkw_oe_name_tab":"Nome deste pacote"
 }

@@ -4027,5 +4027,9 @@
 "t:bw_sh_wb":"將購買 · {p} ({d}) · {item}",
 "t:bw_wb_nb":"尚未購買",
 "t:bw_wb_steps":"第 {a}–{b} 檔",
-"t:pkoe_as_scaled":"其他價格按上一檔等比推算"
+"t:pkoe_as_scaled":"其他價格按上一檔等比推算",
+"t:pkoff_n":"{n} 個禮包",
+"t:pkoff_n1":"1 個禮包",
+"t:pkw_oe_name":"禮包名稱",
+"t:pkw_oe_name_tab":"此禮包的名稱"
 }
