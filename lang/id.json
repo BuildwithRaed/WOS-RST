@@ -4027,5 +4027,9 @@
 "t:bw_sh_wb":"Akan beli · {p} ({d}) · {item}",
 "t:bw_wb_nb":"belum dibeli",
 "t:bw_wb_steps":"tahap {a}–{b}",
-"t:pkoe_as_scaled":"harga lain diskalakan dari tahap sebelumnya"
+"t:pkoe_as_scaled":"harga lain diskalakan dari tahap sebelumnya",
+"t:pkoff_n":"{n} paket",
+"t:pkoff_n1":"1 paket",
+"t:pkw_oe_name":"Nama paket",
+"t:pkw_oe_name_tab":"Nama paket ini"
 }
