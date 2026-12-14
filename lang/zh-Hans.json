@@ -4029,5 +4029,9 @@
  "t:bw_sh_wb": "将购买 · {p} ({d}) · {item}",
  "t:bw_wb_nb": "尚未购买",
  "t:bw_wb_steps": "第 {a}–{b} 档",
- "t:pkoe_as_scaled": "其他价格按上一档等比推算"
+ "t:pkoe_as_scaled": "其他价格按上一档等比推算",
+"t:pkoff_n":"{n} 个礼包",
+"t:pkoff_n1":"1 个礼包",
+"t:pkw_oe_name":"礼包名称",
+"t:pkw_oe_name_tab":"此礼包的名称"
 }

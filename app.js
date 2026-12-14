@@ -1321,7 +1321,7 @@ let LANG = localStorage.getItem("lang") || "en";
 // "ui:<text>", "w:<word>", "p:<pattern>") plus the admin's changes in
 // site_config "lang_<code>" (Admin → Languages & Texts). Missing texts show
 // in English.
-const LANG_FILES_VERSION = 157; // bump when a lang/*.json file changes (the offline cache keeps old links)
+const LANG_FILES_VERSION = 158; // bump when a lang/*.json file changes (the offline cache keeps old links)
 // The game's other languages start hidden;
 // the admin shows each one in Admin → Languages & Texts once checked.
 const LANG_BUILTIN = [
@@ -3990,6 +3990,8 @@ const T = {
   pkoff_sw_d: { en: "Players pick the price their game offers; plans use only that one" },
   pkoff_title: { en: "Pick your offer" },
   pkoff_sub: { en: "Your game offers one price of this pack. Pick yours to plan it." },
+  pkoff_n: { en: "{n} packs" },
+  pkoff_n1: { en: "1 pack" },
   pkoff_pick: { en: "Pick your offer" },
   pkoff_your: { en: "your offer" },
   pkoff_1_of: { en: "1 of {n} prices" },
@@ -4039,6 +4041,8 @@ const T = {
   pkw_oeg_1: { en: "1 change" },
   pkw_oeg_n: { en: "{n} changes" },
   pkw_oe_saved: { en: "No changes" },
+  pkw_oe_name: { en: "Pack name" },
+  pkw_oe_name_tab: { en: "Name of this pack" },
   pkw_oe_rm_q: { en: "Remove {item} from every step of this pack?" },
   pkw_save_fail: { en: "Couldn't save. Check the connection and try again." },
   pkvp_any: { en: "Each price on its own, any order" },
@@ -14326,7 +14330,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=898bdaa845",
   scan: "scan.min.js?v=571fa515c8",
-  packs: "packs.min.js?v=e4c23afce7",
+  packs: "packs.min.js?v=0a64f21e80",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=be9c00d13a",
   budgets: "budgets.min.js?v=93ac1fcb19",
@@ -19845,7 +19849,7 @@ function g1FoldVal(key) {
 }
 function g1FoldSync(root) {
   (root || document).querySelectorAll("[data-g1fold]").forEach((b) => {
-    const folded = g1FoldVal(b.dataset.g1fold) === false, box = b.closest(".g1-top, .cg-ans, .b3-hd, .pca-tc, .trd-rules, .pur-dn, .adv-wt, .hp-bpc");
+    const folded = g1FoldVal(b.dataset.g1fold) === false, box = b.closest(".g1-top, .cg-ans, .b3-hd, .pca-tc, .trd-rules, .pur-dn, .adv-wt, .hp-bpc, .pkl-offbox");
     if (box) box.classList.toggle("g1-folded", folded);
     // Compared as text: innerHTML gives back the real arrow, not "&#9662;", so an
     // HTML compare rewrote the button every time and the #content observer looped.

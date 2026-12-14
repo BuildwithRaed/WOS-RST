@@ -4027,5 +4027,9 @@
 "t:bw_sh_wb":"Alacağım · {p} ({d}) · {item}",
 "t:bw_wb_nb":"henüz alınmadı",
 "t:bw_wb_steps":"adımlar {a}–{b}",
-"t:pkoe_as_scaled":"diğer fiyatlar önceki adımdan oranlandı"
+"t:pkoe_as_scaled":"diğer fiyatlar önceki adımdan oranlandı",
+"t:pkoff_n":"{n} paket",
+"t:pkoff_n1":"1 paket",
+"t:pkw_oe_name":"Paket adı",
+"t:pkw_oe_name_tab":"Bu paketin adı"
 }
