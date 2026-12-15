@@ -1683,6 +1683,9 @@ const T = {
   t12x_shard: { en: "Shard" },
   trade_lab_line: { en: "Research Lab · once a week (plan set on the Research Lab page)" },
   pc_cards_count: { en: "Already counted: {c} active cards" },
+  pc_cards_running: { en: "Running cards: {c} weekly cards counted" },
+  pc_cards_running1: { en: "Running cards: 1 weekly card counted" },
+  pca_wb_h: { en: "Will buy" },
   pc_card_days: { en: "{n} days each" },
   pc_title: { en: "Pack Cost" },
   pc_fastest: { en: "Fastest" },
@@ -12798,7 +12801,7 @@ function packActiveCardSupply(calcKey, tables) {
     if (!tb || !packTableServesPage(tb, calcKey)) return;
     const n = Math.max(1, Math.floor(Number(p.count) || 1));
     Object.entries(purchaseGives(p, tb)).forEach(([k, v]) => { out[k] = (out[k] || 0) + v * n; });
-    if (!p.virtual) used.push({ title: `${tb.title || ""} × ${n} (${t("pur_planned_short")} ${p.date})` });
+    if (!p.virtual) used.push({ title: `${tb.title || ""} × ${n} (${t("pur_planned_short")} ${p.date})`, wb: true });
   });
   (tables || []).forEach((tb) => {
     const l = packLinkFor(tb.id);
@@ -12809,6 +12812,36 @@ function packActiveCardSupply(calcKey, tables) {
     used.push({ title: tb.title || "", left: l.activeDaysLeft, until: l.activeUntil });
   });
   return { supply: out, used };
+}
+// Will-buys (My Purchases, not bought yet) of these tables: the same purchases
+// packActiveCardSupply counts as coming. The planner leaves them out; Pack cost adds
+// their price (store prices, purchaseLocal × count). One entry per pack, its dates
+// together: { name, title, n, v, cur, dates: [{ date, n, notes }] }, by first date.
+function packWillBuysFor(tables) {
+  const m = new Map(), all = PACK_TABLES_CACHE || tables || [];
+  purListEff().forEach((p) => {
+    if (p.virtual || !purPlannedCounts(p)) return;
+    const tb = (tables || []).find((x) => String(x.id) === String(p.table));
+    if (!tb) return;
+    const n = Math.max(1, Math.floor(Number(p.count) || 1)), v = purchaseLocal(p, tb) * n;
+    const full = String(tb.title || ""), ng = /^ng-[sw]-/.test(String(tb.id));
+    const name0 = packDisplayTitle(full, purShortName(purPackName(full, all))) || full;
+    const name = ng ? name0.split(" \u00b7 ").slice(0, -1).join(" \u00b7 ") || name0 : name0;
+    const e = m.get(name) || { name, title: full, n: 0, v: 0, cur: packLinkFor(tb.id).currency || "USD", dates: [] };
+    e.n += n; e.v += v;
+    let d = e.dates.find((x) => x.date === p.date);
+    if (!d) { d = { date: p.date, n: 0, notes: [] }; e.dates.push(d); }
+    d.n += n;
+    const note = (x) => { if (x && !d.notes.includes(x)) d.notes.push(x); };
+    if (ng) note(full.split(" \u00b7 ").pop());
+    // An option table of a set (Dawn of Wisdom: Sigils): the option after ":".
+    if (packLinkFor(tb.id).option && full.includes(":")) note(full.split(":").pop().trim());
+    if (p.from != null && Number(p.row) !== Number(p.from)) note(t("bw_wb_steps").replace("{a}", Number(p.from) + 1).replace("{b}", Number(p.row) + 1));
+    m.set(name, e);
+  });
+  const out = [...m.values()];
+  out.forEach((e) => e.dates.sort((a, b) => String(a.date).localeCompare(String(b.date))));
+  return out.sort((a, b) => String(a.dates[0].date).localeCompare(String(b.dates[0].date)));
 }
 // Free gift: { items: { name: qty }, when: "day" | "run" } or null.
 function packFreeGiftNorm(g) {
@@ -20074,10 +20107,15 @@ async function renderPackCostBlock(containerEl, calcKey, groups, owned) {
   const stale = () => PACK_COST_GEN[calcKey] !== gen || !containerEl.isConnected;
   if (!visitorCan("packcost")) { containerEl.innerHTML = ""; return; }
   await ensurePackLinks();
-  const tables = (await ensurePackTables()).filter((tb) => packTableServesPage(tb, calcKey));
+  const allTables = await ensurePackTables();
+  const tables = allTables.filter((tb) => packTableServesPage(tb, calcKey));
   if (!tables.length) { containerEl.innerHTML = ""; return; }
   const ownedOrig = owned;
   const activeCards = packActiveCardSupply(calcKey, tables);
+  // Will-buys (My Purchases, not bought yet): their items already count as coming
+  // (activeCards); their price is added to every price on the card until bought.
+  const willBuys = packWillBuysFor(tables);
+  const wbSum = willBuys.reduce((a, e) => a + e.v, 0);
   if (activeCards.used.length) owned = packMergeOwned(owned, activeCards.supply);
   const freeGifts = packFreeGiftSupply(calcKey, tables);
   if (freeGifts.used.length) owned = packMergeOwned(owned, freeGifts.supply);
@@ -20197,6 +20235,20 @@ async function renderPackCostBlock(containerEl, calcKey, groups, owned) {
   // comes back, what it gives (needed items first) and its price; tap = its steps.
   const pcaIcon = (n) => { const src = materialIconSrc(n); return src ? `<img src="${esc(src)}" alt="" loading="lazy" />` : ""; };
   const pcaCur = (v) => String(v).replace(/^([\u2066\u200e\u200f]*)([^\d\s\-\u2066-\u2069\u200e\u200f]+)\s?/, '$1<small class="cur">$2</small> ');
+  // "Will buy · not bought yet": one row per pack (its dates together), amber edge, no
+  // picture; the total on the heading's row; a link to My Purchases.
+  const wbHtmlFor = (list) => {
+    if (!list.length) return "";
+    const sum = list.reduce((a, e) => a + e.v, 0);
+    const day = (s) => { const d = packParseDay(s); if (!d) return String(s || ""); try { return d.toLocaleDateString(LANG === "en" ? undefined : LANG, { day: "numeric", month: "short", timeZone: "UTC" }); } catch (e) { return String(s); } };
+    const rows = list.map((e) => {
+      const notes = [...new Set(e.dates.flatMap((d) => d.notes))];
+      const sub = [...e.dates.map((d) => `${day(d.date)}${d.n > 1 ? ` \u00d7${d.n}` : ""}`), ...notes].join(" \u00b7 ");
+      return `<div class="pca-wbr"><div class="pca-wbt"><span class="pca-wbn" title="${esc(e.title)}">${esc(e.name)}</span><span class="pca-wbc">${qty(e.n)}&times;</span><b>${pcaCur(packFmtLocal(e.v, currency, false))}</b></div><div class="pca-wbd">${esc(sub)}</div></div>`;
+    }).join("");
+    return `<div class="pca-wbh"><span>${esc(t("pca_wb_h"))} <small>&middot; ${esc(t("bw_wb_nb"))}</small></span><b>${pcaCur(packFmtLocal(sum, currency, false))}</b></div><div class="pca-wbl">${rows}</div><button type="button" class="pca-wbgo" data-pcawbgo>${esc(t("bw_wb_go"))} &#8250;</button>`;
+  };
+  const wbHtml = wbHtmlFor(willBuys);
   // (Pet Refine: Advanced Marks count as Common ones, so they are needed too.)
   const pcaNeeded = (n) => (Number(need[n]) || 0) > 0 || (n === "Advanced Marks" && (Number(need["Common Marks"]) || 0) > 0);
   // Pet Refine: packs where you pick Common or Advanced Marks in the game ("Buy the marks as").
@@ -20321,7 +20373,10 @@ async function renderPackCostBlock(containerEl, calcKey, groups, owned) {
   // pack with this page's part of its price.
   if (shared && shared.combined && shared.included && shared.combined.chosen && shared.sharedWith.length) {
     const cb = shared.combined, p = cb.chosen, mineShare = cb.shares[calcKey] || { total: 0, rows: [] };
-    sharedTotalText = packFmtLocal(Math.ceil(packSharesLocal(mineShare)), p.rows[0]?.currency || currency, true, p.rows[0]?.price);
+    sharedTotalText = packFmtLocal(Math.ceil(packSharesLocal(mineShare) + wbSum), p.rows[0]?.currency || currency, true, p.rows[0]?.price);
+    // "All pages": the whole plan + the will-buys of the tables any of its pages use.
+    const wbPages = [calcKey, ...shared.sharedWith];
+    const wbAllSum = packWillBuysFor(allTables.filter((tb) => wbPages.some((k) => packTableServesPage(tb, k)))).reduce((a, e) => a + e.v, 0);
     const cur = p.rows[0]?.currency || currency, price0 = p.rows[0]?.price;
     const late = shared.targetDays != null && p.days > shared.targetDays;
     const d = new Date(today.getTime() + p.days * 86400000);
@@ -20355,10 +20410,10 @@ async function renderPackCostBlock(containerEl, calcKey, groups, owned) {
     }
     const sharedFree = tradesCard(trades);
     sharedSections = `<div class="pc-plans">
-        <div class="pc-plan on" style="cursor:default;"><div class="pc-k">${esc(t("combined_share"))}</div><b>${big(packSharesLocal(mineShare))}</b><small style="${late ? "color:var(--danger);" : ""}">${esc(whenTxt)}</small></div>
-        <button type="button" class="pc-plan" data-gotobudgets title="${esc(t("combined_desc").replace("{pages}", shared.sharedWith.map(packPageLabel).join(", ")))}"><div class="pc-k">${esc(t("pc_all_pages"))}</div><b>${big(packPlanLocal(p))}</b><small>${esc(t("budgets_title"))} &rarr;</small></button>
+        <div class="pc-plan on" style="cursor:default;"><div class="pc-k">${esc(t("combined_share"))}</div><b>${big(packSharesLocal(mineShare) + wbSum)}</b><small style="${late ? "color:var(--danger);" : ""}">${esc(whenTxt)}</small></div>
+        <button type="button" class="pc-plan" data-gotobudgets title="${esc(t("combined_desc").replace("{pages}", shared.sharedWith.map(packPageLabel).join(", ")))}"><div class="pc-k">${esc(t("pc_all_pages"))}</div><b>${big(packPlanLocal(p) + wbAllSum)}</b><small>${esc(t("budgets_title"))} &rarr;</small></button>
       </div>
-      <div class="pc-list">${sharedFree}${inPlanHtml}${mineShare.rows.length ? `<div class="pca-h">${esc(t("pca_buy"))}</div>${pcaRows(byPack, mineShare.rows, packShareLocal, (r) => (r.share < 0.995 ? ` <small class="meta">(${esc(t("combined_part"))} ${Math.round(r.share * 100)}%)</small>` : ""))}` : `<div class="meta" style="font-size:11px;">${esc(t("combined_no_share"))}</div>`}${islCopiesLine(p)}</div>`;
+      <div class="pc-list">${sharedFree}${inPlanHtml}${mineShare.rows.length ? `<div class="pca-h">${esc(t("pca_buy"))}</div>${pcaRows(byPack, mineShare.rows, packShareLocal, (r) => (r.share < 0.995 ? ` <small class="meta">(${esc(t("combined_part"))} ${Math.round(r.share * 100)}%)</small>` : ""))}` : `<div class="meta" style="font-size:11px;">${esc(t("combined_no_share"))}</div>`}${islCopiesLine(p)}${wbHtml}</div>`;
   }
   const viewSig = `${JSON.stringify(need)}|${targetDate}|${BUDGET_TARGET || ""}|${JSON.stringify(BUDGET_SELECTED || {})}`;
   const skipPagePlan = !!sharedSections;
@@ -20367,6 +20422,8 @@ async function renderPackCostBlock(containerEl, calcKey, groups, owned) {
   } else if (!Object.keys(need).length) {
     sections = Object.keys(viaTrades.uncovered).length ? "" : `<div class="meta" style="font-size:11px; margin-top:8px; color:var(--good);">${esc(t("pack_nothing_needed"))}</div>
       ${freeParts.length ? `<div class="pc-list">${tradesCard([])}</div>` : ""}`;
+    // Only will-buys left: their price is what the card costs.
+    if (wbSum > 0) pageTotalText = packFmtLocal(Math.ceil(wbSum), currency, true);
   } else if (skipPagePlan) {
     sections = "";
   } else {
@@ -20421,7 +20478,7 @@ async function renderPackCostBlock(containerEl, calcKey, groups, owned) {
       // The number shown on the "This page only" switch: by the page's target
       // date when set and reachable, otherwise the cheapest plan.
       const pageBest = (plans.find((c) => c.key === "target" && c.plan) || plans.find((c) => c.key === "cheapest")).plan;
-      if (pageBest) pageTotalText = packFmtLocal(Math.ceil(packPlanLocal(pageBest)), currency, true, pageBest.rows[0]?.price);
+      if (pageBest) pageTotalText = packFmtLocal(Math.ceil(packPlanLocal(pageBest) + wbSum), currency, true, pageBest.rows[0]?.price);
       {
         // Pick a plan (same plan twice is shown once), then its packs.
         const shown = plans.filter((c) => !plans.some((x) => plans.indexOf(x) < plans.indexOf(c) && x.plan && c.plan && x.plan.total === c.plan.total && x.plan.days === c.plan.days));
@@ -20435,10 +20492,10 @@ async function renderPackCostBlock(containerEl, calcKey, groups, owned) {
           let short; try { short = d.toLocaleDateString(LANG === "en" ? undefined : LANG, { day: "numeric", month: "short", timeZone: "UTC" }) + packYearMark(d); } catch (e) { short = fmtDate(c.plan.days); }
           // Islands' Fastest date is when its packs are bought (free income does the rest later).
           const when = c.plan.days === 0 ? t("pack_ready_now") : packsByDate(c) ? t("pca_packs_by").replace("{d}", short) : `${short} · ${c.plan.days}d`;
-          return `<button type="button" class="pc-plan${c === pick ? " on" : ""}" data-packpick="${c.key}"><div class="pc-k">${esc(label(c))}</div><b>${String(packFmtLocal(Math.ceil(packPlanLocal(c.plan)), currency, true, c.plan.rows[0]?.price)).replace(/^([\u2066\u200e\u200f]*)([^\d\s\-\u2066-\u2069\u200e\u200f]+)\s?/, '$1<small class="cur">$2</small>')}</b><small style="${late ? "color:var(--danger);" : ""}">${esc(when)}</small>${c === pick && byPack.length ? `<span class="pc-npk">${esc(byPack.length === 1 ? t("pca_pack1") : t("pca_packs").replace("{n}", byPack.length))}</span>` : ""}</button>`;
+          return `<button type="button" class="pc-plan${c === pick ? " on" : ""}" data-packpick="${c.key}"><div class="pc-k">${esc(label(c))}</div><b>${String(packFmtLocal(Math.ceil(packPlanLocal(c.plan) + wbSum), currency, true, c.plan.rows[0]?.price)).replace(/^([\u2066\u200e\u200f]*)([^\d\s\-\u2066-\u2069\u200e\u200f]+)\s?/, '$1<small class="cur">$2</small>')}</b><small style="${late ? "color:var(--danger);" : ""}">${esc(when)}</small>${c === pick && byPack.length + willBuys.length ? `<span class="pc-npk">${esc(byPack.length + willBuys.length === 1 ? t("pca_pack1") : t("pca_packs").replace("{n}", byPack.length + willBuys.length))}</span>` : ""}</button>`;
         };
         const p = pick && pick.plan;
-        if (p) pickedTotalText = packFmtLocal(Math.ceil(packPlanLocal(p)), currency, true, p.rows[0]?.price);
+        if (p) pickedTotalText = packFmtLocal(Math.ceil(packPlanLocal(p) + wbSum), currency, true, p.rows[0]?.price);
         if (PACK_PICK_HOOKS[calcKey]) { const hk = PACK_PICK_HOOKS[calcKey], dd = pick && pick.key === "cheapest" && cheapAt && p === cheapAt.plan ? cheapAt.d : null; setTimeout(() => hk(dd), 0); }
         const byPack = [];
         if (p) p.rows.forEach((r) => {
@@ -20483,7 +20540,7 @@ async function renderPackCostBlock(containerEl, calcKey, groups, owned) {
           const tradesA = tradesCard(p.trades);
           // Free day bonus (Shining City Pack's first buy of each event day): not a pack row.
           const bonusA = Object.entries(p.bonus || {}).map(([n, v]) => `<div class="pca-bonus">${pcaIcon(n)}<span>${esc(t("pca_day_bonus").replace("{q}", (Number(ISL_RULES.tomeFreeDay) || 0).toLocaleString()).replace("{n}", qty(v)))}</span></div>`).join("");
-          sections = `<div class="pc-plans">${shown.map(planCard).join("")}</div>${marksA}${targetA}<div class="pc-list">${tradesA}<div class="pca-h">${esc(t("pca_buy"))}</div>${rowsA}${bonusA}${islCopiesLine(p)}${islCheckedHtml(p.rows)}@@PCFREE@@</div>`;
+          sections = `<div class="pc-plans">${shown.map(planCard).join("")}</div>${marksA}${targetA}<div class="pc-list">${tradesA}<div class="pca-h">${esc(t("pca_buy"))}${willBuys.length ? ` <small>&middot; ${esc(byPack.length === 1 ? t("pca_pack1") : t("pca_packs").replace("{n}", byPack.length))}</small>` : ""}</div>${rowsA}${bonusA}${islCopiesLine(p)}${islCheckedHtml(p.rows)}${wbHtml}@@PCFREE@@</div>`;
         }
       }
     }
@@ -20501,14 +20558,18 @@ async function renderPackCostBlock(containerEl, calcKey, groups, owned) {
   if (stale()) return;
   packCostShown(calcKey, (usingShared ? sharedTotalText : (pickedTotalText || pageTotalText)) || null);
   if (usingShared) sections = sharedSections;
+  // No plan list drawn (nothing left to buy, packs can't cover it): the will-buys still get their section.
+  else if (wbHtml && !sections.includes("pca-wbh")) sections += `<div class="pc-list">${wbHtml}</div>`;
   let fallbackNote = "";
   if (shared && !canShare && !shared.lazyShare && PACK_COST_MODE === "still") {
     if (shared.notIncluded) fallbackNote = sharedNote(t("combined_not_included"));
     else if (shared.combined && Object.keys(need).length && (!shared.combined.chosen || !shared.included)) fallbackNote = sharedNote(t("combined_cant"));
   }
-  // "Already counted": the running cards only (every trade has its own row in the list).
-  const freeBits = activeCards.used.map((u) => `${u.title}${u.until ? ` (${t("pk_active_until")} ${u.until.toLocaleDateString(LANG === "en" ? undefined : LANG, { day: "numeric", month: "short", timeZone: "UTC" })})` : ""}`);
-  let freeHtml = freeBits.length ? `<details class="pc-free"><summary>&#10003; ${esc(t("pc_cards_count").replace("{c}", activeCards.used.length))}</summary><div>${freeBits.map((b) => `<div>${esc(b)}</div>`).join("")}</div></details>` : "";
+  // "Running cards": the running stacking cards only (will-buys have their own section,
+  // every trade its own row in the list).
+  const cardsRun = activeCards.used.filter((u) => !u.wb);
+  const freeBits = cardsRun.map((u) => `${u.title}${u.until ? ` (${t("pk_active_until")} ${u.until.toLocaleDateString(LANG === "en" ? undefined : LANG, { day: "numeric", month: "short", timeZone: "UTC" })})` : ""}`);
+  let freeHtml = freeBits.length ? `<details class="pc-free"><summary>&#10003; ${esc(t(cardsRun.length === 1 ? "pc_cards_running1" : "pc_cards_running").replace("{c}", cardsRun.length))}</summary><div>${freeBits.map((b) => `<div>${esc(b)}</div>`).join("")}</div></details>` : "";
   // (No plan list drawn, e.g. packs can't cover it: the free trades still get their rows.)
   if (freeParts.length && !/pca-tc/.test(sections)) freeHtml += `<div class="pc-list">${tradesCard([])}</div>`;
   containerEl.style.minHeight = "";
@@ -20524,6 +20585,7 @@ async function renderPackCostBlock(containerEl, calcKey, groups, owned) {
     </div>`;
   containerEl.querySelectorAll("[data-packviewbtn]").forEach((b) => b.addEventListener("click", () => { PACK_COST_VIEW[calcKey] = b.dataset.packviewbtn; rerender(); }));
   containerEl.querySelectorAll("[data-packpick]").forEach((b) => b.addEventListener("click", () => { PACK_PLAN_PICK[calcKey] = b.dataset.packpick; rerender(); }));
+  containerEl.querySelectorAll("[data-pcawbgo]").forEach((b) => b.addEventListener("click", () => goToTab("purchases")));
   containerEl.querySelectorAll("[data-pcamarks]").forEach((b) => b.addEventListener("click", async () => {
     const st = await ensurePetMarksState();
     if (st.buyAs === b.dataset.pcamarks) return;
@@ -25750,7 +25812,9 @@ function materialIconSrc(name) {
   if (BP_EXTRA_ICONS[name] || BP_SHARD_ICONS[name]) return BP_EXTRA_ICONS[name] || BP_SHARD_ICONS[name];
   const custom = packCustomResource(name), lower = String(name).toLowerCase();
   const key = Object.keys(MATERIAL_ICONS).find((k) => lower.includes(k));
-  return BP_CHEST_ICONS[name] || (custom && custom.icon ? custom.icon : key ? MATERIAL_ICONS[key] : "");
+  const src = BP_CHEST_ICONS[name] || (custom && custom.icon ? custom.icon : key ? MATERIAL_ICONS[key] : "");
+  // Expert items the lists above don't know (General Sigils, "<Expert> Sigils").
+  return src || EXPERT_INVENTORY_ICONS[name] || "";
 }
 // Typed amounts: "1,234", "10.8B", "4.5m", "92k".
 function parseAmount(str) {
