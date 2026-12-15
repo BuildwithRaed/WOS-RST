@@ -2612,7 +2612,6 @@
 "t:pk_ng_after_desc":"从新英雄到来那天算起的天数（0 = 同一天）。日期相同的礼包跟随此礼包。",
 "t:rv_adv":"高级（页面结构）",
 "t:rv_adv_warn":"这些决定研究页面的构成。错误的编辑可能会让这些页面出错。",
-"t:pc_cards_count":"已计入：{c} 张生效卡",
 "t:pca_pack1":"1 个礼包",
 "t:pca_trades":"兑换",
 "t:pca_tr_week":"本周",
@@ -4035,4 +4034,7 @@
 "t:pkw_oe_name":"礼包名称",
 "t:pkw_oe_name_tab":"此礼包的名称",
 "t:pks1_limit_n":"每轮可购买：{n}",
-"t:pks1_lifetime":"仅一次（终身限购）"}
+"t:pks1_lifetime":"仅一次（终身限购）",
+"t:pca_wb_h":"将购买",
+"t:pc_cards_running":"进行中的卡：已计入 {c} 张周卡",
+"t:pc_cards_running1":"进行中的卡：已计入 1 张周卡"}

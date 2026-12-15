@@ -2611,7 +2611,6 @@
 "t:pk_ng_after_desc":"Hari sejak hero baru datang (0 = hari yang sama). Paket dengan tanggal yang sama mengikuti paket ini.",
 "t:rv_adv":"Lanjutan (struktur halaman)",
 "t:rv_adv_warn":"Ini mengatur cara halaman riset dibangun. Edit yang salah bisa merusak halaman itu.",
-"t:pc_cards_count":"Sudah dihitung: {c} kartu aktif",
 "t:pca_pack1":"1 paket",
 "t:pca_trades":"Tukar",
 "t:pca_tr_week":"Minggu ini",
@@ -4033,4 +4032,7 @@
 "t:pkw_oe_name":"Nama paket",
 "t:pkw_oe_name_tab":"Nama paket ini",
 "t:pks1_limit_n":"Pembelian per putaran: {n}",
-"t:pks1_lifetime":"Sekali (Batas seumur hidup)"}
+"t:pks1_lifetime":"Sekali (Batas seumur hidup)",
+"t:pca_wb_h":"Akan beli",
+"t:pc_cards_running":"Kartu berjalan: {c} kartu mingguan dihitung",
+"t:pc_cards_running1":"Kartu berjalan: 1 kartu mingguan dihitung"}

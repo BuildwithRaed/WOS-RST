@@ -2611,7 +2611,6 @@
 "t:pk_ng_after_desc":"새 영웅이 나오는 날부터의 일수 (0 = 같은 날). 같은 날짜의 팩은 이 팩을 따릅니다.",
 "t:rv_adv":"고급 (페이지 구조)",
 "t:rv_adv_warn":"연구 페이지의 구성을 정합니다. 잘못 편집하면 그 페이지가 깨질 수 있습니다.",
-"t:pc_cards_count":"이미 반영: 활성 카드 {c}개",
 "t:pca_pack1":"패키지 1개",
 "t:pca_trades":"교환",
 "t:pca_tr_week":"이번 주",
@@ -4033,4 +4032,7 @@
 "t:pkw_oe_name":"팩 이름",
 "t:pkw_oe_name_tab":"이 팩의 이름",
 "t:pks1_limit_n":"회차당 구매: {n}",
-"t:pks1_lifetime":"1회 한정 (평생 한도)"}
+"t:pks1_lifetime":"1회 한정 (평생 한도)",
+"t:pca_wb_h":"구매 예정",
+"t:pc_cards_running":"진행 중인 카드: 주간 카드 {c}개 반영",
+"t:pc_cards_running1":"진행 중인 카드: 주간 카드 1개 반영"}

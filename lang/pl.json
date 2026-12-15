@@ -2612,7 +2612,6 @@
 "t:pk_ng_after_desc":"Dni od dnia przyjścia nowych bohaterów (0 = ten sam dzień). Pakiety z tymi samymi datami podążają za tym.",
 "t:rv_adv":"Zaawansowane (struktura strony)",
 "t:rv_adv_warn":"Określają, jak zbudowane są strony badań. Błędna zmiana może zepsuć te strony.",
-"t:pc_cards_count":"Już policzone: {c} aktywnych kart",
 "t:pca_pack1":"1 paczka",
 "t:pca_trades":"Wymiany",
 "t:pca_tr_week":"Ten tydzień",
@@ -4035,4 +4034,7 @@
 "t:pkw_oe_name":"Nazwa paczki",
 "t:pkw_oe_name_tab":"Nazwa tej paczki",
 "t:pks1_limit_n":"Zakupy na cykl: {n}",
-"t:pks1_lifetime":"Jednorazowo (limit dożywotni)"}
+"t:pks1_lifetime":"Jednorazowo (limit dożywotni)",
+"t:pca_wb_h":"Kupię",
+"t:pc_cards_running":"Aktywne karty: policzono {c} kart tygodniowych",
+"t:pc_cards_running1":"Aktywne karty: policzono 1 kartę tygodniową"}

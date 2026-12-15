@@ -2611,7 +2611,6 @@
 "t:pk_ng_after_desc":"Số ngày tính từ ngày anh hùng mới đến (0 = cùng ngày). Các gói có cùng ngày sẽ theo gói này.",
 "t:rv_adv":"Nâng cao (cấu trúc trang)",
 "t:rv_adv_warn":"Các mục này quy định cách dựng trang nghiên cứu. Sửa sai có thể làm hỏng các trang đó.",
-"t:pc_cards_count":"Đã tính: {c} thẻ đang hoạt động",
 "t:pca_pack1":"1 gói",
 "t:pca_trades":"Đổi",
 "t:pca_tr_week":"Tuần này",
@@ -4033,4 +4032,7 @@
 "t:pkw_oe_name":"Tên gói",
 "t:pkw_oe_name_tab":"Tên của gói này",
 "t:pks1_limit_n":"Lượt mua mỗi vòng: {n}",
-"t:pks1_lifetime":"Một lần (Giới hạn trọn đời)"}
+"t:pks1_lifetime":"Một lần (Giới hạn trọn đời)",
+"t:pca_wb_h":"Sẽ mua",
+"t:pc_cards_running":"Thẻ đang chạy: đã tính {c} thẻ tuần",
+"t:pc_cards_running1":"Thẻ đang chạy: đã tính 1 thẻ tuần"}

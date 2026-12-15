@@ -2611,7 +2611,6 @@
 "t:pk_ng_after_desc":"Dias a partir do dia em que chegam os novos heróis (0 = no mesmo dia). Pacotes com as mesmas datas seguem este.",
 "t:rv_adv":"Avançado (estrutura da página)",
 "t:rv_adv_warn":"Definem como as páginas de pesquisa são montadas. Uma edição errada pode quebrar essas páginas.",
-"t:pc_cards_count":"Já contado: {c} cartões ativos",
 "t:pca_pack1":"1 pacote",
 "t:pca_trades":"Trocas",
 "t:pca_tr_week":"Esta semana",
@@ -4033,4 +4032,7 @@
 "t:pkw_oe_name":"Nome do pacote",
 "t:pkw_oe_name_tab":"Nome deste pacote",
 "t:pks1_limit_n":"Compras por ciclo: {n}",
-"t:pks1_lifetime":"Uma vez (limite vitalício)"}
+"t:pks1_lifetime":"Uma vez (limite vitalício)",
+"t:pca_wb_h":"Vou comprar",
+"t:pc_cards_running":"Cartões ativos: {c} cartões semanais contados",
+"t:pc_cards_running1":"Cartões ativos: 1 cartão semanal contado"}
