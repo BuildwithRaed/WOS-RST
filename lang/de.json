@@ -2612,7 +2612,6 @@
 "t:pk_ng_after_desc":"Tage ab dem Tag, an dem neue Helden kommen (0 = am selben Tag). Pakete mit denselben Daten folgen diesem.",
 "t:rv_adv":"Erweitert (Seitenaufbau)",
 "t:rv_adv_warn":"Diese legen fest, wie die Forschungsseiten aufgebaut sind. Eine falsche Änderung kann diese Seiten kaputt machen.",
-"t:pc_cards_count":"Bereits gezählt: {c} aktive Karten",
 "t:pca_pack1":"1 Paket",
 "t:pca_trades":"Tausche",
 "t:pca_tr_week":"Diese Woche",
@@ -4035,4 +4034,7 @@
 "t:pkw_oe_name":"Paketname",
 "t:pkw_oe_name_tab":"Name dieses Pakets",
 "t:pks1_limit_n":"Käufe pro Runde: {n}",
-"t:pks1_lifetime":"Einmalig (Lebenslanges Limit)"}
+"t:pks1_lifetime":"Einmalig (Lebenslanges Limit)",
+"t:pca_wb_h":"Will kaufen",
+"t:pc_cards_running":"Laufende Karten: {c} Wochenkarten gezählt",
+"t:pc_cards_running1":"Laufende Karten: 1 Wochenkarte gezählt"}

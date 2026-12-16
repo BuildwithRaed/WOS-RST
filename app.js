@@ -1321,7 +1321,7 @@ let LANG = localStorage.getItem("lang") || "en";
 // "ui:<text>", "w:<word>", "p:<pattern>") plus the admin's changes in
 // site_config "lang_<code>" (Admin → Languages & Texts). Missing texts show
 // in English.
-const LANG_FILES_VERSION = 159; // bump when a lang/*.json file changes (the offline cache keeps old links)
+const LANG_FILES_VERSION = 160; // bump when a lang/*.json file changes (the offline cache keeps old links)
 // The game's other languages start hidden;
 // the admin shows each one in Admin → Languages & Texts once checked.
 const LANG_BUILTIN = [
@@ -1682,7 +1682,6 @@ const T = {
   t12x_reset: { en: "Reset" },
   t12x_shard: { en: "Shard" },
   trade_lab_line: { en: "Research Lab · once a week (plan set on the Research Lab page)" },
-  pc_cards_count: { en: "Already counted: {c} active cards" },
   pc_cards_running: { en: "Running cards: {c} weekly cards counted" },
   pc_cards_running1: { en: "Running cards: 1 weekly card counted" },
   pca_wb_h: { en: "Will buy" },

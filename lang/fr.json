@@ -2612,7 +2612,6 @@
 "t:pk_ng_after_desc":"Jours après l'arrivée des nouveaux héros (0 = le même jour). Les packs aux mêmes dates suivent celui-ci.",
 "t:rv_adv":"Avancé (structure de page)",
 "t:rv_adv_warn":"Ces réglages définissent la construction des pages de recherche. Une mauvaise modification peut casser ces pages.",
-"t:pc_cards_count":"Déjà comptés : {c} cartes actives",
 "t:pca_pack1":"1 pack",
 "t:pca_trades":"Échanges",
 "t:pca_tr_week":"Cette semaine",
@@ -4035,4 +4034,7 @@
 "t:pkw_oe_name":"Nom du pack",
 "t:pkw_oe_name_tab":"Nom de ce pack",
 "t:pks1_limit_n":"Achats par cycle : {n}",
-"t:pks1_lifetime":"Une seule fois (limite à vie)"}
+"t:pks1_lifetime":"Une seule fois (limite à vie)",
+"t:pca_wb_h":"J'achèterai",
+"t:pc_cards_running":"Cartes en cours : {c} cartes hebdomadaires comptées",
+"t:pc_cards_running1":"Cartes en cours : 1 carte hebdomadaire comptée"}

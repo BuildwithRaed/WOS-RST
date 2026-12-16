@@ -2612,7 +2612,6 @@
 "t:pk_ng_after_desc":"新英雄が来る日からの日数（0 = 同じ日）。同じ日付のパックはこれに従います。",
 "t:rv_adv":"詳細（ページ構成）",
 "t:rv_adv_warn":"研究ページの構成を決めます。誤った編集でそのページが壊れることがあります。",
-"t:pc_cards_count":"計算済み:有効なカード {c}枚",
 "t:pca_pack1":"パック1個",
 "t:pca_trades":"交換",
 "t:pca_tr_week":"今週",
@@ -4035,4 +4034,7 @@
 "t:pkw_oe_name":"パック名",
 "t:pkw_oe_name_tab":"このパックの名前",
 "t:pks1_limit_n":"1回あたりの購入数: {n}",
-"t:pks1_lifetime":"1回限り（生涯制限）"}
+"t:pks1_lifetime":"1回限り（生涯制限）",
+"t:pca_wb_h":"購入予定",
+"t:pc_cards_running":"実行中のカード：週間カード{c}枚を計上",
+"t:pc_cards_running1":"実行中のカード：週間カード1枚を計上"}
