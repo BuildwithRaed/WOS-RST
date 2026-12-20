@@ -4037,4 +4037,9 @@
 "t:pks1_lifetime":"Jednorazowo (limit dożywotni)",
 "t:pca_wb_h":"Kupię",
 "t:pc_cards_running":"Aktywne karty: policzono {c} kart tygodniowych",
-"t:pc_cards_running1":"Aktywne karty: policzono 1 kartę tygodniową"}
+"t:pc_cards_running1":"Aktywne karty: policzono 1 kartę tygodniową",
+"t:upc_cost_btn":"Koszt, gdy się pojawi",
+"t:upc_cost_title":"Koszt, gdy się pojawi",
+"t:upc_cost_done":"Gotowe (Najszybciej) {d} · {n} dni",
+"t:upc_cost_note":"Zaplanowane, jakby wyszło dziś · poza Budżetami",
+"t:upc_cost_fail":"Nie udało się obliczyć. Spróbuj później."}

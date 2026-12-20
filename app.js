@@ -1321,7 +1321,7 @@ let LANG = localStorage.getItem("lang") || "en";
 // "ui:<text>", "w:<word>", "p:<pattern>") plus the admin's changes in
 // site_config "lang_<code>" (Admin → Languages & Texts). Missing texts show
 // in English.
-const LANG_FILES_VERSION = 160; // bump when a lang/*.json file changes (the offline cache keeps old links)
+const LANG_FILES_VERSION = 161; // bump when a lang/*.json file changes (the offline cache keeps old links)
 // The game's other languages start hidden;
 // the admin shows each one in Admin → Languages & Texts once checked.
 const LANG_BUILTIN = [
@@ -2330,6 +2330,11 @@ const T = {
   admpl_new: { en: "new" },
   pet_advanced: { en: "Advanced" },
   pet_adv_short: { en: "Adv" },
+  upc_cost_btn: { en: "Cost if it comes out" },
+  upc_cost_title: { en: "Cost if it comes out" },
+  upc_cost_done: { en: "Done by (Fastest) {d} \u00b7 {n} days" },
+  upc_cost_note: { en: "Planned as if out today \u00b7 not in Budgets" },
+  upc_cost_fail: { en: "Couldn't work it out. Try again later." },
   pet_done: { en: "Done · nothing needed" },
   material_food: { en: "Food" },
   material_manual: { en: "Manual" },
@@ -29063,6 +29068,119 @@ function dashFormSheet(after) {
   };
 }
 function petIsUpcoming(pet) { const l = siteConfig("upcoming_pets", []); return Array.isArray(l) && l.includes(pet); }
+// "Cost if it comes out" (option C): an upcoming pet that isn't counted has no Pack cost
+// or Budgets price; this sheet plans only its own short materials (the card's 4 boxes)
+// with the same pack planner Pack cost uses for "pets", as if it were out today. Nothing
+// is saved: Budgets, the Dashboard and the page's own Pack cost don't change.
+let UPC_COST_SEQ = 0;
+async function upcCostOpen(o) {
+  const m = gearSheetEl(), my = ++UPC_COST_SEQ, calcKey = "pets";
+  let pick = "fastest", res = null, err = false;
+  const stale = () => my !== UPC_COST_SEQ || m.style.display === "none" || !m.querySelector(".upc");
+  const today = packStartOfToday();
+  const dayTxt = (days) => { const d = new Date(today.getTime() + days * 86400000); try { return d.toLocaleDateString(LANG === "en" ? undefined : LANG, { day: "numeric", month: "short", timeZone: "UTC" }) + packYearMark(d); } catch (e) { return d.toDateString(); } };
+  const qty = (v) => Math.round(v).toLocaleString();
+  const ic = (n) => { const src = materialIconSrc(n); return src ? `<img src="${esc(src)}" alt="" loading="lazy" />` : ""; };
+  const cur = (v) => String(v).replace(/^([\u2066\u200e\u200f]*)([^\d\s\-\u2066-\u2069\u200e\u200f]+)\s?/, '$1<small class="cur">$2</small> ');
+  const byPackOf = (p) => {
+    const out = [];
+    ((p && p.rows) || []).forEach((r) => {
+      let g = out.find((x) => x.title === r.title);
+      if (!g) { g = { title: r.title, count: 0, subtotal: 0, currency: r.currency, lines: [] }; out.push(g); }
+      g.count += r.count; g.subtotal += packRowLocal(r); g.sample = g.sample || r.price; g.lines.push(r);
+    });
+    return out.sort((a, b) => b.subtotal - a.subtotal);
+  };
+  const rowsHtml = (byPack, need) => byPack.map((g) => {
+    const gv = {};
+    g.lines.forEach((r) => Object.entries(r.gives || {}).forEach(([n, q]) => { gv[n] = (gv[n] || 0) + (Number(q) || 0) * r.count; }));
+    const isNeed = (n) => (Number(need[n]) || 0) > 0;
+    const items = Object.keys(gv).filter((n) => gv[n] > 0 && n !== "Gems").sort((a, b) => (isNeed(b) - isNeed(a)) || gv[b] - gv[a]);
+    const main = items[0], chips = items.slice(0, 4);
+    const parts = String(g.title).split(" \u00b7 "), name0 = parts.length >= 2 ? parts[1] : parts[0];
+    const tids = (g.lines[0] && g.lines[0].tables) || [], name = tids.length === 1 ? packDisplayName(tids[0], name0) : packDisplayTitle(g.title, name0);
+    return `<details class="pca-pk"><summary><span class="pca-pic">${main ? ic(main) : ""}</span><span class="pca-mid"><span class="pca-nm">${esc(name)} <small>&times;${qty(g.count)}</small></span>${chips.length ? `<span class="pca-gv">${chips.map((n) => `<span class="pca-chip${isNeed(n) ? "" : " x"}" title="${esc(materialDisplayName(n))}">${ic(n)}+${esc(shortAmount(gv[n]))}</span>`).join("")}</span>` : ""}</span><b class="pca-pr">${cur(packFmtLocal(g.subtotal, g.currency, false, g.sample))}</b></summary>
+      <div class="pc-lines">${g.lines.slice().sort((a, b) => b.count - a.count).map((r) => `<div><span>${qty(r.count)}&times;</span><span>${esc(r.label)}</span><span class="meta">${packFmtLocal(packRowLocal(r), r.currency, false, r.price)}</span></div>`).join("")}</div></details>`;
+  }).join("");
+  const body = () => {
+    if (err) return `<div class="meta upc-msg">${esc(t("upc_cost_fail"))}</div>`;
+    if (!res) return `<div class="meta upc-msg"><b style="color:var(--ice);">${esc(t("budgets_loading"))}</b></div>`;
+    if (res.none) return `<div class="meta upc-msg">${esc(t(res.none))}</div>`;
+    const { plans, need, targetDays, currency } = res;
+    const p0 = plans.find((c) => c.key === pick && c.plan) || plans.find((c) => c.plan);
+    if (p0) pick = p0.key;
+    const p = p0 && p0.plan, byPack = byPackOf(p);
+    const card = (c) => {
+      const lbl = t(c.key === "fastest" ? "pc_fastest" : c.key === "target" ? "pc_by_target" : "pc_cheapest");
+      if (!c.plan) return `<div class="pc-plan off"><div class="pc-k">${esc(lbl)}</div><small style="color:var(--danger);">${esc(c.key === "target" && targetDays == null ? t("pack_no_date") : t("pack_not_reachable"))}</small></div>`;
+      const late = targetDays != null && c.plan.days > targetDays, n = byPackOf(c.plan).length;
+      return `<button type="button" class="pc-plan${c === p0 ? " on" : ""}" data-upcpick="${c.key}"><div class="pc-k">${esc(lbl)}</div><b>${cur(packFmtLocal(Math.ceil(packPlanLocal(c.plan)), currency, true, c.plan.rows[0]?.price)).replace(/<\/small> /, "</small>")}</b><small style="${late ? "color:var(--danger);" : ""}">${esc(c.plan.days === 0 ? t("pack_ready_now") : dayTxt(c.plan.days))}</small><span class="pc-npk">${esc(n === 1 ? t("pca_pack1") : t("pca_packs").replace("{n}", n))}</span></button>`;
+    };
+    const fast = plans.find((c) => c.key === "fastest" && c.plan);
+    const uncov = Object.keys(res.uncovered || {});
+    return `<div class="pca"><div class="pc-plans">${plans.map(card).join("")}</div>
+      ${fast ? `<div class="upc-done">${esc(t("upc_cost_done").replace("{d}", dayTxt(fast.plan.days)).replace("{n}", fast.plan.days))}</div>` : `<div class="upc-done" style="color:var(--danger);">${esc(t("pack_cant_cover"))}</div>`}
+      <div class="meta upc-note">${esc(t("upc_cost_note"))}</div>
+      ${uncov.length ? `<div class="meta upc-note" style="color:var(--danger);">${esc(t("pack_cant_cover"))}: ${uncov.map((n) => `${esc(materialDisplayName(n))} ${qty(res.uncovered[n])}`).join(" &middot; ")}</div>` : ""}
+      ${p ? `<div class="pca-h">${esc(t("pca_buy"))} <small>&middot; ${esc(byPack.length === 1 ? t("pca_pack1") : t("pca_packs").replace("{n}", byPack.length))}</small></div><div class="upc-list">${rowsHtml(byPack, need)}</div>` : ""}</div>`;
+  };
+  const draw = () => {
+    if (my !== UPC_COST_SEQ) return;
+    const list = m.querySelector(".upc-list"), keep = list ? list.scrollTop : 0;
+    m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw upc" role="dialog" aria-modal="true" aria-label="${esc(o.title)}">
+      <div class="cgw-top" data-cgwgrab><div class="cgw-grab" title="${esc(t("cgw_swipe"))}"></div>
+      <div class="gs-head"><div style="flex:1; min-width:0;"><b>${esc(o.title)}</b><div class="meta">${esc(t("upc_cost_title"))}</div></div>${closeXHtml("data-upcx")}</div></div>
+      ${body()}</div>`;
+    const l2 = m.querySelector(".upc-list"); if (l2 && keep) l2.scrollTop = keep;
+  };
+  m.onclick = (ev) => {
+    if (sw.dragged) { sw.dragged = false; return; }
+    if (ev.target === m || ev.target.closest("[data-upcx]")) { UPC_COST_SEQ++; closeGearSheet(); return; }
+    const b = ev.target.closest("[data-upcpick]");
+    if (b) { pick = b.dataset.upcpick; draw(); }
+  };
+  const sw = wireSheetSwipe(m);
+  m.style.display = "flex";
+  draw();
+  try {
+    await ensurePackLinks();
+    const allTables = await ensurePackTables();
+    if (stale()) return;
+    const tables = allTables.filter((tb) => packTableServesPage(tb, calcKey));
+    if (PACK_TARGET_CACHE[calcKey] === undefined) {
+      const saved = await loadCalcState(`pack_target_${calcKey}`);
+      PACK_TARGET_CACHE[calcKey] = (saved && typeof saved.date === "string") ? saved.date : "";
+    }
+    await ensureTradeRates();
+    if (stale()) return;
+    let targetDays = null;
+    const td = PACK_TARGET_CACHE[calcKey] ? packParseDay(PACK_TARGET_CACHE[calcKey]) : null;
+    if (td) targetDays = Math.round((td - today) / 86400000);
+    const groups = tables.length ? packGroupsFor(tables, calcKey) : [];
+    const supplied = new Set();
+    tables.forEach((tb) => Object.values(packEffectiveCols(tb)).forEach((r) => { if (r === "Gems" && !packGemsCountFor(calcKey)) return; packColSupplies(r).forEach((n) => supplied.add(n)); }));
+    const via = packNeedViaTrades(calcKey, o.need, supplied, targetDays);
+    packSplitUncoverable(groups, via, calcKey);
+    const currency = (groups[0] && groups[0].offers[0] && groups[0].offers[0].currency) || "USD";
+    if (!groups.length) { res = { none: "pack_no_columns" }; draw(); return; }
+    if (!Object.keys(via.need).length) { res = Object.keys(via.uncovered).length ? { plans: [], need: {}, targetDays, currency, uncovered: via.uncovered } : { none: "pack_nothing_needed" }; draw(); return; }
+    const pp = await plannerRun("page", { groups, need: via.need, calcKey, targetDays });
+    if (stale()) return;
+    const plans = [];
+    if (pp && pp.earliest != null) {
+      plans.push({ key: "fastest", plan: pp.fastest });
+      plans.push({ key: "target", plan: targetDays != null ? pp.byTarget : null });
+      plans.push({ key: "cheapest", plan: pp.cheapest });
+    }
+    res = { plans, need: via.need, targetDays, currency, uncovered: via.uncovered };
+    if (!plans.length) res.uncovered = { ...via.need, ...via.uncovered };
+  } catch (e) {
+    if (e && e.superseded) return;
+    console.error("upcoming pet cost failed", e);
+    err = true;
+  }
+  if (!stale()) draw();
+}
 function unlockedFor(kind, name, savedFlag) {
   if (hiddenForVisitor(kind, name)) return false;
   // No per-card Count ticks any more (owner, 20 Nov 2026): a card counts when it is open in the
@@ -30653,6 +30771,15 @@ async function renderPetsDataPage() {
       const short = Math.max(0, need - (Number(have[b.dataset.pcres]) || 0));
       st.innerHTML = short > 0 ? `<span style="color:var(--danger);">&minus;${esc(shortAmount(Math.round(short)))}</span>` : `<span style="color:var(--good);">&#10003;</span>`;
     });
+    // "Cost if it comes out": shown once the boxes say something is still short.
+    const ub = listEl.querySelector("[data-upccost]");
+    if (ub) ub.hidden = !(have && Object.keys(upcShort()).length);
+  }
+  // What the card's 4 boxes show as short (after the Backpack, chests and trades the bar counts).
+  function upcShort() {
+    const have = BAR_EFF_OWNED.pets || {}, out = {};
+    listEl.querySelectorAll("[data-pcres]").forEach((b) => { const s = Math.round((Number(b.dataset.need) || 0) - (Number(have[b.dataset.pcres]) || 0)); if (s > 0) out[b.dataset.pcres] = s; });
+    return out;
   }
   BAR_EFF_HOOKS.pets = () => { if (listEl.isConnected) fillPetRes(); };
   let activePetIdx = pagePickIdx("pets", petNames, fresh, (pet) => { if (!isPetUnlocked(pet)) return false; const { from, to } = getState(pet); return to > from; }, { done: (pet) => isPetUnlocked(pet) && getState(pet).from >= 0 });
@@ -30729,10 +30856,12 @@ async function renderPetsDataPage() {
             ${resBox("Manual", PET_MATERIAL_ICONS.manual, t("material_manual"), needed.manual)}
             ${resBox("Potion", PET_MATERIAL_ICONS.potion, t("material_potion"), needed.potion)}
             ${resBox("Serum", PET_MATERIAL_ICONS.serum, t("material_serum"), needed.serum)}
-          </div>`}
+          </div>${!unlocked && petIsUpcoming(pet) && to > from ? `<button type="button" class="upc-btn" data-upccost hidden>&#128176; ${esc(t("upc_cost_btn"))}</button>` : ""}`}
         </div>`;
     wireIndexSwipe(listEl, petNames.length, activePetIdx, (next) => { activePetIdx = next; pagePickSet("pets", petNames[next]); renderList(); });
     fillPetRes();
+    const upcB = listEl.querySelector("[data-upccost]");
+    if (upcB) upcB.addEventListener("click", () => upcCostOpen({ pet, need: upcShort(), title: `${dataName(pet)} \u00b7 ${shortLbl(from)} \u2192 ${shortLbl(to)}` }));
 
     // Max (this pet): level and target to its highest open level (like the page's Max, one pet).
     listEl.querySelectorAll("[data-petmaxone]").forEach((b) => b.addEventListener("click", () => {

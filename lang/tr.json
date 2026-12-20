@@ -4035,4 +4035,9 @@
 "t:pks1_lifetime":"Bir kez (Ömür boyu sınır)",
 "t:pca_wb_h":"Alacağım",
 "t:pc_cards_running":"Aktif kartlar: {c} haftalık kart sayıldı",
-"t:pc_cards_running1":"Aktif kartlar: 1 haftalık kart sayıldı"}
+"t:pc_cards_running1":"Aktif kartlar: 1 haftalık kart sayıldı",
+"t:upc_cost_btn":"Çıkarsa maliyeti",
+"t:upc_cost_title":"Çıkarsa maliyeti",
+"t:upc_cost_done":"Bitiş (En hızlı) {d} · {n} gün",
+"t:upc_cost_note":"Bugün çıkmış gibi planlandı · Bütçelerde değil",
+"t:upc_cost_fail":"Hesaplanamadı. Daha sonra tekrar dene."}

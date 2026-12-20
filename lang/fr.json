@@ -4037,4 +4037,9 @@
 "t:pks1_lifetime":"Une seule fois (limite à vie)",
 "t:pca_wb_h":"J'achèterai",
 "t:pc_cards_running":"Cartes en cours : {c} cartes hebdomadaires comptées",
-"t:pc_cards_running1":"Cartes en cours : 1 carte hebdomadaire comptée"}
+"t:pc_cards_running1":"Cartes en cours : 1 carte hebdomadaire comptée",
+"t:upc_cost_btn":"Coût s'il sort",
+"t:upc_cost_title":"Coût s'il sort",
+"t:upc_cost_done":"Terminé (Plus rapide) {d} · {n} jours",
+"t:upc_cost_note":"Prévu comme s'il sortait aujourd'hui · hors Budgets",
+"t:upc_cost_fail":"Calcul impossible. Réessaie plus tard."}
