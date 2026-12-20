@@ -60,7 +60,7 @@
      first requests don't also wait for DNS + TLS set-up. -->
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <link rel="preconnect" href="https://hzourauekkiorojrhpko.supabase.co" crossorigin />
-<link rel="stylesheet" href="app.min.css?v=49fa1ac055" />
+<link rel="stylesheet" href="app.min.css?v=55826c9658" />
 <!-- supabase-js runs at the end of the page (see there); fetch it now, as it was
      when it sat here. Same address, integrity and crossorigin as the script tag,
      so the browser uses this copy for it. -->
@@ -70,13 +70,13 @@
      app.js can take more than 10 s, and Chrome closes an unused preconnect
      after 10 s, so the one above is often gone before the first request.
      (crossorigin = the way the site's requests to the database are made.) -->
-<link rel="preload" href="app.min.js?v=b4c2e950ac" as="script" onload="var l=document.createElement('link');l.rel='preconnect';l.href='https://hzourauekkiorojrhpko.supabase.co';l.crossOrigin='anonymous';document.head.appendChild(l)" />
+<link rel="preload" href="app.min.js?v=018f1c3a7c" as="script" onload="var l=document.createElement('link');l.rel='preconnect';l.href='https://hzourauekkiorojrhpko.supabase.co';l.crossOrigin='anonymous';document.head.appendChild(l)" />
 <!-- Some pages' code is in a file of its own (packs.js, gallery.js, purchases.js, budgets.js), which app.js loads
      when the page opens. When the page last open is one of them, fetch its file now,
      alongside app.js. tools/stamp.js keeps these "?v=" the same as app.js's (CODE_FILES). -->
 <script>
 (function () {
-  var files = { packs: "packs.min.js?v=0a64f21e80", gallery: "gallery.min.js?v=28a7717641", purchases: "purchases.min.js?v=be9c00d13a", budgets: "budgets.min.js?v=93ac1fcb19" };
+  var files = { packs: "packs.min.js?v=ef4c9fa8c5", gallery: "gallery.min.js?v=28a7717641", purchases: "purchases.min.js?v=be9c00d13a", budgets: "budgets.min.js?v=93ac1fcb19" };
   var pages = { packs: "packs", mypacks: "packs", packcalendar: "packs", skingallery: "gallery", islandgallery: "gallery", facilitypage: "gallery", purchases: "purchases", budgets: "budgets" };
   try {
     var tab = localStorage.getItem("last_tab");
@@ -212,7 +212,11 @@
     // other values unchanged, so the rules still win in the same order as before.
     const PC = "html:not(.on-dash)";
     const phoneOnly = (cond) => { const m = /max-width:\s*(\d+)px/.exec(cond || ""); return !!m && Number(m[1]) <= 700; };
-    const onPc = (sel) => splitSel(sel).map((x) => (/^html\b/i.test(x) ? x.replace(/^html/i, PC) : /^:root\b/.test(x) ? x.replace(/^:root/, PC) : `${PC} ${x}`)).join(", ");
+    // The top bar and the footer keep these bigger sizes on the Dashboard too, so the menu never moves:
+    // the copy also matches anything inside them (put before a pseudo-element, which must stay last).
+    const KEEP = `:is(${PC} *, .topnav, .topnav *, .site-footer, .site-footer *)`;
+    const keepIn = (x) => { const m = /(::[\w-]+(?:\([^)]*\))?|:(?:before|after|first-line|first-letter))(?::[\w-]+(?:\([^)]*\))?)*\s*$/i.exec(x); return m ? x.slice(0, m.index) + KEEP + x.slice(m.index) : x + KEEP; };
+    const onPc = (sel) => splitSel(sel).map((x) => (/^html\b/i.test(x) ? x.replace(/^html/i, PC) : /^:root\b/.test(x) ? x.replace(/^:root/, PC) : keepIn(x))).join(", ");
     const bigOf = (v) => {
       const n = pxOf(v);
       if (n != null) return `${Math.round((n + FONT) * 100) / 100}px`;
@@ -238,7 +242,7 @@
     };
     for (const sh of document.styleSheets) { if (sh.ownerNode === el) continue; let rs = null; try { rs = sh.cssRules; } catch (e) { rs = null; } if (rs) pcWalk(rs, []); }
     const pcInl = [];
-    for (let n = 9; n <= 28; n += 0.5) pcInl.push(`${PC} [style*="font-size:${n}px"],${PC} [style*="font-size: ${n}px"]{font-size:${n + FONT}px !important}`);
+    for (let n = 9; n <= 28; n += 0.5) pcInl.push(`${PC} [style*="font-size:${n}px"],${PC} [style*="font-size: ${n}px"],:is(.topnav, .site-footer) [style*="font-size:${n}px"],:is(.topnav, .site-footer) [style*="font-size: ${n}px"]{font-size:${n + FONT}px !important}`);
     const pcEl = document.createElement("style");
     pcEl.id = "pcBigger";
     pcEl.textContent = `@media (min-width: 701px){\n${pcBlocks.map((b) => b.conds.reduceRight((inner, c) => `${c}{${inner}}`, b.rules.join("\n"))).join("\n")}\n${pcInl.join("\n")}\n}`;
@@ -436,7 +440,7 @@
      vendor/ folder is used, so the site still opens. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js" integrity="sha384-BWcjm9OdFth9TbhCxZPdm+gAOUMAzQy9nmTs12ioXdCcbVnJaPMn+fMUoQCLt60R" crossorigin="anonymous"></script>
 <script>if (!window.supabase) document.write('<script src="vendor/supabase-js-2.117.3.js"><\/script>');</script>
-<script src="app.min.js?v=b4c2e950ac"></script>
+<script src="app.min.js?v=018f1c3a7c"></script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "32f8c9acc17048f7941762223c2739e3"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

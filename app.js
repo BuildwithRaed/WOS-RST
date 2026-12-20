@@ -5920,6 +5920,77 @@ try {
     });
   }).observe(document.getElementById("topnavGroups"), { attributes: true, attributeFilter: ["style"], subtree: true });
 } catch (e) { /* old browser */ }
+
+// PC top menu (≥ 1000 px) = the phone Hub's grouping (owner, 20 Dec 2026): Overview with a
+// Planning part (Marketplace, Budgets, My Purchases, Best upgrades), Gears with one Experts
+// and one Pets entry (each opens the side used last, Level / Research or Level / Refine chips
+// beside it), every other group as it is, then Admin. Drawn from the real menu
+// (#topnavGroups, which stays the source for the phone Menu, Admin → Menu & pages and the
+// visitor rules) and hidden there on PC by CSS.
+const topnavPc = (() => {
+  const el = document.createElement("div");
+  el.className = "topnav-groups tn-pc"; el.id = "topnavPc";
+  topnavGroups.after(el);
+  return el;
+})();
+function tnPcItemHtml(x) {
+  const one = (tab, ic, nm, extra) => `<button type="button" data-tab="${esc(tab)}"${extra || ""}${tab === TAB ? ' class="active"' : ""}><span class="ic">${ic}</span>${esc(nm)}</button>`;
+  if (x.btn) return one(x.btn.dataset.tab, mmIconHtml(x.btn), mmBtnName(x.btn));
+  const p = x.pair, last = mmPairLast(p);
+  const go = (x.btns.find((b) => b.dataset.tab === TAB) || x.btns.find((b) => b.dataset.tab === last) || x.btns[0]).dataset.tab;
+  const main = one(go, mmIconHtml(x.btns[0]), x.label, ` data-tnpair="${esc(p.key)}"`);
+  if (!p.chips) return main;
+  const chips = x.btns.map((b) => `<button type="button" data-tab="${esc(b.dataset.tab)}"${b.dataset.tab === TAB ? ' class="active"' : ""} title="${esc(mmBtnName(b))}">${esc(t(p.chips[p.tabs.indexOf(b.dataset.tab)]))}</button>`).join("");
+  return `<div class="tn-pr">${main}<span class="tn-chips">${chips}</span></div>`;
+}
+function tnPcRender() {
+  const openG = topnavPc.querySelector(".topnav-group.open"), openKey = openG && openG.dataset.tngroup;
+  const grp = (key, label, inner) => `<div class="topnav-group" data-tngroup="${esc(key)}"><button class="topnav-group-btn" type="button">${esc(label)} <span class="caret">&#9660;</span></button><div class="topnav-dropdown">${inner}</div></div>`;
+  let html = mmModel().map((c) => {
+    const blocks = c.blocks.filter((b) => b.items.length);
+    if (!blocks.length) return "";
+    return grp(c.key, c.label, blocks.map((b, i) => `${i && b.sub ? `<div class="tn-sub">${esc(b.sub)}</div>` : ""}${b.items.map(tnPcItemHtml).join("")}`).join(""));
+  }).join("");
+  const admG = mmVisibleGroups().find((g) => g.dataset.group === "Admin");
+  const admBtns = admG ? mmGroupBtns(admG).filter((b) => b.style.display !== "none") : [];
+  if (admBtns.length) html += grp("Admin", mmGroupLabel(admG), admBtns.map((b) => tnPcItemHtml({ btn: b })).join(""));
+  if (openG) popForget(openG.querySelector(".topnav-dropdown"));
+  topnavPc.innerHTML = html;
+  tnPcMark();
+  const g = openKey && [...topnavPc.querySelectorAll(".topnav-group")].find((x) => x.dataset.tngroup === openKey);
+  if (g) { g.classList.add("open"); placePop(g.querySelector(".topnav-dropdown"), g.querySelector(".topnav-group-btn")); }
+}
+// The group holding the page on screen is lit (its button), like the page in its list.
+function tnPcMark() {
+  topnavPc.querySelectorAll(".topnav-group").forEach((g) => {
+    const b = g.querySelector(".topnav-group-btn");
+    if (b) b.classList.toggle("current", !!g.querySelector(`.topnav-dropdown [data-tab="${CSS.escape(TAB)}"]`));
+  });
+}
+topnavPc.addEventListener("click", (e) => {
+  const pageBtn = e.target.closest("button[data-tab]");
+  if (pageBtn) {
+    closeAllTopnavDropdowns();
+    goToTab(pageBtn.dataset.tab);
+    return;
+  }
+  const groupBtn = e.target.closest(".topnav-group-btn");
+  if (!groupBtn) return;
+  const group = groupBtn.closest(".topnav-group"), key = group.dataset.tngroup, wasOpen = group.classList.contains("open");
+  closeAllTopnavDropdowns();
+  if (wasOpen) return;
+  tnPcRender(); // fresh: the side used last of Experts / Pets / Marketplace
+  const g = [...topnavPc.querySelectorAll(".topnav-group")].find((x) => x.dataset.tngroup === key);
+  if (g) { g.classList.add("open"); placePop(g.querySelector(".topnav-dropdown"), g.querySelector(".topnav-group-btn")); }
+});
+try {
+  let tnRe = 0;
+  new MutationObserver(() => {
+    if (tnRe) return;
+    tnRe = requestAnimationFrame(() => { tnRe = 0; tnPcRender(); });
+  }).observe(topnavGroups, { attributes: true, attributeFilter: ["style", "class"], subtree: true, childList: true, characterData: true });
+} catch (e) { /* old browser */ }
+tnPcRender();
 function openMobileMenu() {
   renderMobileMenu();
   document.getElementById("mobileMenuOverlay").classList.add("open");
@@ -7633,7 +7704,7 @@ async function loadHeroGearData() {
 // one row, one top card (stats, Can do now, Backpack), then a Pieces table
 // (4 pictures as column heads, a Mastery and an Enhance row, the "can do" marks)
 // and a sheet per piece with Now / Target steppers over the real dropdowns.
-const hgStatsTitle = () => t("hg_troop_stats").replace("{troop}", troopDisplayName(heroGearActiveTroop));
+const hgStatsTitle = () => t("troops_stats_title");
 async function renderGearLevelingGroup(target) {
   const seq = RENDER_SEQ, fresh = pageEntered("hero_gear");
   await Promise.all([ensureHeroGearData(), ensureUpgradeOrder()]);
@@ -14362,7 +14433,7 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 const CODE_FILES = {
   admin: "admin.min.js?v=898bdaa845",
   scan: "scan.min.js?v=571fa515c8",
-  packs: "packs.min.js?v=0a64f21e80",
+  packs: "packs.min.js?v=ef4c9fa8c5",
   gallery: "gallery.min.js?v=28a7717641",
   purchases: "purchases.min.js?v=be9c00d13a",
   budgets: "budgets.min.js?v=93ac1fcb19",
@@ -20085,7 +20156,7 @@ document.addEventListener("click", (e) => {
   if (b) {
     const which = b.dataset.plxsheet, pb = shell.querySelector("[data-plxprice]"), key = pb && pb.dataset.plxprice;
     if (which === "packs" && key && PACK_COST_OPEN[key] !== true) { const tg = buy.querySelector("[data-packtoggle]"); if (tg) tg.click(); }
-    if (window.matchMedia("(max-width: 900px)").matches) to(which);
+    if (window.matchMedia("(max-width: 900px)").matches || shell.classList.contains("hp-t")) to(which);
     else buy.scrollIntoView({ block: "start", behavior: "smooth" });
     return;
   }
@@ -25077,7 +25148,7 @@ async function renderCharmsCalc() {
       m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw chw" role="dialog" aria-modal="true" aria-label="${esc(title)}">
         <div class="cgw-top" data-cgwgrab><div class="cgw-grab" title="${esc(t("cgw_swipe"))}"></div>
         <div class="gs-head"><span class="ch-pic chw-hpic${ci > 0 ? "" : " none"}"><img src="${charmIconSrc(troop, CHARM_LEVELS[ci])}" alt="" /></span><div style="flex:1; min-width:0;"><b>${esc(title)}</b>
-          <div class="meta">LETH &amp; HP ${stat}</div></div></div></div>
+          <div class="meta">LETH &amp; HP ${stat}</div></div>${closeXHtml("data-cgwx", "rfa-x cgw-pcx")}</div></div>
         ${block("current", ci, ci, cap, groups, troop)}
         ${block("target", ti, ci, cap, groups, troop)}
         ${mkCanHtml("charmscalc", `${c.piece.key}|${c.slot}`)}
@@ -25111,7 +25182,7 @@ async function renderCharmsCalc() {
     };
     m.onclick = (ev) => {
       if (sw.dragged) { sw.dragged = false; return; }
-      if (ev.target === m) { closeGearSheet(); return; }
+      if (ev.target === m || ev.target.closest("[data-cgwx]")) { closeGearSheet(); return; }
       const b = ev.target.closest("[data-chw]");
       if (b && !b.disabled) { const [role, kind, val] = b.dataset.chw.split("|"); pick(role, kind, val); return; }
     };
@@ -25640,7 +25711,7 @@ async function renderChiefGearCalc() {
       m.innerHTML = `<div class="modal-box adm-sheet gs-box cgw" role="dialog" aria-modal="true" aria-label="${esc(`${pieceDisplayName(p.name)} · ${troopDisplayName(p.troop)}`)}">
         <div class="cgw-top" data-cgwgrab><div class="cgw-grab" title="${esc(t("cgw_swipe"))}"></div>
         <div class="gs-head"><span class="cg-pic sm"><img src="${chiefGearIcon(p.key, from)}" alt="" /></span><div style="flex:1; min-width:0;"><b>${esc(pieceDisplayName(p.name))} · ${esc(troopDisplayName(p.troop))}</b>
-          <div class="meta">ATK &amp; DEF <span style="color:var(--good);">${pctShort(pct(from))}</span>${to > from ? ` &rarr; <span style="color:var(--ice);">${pctShort(pct(to))}</span>` : ""}</div></div></div></div>
+          <div class="meta">ATK &amp; DEF <span style="color:var(--good);">${pctShort(pct(from))}</span>${to > from ? ` &rarr; <span style="color:var(--ice);">${pctShort(pct(to))}</span>` : ""}</div></div>${closeXHtml("data-cgwx", "rfa-x cgw-pcx")}</div></div>
         ${block("from", from, 0, cap)}
         ${block("to", to, from, cap)}
         ${marchHtml(from, to)}
@@ -25663,7 +25734,7 @@ async function renderChiefGearCalc() {
     };
     m.onclick = (ev) => {
       if (sw.dragged) { sw.dragged = false; return; }
-      if (ev.target === m) { closeGearSheet(); return; }
+      if (ev.target === m || ev.target.closest("[data-cgwx]")) { closeGearSheet(); return; }
       const c = ev.target.closest("[data-cgw]");
       if (c && !c.disabled) { const [role, kind, val] = c.dataset.cgw.split("|"); pick(role, kind, val); return; }
     };
@@ -31123,7 +31194,7 @@ function pagePickSet(key, name) {
 function plxTroopOf(key) { return PLX_TROOP[key] || PLX_TROOPS[0]; }
 function plxTroopSwitchHtml(key, statsHtml) {
   const tr = plxTroopOf(key);
-  return `<div class="plx-tsw" data-tsw="${esc(key)}"><div class="plx-tsw-seg" role="tablist">${PLX_TROOPS.map((x) => `<button type="button" role="tab" aria-selected="${x === tr}" data-tswtroop="${x}" class="${x === tr ? "on" : ""}" style="--tc:${PLX_TROOP_COLORS[x]};">${esc(troopDisplayName(x))}</button>`).join("")}</div><div class="plx-tsw-stats">${statsHtml || ""}</div></div>`;
+  return `<div class="plx-tsw" data-tsw="${esc(key)}">${key === "charm" ? `<div class="t12x-title plx-tsw-t">${esc(t("troops_stats_title"))}</div>` : ""}<div class="plx-tsw-seg" role="tablist">${PLX_TROOPS.map((x) => `<button type="button" role="tab" aria-selected="${x === tr}" data-tswtroop="${x}" class="${x === tr ? "on" : ""}" style="--tc:${PLX_TROOP_COLORS[x]};">${esc(troopDisplayName(x))}</button>`).join("")}</div><div class="plx-tsw-stats">${statsHtml || ""}</div></div>`;
 }
 // Pins el at the top of the screen while its main column scrolls past
 // (position: sticky can't work here: the body's overflow-x:hidden makes it the
