@@ -4037,4 +4037,9 @@
 "t:pks1_lifetime":"1回限り（生涯制限）",
 "t:pca_wb_h":"購入予定",
 "t:pc_cards_running":"実行中のカード：週間カード{c}枚を計上",
-"t:pc_cards_running1":"実行中のカード：週間カード1枚を計上"}
+"t:pc_cards_running1":"実行中のカード：週間カード1枚を計上",
+"t:upc_cost_btn":"実装された場合のコスト",
+"t:upc_cost_title":"実装された場合のコスト",
+"t:upc_cost_done":"完了（最速）{d} · {n}日",
+"t:upc_cost_note":"今日実装されたと仮定して計画 · 予算には含まれません",
+"t:upc_cost_fail":"計算できませんでした。後でもう一度お試しください。"}

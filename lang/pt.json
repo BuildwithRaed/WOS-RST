@@ -4035,4 +4035,9 @@
 "t:pks1_lifetime":"Uma vez (limite vitalício)",
 "t:pca_wb_h":"Vou comprar",
 "t:pc_cards_running":"Cartões ativos: {c} cartões semanais contados",
-"t:pc_cards_running1":"Cartões ativos: 1 cartão semanal contado"}
+"t:pc_cards_running1":"Cartões ativos: 1 cartão semanal contado",
+"t:upc_cost_btn":"Custo se sair",
+"t:upc_cost_title":"Custo se sair",
+"t:upc_cost_done":"Pronto (Mais rápido) {d} · {n} dias",
+"t:upc_cost_note":"Planejado como se saísse hoje · fora de Orçamentos",
+"t:upc_cost_fail":"Não foi possível calcular. Tente mais tarde."}

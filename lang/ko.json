@@ -4035,4 +4035,9 @@
 "t:pks1_lifetime":"1회 한정 (평생 한도)",
 "t:pca_wb_h":"구매 예정",
 "t:pc_cards_running":"진행 중인 카드: 주간 카드 {c}개 반영",
-"t:pc_cards_running1":"진행 중인 카드: 주간 카드 1개 반영"}
+"t:pc_cards_running1":"진행 중인 카드: 주간 카드 1개 반영",
+"t:upc_cost_btn":"출시되면 드는 비용",
+"t:upc_cost_title":"출시되면 드는 비용",
+"t:upc_cost_done":"완료 (가장 빠름) {d} · {n}일",
+"t:upc_cost_note":"오늘 출시된 것으로 계획 · 예산에 포함 안 됨",
+"t:upc_cost_fail":"계산하지 못했습니다. 나중에 다시 시도하세요."}

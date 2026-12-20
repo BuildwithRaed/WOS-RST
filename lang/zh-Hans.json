@@ -4037,4 +4037,9 @@
 "t:pks1_lifetime":"仅一次（终身限购）",
 "t:pca_wb_h":"将购买",
 "t:pc_cards_running":"进行中的卡：已计入 {c} 张周卡",
-"t:pc_cards_running1":"进行中的卡：已计入 1 张周卡"}
+"t:pc_cards_running1":"进行中的卡：已计入 1 张周卡",
+"t:upc_cost_btn":"推出后的花费",
+"t:upc_cost_title":"推出后的花费",
+"t:upc_cost_done":"完成（最快）{d} · {n} 天",
+"t:upc_cost_note":"按今天推出来计划 · 不计入预算",
+"t:upc_cost_fail":"无法计算。请稍后再试。"}

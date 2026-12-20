@@ -4035,4 +4035,9 @@
 "t:pks1_lifetime":"僅一次（終身限購）",
 "t:pca_wb_h":"將購買",
 "t:pc_cards_running":"進行中的卡：已計入 {c} 張週卡",
-"t:pc_cards_running1":"進行中的卡：已計入 1 張週卡"}
+"t:pc_cards_running1":"進行中的卡：已計入 1 張週卡",
+"t:upc_cost_btn":"推出後的花費",
+"t:upc_cost_title":"推出後的花費",
+"t:upc_cost_done":"完成（最快）{d} · {n} 天",
+"t:upc_cost_note":"按今天推出來計劃 · 不計入預算",
+"t:upc_cost_fail":"無法計算。請稍後再試。"}
