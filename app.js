@@ -1321,7 +1321,7 @@ let LANG = localStorage.getItem("lang") || "en";
 // "ui:<text>", "w:<word>", "p:<pattern>") plus the admin's changes in
 // site_config "lang_<code>" (Admin → Languages & Texts). Missing texts show
 // in English.
-const LANG_FILES_VERSION = 161; // bump when a lang/*.json file changes (the offline cache keeps old links)
+const LANG_FILES_VERSION = 162; // bump when a lang/*.json file changes (the offline cache keeps old links)
 // The game's other languages start hidden;
 // the admin shows each one in Admin → Languages & Texts once checked.
 const LANG_BUILTIN = [
@@ -4283,7 +4283,6 @@ const T = {
   gs_done: { en: "Done" },
   cg_slots_hint: { en: "Each picture is the game's picture for the piece's tier. Badge top-left = now, blue = target. Tap a piece to change it." },
   hg_page_desc: { en: "Each piece has Mastery (0–20) and Enhance (0–200). Mastery multiplies the piece's Enhance stat; Enhance 120 / 160 / 200 add ATK and DEF. Tap a piece to change its levels." },
-  hg_troop_stats: { en: "{troop} stats" },
   hg_pieces: { en: "Pieces" },
   hg_mastery: { en: "Mastery" },
   hg_enhance: { en: "Enhance" },
@@ -19941,6 +19940,25 @@ function plxTopBox(root) {
   g1FoldHome(fold, box.querySelector(".g1-bp .bs-foot"), box.querySelector(".g1-hd"));
   g1FoldSync(box);
 }
+// PC (> 900 px): the same ▴ Hide square (same saved key as the phones' top box) at the end of
+// the stats card's TROOPS STATS title; folded, the side Backpack card keeps only its title row.
+const PC_FOLD_TITLE = { charmscalc: ".plx-tsw-t", herogearcalc: ".hg-stc > [data-hgsttl]", petsdata: ".plx-stats-top.xh > .t12x-title", refinepage: ".plx-stats-top.xh > .t12x-title", expertspage: ".plx-stats-top.xh > .t12x-title", expertsresearchpage: ".plx-stats-top.xh > .t12x-title" };
+function plxPcFold(root) {
+  if (TOPBOX_MQ.matches || !PC_FOLD_TITLE[TAB]) return;
+  const shell = root.querySelector(".t12x.g1:not(.cg1)"), ttl = shell && shell.querySelector(PC_FOLD_TITLE[TAB]);
+  if (!ttl) return;
+  // Experts / Pets: after the Level / Research legend at the right of the title row.
+  const leg = ttl.nextElementSibling && ttl.nextElementSibling.classList.contains("xh-leg") ? ttl.nextElementSibling : null;
+  let fold = ttl.parentElement.querySelector(":scope > .g1-pcf, :scope > .t12x-title > .g1-pcf");
+  if (!fold) {
+    fold = document.createElement("button");
+    fold.type = "button"; fold.className = "g1-fold g1-sq g1-pcf"; fold.dataset.g1fold = g1TopKey(TAB);
+  }
+  ttl.classList.add("g1-pct");
+  if (leg) { if (leg.nextElementSibling !== fold) leg.after(fold); }
+  else if (fold.parentNode !== ttl || ttl.lastElementChild !== fold) ttl.appendChild(fold);
+  g1FoldSync(shell);
+}
 // Hide / Show in the top box's header (and Chief Gear's answer card): folds
 // everything under the stats (Can do now, Backpack, Pack cost), remembered per
 // page on the account with the "Hide boxes" choices (calc_state "bar_hidden",
@@ -19959,6 +19977,8 @@ function g1FoldSync(root) {
   (root || document).querySelectorAll("[data-g1fold]").forEach((b) => {
     const folded = g1FoldVal(b.dataset.g1fold) === false, box = b.closest(".g1-top, .cg-ans, .b3-hd, .pca-tc, .trd-rules, .pur-dn, .adv-wt, .hp-bpc, .pkl-offbox");
     if (box) box.classList.toggle("g1-folded", folded);
+    // PC: the page's side Backpack card folds with it (Chief Gear's answer card and the pages above).
+    if (!TOPBOX_MQ.matches && /^top:/.test(b.dataset.g1fold)) { const sh = b.closest(".t12x.g1"); if (sh) sh.classList.toggle("g1-pcfolded", folded); }
     // Compared as text: innerHTML gives back the real arrow, not "&#9662;", so an
     // HTML compare rewrote the button every time and the #content observer looped.
     const word = t(folded ? "g1_show" : "g1_hide"), sq = b.classList.contains("g1-sq");
@@ -20071,7 +20091,7 @@ document.addEventListener("click", () => { const c = document.getElementById("co
 {
   let queued = false;
   let mkSeen = -1;
-  const run = () => { queued = false; const c = document.getElementById("content"); if (c) { if (visitorCan("cando")) { if (mkSeen !== RENDER_SEQ) { mkSeen = RENDER_SEQ; if (!MK || MK.tab !== TAB) MK = null; mkSoon(500); } mkInfo(c); mkApply(); } infoize(c); plxTopBox(c); advLinePlace(c); hdrSync(c); pgSwSync(c); bsSlideFit(c); if (DASH_RC_OPEN) { if (TAB !== "overview" || !DASH_RC_MQ.matches) dashRcSheet(null); else if (!document.querySelector(".rc-card.rc-open")) dashRcSheet(DASH_RC_OPEN); } } };
+  const run = () => { queued = false; const c = document.getElementById("content"); if (c) { if (visitorCan("cando")) { if (mkSeen !== RENDER_SEQ) { mkSeen = RENDER_SEQ; if (!MK || MK.tab !== TAB) MK = null; mkSoon(500); } mkInfo(c); mkApply(); } infoize(c); plxTopBox(c); plxPcFold(c); advLinePlace(c); hdrSync(c); pgSwSync(c); bsSlideFit(c); if (DASH_RC_OPEN) { if (TAB !== "overview" || !DASH_RC_MQ.matches) dashRcSheet(null); else if (!document.querySelector(".rc-card.rc-open")) dashRcSheet(DASH_RC_OPEN); } } };
   const c = document.getElementById("content");
   if (c) new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(run); } }).observe(c, { childList: true, subtree: true });
   let pinned = null;
@@ -27500,6 +27520,9 @@ async function renderVipTierTable(target) {
     if (byName !== -1) cur = byName;
     else if (typeof saved.index === "number" && saved.index >= 0 && saved.index < rows.length) cur = saved.index;
   }
+  // Max / Reset (calc_state "vip_before_max" = { cur: { index, name }, at }).
+  await maxBeforeLoad("vip", (v) => v.at && v.cur);
+  if (seq !== RENDER_SEQ) return;
   // Budgets' date (for "counted until …") when Budgets wasn't opened yet.
   if (BUDGET_TARGET === undefined) { const sv = await loadCalcState("pack_target_budgets"); if (seq !== RENDER_SEQ) return; if (BUDGET_TARGET === undefined) BUDGET_TARGET = (sv && sv.date) || ""; }
 
@@ -27515,6 +27538,10 @@ async function renderVipTierTable(target) {
   const tierName = (i) => (vipTierNumber(rows[i].name) != null ? rows[i].name : tierLabel(i));
   const gives = (i) => cols.map((c) => [c, valOf(rows[i], c)]).filter(([, v]) => v > 0).map(([c, v]) => `${bnAbbr(c.name)} +${bnFmt(v)}%`).join(" · ");
   const shardIcon = bpIcon({ name: "Mythic General Hero Shard" });
+  // Max = the top released tier (the highest VIP number among the released rows).
+  const top = rows.slice(0, rel + 1).reduce((best, r, i) => { const n = vipTierNumber(r.name); return n != null && (best < 0 || n > vipTierNumber(rows[best].name)) ? i : best; }, -1);
+  const topIdx = top >= 0 ? top : Math.max(0, rel);
+  const pickTier = (i) => { cur = i; saveCalcState("vip_tier", { index: cur, name: rows[cur].name }); budgetInvalidate(); };
 
   const draw = () => {
     const listed = order.filter((i) => gives(i));
@@ -27528,7 +27555,7 @@ async function renderVipTierTable(target) {
       bundle = `<button type="button" class="bn-rb" data-gototab="budgets" title="${esc(t("vip_bundle_go"))}">${shardIcon ? `<img src="${esc(shardIcon)}" alt="" />` : ""}<span class="bn-tx"><b>${esc(t("vip_bundle_line").replace("{n}", n))}</b><span>${esc(when.replace("{n}", (n * days).toLocaleString()))}</span></span><span class="ch">&#8250;</span></button>`;
     }
     target.innerHTML = `<div class="t12x bn-pg">
-      ${bnTitleHtml(navLabel("extrabonus:Vip Tier"), t("vip_tier_desc"))}
+      ${bnTitleHtml(navLabel("extrabonus:Vip Tier"), t("vip_tier_desc"), "vipMaxBtn")}
       <div class="t12x-card bn-card">
         ${bnHeadHtml(t("troops_stats_title"), esc(tierName(cur)))}
         ${bnBoxesHtml(cols.map((c) => ({ label: bnAbbr(c.name), val: valOf(rows[cur], c), max: maxOf(c) })))}
@@ -27542,12 +27569,18 @@ async function renderVipTierTable(target) {
     </div>`;
     const go = target.querySelector("[data-gototab]");
     if (go) go.onclick = () => goToTab("budgets");
+    const mb = document.getElementById("vipMaxBtn");
+    if (mb) {
+      maxBtnSync("vipMaxBtn", "vip", cur === topIdx);
+      mb.onclick = pageMaxClick({ key: "vip", allMax: () => cur === topIdx, keep: () => ({ cur: { index: cur, name: rows[cur].name } }),
+        max: () => pickTier(topIdx),
+        reset: (b) => { const c = b.cur || {}, byName = rows.findIndex((r) => r.name === c.name); pickTier(byName !== -1 ? byName : (typeof c.index === "number" && c.index >= 0 && c.index < rows.length ? c.index : 0)); },
+        done: () => keepPlace(draw) });
+    }
     target.querySelector(".bn-vt").onclick = (e) => {
       const b = e.target.closest("[data-viptier]");
       if (!b || Number(b.dataset.viptier) === cur) return;
-      cur = Number(b.dataset.viptier);
-      saveCalcState("vip_tier", { index: cur, name: rows[cur].name });
-      budgetInvalidate(); // the free shards change what Budgets plans
+      pickTier(Number(b.dataset.viptier)); // the free shards change what Budgets plans
       keepPlace(draw);
     };
   };
@@ -31246,7 +31279,7 @@ function plxShellHtml(o) {
         </div>
         ${o.statsHtml || ""}
         ${o.tabsId || o.topExtra ? `<div class="t12x-top">
-          ${o.tabsId ? `<div class="t12x-tabs" id="${o.tabsId}"></div>` : ""}
+          ${o.tabsId ? `<div class="t12x-tabs plx-trs" id="${o.tabsId}"></div>` : ""}
           ${o.topExtra || ""}
         </div>` : ""}
         ${o.mainHtml || ""}

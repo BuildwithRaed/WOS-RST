@@ -8314,6 +8314,11 @@ img.hpo{ border-radius:0 !important; object-fit:contain !important; background:n
 .upc .upc-note{ font-size:12px; margin:2px 0 4px; }
 .upc .upc-list{ max-block-size:40vh; overflow-y:auto; overscroll-behavior:contain; }
 /* PC layout fixes (step 210). */
+/* T12 / T11 / Research Center troop tabs: the troop switch look (rounded track, the picked troop a solid pill in its colour). */
+.t12x-tabs.plx-trs{ gap:4px; }
+.t12x-tabs.plx-trs button{ border-radius:10px; font-weight:700; }
+.t12x-tabs.plx-trs button.on{ background:var(--tc, var(--ice)); color:#0f141b; box-shadow:none; }
+.t12x-tabs.plx-trs button.on small{ opacity:.8; }
 .cgw-pcx{ display:none; }
 /* Every rule here is PC only (> 900 px), so phones stay the same. */
 @media (min-width: 901px){
@@ -8327,6 +8332,11 @@ img.hpo{ border-radius:0 !important; object-fit:contain !important; background:n
   .hg-stc > .t12x-title, .t12x-main > .plx-stats-top.xh > .t12x-title, .plx-tsw-t{ font-size:11.5px; font-weight:800; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); }
   .plx-tsw-t{ margin:2px 4px 8px; }
   .plx-tsw.is-pinned .plx-tsw-t{ display:none; }
+  /* Hide on PC: the ▴ square at the end of the stats card's title; folded, the side Backpack card keeps only its title row. */
+  .g1-pct{ display:flex; align-items:center; gap:6px; }
+  .g1-pct > .g1-pcf{ margin-inline-start:auto; letter-spacing:0; text-transform:none; }
+  .xh-leg + .g1-pcf{ flex:none !important; align-self:center; margin-inline-start:10px; }
+  .t12x.g1-pcfolded .t12x-side .t12x-amts > [id] > :is(.bs-foot, :has(.bs-foot)) ~ :is(*, #expertsInventory){ display:none !important; }
   /* Heroes Gears: the normal gap between the stats card and the pieces card. */
   .hg-stc + .heroGearTracks, .hg-stc + #heroGearTracks{ margin-top:12px; }
   /* Experts / Pets: no cut peek of the next card; the card fills the column (dots / swipe stay). */

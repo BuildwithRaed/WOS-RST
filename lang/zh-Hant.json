@@ -1985,7 +1985,6 @@
 "t:pkb_dates_empty":"這裡沒有需要設定日期的禮包。",
 "t:pkb_ng_sub_set":"設定日期",
 "t:hg_page_desc":"每件裝備有精通（0–20）和強化（0–200）。精通會成倍提高裝備的強化屬性；強化 120 / 160 / 200 增加攻擊和防禦。點裝備修改等級。",
-"t:hg_troop_stats":"{troop}屬性",
 "t:hg_pieces":"裝備",
 "t:hg_mastery":"精通",
 "t:hg_enhance":"強化",

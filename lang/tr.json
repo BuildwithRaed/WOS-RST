@@ -1985,7 +1985,6 @@
 "t:pkb_dates_empty":"Buradaki hiçbir paketin ayarlanacak kendi tarihi yok.",
 "t:pkb_ng_sub_set":"Tarihi ayarla",
 "t:hg_page_desc":"Her parçanın Ustalık (0–20) ve Güçlendirme (0–200) seviyesi var. Ustalık parçanın Güçlendirme istatistiğini katlar; Güçlendirme 120 / 160 / 200 SAL ve SAV ekler. Seviyelerini değiştirmek için bir parçaya dokun.",
-"t:hg_troop_stats":"{troop} istatistikleri",
 "t:hg_pieces":"Parçalar",
 "t:hg_mastery":"Ustalık",
 "t:hg_enhance":"Güçlendirme",

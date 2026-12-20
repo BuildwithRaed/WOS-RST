@@ -1986,7 +1986,6 @@
 "t:pkb_dates_empty":"Nessun pacchetto qui ha una propria data da impostare.",
 "t:pkb_ng_sub_set":"Imposta la data",
 "t:hg_page_desc":"Ogni pezzo ha Maestria (0–20) e Potenziamento (0–200). La Maestria moltiplica la statistica di Potenziamento del pezzo; Potenziamento 120 / 160 / 200 aggiunge ATT e DIF. Tocca un pezzo per cambiarne i livelli.",
-"t:hg_troop_stats":"Statistiche {troop}",
 "t:hg_pieces":"Pezzi",
 "t:hg_mastery":"Maestria",
 "t:hg_enhance":"Potenziamento",

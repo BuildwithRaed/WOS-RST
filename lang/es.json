@@ -1986,7 +1986,6 @@
 "t:pkb_dates_empty":"Ningún paquete aquí tiene fecha propia que fijar.",
 "t:pkb_ng_sub_set":"Fijar la fecha",
 "t:hg_page_desc":"Cada pieza tiene Maestría (0–20) y Mejora (0–200). La Maestría multiplica la estadística de Mejora de la pieza; Mejora 120 / 160 / 200 añaden ATQ y DEF. Toca una pieza para cambiar sus niveles.",
-"t:hg_troop_stats":"Estadísticas de {troop}",
 "t:hg_pieces":"Piezas",
 "t:hg_mastery":"Maestría",
 "t:hg_enhance":"Mejora",

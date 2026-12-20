@@ -1986,7 +1986,6 @@
 "t:pkb_dates_empty":"这里没有需要设置日期的礼包。",
 "t:pkb_ng_sub_set":"设置日期",
 "t:hg_page_desc":"每件装备有精通（0–20）和强化（0–200）。精通会成倍提高装备的强化属性；强化 120 / 160 / 200 增加攻击和防御。点装备修改等级。",
-"t:hg_troop_stats":"{troop}属性",
 "t:hg_pieces":"装备",
 "t:hg_mastery":"精通",
 "t:hg_enhance":"强化",

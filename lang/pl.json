@@ -1986,7 +1986,6 @@
 "t:pkb_dates_empty":"Żadna paczka tutaj nie ma własnej daty do ustawienia.",
 "t:pkb_ng_sub_set":"Ustaw datę",
 "t:hg_page_desc":"Każdy element ma Mistrzostwo (0–20) i Wzmocnienie (0–200). Mistrzostwo mnoży statystykę Wzmocnienia elementu; Wzmocnienie 120 / 160 / 200 dodaje ATK i OBR. Dotknij elementu, aby zmienić poziomy.",
-"t:hg_troop_stats":"Statystyki: {troop}",
 "t:hg_pieces":"Elementy",
 "t:hg_mastery":"Mistrzostwo",
 "t:hg_enhance":"Wzmocnienie",
