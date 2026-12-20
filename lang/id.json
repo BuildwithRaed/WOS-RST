@@ -4035,4 +4035,9 @@
 "t:pks1_lifetime":"Sekali (Batas seumur hidup)",
 "t:pca_wb_h":"Akan beli",
 "t:pc_cards_running":"Kartu berjalan: {c} kartu mingguan dihitung",
-"t:pc_cards_running1":"Kartu berjalan: 1 kartu mingguan dihitung"}
+"t:pc_cards_running1":"Kartu berjalan: 1 kartu mingguan dihitung",
+"t:upc_cost_btn":"Biaya jika rilis",
+"t:upc_cost_title":"Biaya jika rilis",
+"t:upc_cost_done":"Selesai (Tercepat) {d} · {n} hari",
+"t:upc_cost_note":"Direncanakan seolah rilis hari ini · tidak di Anggaran",
+"t:upc_cost_fail":"Tidak bisa dihitung. Coba lagi nanti."}

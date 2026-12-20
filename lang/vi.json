@@ -4035,4 +4035,9 @@
 "t:pks1_lifetime":"Một lần (Giới hạn trọn đời)",
 "t:pca_wb_h":"Sẽ mua",
 "t:pc_cards_running":"Thẻ đang chạy: đã tính {c} thẻ tuần",
-"t:pc_cards_running1":"Thẻ đang chạy: đã tính 1 thẻ tuần"}
+"t:pc_cards_running1":"Thẻ đang chạy: đã tính 1 thẻ tuần",
+"t:upc_cost_btn":"Chi phí nếu ra mắt",
+"t:upc_cost_title":"Chi phí nếu ra mắt",
+"t:upc_cost_done":"Xong (Nhanh nhất) {d} · {n} ngày",
+"t:upc_cost_note":"Lập kế hoạch như thể ra hôm nay · không có trong Ngân sách",
+"t:upc_cost_fail":"Không tính được. Hãy thử lại sau."}

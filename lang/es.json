@@ -4037,4 +4037,9 @@
 "t:pks1_lifetime":"Una vez (límite de por vida)",
 "t:pca_wb_h":"Compraré",
 "t:pc_cards_running":"Tarjetas activas: {c} tarjetas semanales contadas",
-"t:pc_cards_running1":"Tarjetas activas: 1 tarjeta semanal contada"}
+"t:pc_cards_running1":"Tarjetas activas: 1 tarjeta semanal contada",
+"t:upc_cost_btn":"Coste si sale",
+"t:upc_cost_title":"Coste si sale",
+"t:upc_cost_done":"Listo (Más rápido) {d} · {n} días",
+"t:upc_cost_note":"Planeado como si saliera hoy · no está en Presupuestos",
+"t:upc_cost_fail":"No se pudo calcular. Inténtalo más tarde."}

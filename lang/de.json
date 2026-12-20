@@ -4037,4 +4037,9 @@
 "t:pks1_lifetime":"Einmalig (Lebenslanges Limit)",
 "t:pca_wb_h":"Will kaufen",
 "t:pc_cards_running":"Laufende Karten: {c} Wochenkarten gezählt",
-"t:pc_cards_running1":"Laufende Karten: 1 Wochenkarte gezählt"}
+"t:pc_cards_running1":"Laufende Karten: 1 Wochenkarte gezählt",
+"t:upc_cost_btn":"Kosten, wenn es erscheint",
+"t:upc_cost_title":"Kosten, wenn es erscheint",
+"t:upc_cost_done":"Fertig (Am schnellsten) {d} · {n} Tage",
+"t:upc_cost_note":"Geplant, als wäre es heute da · nicht in Budgets",
+"t:upc_cost_fail":"Konnte nicht berechnet werden. Versuche es später erneut."}
