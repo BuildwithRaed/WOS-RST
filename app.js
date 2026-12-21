@@ -2514,10 +2514,12 @@ const T = {
   hp_from_d: { en: "from {d}" },
   hp_col_hero: { en: "Hero" },
   hp_col_own: { en: "Own" },
-  hp_col_general: { en: "General" },
+  hp_col_general: { en: "Shared" },
+  hp_src_general: { en: "General" },
+  hp_src_wheel: { en: "Lucky Wheel" },
   hp_col_need: { en: "Need" },
   hp_col_short: { en: "Short" },
-  hp_gen_foot: { en: "* General = Mythic General shards + the ones the Marks of Valor give." },
+  hp_gen_foot: { en: "* Shared = Mythic General shards, the ones Marks of Valor give, and Lucky Wheel shards (only the hero on the wheel)." },
   hp_lw_all_skip: { en: "All maxed → skipped" },
   hp_lw_notgt: { en: "no target → skipped" },
   hp_bx_widgets: { en: "Hero widgets" },
@@ -13561,12 +13563,12 @@ function heroShardPlan({ heroes, roster, playerHeroes, starRows, bp, targets, ex
     const star = Math.min(5, Math.floor(v)), sub = Math.min(6, Math.round((v - star) * 10));
     const step = Math.min(30, star * 6 + sub);
     const tStep = heroTargetStep(T, step);
-    // A hero not unlocked yet (not in the roster, no saved stars) takes HERO_UNLOCK_SHARDS
-    // shards before its first star step, but only the Gen's Hall of Heroes hero has to
-    // buy them; the other new heroes are unlocked free (Lucky Wheel / events).
-    // Natalia / Jeronimo (VIP packs only) need it too.
+    // A hero at 0 stars counts as not unlocked yet (owner, 21 Dec 2026: also with a
+    // saved 0★ row or in a roster slot) and takes HERO_UNLOCK_SHARDS shards before its
+    // first star step, but only the Gen's Hall of Heroes hero has to buy them; the other
+    // new heroes are unlocked free (Lucky Wheel / events). Natalia / Jeronimo (VIP packs only) need it too.
     const isHall = HALL_OF_HEROES_HERO[Number(hero.generation)] === hero.name || vipPackHero(hero.name);
-    const unlock = isHall && !inRoster && !ph && !sp && tStep > step ? HERO_UNLOCK_SHARDS : 0;
+    const unlock = isHall && step === 0 && tStep > step ? HERO_UNLOCK_SHARDS : 0;
     let need = unlock;
     const cum = {}; // shards from now to each whole star (mini targets)
     for (let k = step + 1; k <= tStep; k++) { need += heroShardStepCost(costByGen, hero.generation, k); if (k % 6 === 0) cum[k / 6] = need; }
@@ -16566,7 +16568,12 @@ async function heroesBpFill(seq) {
   rows.forEach((r) => { if (r.rarity !== "Legendary" && r.fromGeneral > 0) { const n = `${r.hero.name} Shards`, g = HERO_GENERAL_SHARD[r.rarity]; got[n] = (got[n] || 0) + r.fromGeneral; gotGen[n] = (gotGen[n] || 0) + r.fromGeneral; used[g] = (used[g] || 0) + r.fromGeneral; } });
   const per = (r, kind) => {
     const n = `${r.hero.name} ${kind === "s" ? "Shards" : "Widgets"}`, need = kind === "s" ? r.need : r.wNeed, have = num(n);
-    return { r, n, need, have, gen: Math.round(Math.min(got[n] || 0, Math.max(0, need - have))), short: Math.max(0, Math.round(need - have - (got[n] || 0))) };
+    // Where the shared part comes from (owner, 21 Dec 2026): General shards (incl. the ones Marks of
+    // Valor give) and / or Lucky Wheel chips (only the hero the plan gives a wheel).
+    const src = new Set();
+    tr.forEach((x) => { if (x.to !== n || !(x.getQty > 0.5)) return; const f = x.from === MOV_OLD ? "Marks of Valor" : x.from; if (/General Hero Shard$|^Marks of Valor$/.test(f)) src.add("gen"); else if (f === "Lucky Chip") src.add("lw"); });
+    if (kind === "s" && r.rarity !== "Legendary" && r.fromGeneral > 0) src.add("gen");
+    return { r, n, need, have, src, gen: Math.round(Math.min(got[n] || 0, Math.max(0, need - have))), short: Math.max(0, Math.round(need - have - (got[n] || 0))) };
   };
   const sum = (list) => ({ need: list.reduce((a, x) => a + x.need, 0), have: list.reduce((a, x) => a + x.have, 0), short: list.reduce((a, x) => a + x.short, 0), list });
   const SH = sum(shR.map((r) => per(r, "s"))), WD = sum(wdR.map((r) => per(r, "w")));
@@ -16749,10 +16756,17 @@ function heroesShardSheet() {
   if (!P) return;
   const G = P.SH, own = G.have, gen = G.list.reduce((a, x) => a + x.gen, 0);
   const N = (v) => esc(bsNbNum(Math.round(v)));
+  // Grey source line under each Shared number: General picture "General", Lucky Chip "Lucky Wheel".
+  const srcHtml = (x) => {
+    const parts = [];
+    if (x.src && x.src.has("gen")) { const ic = bpIcon({ name: HERO_GENERAL_SHARD[x.r.rarity] || "Mythic General Hero Shard" }); parts.push(`${ic ? `<img src="${esc(ic)}" alt="" />` : ""}${esc(t("hp_src_general"))}`); }
+    if (x.src && x.src.has("lw")) { const ic = bpIcon({ name: "Lucky Chip" }); parts.push(`${ic ? `<img src="${esc(ic)}" alt="" />` : ""}${esc(t("hp_src_wheel"))}`); }
+    return parts.length ? `<small class="hpt-src">${parts.join(" + ")}</small>` : "";
+  };
   const rowHtml = (x) => {
     const h = x.r.hero, nt = heroNowTgt(h, HEROES_DATA);
     const sub = `${x.r.unlock > 0 && x.r.step === 0 ? t("hp_unlock") : heroStepText(nt.s)} → ${nt.ts / 6}★`;
-    return `<tr data-hpsr="${esc(h.id)}"><td><span class="hpt-h">${heroShardPicHtml(h, "hpt-p")}<span><b>${esc(dataName(h.name))}</b><small>${esc(sub)}</small></span></span></td><td>${N(x.have)}</td><td class="g">${N(x.gen)}</td><td>${N(x.need)}</td><td>${x.short > 0 ? `<b class="bad">${N(x.short)}</b>` : `<b class="good">&#10003;</b>`}</td></tr>`;
+    return `<tr data-hpsr="${esc(h.id)}"><td><span class="hpt-h">${heroShardPicHtml(h, "hpt-p")}<span><b>${esc(dataName(h.name))}</b><small>${esc(sub)}</small></span></span></td><td>${N(x.have)}</td><td class="g">${N(x.gen)}${x.gen > 0 ? srcHtml(x) : ""}</td><td>${N(x.need)}</td><td>${x.short > 0 ? `<b class="bad">${N(x.short)}</b>` : `<b class="good">&#10003;</b>`}</td></tr>`;
   };
   const gens = [...new Set(G.list.map((x) => Number(x.r.hero.generation) || 0))].sort((a, b) => b - a);
   const body = gens.map((g) => { const no = heroGenNotOut(g); return `<tr class="hpt-gh"><td colspan="3">${esc(t("hp_gen").replace("{g}", g))}</td><td colspan="2" class="o">${no ? esc(t("hp_out").replace("{d}", heroGenNotOutShort(no) || "")) : ""}</td></tr>${G.list.filter((x) => (Number(x.r.hero.generation) || 0) === g).map(rowHtml).join("")}`; }).join("");
@@ -17327,12 +17341,12 @@ async function vipHeroTrack(name) {
 }
 // Packs page "done" marks (like a passed trigger pack): the Natalia Reward Pack
 // once Natalia is unlocked (same rule as the shard plan: Heroes Special Skills
-// stars > 0, a player_heroes row or a roster slot), each VIP pack hero's VIP
+// stars > 0 or a player_heroes row above 0★), each VIP pack hero's VIP
 // Packs once that hero is maxed (5★, the higher of both star values).
 // vipHeroesCheck() fills the row / roster part (the Packs page awaits it).
 let VIP_TRACK = null; // { user, by: { hero: vipHeroTrack result } }
 function vipTrackOf(name) { return VIP_TRACK && VIP_TRACK.user === USER_ID ? VIP_TRACK.by[name] || null : null; }
-function vipFirstBuyDone() { const tr = vipTrackOf(VIP_FIRST_BUY_HERO); return vipSpecialStars(VIP_FIRST_BUY_HERO) > 0 || !!(tr && (tr.row || tr.inRoster)); }
+function vipFirstBuyDone() { const tr = vipTrackOf(VIP_FIRST_BUY_HERO); return vipSpecialStars(VIP_FIRST_BUY_HERO) > 0 || !!(tr && tr.row && Number(tr.row.current_stars) > 0); }
 // Heroes Special Skills saved Natalia / Jeronimo at `stars`: their player_heroes
 // row follows (step = stars × 6, up or down; a row already on that whole star keeps
 // its pieces). Only for a hero the person tracks: a row exists, or it sits in a
