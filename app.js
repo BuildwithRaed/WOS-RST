@@ -13561,12 +13561,12 @@ function heroShardPlan({ heroes, roster, playerHeroes, starRows, bp, targets, ex
     const star = Math.min(5, Math.floor(v)), sub = Math.min(6, Math.round((v - star) * 10));
     const step = Math.min(30, star * 6 + sub);
     const tStep = heroTargetStep(T, step);
-    // A hero not unlocked yet (not in the roster, no saved stars) takes HERO_UNLOCK_SHARDS
-    // shards before its first star step, but only the Gen's Hall of Heroes hero has to
-    // buy them; the other new heroes are unlocked free (Lucky Wheel / events).
-    // Natalia / Jeronimo (VIP packs only) need it too.
+    // A hero at 0 stars counts as not unlocked yet (owner, 21 Dec 2026: also with a
+    // saved 0★ row or in a roster slot) and takes HERO_UNLOCK_SHARDS shards before its
+    // first star step, but only the Gen's Hall of Heroes hero has to buy them; the other
+    // new heroes are unlocked free (Lucky Wheel / events). Natalia / Jeronimo (VIP packs only) need it too.
     const isHall = HALL_OF_HEROES_HERO[Number(hero.generation)] === hero.name || vipPackHero(hero.name);
-    const unlock = isHall && !inRoster && !ph && !sp && tStep > step ? HERO_UNLOCK_SHARDS : 0;
+    const unlock = isHall && step === 0 && tStep > step ? HERO_UNLOCK_SHARDS : 0;
     let need = unlock;
     const cum = {}; // shards from now to each whole star (mini targets)
     for (let k = step + 1; k <= tStep; k++) { need += heroShardStepCost(costByGen, hero.generation, k); if (k % 6 === 0) cum[k / 6] = need; }
@@ -17327,12 +17327,12 @@ async function vipHeroTrack(name) {
 }
 // Packs page "done" marks (like a passed trigger pack): the Natalia Reward Pack
 // once Natalia is unlocked (same rule as the shard plan: Heroes Special Skills
-// stars > 0, a player_heroes row or a roster slot), each VIP pack hero's VIP
+// stars > 0 or a player_heroes row above 0★), each VIP pack hero's VIP
 // Packs once that hero is maxed (5★, the higher of both star values).
 // vipHeroesCheck() fills the row / roster part (the Packs page awaits it).
 let VIP_TRACK = null; // { user, by: { hero: vipHeroTrack result } }
 function vipTrackOf(name) { return VIP_TRACK && VIP_TRACK.user === USER_ID ? VIP_TRACK.by[name] || null : null; }
-function vipFirstBuyDone() { const tr = vipTrackOf(VIP_FIRST_BUY_HERO); return vipSpecialStars(VIP_FIRST_BUY_HERO) > 0 || !!(tr && (tr.row || tr.inRoster)); }
+function vipFirstBuyDone() { const tr = vipTrackOf(VIP_FIRST_BUY_HERO); return vipSpecialStars(VIP_FIRST_BUY_HERO) > 0 || !!(tr && tr.row && Number(tr.row.current_stars) > 0); }
 // Heroes Special Skills saved Natalia / Jeronimo at `stars`: their player_heroes
 // row follows (step = stars × 6, up or down; a row already on that whole star keeps
 // its pieces). Only for a hero the person tracks: a row exists, or it sits in a
