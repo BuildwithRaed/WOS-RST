@@ -7053,6 +7053,8 @@ span.mk.mk svg{flex:none}
   table.hpt th:first-child, table.hpt td:first-child{ text-align:start; }
   table.hpt td{ padding:8px 4px; text-align:end; border-bottom:1px solid var(--line); color:var(--frost); font-variant-numeric:tabular-nums; }
   table.hpt td.g{ color:var(--amber); font-weight:700; }
+  table.hpt .hpt-src{ display:flex; align-items:center; justify-content:flex-end; gap:3px; margin-top:2px; font-size:10.5px; font-weight:500; color:var(--muted); white-space:nowrap; }
+  table.hpt .hpt-src img{ width:13px; height:13px; object-fit:contain; }
   table.hpt tr[data-hpsr]{ cursor:pointer; }
   table.hpt .hpt-h{ display:flex; align-items:center; gap:7px; }
   table.hpt .hpt-h > span{ display:flex; flex-direction:column; min-width:0; }
