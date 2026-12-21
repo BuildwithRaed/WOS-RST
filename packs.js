@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy packs.min.js (tools/stamp.js).
-window.PACKS_BUILD = "0a64f21e80";
+window.PACKS_BUILD = "ef4c9fa8c5";
 
 // A one-time flag ("…_seeded"): like loadCalcState, but a failed read counts
 // as "already done", so a network error can never make the Packs pages
@@ -6640,6 +6640,7 @@ async function packAddPresets(existingTables) {
     let saved;
     try { [saved] = await sb(`pack_tables`, { method: "POST", body: JSON.stringify({ user_id: USER_ID, ...payload }) }); }
     catch (err) { toast("Couldn't add preset tables", true); break; }
+    if (!saved || saved.id == null) break;
     PACK_LINKS[String(saved.id)] = { pages: p.link.pages || [], priceCol: 0, cols: {}, sequential: !!p.link.sequential, option: !!p.link.option, colOptions: !!p.link.colOptions, choice: false, reset: p.link.reset, group: p.group, currency: "USD", buys: 1 };
     have.add(key); added++;
   }

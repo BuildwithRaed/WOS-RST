@@ -1985,7 +1985,6 @@
 "t:pkb_dates_empty":"Tidak ada paket di sini dengan tanggal sendiri untuk diatur.",
 "t:pkb_ng_sub_set":"Atur tanggal",
 "t:hg_page_desc":"Tiap bagian punya Mastery (0–20) dan Enhance (0–200). Mastery melipatgandakan stat Enhance bagian itu; Enhance 120 / 160 / 200 menambah ATK dan DEF. Ketuk bagian untuk mengubah levelnya.",
-"t:hg_troop_stats":"Stat {troop}",
 "t:hg_pieces":"Bagian",
 "t:hg_mastery":"Mastery",
 "t:hg_enhance":"Enhance",

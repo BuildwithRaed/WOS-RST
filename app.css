@@ -8313,3 +8313,91 @@ img.hpo{ border-radius:0 !important; object-fit:contain !important; background:n
 .upc .upc-done{ font-size:13px; font-weight:700; color:var(--good); margin:2px 0 2px; }
 .upc .upc-note{ font-size:12px; margin:2px 0 4px; }
 .upc .upc-list{ max-block-size:40vh; overflow-y:auto; overscroll-behavior:contain; }
+/* PC layout fixes (step 210). */
+/* T12 / T11 / Research Center troop tabs: the troop switch look (rounded track, the picked troop a solid pill in its colour). */
+.t12x-tabs.plx-trs{ gap:4px; }
+.t12x-tabs.plx-trs button{ border-radius:10px; font-weight:700; }
+.t12x-tabs.plx-trs button.on{ background:var(--tc, var(--ice)); color:#0f141b; box-shadow:none; }
+.t12x-tabs.plx-trs button.on small{ opacity:.8; }
+.cgw-pcx{ display:none; }
+/* Every rule here is PC only (> 900 px), so phones stay the same. */
+@media (min-width: 901px){
+  /* Side "buy" card: Trades and Pack cost are plain cards, not a card inside a card. */
+  .t12x-buy:not(.cg-open){ padding:0; border:0; background:none; box-shadow:none; }
+  .t12x-buy:not(.cg-open) .pc-card{ margin-top:0; }
+  .t12x-buy:not(.cg-open) [data-buybody] > div:has(> .pc-card) ~ div > .pc-card{ margin-top:12px; }
+  /* The two columns start at the same height. */
+  .t12x-main > .t12x-need + .plx-stats-top, .t12x-main > .t12x-need + .plx-pin-ph + .plx-tsw{ margin-top:0; }
+  /* One "TROOPS STATS" title look (Chief Gear's) on the stats cards. */
+  .hg-stc > .t12x-title, .t12x-main > .plx-stats-top.xh > .t12x-title, .plx-tsw-t{ font-size:11.5px; font-weight:800; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); }
+  .plx-tsw-t{ margin:2px 4px 8px; }
+  .plx-tsw.is-pinned .plx-tsw-t{ display:none; }
+  /* Hide on PC: the ▴ square at the end of the stats card's title; folded, the side Backpack card keeps only its title row. */
+  .g1-pct{ display:flex; align-items:center; gap:6px; }
+  .g1-pct > .g1-pcf{ margin-inline-start:auto; letter-spacing:0; text-transform:none; }
+  .xh-leg + .g1-pcf{ flex:none !important; align-self:center; margin-inline-start:10px; }
+  .t12x.g1-pcfolded .t12x-side .t12x-amts > [id] > :is(.bs-foot, :has(.bs-foot)) ~ :is(*, #expertsInventory){ display:none !important; }
+  /* Heroes Gears: the normal gap between the stats card and the pieces card. */
+  .hg-stc + .heroGearTracks, .hg-stc + #heroGearTracks{ margin-top:12px; }
+  /* Experts / Pets: no cut peek of the next card; the card fills the column (dots / swipe stay). */
+  .pkw.crs .pkw-pk{ display:none; }
+  .pkw.crs + *{ margin-inline:0; }
+  /* Narrow pages sit in the middle of the screen. */
+  .bn-pg, .ab-wrap, .tl-top, .tl{ margin-inline:auto; }
+  #content:has(> .tl) > .page-head{ max-width:760px; margin-inline:auto; }
+  #content:has(> .ab-wrap) > .page-head{ max-width:620px; margin-inline:auto; }
+  /* Set all window: Cancel / Apply always in sight. */
+  .sal-sheet .gs-foot{ position:sticky; bottom:-18px; z-index:2; margin-bottom:-18px; padding:10px 0 18px; background:var(--panel); border-top:1px solid var(--line); }
+  /* Piece windows (Chief Gear, Chief Charm): a ✕ on PC (phones swipe them down). */
+  .cgw-pcx{ display:inline-flex; align-items:center; justify-content:center; flex:none; margin-inline-start:6px; }
+  /* Packs: titles on two lines; the chip bar as wide as the cards. */
+  .pkl-cm > b{ white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .pkl-barw{ margin:0; }
+  .pkl-bar:not(.is-pinned){ border-radius:12px; }
+  /* Best upgrades: "ranked by …" sits by the title, the (i) at the end. */
+  .adv-lh{ justify-content:flex-start; column-gap:10px; }
+  .adv-lh > :last-child:not(span):not(small){ margin-inline-start:auto; }
+  /* My Purchases: no empty divider while the suggestions box is empty. */
+  .pur-sug-in:empty + .pur-b1-chk{ border-top:0; }
+  /* Trades calculator: the item lists show their names. */
+  .t12x-side .trd-calc{ display:grid; grid-template-columns:60px minmax(0, 1fr); align-items:center; gap:6px 8px; }
+  .t12x-side .trd-calc input{ grid-column:1; grid-row:1; }
+  .t12x-side .trd-calc .trd-res{ grid-column:2; grid-row:1; }
+  .t12x-side .trd-calc .trd-dd{ grid-column:2; }
+  .t12x-side .trd-calc .trd-dd:nth-of-type(1){ grid-row:2; }
+  .t12x-side .trd-calc .trd-ar{ grid-column:1; grid-row:3; justify-self:center; }
+  .t12x-side .trd-calc .trd-dd ~ .trd-dd{ grid-row:3; }
+  /* Side Backpack boxes: four across when there are four. */
+  .t12x-side .t12x-amts .bs-tiles:has(> :nth-child(4):last-child){ grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; }
+  .t12x-side .t12x-amts .bs-tiles:has(> :nth-child(4):last-child) > .bs-tile{ padding-inline:1px; }
+  .t12x-side .t12x-amts .bs-tiles:has(> :nth-child(4):last-child) > .bs-tile :is(.bs-need, .bs-st){ font-size:9.5px; letter-spacing:-.3px; white-space:nowrap; }
+  /* Heroes page: Backpack boxes at the normal size, wrapping; Pack cost / Trades open as a window. */
+  .hp-bpc .bs-tiles.hp-one{ flex-wrap:wrap; overflow:visible; }
+  .hp-bpc .hp-one .hp-bx{ flex:0 0 96px; width:96px; }
+  .hp-bpc .bs-foot{ display:flex; align-items:center; gap:6px; }
+  .hp-bpc .bs-foot > span:first-child{ margin-inline-end:auto; }
+  .hp-bpc .bs-foot .plx-bpb{ display:flex; gap:6px; width:auto; margin:0; }
+  .hp-bpc .bs-foot .plx-bpb .cg-bpbtn{ height:32px; min-height:32px; padding:0 10px; font-size:12px; white-space:nowrap; }
+  .hp-t:not(:has(.t12x-buy [id$="_trades"]:not(:empty))) [data-plxsheet="trades"]{ display:none; }
+  .hp-t .t12x-buy:not(.cg-open){ display:none; }
+  .hp-t .t12x-buy.cg-open{ display:block; position:fixed; left:50%; top:50%; transform:translate(-50%, -50%); width:min(620px, calc(100vw - 32px)); max-height:84vh; overflow-y:auto; z-index:61; margin:0; box-shadow:0 12px 40px rgba(0,0,0,.55); }
+  .hp-t .t12x-buy.cg-open .cg-sh-h{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
+  .hp-t .t12x-buy.cg-open .cg-sh-h b{ font-size:16px; }
+  .hp-t .t12x-buy.cg-open .pc-card{ margin-top:0; }
+  .hp-t .t12x-buy.cg-open[data-cgshow="packs"] .pc-head, .hp-t .t12x-buy.cg-open[data-cgshow="trades"] .trd-title{ display:none; }
+  .hp-t .t12x-buy.cg-open .pc-card{ padding:0; border:0; background:none; }
+  .hp-t .t12x-buy.cg-open[data-cgshow="packs"] [id$="_trades"], .hp-t .t12x-buy.cg-open[data-cgshow="trades"] [id$="_packs"]{ display:none; }
+}
+/* PC top menu = the phone Hub's grouping (#topnavPc, drawn from #topnavGroups). */
+#topnavPc{ display:none; }
+@media (min-width:1000px){
+  #topnavGroups{ display:none !important; }
+  #topnavPc{ display:flex; }
+}
+.tn-pc .tn-sub{ margin:8px 10px 4px; padding-top:8px; border-top:1px solid var(--line); font-size:11px; font-weight:800; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); }
+.tn-pc .tn-pr{ display:flex; align-items:center; gap:6px; margin-bottom:2px; }
+.tn-pc .tn-pr > button{ flex:1 1 auto; min-width:0; margin-bottom:0; }
+.tn-pc .tn-chips{ display:flex; gap:4px; flex:none; }
+.tn-pc .topnav-dropdown .tn-chips button{ width:auto; margin:0; padding:4px 9px; border:1px solid var(--line); border-radius:999px; font-size:12px; white-space:nowrap; }
+.tn-pc .topnav-dropdown .tn-chips button.active{ border-color:rgba(111,211,242,.5); }
+.tn-pc .topnav-dropdown{ min-width:230px; }

@@ -1985,7 +1985,6 @@
 "t:pkb_dates_empty":"Không có gói nào ở đây cần tự đặt ngày.",
 "t:pkb_ng_sub_set":"Đặt ngày",
 "t:hg_page_desc":"Mỗi món có Tinh Thông (0–20) và Cường hóa (0–200). Tinh Thông nhân chỉ số Cường hóa của món; Cường hóa 120 / 160 / 200 thêm Tấn công và Phòng thủ. Chạm một món để đổi cấp.",
-"t:hg_troop_stats":"Chỉ số {troop}",
 "t:hg_pieces":"Món",
 "t:hg_mastery":"Tinh Thông",
 "t:hg_enhance":"Cường hóa",

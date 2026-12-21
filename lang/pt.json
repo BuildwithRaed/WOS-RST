@@ -1985,7 +1985,6 @@
 "t:pkb_dates_empty":"Nenhum pacote aqui tem data própria para definir.",
 "t:pkb_ng_sub_set":"Definir a data",
 "t:hg_page_desc":"Cada peça tem Maestria (0–20) e Aprimoramento (0–200). A Maestria multiplica o atributo de Aprimoramento da peça; Aprimoramento 120 / 160 / 200 adiciona ATQ e DEF. Toque numa peça para mudar os níveis.",
-"t:hg_troop_stats":"Atributos de {troop}",
 "t:hg_pieces":"Peças",
 "t:hg_mastery":"Maestria",
 "t:hg_enhance":"Aprimorar",

@@ -1986,7 +1986,6 @@
 "t:pkb_dates_empty":"Aucun pack ici n'a sa propre date à régler.",
 "t:pkb_ng_sub_set":"Régler la date",
 "t:hg_page_desc":"Chaque pièce a Maîtrise (0–20) et Amélioration (0–200). La Maîtrise multiplie la stat d'Amélioration de la pièce ; Amélioration 120 / 160 / 200 ajoute ATQ et DÉF. Touchez une pièce pour changer ses niveaux.",
-"t:hg_troop_stats":"Stats {troop}",
 "t:hg_pieces":"Pièces",
 "t:hg_mastery":"Maîtrise",
 "t:hg_enhance":"Amélioration",

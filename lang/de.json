@@ -1986,7 +1986,6 @@
 "t:pkb_dates_empty":"Kein Paket hier hat ein eigenes Datum zum Festlegen.",
 "t:pkb_ng_sub_set":"Datum festlegen",
 "t:hg_page_desc":"Jedes Teil hat Meisterschaft (0–20) und Verbessern (0–200). Meisterschaft vervielfacht den Verbessern-Wert des Teils; Verbessern 120 / 160 / 200 gibt ANG und VER. Tippe auf ein Teil, um seine Stufen zu ändern.",
-"t:hg_troop_stats":"{troop}-Werte",
 "t:hg_pieces":"Teile",
 "t:hg_mastery":"Meisterschaft",
 "t:hg_enhance":"Verbessern",
