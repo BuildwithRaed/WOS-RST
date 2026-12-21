@@ -4,7 +4,7 @@
 // its functions and variables join app.js's. Only names used by these pages alone
 // live here; anything another page (or admin.js / scan.js / the planner worker) uses
 // stays in app.js. The site loads the packed copy gallery.min.js (tools/stamp.js).
-window.GALLERY_BUILD = "28a7717641";
+window.GALLERY_BUILD = "50d7512529";
 
 // The Islands page's "Scan Storehouse": the same Scan, island screens only; Save
 // redraws the Islands page in place.
@@ -982,6 +982,8 @@ async function renderIslandGalleryMain() {
   const usesMarks = (s) => usesShards(s) && islShopPickable(s) && !!srcOf(s).marks;
   // Also in the Shining City shop (Glorious Tomes, monthly Shining City Pack event).
   const usesTomes = (s) => usesShards(s) && islShopPickable(s) && !!srcOf(s).shining;
+  // "Mark shop only": every copy is bought with Marks (never shards, Life Essence or free income).
+  const markOnly = (s) => usesMarks(s) && !!srcOf(s).markOnly;
   // A coin / tome on the picture of buildings sold in the Mark of Revival / Shining City shop.
   const MK_COIN = '<img src="icons/mark-of-revival.png" alt="" aria-hidden="true">';
   const TM_ICON = '<img src="icons/glorious-tome.png" alt="" aria-hidden="true">';
@@ -990,7 +992,7 @@ async function renderIslandGalleryMain() {
   const hasPlan = (s) => tracked(s) && srcOf(s).kind !== "none";
   const storeOf = (s) => Math.max(0, Math.floor(Number((ISL_SHARDS.store || {})[s.id]) || 0));
   // Shard buildings get Lv 1 elsewhere; shop / event buildings count that copy too.
-  const copiesOf = (s) => { const src = srcOf(s); return islCopiesBetween(lvOf(s), tgtOf(s), src.each, !(src.kind === "shop" && !src.price)); };
+  const copiesOf = (s) => { const src = srcOf(s); return islCopiesBetween(lvOf(s), tgtOf(s), src.each, !(src.kind === "shop" && !src.price) || !!src.markOnly); };
   const copiesLeft = (s) => Math.max(0, copiesOf(s) - storeOf(s));
   const perCopy = () => Number(ISL_RULES.perCopy) || 0;
   // One plan for the whole page (owner, 9 Nov 2026): every tracked building of every category
@@ -1060,10 +1062,17 @@ async function renderIslandGalleryMain() {
     const nEv = sc.known ? sc.starts.filter((d) => d <= capDay).length : 0;
     const cost = (k, x) => (k === "mk" ? srcOf(x).markPrice * (unit.mark != null ? unit.mark : Infinity) : tp * (unit.tome != null ? unit.tome : Infinity));
     const tm = new Map();
-    let evUsed = 0;
+    let evUsed = 0, moCopies = 0, moMarks = 0;
     all.filter((x) => usesMarks(x) || usesTomes(x)).forEach((x) => {
       const left0 = copiesLeft(x);
       if (!left0) return;
+      // Mark shop only: no free shards; every copy is Marks, up to the shop's limit.
+      if (markOnly(x)) {
+        const n = Math.min(left0, srcOf(x).markLimit);
+        if (n > 0) { mk.set(x.id, n); moCopies += n; moMarks += n * srcOf(x).markPrice; }
+        fin.set(x.id, left0 - n ? null : 0);
+        return;
+      }
       const left = left0 - (days != null ? takeFree(x, left0) : 0);
       const room = Math.max(0, pot - cum), free = days == null ? left : pc > 0 ? Math.min(left, Math.floor(room / pc + 1e-9)) : left;
       let rest = left - free;
@@ -1086,7 +1095,7 @@ async function renderIslandGalleryMain() {
     // Shards-only copies still short by the date: a shards need for the packs (only when a
     // pack used for Islands gives shards; else they stay "can't be reached").
     const shNeed = shOn && days != null && pc > 0 ? Math.min(cantSh, Math.floor(Math.max(0, islShardSupplyMax(capDays) - F) / pc)) * pc : 0;
-    const P = { days, tDay, noDate: !tDay0, capDays, capDay, pot, need: cum, fin, mk, marks, mkCopiesAll, tm, tmCopiesAll, tomes, evUsed, nEv, sc, cant, done: finDay(cum), cantDone: finDay(cum), cantSh, shNeed, free: F - fLeft, fromFree };
+    const P = { moCopies, moMarks, days, tDay, noDate: !tDay0, capDays, capDay, pot, need: cum, fin, mk, marks, mkCopiesAll, tm, tmCopiesAll, tomes, evUsed, nEv, sc, cant, done: finDay(cum), cantDone: finDay(cum), cantSh, shNeed, free: F - fLeft, fromFree };
     slot.P = P;
     return P;
   };
@@ -1152,13 +1161,13 @@ async function renderIslandGalleryMain() {
   const marksOf = (s) => mkCopies(s) * (usesMarks(s) ? srcOf(s).markPrice : 0);
   const tmCopies = (s) => (usesTomes(s) ? sharedPlan(true).tm.get(s.id) || 0 : 0);
   const tomesOf = (s) => tmCopies(s) * (Number(ISL_RULES.tomePrice) || 600);
-  const needOf = (s) => (usesShards(s) ? Math.max(0, copiesLeft(s) - mkCopies(s) - tmCopies(s) - (sharedPlan(true).fromFree.get(s.id) || 0)) * perCopy() : 0);
+  const needOf = (s) => (usesShards(s) && !markOnly(s) ? Math.max(0, copiesLeft(s) - mkCopies(s) - tmCopies(s) - (sharedPlan(true).fromFree.get(s.id) || 0)) * perCopy() : 0);
   // Pop-up line under the shards: the copies Marks / Tomes pay for (after the free shards).
   const tmLine = (s) => {
     const n = tmCopies(s);
     if (!n) return "";
     const lead = n === copiesLeft(s) && !mkCopies(s) ? " &rarr; " : ` + ${esc(t("isl_nb_copies").replace("{n}", n))} &rarr; `;
-    return `${lead}<b class="mk">${esc(t("isl_tm_after").replace("{m}", tomesOf(s).toLocaleString()))}</b>`;
+    return `${lead}<b class="isl-bmk">${esc(t("isl_tm_after").replace("{m}", tomesOf(s).toLocaleString()))}</b>`;
   };
   const mkLine = (s) => {
     if (!usesMarks(s)) return tmLine(s);
@@ -1167,7 +1176,7 @@ async function renderIslandGalleryMain() {
     const amt = mk * src.markPrice;
     const txt = t("isl_mk_after").replace("{m}", amt.toLocaleString());
     const lead = mk === copiesLeft(s) && !needOf(s) ? " &rarr; " : ` + ${esc(t("isl_nb_copies").replace("{n}", mk))} &rarr; `;
-    return `${lead}<b class="mk">${esc(txt)}</b>${tmLine(s)}${mk ? ` &middot; <button type="button" class="isl-mkb" data-islmkopen><span data-islmkprice>${plxPriceLabel("islands")}</span></button>` : ""}${copiesLeft(s) > src.markLimit ? `<br><span class="isl-mklim">${esc(t("isl_mk_over").replace("{n}", src.markLimit))}</span>` : ""}`;
+    return `${lead}<b class="isl-bmk">${esc(txt)}</b>${tmLine(s)}${mk ? ` &middot; <button type="button" class="isl-mkb" data-islmkopen><span data-islmkprice>${plxPriceLabel("islands")}</span></button>` : ""}${copiesLeft(s) > src.markLimit ? `<br><span class="isl-mklim">${esc(t("isl_mk_over").replace("{n}", src.markLimit))}</span>` : ""}`;
   };
   const essOf = (s) => (usesEssence(s) ? copiesLeft(s) * srcOf(s).price : 0);
   const ePS = () => islEssencePerShard();
@@ -1206,7 +1215,7 @@ async function renderIslandGalleryMain() {
     const st = storeOf(s) ? `<span class="nw"><span class="isl-sti">&#128230;</span>${storeOf(s)} &middot;</span> ` : "";
     const tail = ""; // no finish date on the cards (owner, 9 Nov 2026); the pop-up still has it
     const line = kind === "none" ? ""
-      : marksOf(s) || tomesOf(s) ? `<span class="isl-tsh mk two">${needOf(s) ? `<span class="nw">${st}${bidiNum(needOf(s).toLocaleString())} <img class="isl-im" src="icons/island-shard.png" alt="" aria-hidden="true">${tail} +</span>` : st}${[marksOf(s) ? ` <span class="nw"><img class="isl-mki" src="icons/mark-of-revival.png" alt="" /> ${bidiNum(marksOf(s) >= 10000 ? islK(marksOf(s)) : marksOf(s).toLocaleString())}</span>` : "", tomesOf(s) ? ` <span class="nw"><img class="isl-mki" src="icons/glorious-tome.png" alt="" /> ${bidiNum(tomesOf(s) >= 10000 ? islK(tomesOf(s)) : tomesOf(s).toLocaleString())}</span>` : ""].filter(Boolean).join(" +")}</span>`
+      : marksOf(s) || tomesOf(s) ? `<span class="isl-tsh isl-tmk two">${needOf(s) ? `<span class="nw">${st}${bidiNum(needOf(s).toLocaleString())} <img class="isl-im" src="icons/island-shard.png" alt="" aria-hidden="true">${tail} +</span>` : st}${[marksOf(s) ? ` <span class="nw"><img class="isl-mki" src="icons/mark-of-revival.png" alt="" /> ${bidiNum(marksOf(s) >= 10000 ? islK(marksOf(s)) : marksOf(s).toLocaleString())}</span>` : "", tomesOf(s) ? ` <span class="nw"><img class="isl-mki" src="icons/glorious-tome.png" alt="" /> ${bidiNum(tomesOf(s) >= 10000 ? islK(tomesOf(s)) : tomesOf(s).toLocaleString())}</span>` : ""].filter(Boolean).join(" +")}${markOnly(s) ? `<span class="isl-mot">${esc(t("isl_mo_name"))}</span>` : ""}</span>`
       : usesEssence(s) ? `<span class="isl-tsh ess${st ? " two" : ""}">${st}<span class="nw">${bidiNum(shortAmount(essOf(s)))} <img class="isl-im" src="icons/life-essence.png" alt="" aria-hidden="true">${tail}</span></span>`
       : kind === "shop" ? `<span class="isl-tsh${st ? " two" : ""}">${st}<span class="nw">${bidiNum(needOf(s).toLocaleString())} <img class="isl-im" src="icons/island-shard.png" alt="" aria-hidden="true">${tail}</span></span>`
       : `<span class="isl-tsh tag${st ? " two" : ""}">${st}${esc(t(kind === "event" ? "isl_tag_ev" : "isl_tag_rk").replace("{t}", evShort(evPlan(s).days)))}</span>`;
@@ -1239,13 +1248,16 @@ async function renderIslandGalleryMain() {
   const resultLine = () => {
     const P = sharedPlan(true), pc = perCopy();
     const day = (d) => esc(islDay(d).toLocaleDateString(undefined, { month: "short", year: "numeric", timeZone: "UTC" }));
-    if (!(P.need > 0)) return `<div class="isl-done ok">&#10003; ${esc(t("isl_box_none"))}</div>`;
+    if (!(P.need > 0) && !(P.moMarks > 0)) return `<div class="isl-done ok">&#10003; ${esc(t("isl_box_none"))}</div>`;
     if (P.days == null) return `<div class="isl-done">${P.done == null ? esc(t("isl_box_noinc")) : `${esc(t("isl_rs_done_c"))} <b>~${day(P.done)}</b> &middot; ${esc(t("isl_box_weeks").replace("{n}", Math.max(1, Math.ceil(P.done / 7))))}`}</div>`;
     // With no date the plan is "every target as soon as packs allow" (within the horizon).
     const by = esc(islDateShort(P.tDay) + (P.days > 300 ? ` ${P.tDay.getUTCFullYear()}` : "")), lead = (x) => (P.noDate ? esc(t("isl_rs_asap")) : esc(t("isl_rs_by").replace("{d}", x)));
     const capTxt = P.noDate ? day(P.capDays) : by;
     const lines = [];
-    if (P.marks > 0 || P.tomes > 0) lines.push(`<div class="isl-done am">${lead(by)}: <b>${bidiNum(((P.mkCopiesAll + P.tmCopiesAll) * pc).toLocaleString())}</b> ${esc(t("isl_rs_short"))} &rarr; ${[P.marks > 0 ? `<b>${bidiNum(P.marks.toLocaleString())}</b> ${esc(t("isl_mk_name"))}` : "", P.tomes > 0 ? `<b>${bidiNum(P.tomes.toLocaleString())}</b> ${esc(t("isl_tm_name"))}` : ""].filter(Boolean).join(" + ")} &middot; <button type="button" class="isl-mkb" data-islpc><span data-islmkprice>${plxPriceLabel("islands")}</span></button></div>`);
+    // "Mark shop only" buildings: their Marks on a line of their own (no shards were short).
+    const mkSh = P.marks - (P.moMarks || 0);
+    if (P.moMarks > 0) lines.push(`<div class="isl-done am">${lead(by)}: ${esc(t("isl_mo_rs")).replace("{m}", `<b>${bidiNum(P.moMarks.toLocaleString())}</b>`)} &middot; <button type="button" class="isl-mkb" data-islpc><span data-islmkprice>${plxPriceLabel("islands")}</span></button></div>`);
+    if (mkSh > 0 || P.tomes > 0) lines.push(`<div class="isl-done am">${lead(by)}: <b>${bidiNum(((P.mkCopiesAll - (P.moCopies || 0) + P.tmCopiesAll) * pc).toLocaleString())}</b> ${esc(t("isl_rs_short"))} &rarr; ${[mkSh > 0 ? `<b>${bidiNum(mkSh.toLocaleString())}</b> ${esc(t("isl_mk_name"))}` : "", P.tomes > 0 ? `<b>${bidiNum(P.tomes.toLocaleString())}</b> ${esc(t("isl_tm_name"))}` : ""].filter(Boolean).join(" + ")} &middot; <button type="button" class="isl-mkb" data-islpc><span data-islmkprice>${plxPriceLabel("islands")}</span></button></div>`);
     // Shards-only copies a shard pack can cover (a pack used for Islands gives shards).
     const buySh = P.shNeed > 0 ? Math.round(P.shNeed / pc) : 0;
     if (buySh > 0) lines.push(`<div class="isl-done am">${lead(by)}: ${esc(t("isl_rs_sh_buy").replace("{n}", buySh.toLocaleString()).replace("{s}", P.shNeed.toLocaleString()))} &middot; <button type="button" class="isl-mkb" data-islpc><span data-islmkprice>${plxPriceLabel("islands")}</span></button></div>`);
@@ -1508,7 +1520,7 @@ async function renderIslandGalleryMain() {
     pop.setAttribute("aria-label", s.name);
     pop.innerHTML = `<span class="sg-pop-ar"></span><div class="sg-pop-h">${s.image_url ? `<img class="isl-pic" src="${esc(s.image_url)}" alt="" />` : ""}<b>${esc(s.name)}</b><span class="isl-chip" data-popchip hidden></span><span data-popbn></span></div>
       <div class="sg-pop-bt"><button type="button" class="sg-pop-sm" data-ipset="0" aria-label="${esc(t("sg_not_built"))}">0</button><button type="button" class="sg-pop-pm" data-ipstep="-1" aria-label="&#8722;">&#8722;</button><span class="sg-pop-num" data-popnum aria-live="polite"></span><button type="button" class="sg-pop-pm" data-ipstep="1" aria-label="+">+</button><button type="button" class="sg-pop-mx" data-ipset="max">${esc(t("sg_max"))}</button></div>
-      ${tracked(s) ? `<div class="isl-tg"><span class="l">${esc(t("isl_target"))}</span><button type="button" class="sg-pop-pm" data-iptg="-1" aria-label="&#8722;">&#8722;</button><span class="n" data-poptg aria-live="polite"></span><button type="button" class="sg-pop-pm" data-iptg="1" aria-label="+">+</button><button type="button" class="sg-pop-mx" data-iptg="max">${esc(t("sg_max"))}</button></div><div class="isl-tg isl-store" data-popstw hidden><span class="l2">&#128230; ${esc(t("isl_store"))}<small>${esc(t("isl_store_d"))}</small></span><button type="button" class="sg-pop-pm" data-ipst="-1" aria-label="&#8722;">&#8722;</button><span class="n" data-popst aria-live="polite"></span><button type="button" class="sg-pop-pm" data-ipst="1" aria-label="+">+</button></div><div class="isl-get" data-popget hidden>${esc(t("isl_get_first"))}</div><div class="isl-need" data-popneed></div>${IS_OWNER && !islIsMythic(s) && s.category === ISL_SHOP_CAT ? `<div class="isl-src"><div class="isl-osl">${esc(t("isl_owner_set"))}</div><label data-ippricew><span>${esc(t("isl_src_price_s"))}</span><input type="number" inputmode="numeric" min="0" step="500" data-ipprice /></label></div>` : ""}${IS_OWNER && islIsMythic(s) ? `<div class="isl-src"><div class="isl-osl">${esc(t("isl_owner_set"))}</div><label><span>${esc(t("isl_src"))}</span><select class="keep-w" data-ipsrc><option value="shop">${esc(t("isl_src_shop"))}</option><option value="event">${esc(t("isl_src_event"))}</option><option value="ranked">${esc(t("isl_src_ranked"))}</option></select></label><label data-ipsrceachw><span>${esc(t("isl_src_each"))}</span><span class="isl-eachr"><select class="keep-w" data-ipsrceach><option value="0">${esc(t("isl_src_table"))}</option><option value="1">${esc(t("isl_src_same"))}</option></select><input type="number" inputmode="numeric" min="1" max="99" data-ipsrceachn hidden /></span></label><label data-ippricew><span>${esc(t("isl_src_price_s"))}</span><input type="number" inputmode="numeric" min="0" step="500" data-ipprice /></label><div class="isl-dt" data-ipsrcev hidden><div class="isl-dl">${esc(t("isl_dates_from"))}</div><div class="isl-seg"><button type="button" data-ipdates="pack">${esc(t("isl_dates_pack"))}</button><button type="button" data-ipdates="own">${esc(t("isl_dates_own"))}</button></div>
+      ${tracked(s) ? `<div class="isl-tg"><span class="l">${esc(t("isl_target"))}</span><button type="button" class="sg-pop-pm" data-iptg="-1" aria-label="&#8722;">&#8722;</button><span class="n" data-poptg aria-live="polite"></span><button type="button" class="sg-pop-pm" data-iptg="1" aria-label="+">+</button><button type="button" class="sg-pop-mx" data-iptg="max">${esc(t("sg_max"))}</button></div><div class="isl-tg isl-store" data-popstw hidden><span class="l2">&#128230; ${esc(t("isl_store"))}<small>${esc(t("isl_store_d"))}</small></span><button type="button" class="sg-pop-pm" data-ipst="-1" aria-label="&#8722;">&#8722;</button><span class="n" data-popst aria-live="polite"></span><button type="button" class="sg-pop-pm" data-ipst="1" aria-label="+">+</button></div><div class="isl-get" data-popget hidden>${esc(t("isl_get_first"))}</div><div class="isl-need" data-popneed></div>${IS_OWNER && !islIsMythic(s) && s.category === ISL_SHOP_CAT ? `<div class="isl-src"><div class="isl-osl">${esc(t("isl_owner_set"))}</div><label data-ippricew><span>${esc(t("isl_src_price_s"))}</span><input type="number" inputmode="numeric" min="0" step="500" data-ipprice /></label></div>` : ""}${IS_OWNER && islIsMythic(s) ? `<div class="isl-src"><div class="isl-osl">${esc(t("isl_owner_set"))}</div><label><span>${esc(t("isl_src"))}</span><select class="keep-w" data-ipsrc><option value="shop">${esc(t("isl_src_shop"))}</option><option value="event">${esc(t("isl_src_event"))}</option><option value="ranked">${esc(t("isl_src_ranked"))}</option><option value="mark">${esc(t("isl_mo_name"))}</option></select></label><div class="isl-mon" data-ipmon hidden>${esc(t("isl_mo_note"))}</div><label data-ipmpw hidden><span>${esc(t("isl_mo_price"))}</span><input type="number" inputmode="numeric" min="1" step="10" data-ipmp /></label><label data-ipsrceachw><span>${esc(t("isl_src_each"))}</span><span class="isl-eachr"><select class="keep-w" data-ipsrceach><option value="0">${esc(t("isl_src_table"))}</option><option value="1">${esc(t("isl_src_same"))}</option></select><input type="number" inputmode="numeric" min="1" max="99" data-ipsrceachn hidden /></span></label><label data-ippricew><span>${esc(t("isl_src_price_s"))}</span><input type="number" inputmode="numeric" min="0" step="500" data-ipprice /></label><div class="isl-dt" data-ipsrcev hidden><div class="isl-dl">${esc(t("isl_dates_from"))}</div><div class="isl-seg"><button type="button" data-ipdates="pack">${esc(t("isl_dates_pack"))}</button><button type="button" data-ipdates="own">${esc(t("isl_dates_own"))}</button></div>
         <div class="isl-dpk" data-ipdpk hidden><div class="isl-dl">${esc(t("isl_dates_pick"))}</div><select class="keep-w" data-ippack></select><div class="isl-dsm" data-ippacknote></div></div>
         <div class="isl-dow"><label data-ipdown hidden><span>${esc(t("isl_dates_next"))}</span><input type="date" class="keep-w" data-ipnext /></label></div></div><label data-ipsrcev hidden><span>${esc(t("isl_src_choices"))}</span><input type="text" inputmode="numeric" autocomplete="off" data-ipsrcch /></label></div>` : ""}` : ""}${!tracked(s) && islIsLight(s) ? `<div class="isl-tg"><span class="l">${esc(t("isl_target"))}</span><button type="button" class="sg-pop-pm" data-iptg="-1" aria-label="&#8722;">&#8722;</button><span class="n" data-poptg aria-live="polite"></span><button type="button" class="sg-pop-pm" data-iptg="1" aria-label="+">+</button><button type="button" class="sg-pop-mx" data-iptg="max">${esc(t("sg_max"))}</button></div><div class="isl-need" data-popneed></div>` : ""}
       <div class="isl-wb" data-popwb hidden></div>
@@ -1521,9 +1533,10 @@ async function renderIslandGalleryMain() {
       pop.querySelector("[data-popnum]").innerHTML = `${lv}<small> / ${mx}</small>`;
       // Event / ranked: a chip beside the name, and the bonus without its max so both fit.
       const kd = tracked(s) ? srcOf(s).kind : "none", chip = pop.querySelector("[data-popchip]");
-      chip.hidden = kd !== "event" && kd !== "ranked";
-      chip.className = `isl-chip ${kd === "ranked" ? "rk" : "ev"}`;
-      chip.innerHTML = kd === "event" ? esc(t("isl_chip_ev")) : kd === "ranked" ? esc(t("isl_chip_rk")) : "";
+      const mo = tracked(s) && markOnly(s);
+      chip.hidden = kd !== "event" && kd !== "ranked" && !mo;
+      chip.className = `isl-chip ${kd === "ranked" ? "rk" : mo ? "mo" : "ev"}`;
+      chip.innerHTML = kd === "event" ? esc(t("isl_chip_ev")) : kd === "ranked" ? esc(t("isl_chip_rk")) : mo ? `<img src="icons/mark-of-revival.png" alt="" aria-hidden="true"> ${esc(t("isl_mo_name"))}` : "";
       pop.querySelector("[data-popbn]").textContent = chip.hidden ? bonusText(s, lv) : bonusAt(s, lv).map((b) => `+${galNum(b.val)}% ${galStatShort(b.type)}`).join(" · ");
       pop.querySelector('[data-ipstep="-1"]').disabled = lv <= 0;
       pop.querySelector('[data-ipset="0"]').disabled = lv <= 0;
@@ -1545,7 +1558,7 @@ async function renderIslandGalleryMain() {
         const all = copiesOf(s), store = storeOf(s), left = copiesLeft(s);
         const box = (label, big, small) => `<div class="sg-sb isl-bx"><div class="sg-sbt"><span>${esc(label)}</span></div><b>${big}</b><small>${small}</small></div>`;
         pop.querySelector("[data-popneed]").innerHTML = ev ? `<div class="isl-s3 isl-pb">${box(t("isl_pb_next"), ev.nx.known ? esc(islDateShort(islDay(ev.nx.off))) : "&mdash;", esc(ev.nx.known ? islEveryText(ev.nx.every, ev.nx.monthly) : t(ev.src.dates === "cal" ? "isl_pick_event" : "isl_no_dates")))}${box(t("isl_pb_get"), `<select class="keep-w" data-ipevn>${ev.src.choices.map((n) => `<option value="${n}"${n === ev.per ? " selected" : ""}>${n}</option>`).join("")}</select>`, esc(t("isl_pb_each")))}${box(t("isl_pb_done"), left ? `<span class="gd">~${esc(ev.date)}</span>` : "&#10003;", esc(left ? t(store ? "isl_pb_left" : "isl_pb_copies").replace("{n}", left) : t("isl_box_none")))}</div>`
-          : !all || src.kind !== "shop" ? "" : usesEssence(s) ? (() => { const d = bTime(s), ess = essOf(s); return `<div class="isl-nbox">${left}${store ? ` <span class="g">(${esc(t("isl_nb_store").replace("{n}", store))})</span>` : ""} &times; ${bidiNum(src.price.toLocaleString())} = <b class="gd">${bidiNum(shortAmount(ess))} <img class="isl-im" src="icons/life-essence.png" alt="" aria-hidden="true"></b>${ess ? ` &middot; ${d == null ? "?" : d ? `~${esc(finLabel(d))}` : esc(t("isl_needs_ok"))}` : ""}</div>`; })() : `<div class="isl-nbox">${esc(t("isl_nb_copies").replace("{n}", need && (mkCopies(s) || tmCopies(s)) ? left - mkCopies(s) - tmCopies(s) : all))}${store ? ` <span class="g">(${esc(t("isl_nb_store").replace("{n}", store))})</span>` : ""}${need || !(mkCopies(s) || tmCopies(s)) ? ` = <b class="gd">${bidiNum(need.toLocaleString())} <img class="isl-im" src="icons/island-shard.png" alt="" aria-hidden="true"></b>${need ? ` &middot; ${(() => { const d = bTime(s); return d == null ? "?" : d ? `~${esc(finLabel(d))}` : esc(t("isl_needs_ok")); })()}` : ""}` : ""}${mkLine(s)}</div>`;
+          : !all || src.kind !== "shop" ? "" : markOnly(s) ? (() => { const n = mkCopies(s), m = n * src.markPrice; return `<div class="isl-nbox isl-mob"><b class="gd">${esc(t("isl_nb_copies").replace("{n}", left))}</b>${store ? ` <span class="g">(${esc(t("isl_nb_store").replace("{n}", store))})</span>` : ""} &middot; <img class="isl-mki" src="icons/mark-of-revival.png" alt="" aria-hidden="true"> <b class="gd">${esc(t("isl_mo_marks").replace("{m}", bidiNum(m.toLocaleString())))}</b> &middot; ${esc(t("isl_mo_noshards"))}<br><small class="isl-lhn">${esc(t("isl_mo_sub").replace("{n}", n).replace("{p}", src.markPrice.toLocaleString()))}</small>${n ? ` <button type="button" class="isl-mkb" data-islmkopen><span data-islmkprice>${plxPriceLabel("islands")}</span></button>` : ""}${left > src.markLimit ? `<br><span class="isl-mklim">${esc(t("isl_mk_over").replace("{n}", src.markLimit))}</span>` : ""}</div>`; })() : usesEssence(s) ? (() => { const d = bTime(s), ess = essOf(s); return `<div class="isl-nbox">${left}${store ? ` <span class="g">(${esc(t("isl_nb_store").replace("{n}", store))})</span>` : ""} &times; ${bidiNum(src.price.toLocaleString())} = <b class="gd">${bidiNum(shortAmount(ess))} <img class="isl-im" src="icons/life-essence.png" alt="" aria-hidden="true"></b>${ess ? ` &middot; ${d == null ? "?" : d ? `~${esc(finLabel(d))}` : esc(t("isl_needs_ok"))}` : ""}</div>`; })() : `<div class="isl-nbox">${esc(t("isl_nb_copies").replace("{n}", need && (mkCopies(s) || tmCopies(s)) ? left - mkCopies(s) - tmCopies(s) : all))}${store ? ` <span class="g">(${esc(t("isl_nb_store").replace("{n}", store))})</span>` : ""}${need || !(mkCopies(s) || tmCopies(s)) ? ` = <b class="gd">${bidiNum(need.toLocaleString())} <img class="isl-im" src="icons/island-shard.png" alt="" aria-hidden="true"></b>${need ? ` &middot; ${(() => { const d = bTime(s); return d == null ? "?" : d ? `~${esc(finLabel(d))}` : esc(t("isl_needs_ok")); })()}` : ""}` : ""}${mkLine(s)}</div>`;
         const pi = pop.querySelector("[data-ipprice]");
         if (pi) {
           if (document.activeElement !== pi) pi.value = src.price || "";
@@ -1553,7 +1566,11 @@ async function renderIslandGalleryMain() {
         }
         const sel = pop.querySelector("[data-ipsrc]");
         if (sel) {
-          if (document.activeElement !== sel) sel.value = src.kind;
+          if (document.activeElement !== sel) sel.value = src.markOnly ? "mark" : src.kind;
+          pop.querySelector("[data-ipmon]").hidden = !src.markOnly;
+          pop.querySelector("[data-ipmpw]").hidden = !src.markOnly;
+          const mpi = pop.querySelector("[data-ipmp]");
+          if (document.activeElement !== mpi) mpi.value = src.markOnly ? src.markPrice : "";
           pop.querySelectorAll("[data-ipsrcev]").forEach((w) => { w.hidden = src.kind !== "event" && src.kind !== "ranked"; });
           pop.querySelector("[data-ipsrceachw]").hidden = src.kind === "none";
           const grp = src.dates === "cal" ? "pack" : src.dates;
@@ -1606,7 +1623,7 @@ async function renderIslandGalleryMain() {
     // Where to buy copies: one switch per shop this building can be in (owner: the default
     // list for everyone, site_config island_shops; others: their own list, calc_state
     // island_shards.shops). Shining City also shows its next event date.
-    const shopKs = () => (tracked(s) && islShopPickable(s) ? ISL_SHOPS.filter((k) => { const al = islShopAllow(k); return !al || al.includes(s.name); }) : []);
+    const shopKs = () => (tracked(s) && islShopPickable(s) && !srcOf(s).markOnly ? ISL_SHOPS.filter((k) => { const al = islShopAllow(k); return !al || al.includes(s.name); }) : []);
     const drawShops = () => {
       const host = pop.querySelector("[data-popwb]"), ks = shopKs();
       host.hidden = !ks.length;
@@ -1723,6 +1740,11 @@ async function renderIslandGalleryMain() {
         islSaveSource(s.name, { ...srcOf(s), price: Math.max(0, Number(e.target.value) || 0) }, islIsMythic(s)).then(() => { if (ISL_POP && ISL_POP.id === String(s.id)) draw(); else drawPlan(); }).catch(() => toast("Couldn't save", true));
         return;
       }
+      if (e.target.matches("[data-ipmp]") && IS_OWNER) {
+        changed = true;
+        islSaveSource(s.name, { ...srcOf(s), ownPrice: Math.max(0, Math.round(Number(e.target.value) || 0)) }, islIsMythic(s)).then(() => { budgetInvalidate(); spSig = null; if (ISL_POP && ISL_POP.id === String(s.id)) { drawShops(); draw(); } else drawPlan(); }).catch(() => toast("Couldn't save", true));
+        return;
+      }
       if (e.target.matches("[data-ipevn]")) {
         ISL_SHARDS.evPer = { ...(ISL_SHARDS.evPer || {}), [s.id]: Number(e.target.value) };
         islSave(); changed = true; draw();
@@ -1732,7 +1754,7 @@ async function renderIslandGalleryMain() {
       if (!sel || !(e.target === sel || e.target.matches("[data-ipsrcch], [data-ipsrceach], [data-ipsrceachn], [data-ippack], [data-ipnext]"))) return;
       // A new kind starts from its own defaults (event 1–5, ranked 1, every 30 days).
       const kindChanged = e.target === sel;
-      const kind = sel.value, every = 30, choices = kindChanged ? null : pop.querySelector("[data-ipsrcch]").value;
+      const kind = sel.value === "mark" ? "shop" : sel.value, markOnlyOn = sel.value === "mark", every = 30, choices = kindChanged ? null : pop.querySelector("[data-ipsrcch]").value;
       const same = pop.querySelector("[data-ipsrceach]").value === "1";
       const each = same ? Math.max(1, Number(pop.querySelector("[data-ipsrceachn]").value) || 1) : 0;
       changed = true;
@@ -1743,7 +1765,7 @@ async function renderIslandGalleryMain() {
         if (pv.startsWith("ev:")) { dates = "cal"; ev = pv.slice(3); } else { dates = "pack"; pack = pv; }
       }
       // Mark price / limit are set in Admin → Islands; kept as they are.
-      islSaveSource(s.name, { kind, every, choices, each, dates, ev, pack, next, price: cur.price, ownPrice: cur.ownPrice, markLimit: cur.markLimit }, islIsMythic(s)).then(() => { if (ISL_POP && ISL_POP.id === String(s.id)) draw(); else drawPlan(); }).catch(() => toast("Couldn't save", true));
+      islSaveSource(s.name, { kind, markOnly: markOnlyOn, every, choices, each, dates, ev, pack, next, price: markOnlyOn ? 0 : cur.price, ownPrice: cur.ownPrice, markLimit: cur.markLimit }, islIsMythic(s)).then(() => { budgetInvalidate(); spSig = null; if (ISL_POP && ISL_POP.id === String(s.id)) { drawShops(); draw(); } else drawPlan(); }).catch(() => toast("Couldn't save", true));
     });
     ISL_POP = {
       id: String(s.id), place,
@@ -1807,6 +1829,8 @@ async function renderIslandGalleryMain() {
         return { k: String(s.id), n: s.name, img: s.image_url || "", a: String(now), lv };
       }).filter(Boolean)));
     }
+    // Mark-shop copies other than "Mark shop only" ones: the most Marks shard packs may stand in for.
+    { const reg = (P) => islands.filter((x) => usesMarks(x) && !markOnly(x)).reduce((a, x) => a + (P.mk.get(x.id) || 0), 0); if (islMarkOnlyAny() && islMoCapSet(Math.max(reg(sharedPlan(false, true)), reg(sharedPlan())))) budgetInvalidate(); }
     const ctAll = Math.max(0, lightPlan(true).ct - lightPlan(true).free);
     const shAll = sharedPlan(false, true).shNeed || 0;
     recordBudgetNeeds("islands", [{ label: null, totals: { ...(mkAll ? { "Mark of Revival": mkAll } : {}), ...(tmAll ? { "Glorious Tome": tmAll } : {}), ...(ctAll ? { [ISL_CONTRACT]: ctAll } : {}), ...(shAll ? { [ISL_SHARD_ITEM]: shAll } : {}) } }]);

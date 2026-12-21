@@ -2093,6 +2093,13 @@ const T = {
   isl_src_event: { en: "Playable event" },
   isl_src_ranked: { en: "Ranked event" },
   isl_mk_chip: { en: "Mark shop" },
+  isl_mo_name: { en: "Mark shop only" },
+  isl_mo_marks: { en: "{m} Marks" },
+  isl_mo_noshards: { en: "no shards" },
+  isl_mo_sub: { en: "{n} copies × {p} Marks · only in the Mark of Revival shop" },
+  isl_mo_note: { en: "Mark shop only: never paid with Mythic Island Shards, Life Essence or free income. Every copy is Marks." },
+  isl_mo_price: { en: "Mark price (Marks a copy)" },
+  isl_mo_rs: { en: "{m} Mark of Revival · Mark shop only" },
   isl_mk_after: { en: "{m} Marks by your target" },
   isl_mk_name: { en: "Mark of Revival" },
   isl_mk_over: { en: "The shop sells only {n} copies" },
@@ -9240,7 +9247,8 @@ async function advStepsIslands(out) {
     const src = islSource(s.name, true);
     if (src.kind !== "shop") return;
     const pick = islShopPickable(s), per = Number(ISL_RULES.perCopy) || 10;
-    const ways = [{ k: "Mythic Island Shards", n: per }];
+    // Mark shop only: priced by Marks only.
+    const ways = src.markOnly && pick ? [] : [{ k: "Mythic Island Shards", n: per }];
     if (pick && src.marks) ways.push({ k: "Mark of Revival", n: src.markPrice });
     if (pick && src.shining) ways.push({ k: "Glorious Tome", n: Number(ISL_RULES.tomePrice) || 600 });
     const way = ways.sort((x, y) => x.n * advVal(x.k) - y.n * advVal(y.k))[0];
@@ -11549,12 +11557,13 @@ const CDA_PAGES = [
       if (src.kind !== "shop") return;
       const mx = s.max_level ?? 10, from = s.owned ? Number(s.current_level) || 0 : 0;
       const v = Number((isl.targets || {})[s.id]), to = Math.max(Math.max(1, from), Math.min(mx, Number.isFinite(v) && v > 0 ? v : mx));
-      const ess = src.price > 0, shards = !ess;
+      const ess = src.price > 0, mo = !!src.markOnly && islShopPickable(s), shards = !ess && !mo;
       if (shards && from < 1) return; // Lv 1 of a shard building comes from elsewhere
       if (!(to > from)) return;
       const CP = `isl:${s.id}`;
       have[CP] = Math.max(0, Math.floor(Number((isl.store || {})[s.id]) || 0));
       if (ess) conv.push({ from: "Life Essence", to: CP, give: src.price, get: 1, max: Number(ISL_RULES.copyLimit) || 0 });
+      else if (mo) conv.push({ from: "Mark of Revival", to: CP, give: src.markPrice, get: 1, max: src.markLimit }); // Mark shop only: Backpack Marks only
       else {
         conv.push({ from: "Mythic Island Shards", to: CP, give: pc, get: 1, max: 0 }, { from: "Life Essence", to: CP, give: pc * eps, get: 1, max: 0 });
         if (islShopPickable(s) && src.marks) conv.push({ from: "Mark of Revival", to: CP, give: src.markPrice, get: 1, max: src.markLimit });
@@ -11562,8 +11571,8 @@ const CDA_PAGES = [
       }
       const sts = SLOTS.filter(([tk, vk]) => s[tk] && s[vk] != null).map(([tk, vk, lk]) => ({ bs: cdaBonusStat(s[tk]), full: Number(s[vk]), unlock: s[lk] })).filter((x) => x.bs);
       const troops = [...new Set(sts.map((x) => x.bs.troop))];
-      tracks.push({ id: String(s.id), troop: troops.length === 1 ? troops[0] : "all", from, to, name: dataName(s.name), img: s.image_url || "", lab: (i) => String(i), alias: ess ? "Life Essence" : "Mythic Island Shards",
-        cost: (l) => ({ [CP]: l === 1 ? (ess ? 1 : 0) : islCopiesAt(l, src.each) }),
+      tracks.push({ id: String(s.id), troop: troops.length === 1 ? troops[0] : "all", from, to, name: dataName(s.name), img: s.image_url || "", lab: (i) => String(i), alias: ess ? "Life Essence" : mo ? "Mark of Revival" : "Mythic Island Shards",
+        cost: (l) => ({ [CP]: l === 1 ? (ess || mo ? 1 : 0) : islCopiesAt(l, src.each) }),
         gain: (l) => { const o = {}; sts.forEach((x) => { const val = !l || !mx ? 0 : x.unlock != null ? (l >= x.unlock ? x.full : 0) : (x.full * l) / mx; o[x.bs.stat] = (o[x.bs.stat] || 0) + val; }); return o; } });
     });
     return { tracks, have, conv, pic: (tr) => tr.img };
@@ -14437,10 +14446,10 @@ const SCAN_SUMMARY_ROWS = [[/\bgems?\b/i, "Gems"], [/\bmeat\b/i, "Meat"], [/\bwo
 // running mismatched code; if it still doesn't match, the promise fails with
 // err.stale and the caller says so.
 const CODE_FILES = {
-  admin: "admin.min.js?v=898bdaa845",
+  admin: "admin.min.js?v=74ee315034",
   scan: "scan.min.js?v=571fa515c8",
   packs: "packs.min.js?v=ef4c9fa8c5",
-  gallery: "gallery.min.js?v=28a7717641",
+  gallery: "gallery.min.js?v=50d7512529",
   purchases: "purchases.min.js?v=be9c00d13a",
   budgets: "budgets.min.js?v=93ac1fcb19",
 };
@@ -21706,11 +21715,31 @@ function islShardTradesNow() {
   let has = false;
   try { has = tabs.some((tb) => packTableServesPage(tb, "islands") && packOffersFor(tb).some((o) => (Number(o.gives[ISL_SHARD_ITEM]) || 0) > 0)); } catch (e) { has = false; }
   const pc = Number(ISL_RULES.perCopy) || 10;
+  // "Mark shop only" buildings never take shards: with one set, shards may stand in only for
+  // the Marks of the other Mark-shop copies (at most that many copies in all, ISL_MO_CAP).
+  const mo = islMarkOnlyAny(), cap = mo ? islMoCap() : 0;
+  const mkTr = { from: ISL_SHARD_ITEM, to: "Mark of Revival", give: pc, get: Number(ISL_RULES.markPrice) || ISL_MARK_PRICE, max: 0, hidden: true, islFree: true };
+  if (mo) { mkTr.max = cap; mkTr.wks = [0]; }
   ISL_SHARD_TRADES = has ? [
-    { from: ISL_SHARD_ITEM, to: "Mark of Revival", give: pc, get: Number(ISL_RULES.markPrice) || ISL_MARK_PRICE, max: 0, hidden: true, islFree: true },
+    ...(!mo || cap > 0 ? [mkTr] : []),
     { from: ISL_SHARD_ITEM, to: "Glorious Tome", give: pc, get: Number(ISL_RULES.tomePrice) || 600, max: 0, hidden: true, islFree: true },
   ] : [];
   return ISL_SHARD_TRADES;
+}
+function islMarkOnlyAny() { const c = (typeof siteConfig === "function" ? siteConfig("island_sources", {}) : {}) || {}; return Object.keys(c).some((n) => islMarkOnly(n)); }
+// Mark-shop copies (not "Mark shop only") the Islands plan buys with Marks: worked out by the
+// Islands page, kept on the phone so Budgets has it before that page is opened.
+let ISL_MO_CAP = null;
+function islMoCap() {
+  if (ISL_MO_CAP == null) { try { ISL_MO_CAP = Math.max(0, Math.floor(Number(localStorage.getItem(`isl_mo_cap:${USER_ID || ""}`)) || 0)); } catch (e) { ISL_MO_CAP = 0; } }
+  return ISL_MO_CAP;
+}
+function islMoCapSet(n) {
+  const v = Math.max(0, Math.floor(Number(n) || 0));
+  if (v === islMoCap()) return false;
+  ISL_MO_CAP = v;
+  try { localStorage.setItem(`isl_mo_cap:${USER_ID || ""}`, String(v)); } catch (e) { /* phone storage off */ }
+  return true;
 }
 function tradeExtraNext() {
   const rules = expertKeysAll().map((k) => ({ from: "General Sigils", to: `${k} Sigils`, give: 1, get: 1, max: 0, hidden: true, silent: true }));
@@ -26943,6 +26972,9 @@ function islSource(name, mythic = true) {
   // An old "marks" kind (Mark of Revival Shop) reads as a shard building that is also in the Mark shop.
   const kind = v.kind === "event" || v.kind === "ranked" ? v.kind : "shop";
   const each = Number(v.each) > 0 ? Number(v.each) : 0;
+  // "Mark shop only" (owner, 21 Dec 2026): only bought in the Mark of Revival shop at its own
+  // Mark price; never shards, Life Essence or free income, never Shining City.
+  if (kind === "shop" && v.markOnly) return { kind, markOnly: true, each, price: 0, marks: true, shining: false, markPrice: Number(v.markPrice) > 0 ? Number(v.markPrice) : (Number(ISL_RULES.markPrice) || ISL_MARK_PRICE), ownPrice: Number(v.markPrice) > 0 ? Number(v.markPrice) : 0, markLimit: Number(v.markLimit) > 0 ? Number(v.markLimit) : ISL_MARK_LIMIT };
   if (kind === "shop") return { kind, each, price, marks: islInShop(name, "mark"), shining: islInShop(name, "shining"), markPrice: Number(v.markPrice) > 0 ? Number(v.markPrice) : (Number(ISL_RULES.markPrice) || ISL_MARK_PRICE), ownPrice: Number(v.markPrice) > 0 ? Number(v.markPrice) : 0, markLimit: Number(v.markLimit) > 0 ? Number(v.markLimit) : ISL_MARK_LIMIT };
   // "cal": a game event of the calendar (SvS / KOI, GAME_EVENTS); "pack": a Packs-page pack.
   const evHit = v.dates === "cal" ? islFindEvent(v.ev) : null;
@@ -26966,7 +26998,7 @@ async function islSaveSource(name, src, mythic = true) {
   // (it is the Mark shop default until island_shops is saved).
   const old = (siteConfig("island_sources", {}) || {})[name] || {};
   const legacyMk = !Array.isArray(islShopsCfg().mark) && !!(old.marks || old.kind === "marks");
-  const e = !src ? null : kind === "shop" ? { kind, ...(legacyMk ? { marks: true } : {}), ...(Number(src.ownPrice) > 0 ? { markPrice: Math.round(Number(src.ownPrice)) } : {}), ...(Number(src.markLimit) > 0 && Math.round(Number(src.markLimit)) !== ISL_MARK_LIMIT ? { markLimit: Math.round(Number(src.markLimit)) } : {}) }
+  const e = !src ? null : kind === "shop" ? { kind, ...(src.markOnly ? { markOnly: true } : {}), ...(legacyMk ? { marks: true } : {}), ...(Number(src.ownPrice) > 0 ? { markPrice: Math.round(Number(src.ownPrice)) } : {}), ...(Number(src.markLimit) > 0 && Math.round(Number(src.markLimit)) !== ISL_MARK_LIMIT ? { markLimit: Math.round(Number(src.markLimit)) } : {}) }
     : kind === "none" ? { kind }
     : { kind, every: Number(src.every) > 0 ? Number(src.every) : 30, choices: islChoices(src.choices, kind === "event" ? ISL_EV_CHOICES : ISL_RK_CHOICES) };
   if (e && each) e.each = each;
@@ -26976,8 +27008,8 @@ async function islSaveSource(name, src, mythic = true) {
     else if (src.dates === "pack") { e.dates = "pack"; e.pack = String(src.pack || ""); }
     else if (src.dates === "own") { e.dates = "own"; e.next = packValidDay(src.next) || packDayKey(packStartOfToday()); delete e.every; }
   }
-  if (e && kind === "shop" && price) e.price = price;
-  const plain = e && ((kind === "shop" && !each && !price && !e.marks && !e.markPrice && !e.markLimit) || kind === "none");
+  if (e && kind === "shop" && price && !src.markOnly) e.price = price;
+  const plain = e && ((kind === "shop" && !each && !price && !e.markOnly && !e.marks && !e.markPrice && !e.markLimit) || kind === "none");
   if (!e || plain) delete cur[name];
   else cur[name] = e;
   if (JSON.stringify(cur) !== JSON.stringify(siteConfig("island_sources", {}) || {})) await saveSiteConfig("island_sources", cur);
@@ -26998,7 +27030,9 @@ function islShopDefault(k) {
 function islShopAllow(k) { const a = (islShopsCfg().allow || {})[k]; return Array.isArray(a) ? a : null; }
 function islShopOwn(k) { if (IS_OWNER) return null; const o = ISL_SHARDS && ISL_SHARDS.shops; return o && Array.isArray(o[k]) ? o[k] : null; }
 function islShopList(k) { const own = islShopOwn(k), list = own || islShopDefault(k), al = islShopAllow(k); return al ? list.filter((n) => al.includes(n)) : list; }
-function islInShop(name, k) { return islShopList(k).includes(name); }
+// A "Mark shop only" building (island_sources markOnly) is always in the Mark shop, never in Shining City.
+function islMarkOnly(name) { const v = ((typeof siteConfig === "function" ? siteConfig("island_sources", {}) : {}) || {})[name]; return !!(v && v.markOnly && v.kind !== "event" && v.kind !== "ranked"); }
+function islInShop(name, k) { if (islMarkOnly(name)) return k === "mark"; return islShopList(k).includes(name); }
 // Shining City Pack event starts (every month, `shiningDays` long): the person's own date for
 // their state first, else the owner's calendar event / pack. { known, starts: [Date] (running
 // one first), src: "own" | "cal" | "pack", name }. Nothing known = { known: false } (never made up).
